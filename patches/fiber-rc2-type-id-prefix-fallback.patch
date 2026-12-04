@@ -1,0 +1,44 @@
+diff --git a/crates/fiber-lib/src/ckb/contracts.rs b/crates/fiber-lib/src/ckb/contracts.rs
+index 79ab753..a157308 100644
+--- a/crates/fiber-lib/src/ckb/contracts.rs
++++ b/crates/fiber-lib/src/ckb/contracts.rs
+@@ -77,20 +77,35 @@ impl TypeIDResolver {
+     }
+ 
+     pub async fn resolve(&self, type_id: Script) -> Option<CellDep> {
++        // Some public CKB indexers time out on a 32-byte Exact argument query. Search using
++        // a short prefix, then compare the complete returned type script before accepting it.
++        let full_args = type_id.args().raw_data();
++        if full_args.len() < 2 {
++            return None;
++        }
++        let prefix_script = Script::new_builder()
++            .code_hash(type_id.code_hash())
++            .hash_type(type_id.hash_type())
++            .args(full_args[..2].to_vec().pack())
++            .build();
++        let requested_json_script: ckb_jsonrpc_types::Script = type_id.clone().into();
+         let ckb_client = new_ckb_rpc_async_client(&self.ckb_url);
+         let search_key = SearchKey {
+-            script: type_id.into(),
++            script: prefix_script.into(),
+             script_type: ScriptType::Type,
+-            script_search_mode: Some(SearchMode::Exact),
++            script_search_mode: Some(SearchMode::Prefix),
+             filter: None,
+             with_data: Some(false),
+             group_by_transaction: Some(false),
+         };
+         let cells = ckb_client
+-            .get_cells(search_key, Order::Desc, 1u32.into(), None)
++            .get_cells(search_key, Order::Desc, 100u32.into(), None)
+             .await
+             .ok()?;
+-        let cell = cells.objects.first()?;
++        let cell = cells
++            .objects
++            .into_iter()
++            .find(|cell| cell.output.type_.as_ref() == Some(&requested_json_script))?;
+         let cell_dep = CellDep::new_builder()
+             .out_point(cell.out_point.clone())
+             .dep_type(DepType::Code)

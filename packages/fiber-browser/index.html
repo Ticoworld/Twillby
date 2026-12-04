@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Twillby Fiber browser qualification</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; padding: 0 1rem; }
+      button { font: inherit; padding: .65rem 1rem; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <h1>Twillby Fiber browser qualification</h1>
+    <p>This local harness checks fresh RootSigner creation, durable channel-key allocation, close, and reopen. It does not fund or connect to a Fiber node.</p>
+    <button id="run" type="button">Run local signer check</button>
+    <pre id="result" aria-live="polite">Waiting.</pre>
+    <script type="module" src="./js/run-qualification.js?v=4"></script>
+  </body>
+</html>

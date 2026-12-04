@@ -1,4 +1,7 @@
 .runtime/
+**/target/
+packages/fiber-browser/pkg/
+**/__pycache__/
 .env
 .env.*
 !.env.example

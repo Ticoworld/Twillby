@@ -1,0 +1,21 @@
+{
+  "evidence_id": "EC-PRE-02-channel-funding-2026-12-04",
+  "captured_on": "2026-12-04",
+  "network": {"name": "Pudge", "ckb_chain": "ckb_testnet", "genesis_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606"},
+  "runtime": {"fiber_version": "0.11.0-rc2", "upstream_commit": "b6f722f5a5459f56bc253547a713de69e4443b02", "local_build": "b6f722f-dirty; Type-ID prefix resolver adaptation", "sdk": "fiber-lsp-sdk 0.1.0 from the same RC2 commit"},
+  "consumer": {"tenant_id": "eae29cfcd715b72409d25c36ab1f88b0746d267b3ff0090746232f442c55026c", "channel_id": "0xbc2b53824367efb404b4972c9bcfc79967fb1837f9d880a5392b0c2cd2583cbf", "state": "ChannelReady", "enabled": true, "pending_tlc_count": 0, "funding_outpoint": "0x7d4b5be5b1292441c0c4234016924c9960e09f9ce5a300ac093d6ea95f5de945:0", "balance_shannons": {"consumer_local": "10000000000", "consumer_remote": "10000000000", "reserved_each_side_inferred_from_capacity": "10000000000"}},
+  "consumer_channel_funding": {
+    "transaction_hash": "0x7d4b5be5b1292441c0c4234016924c9960e09f9ce5a300ac093d6ea95f5de945", "transaction_status": "committed", "block_hash": "0xa707c610fd35ca2a9ce1de6dde292b58ec0b8b768a503677b17d7caca18119f5", "funding_output_index": 0, "funding_output_status": "live", "funding_output_capacity_shannons": "40000000000", "network_fee_shannons": "710",
+    "inputs": [
+      {"contributor": "sponsor", "previous_output": "0x53ae73f70ea43a5f6c328c56ea2b30bede5aeecc9ac94f58cede940fba117d55:1", "input_capacity_shannons": "979999999536", "change_output_index": 1, "change_capacity_shannons": "959999999072", "net_debit_shannons": "20000000464"},
+      {"contributor": "hosted_lsp", "previous_output": "0x53ae73f70ea43a5f6c328c56ea2b30bede5aeecc9ac94f58cede940fba117d55:2", "input_capacity_shannons": "979999999754", "change_output_index": 2, "change_capacity_shannons": "959999999508", "net_debit_shannons": "20000000246"}
+    ], "consumer_contribution_shannons": "0"
+  },
+  "sponsor_route_channel": {"channel_id": "0x1dd8f2fdc1062862f8117354373f3e6ad727ecd0b1d442e30c6d5c5356ef8225", "state": "ChannelReady", "funding_transaction_hash": "0x53ae73f70ea43a5f6c328c56ea2b30bede5aeecc9ac94f58cede940fba117d55", "funding_transaction_status": "committed", "funding_block_hash": "0x478d8280ddbd18850a9f701b967752accbd71e8c3c68fb00b161e44e4c3817d3", "funding_output_index": 0, "funding_output_capacity_shannons": "40000000000", "balances_shannons": {"sponsor_local": "10000000000", "sponsor_remote": "10000000000", "reserved_each_side_inferred_from_capacity": "10000000000"}, "pending_tlc_count": 0},
+  "capital_summary_shannons": {"total_locked_channel_capacity": "80000000000", "sponsor_net_debit_across_both_channels": "40000000928", "hosted_lsp_net_debit_across_both_channels": "40000000492", "aggregate_funding_fees_across_both_channels": "1420", "consumer_contribution": "0"},
+  "initial_wallet_cells": {"hosted_lsp_faucet_output": {"outpoint": "0x81e2a271aef9f4007917e6d7779bf1de7742a3f2dae0b4db85ae0d3080802958:0", "capacity_shannons": "1000000000000", "claim_fee_shannons_reported_by_faucet": "464"}, "sponsor_input_output": {"outpoint": "0x4ed464716064b514278140fcfde3ae3f6375d1da33f1449da4b108f5759b8ebd:0", "capacity_shannons": "1000000000000"}},
+  "remaining_known_change_cells": [{"owner": "sponsor", "outpoint": "0x7d4b5be5b1292441c0c4234016924c9960e09f9ce5a300ac093d6ea95f5de945:1", "status": "live", "capacity_shannons": "959999999072"}, {"owner": "hosted_lsp", "outpoint": "0x7d4b5be5b1292441c0c4234016924c9960e09f9ce5a300ac093d6ea95f5de945:2", "status": "live", "capacity_shannons": "959999999508"}],
+  "payments": {"incoming_fiber_payment_count": 0, "provider_payment_count": 0, "payment_fees_shannons": "0", "pending_tlc_count": 0, "exit_transaction": null},
+  "verification_methods": ["Tenant-scoped list_channels and get_channel_signing_status RPC", "Sponsor list_channels RPC", "Pudge get_transaction and get_live_cell RPC", "Contributor locks matched to sponsor and Hosted LSP node_info default funding lock arguments"],
+  "secrets_omitted": true
+}

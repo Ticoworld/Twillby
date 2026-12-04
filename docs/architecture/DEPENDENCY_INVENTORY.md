@@ -2,7 +2,14 @@
 
 | Dependency | Source | License | Version | Decision |
 |---|---|---|---|---|
-| Fiber | https://github.com/nervosnetwork/fiber | MIT | v0.11.0-rc2 candidate | Evaluate; runtime not qualified |
-| Fiber stable | https://github.com/nervosnetwork/fiber/releases/tag/v0.10.1 | MIT | v0.10.1 | Compatibility fallback; untested |
-| Fiber LSP SDK | https://github.com/nervosnetwork/fiber/tree/v0.11.0-rc2/crates/fiber-lsp-sdk | Verify exact source | Matching RC2 | Candidate; integration unimplemented |
-| JIT PR | https://github.com/nervosnetwork/fiber/pull/1766 | Verify before use | Open PR | Research independently; no compatibility claim |
+| Fiber source | https://github.com/nervosnetwork/fiber | MIT | v0.11.0-rc2, `b6f722f5a5459f56bc253547a713de69e4443b02` | Integrate as isolated Pudge/testnet runtime; upstream build passes and the locally patched Hosted LSP plus one externally funded tenant channel are operational. Public V2 peer interoperability is not qualified |
+| RC2 Type-ID resolver patch | `patches/fiber-rc2-type-id-prefix-fallback.patch` against `crates/fiber-lib/src/ckb/contracts.rs` | Derived from upstream MIT code | RC2 exact commit `b6f722f5a5459f56bc253547a713de69e4443b02` | Adapted and running: exact 32-byte indexer query timed out; a two-byte prefix search locally checks the complete script. Search is bounded to 100 results and can false-negative if the deployment is outside that window |
+| Fiber release binary | https://github.com/nervosnetwork/fiber/releases/download/v0.11.0-rc2/fnn_v0.11.0-rc2-x86_64-linux-portable.tar.gz | MIT | v0.11.0-rc2; SHA-256 `5113a9174b7c92fcfb2bd4aaf36beb408954aa3e9266ab63592f5eb6bf98c7b3` | Use for isolated RC2 Pudge testing; binary-reported commit prefix matches source |
+| Fiber comparison | https://github.com/nervosnetwork/fiber | MIT | v0.11.0-rc1, `7a61b748d8cc5e55959e41f38a72f1f84916beff` | Source comparison completed; no external Cargo.lock dependency changes |
+| Fiber stable | https://github.com/nervosnetwork/fiber/releases/tag/v0.10.1 | MIT | v0.10.1, `d9b6bbd74faf5b168244e3ddea5b6762a04e0a71` | Compatibility fallback; untested |
+| Fiber LSP SDK | https://github.com/nervosnetwork/fiber/tree/v0.11.0-rc2/crates/fiber-lsp-sdk | MIT (crate metadata) | `fiber-lsp-sdk` 0.1.0 in RC2 commit above | Integrate; native tests 82/82, WASM build, native test-agent tenant registration and one externally funded channel passed. Live payment lifecycle remains unqualified |
+| Twillby browser signer adapter | `packages/fiber-browser` | Twillby code; SDK dependency is upstream MIT | Cargo Git dependencies pinned to RC2 `b6f722f5a5459f56bc253547a713de69e4443b02`; Cargo.lock aligned to the upstream workspace lock | Candidate; IndexedDB SignerStore, strict writes, Web Locks, root signer create/reopen, channel allocation, and manual approval code compile. One local Chrome persistence run passed; live transport, signing, payments, and reload reconciliation are not qualified |
+| CKB node binary | Pre-existing CKB 0.209.0 Windows release bundle; official README and MIT `COPYING` inspected | MIT; binary reports commit `d166e28` | CKB 0.209.0; SHA-256 `B5062B9EE25DB0427C991D868F3ED6CA67D3E0DA2CE237BD6B0D453021EBF036` | Used only with fresh `.runtime/state/ckb-pudge-0209`; exact upstream asset digest not yet verified; node is syncing |
+| JIT PR | https://github.com/nervosnetwork/fiber/pull/1766 | Verify before use | Open PR | Research independently; no Hosted LSP compatibility claim |
+
+The workspace also contains Fiber v0.8.1 executables and node data directories from unrelated work. They were inventoried only; their data, wallets and channel state are not used by Twillby. The CKB binary above is reused as software only; its prior node data was not opened or copied.

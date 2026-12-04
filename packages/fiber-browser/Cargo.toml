@@ -1,0 +1,26 @@
+[package]
+name = "twillby-fiber-browser"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+async-trait = "0.1"
+fiber-json-types = { git = "https://github.com/nervosnetwork/fiber", rev = "b6f722f5a5459f56bc253547a713de69e4443b02", features = ["conversion", "watchtower"] }
+fiber-lsp-sdk = { git = "https://github.com/nervosnetwork/fiber", rev = "b6f722f5a5459f56bc253547a713de69e4443b02" }
+fiber-types = { git = "https://github.com/nervosnetwork/fiber", rev = "b6f722f5a5459f56bc253547a713de69e4443b02", features = ["watchtower"] }
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.3", features = ["wasm_js"] }
+
+[workspace]
+resolver = "2"
