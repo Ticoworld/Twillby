@@ -3,18 +3,84 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Twillby Fiber browser qualification</title>
+    <meta name="referrer" content="no-referrer" />
+    <title>Twillby · Fiber qualification</title>
     <style>
-      body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; padding: 0 1rem; }
-      button { font: inherit; padding: .65rem 1rem; }
-      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+      :root { color-scheme: light; font: 15px/1.5 system-ui, sans-serif; color: #17221c; background: #f5f7f4; }
+      body { margin: 0 auto; max-width: 920px; padding: 24px 18px 80px; }
+      header { padding: 18px 0; border-bottom: 1px solid #d8dfda; margin-bottom: 20px; }
+      h1 { margin: 0; font-size: 1.65rem; } h2 { margin: 0 0 10px; font-size: 1.15rem; }
+      p { margin: 6px 0 12px; color: #43534a; }
+      section { background: white; border: 1px solid #d8dfda; border-radius: 12px; padding: 18px; margin: 14px 0; }
+      label { display: block; margin: 10px 0 4px; font-weight: 600; }
+      input, textarea { box-sizing: border-box; width: 100%; font: inherit; padding: 9px 10px; border: 1px solid #aab8ae; border-radius: 7px; }
+      textarea { min-height: 78px; resize: vertical; }
+      button { font: inherit; font-weight: 600; padding: 9px 13px; margin: 8px 7px 0 0; border: 0; border-radius: 7px; background: #176f4a; color: white; cursor: pointer; }
+      button.secondary { background: #e6eee9; color: #164a34; } button:disabled { opacity: .5; cursor: wait; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .status { white-space: pre-wrap; overflow-wrap: anywhere; background: #f0f4f1; padding: 11px; border-radius: 7px; min-height: 28px; }
+      .review { border: 2px solid #d39221; background: #fff9e9; border-radius: 8px; padding: 13px; margin-top: 12px; }
+      .small { font-size: .88rem; } .mono { font: 12px/1.45 ui-monospace, monospace; overflow-wrap: anywhere; }
+      @media (max-width: 640px) { .row { grid-template-columns: 1fr; } body { padding: 14px 12px 56px; } }
     </style>
   </head>
   <body>
-    <h1>Twillby Fiber browser qualification</h1>
-    <p>This local harness checks fresh RootSigner creation, durable channel-key allocation, close, and reopen. It does not fund or connect to a Fiber node.</p>
-    <button id="run" type="button">Run local signer check</button>
-    <pre id="result" aria-live="polite">Waiting.</pre>
-    <script type="module" src="./js/run-qualification.js?v=4"></script>
+    <header>
+      <h1>Twillby Fiber qualification</h1>
+      <p>Loopback Pudge testnet client. The browser holds the tenant signer and approves every signature explicitly.</p>
+    </header>
+
+    <section>
+      <h2>Account and signer</h2>
+      <label for="passphrase">Local account unlock phrase</label>
+      <input id="passphrase" type="password" autocomplete="current-password" minlength="12" />
+      <button id="create">Create fresh browser account</button>
+      <button id="unlock" class="secondary">Unlock saved account</button>
+      <button id="register" class="secondary" disabled>Register with Hosted LSP</button>
+      <div id="account" class="status" aria-live="polite">No account is open.</div>
+    </section>
+
+    <section>
+      <h2>Consumer channel</h2>
+      <p class="small">Channel funding is sponsored from a separate CKB wallet. The browser must verify both initial recovery lanes before that funding transaction can be submitted.</p>
+      <button id="allocate" disabled>Allocate channel signer</button>
+      <button id="open" disabled>Open sponsored Pudge channel</button>
+      <button id="recovery" class="secondary" disabled>Check recovery records</button>
+      <button id="fund" disabled>Submit sponsor-signed funding</button>
+      <button id="reconcile" class="secondary" disabled>Reconcile account and payments</button>
+      <div id="channel" class="status" aria-live="polite">No channel is open.</div>
+      <div id="approval" aria-live="polite"></div>
+    </section>
+
+    <section>
+      <h2>Receive</h2>
+      <div class="row">
+        <div>
+          <label for="receiveAmount">Invoice amount in shannons</label>
+          <input id="receiveAmount" inputmode="numeric" value="200000000" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="invoice" disabled>Create hosted hold invoice</button>
+          <button id="saveInvoice" class="secondary" disabled>Save invoice for sponsor payer</button>
+        </div>
+      </div>
+      <div id="invoiceStatus" class="status" aria-live="polite">No invoice created.</div>
+    </section>
+
+    <section>
+      <h2>Spend</h2>
+      <label for="paymentInvoice">Provider invoice</label>
+      <textarea id="paymentInvoice" spellcheck="false" placeholder="Paste a Pudge Fiber invoice"></textarea>
+      <button id="pay" disabled>Review and pay invoice</button>
+      <div id="paymentStatus" class="status" aria-live="polite">No outgoing payment.</div>
+    </section>
+
+    <section>
+      <h2>Qualification status</h2>
+      <div id="runtime" class="status" aria-live="polite">Checking local configuration…</div>
+    </section>
+
+    <script type="module" src="./js/live-qualification.js?v=1"></script>
   </body>
 </html>

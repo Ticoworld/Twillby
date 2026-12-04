@@ -10,7 +10,8 @@ extern "C" {
     #[wasm_bindgen(catch, js_name = getValue)]
     async fn js_get_value(name: String, key: String) -> Result<Option<String>, JsValue>;
     #[wasm_bindgen(catch, js_name = insertIfAbsent)]
-    async fn js_insert_if_absent(name: String, key: String, value: String) -> Result<bool, JsValue>;
+    async fn js_insert_if_absent(name: String, key: String, value: String)
+        -> Result<bool, JsValue>;
     #[wasm_bindgen(catch, js_name = compareAndSwap)]
     async fn js_compare_and_swap(
         name: String,

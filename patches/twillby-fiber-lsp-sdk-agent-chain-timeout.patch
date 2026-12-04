@@ -1,0 +1,130 @@
+diff --git a/tests/fiber-lsp-sdk-agent/src/chain.rs b/tests/fiber-lsp-sdk-agent/src/chain.rs
+index fc5c59f..de0c88c 100644
+--- a/tests/fiber-lsp-sdk-agent/src/chain.rs
++++ b/tests/fiber-lsp-sdk-agent/src/chain.rs
+@@ -28,7 +28,7 @@ impl DevChain {
+             udt_deps: std::collections::HashMap::new(),
+             client: reqwest::Client::builder()
+                 .no_proxy()
+-                .timeout(std::time::Duration::from_secs(10))
++                .timeout(std::time::Duration::from_secs(60))
+                 .build()?,
+         })
+     }
+@@ -88,10 +88,116 @@ impl DevChain {
+         Ok((tx, header))
+     }
+ 
++    fn manifest_cell_deps(value: &serde_json::Value) -> Result<Vec<CellDep>> {
++        value
++            .as_array()
++            .context("manifest cell deps must be an array")?
++            .iter()
++            .map(|entry| {
++                let out_point = &entry["out_point"];
++                let tx_hash: ckb_types::H256 = out_point["tx_hash"]
++                    .as_str()
++                    .context("manifest outpoint tx_hash missing")?
++                    .trim_start_matches("0x")
++                    .parse()
++                    .context("parse manifest outpoint tx_hash")?;
++                let index = out_point["index"]
++                    .as_str()
++                    .context("manifest outpoint index missing")?
++                    .trim_start_matches("0x");
++                let index = u32::from_str_radix(index, 16).context("parse manifest outpoint index")?;
++                let packed_index: ckb_types::packed::Uint32 = index.pack();
++                let dep_type = u8::try_from(
++                    entry["dep_type"]
++                        .as_u64()
++                        .context("manifest dep_type missing")?,
++                )
++                .context("manifest dep_type out of range")?;
++                Ok::<CellDep, anyhow::Error>(CellDep::new_builder()
++                    .out_point(
++                        OutPoint::new_builder()
++                            .tx_hash(tx_hash.pack())
++                            .index(packed_index)
++                            .build(),
++                    )
++                    .dep_type(dep_type)
++                    .build())
++            })
++            .collect::<Result<Vec<_>>>()
++    }
++
+     /// Exact dev-chain dependencies obtained independently from genesis and local binaries.
+     pub async fn settlement_deps(&mut self, contracts: &std::path::Path) -> Result<Vec<CellDep>> {
+         let genesis: ckb_jsonrpc_types::BlockView =
+             self.call("get_block_by_number", json!(["0x0"])).await?;
++        let manifest_path = contracts.join("manifest.json");
++        if manifest_path.exists() {
++            let manifest: serde_json::Value =
++                serde_json::from_slice(&std::fs::read(&manifest_path)?)?;
++            ensure!(
++                manifest["network"] == "pudge-testnet",
++                "unsupported contract manifest network"
++            );
++            let consensus: serde_json::Value = self.call("get_consensus", json!([])).await?;
++            ensure!(
++                consensus["genesis_hash"] == manifest["genesis_hash"],
++                "contract manifest genesis hash does not match the independent CKB RPC"
++            );
++            let epoch_target_seconds = u64::from_str_radix(
++                consensus["epoch_duration_target"]
++                    .as_str()
++                    .context("CKB epoch_duration_target missing")?
++                    .trim_start_matches("0x"),
++                16,
++            )?;
++            ensure!(
++                manifest["epoch_duration_ms"].as_u64() == Some(epoch_target_seconds * 1000),
++                "contract manifest epoch duration differs from CKB consensus"
++            );
++
++            let type_id_code_hash =
++                "0x00000000000000000000000000000000000000000000000000545950455f4944";
++            for name in ["auth", "funding-lock", "commitment-lock"] {
++                let contract = &manifest["contracts"][name];
++                let result: serde_json::Value = self
++                    .call("get_live_cell", json!([contract["out_point"].clone(), true]))
++                    .await?;
++                ensure!(result["status"] == "live", "Pudge {name} deployment is not live");
++                let content = result["cell"]["data"]["content"]
++                    .as_str()
++                    .context("CKB cell data content missing")?;
++                let data = hex::decode(content.trim_start_matches("0x"))?;
++                ensure!(
++                    data == std::fs::read(contracts.join(name))?,
++                    "Pudge {name} bytes differ from the pinned local artifact"
++                );
++                ensure!(
++                    format!("{:#x}", ckb_types::packed::CellOutput::calc_data_hash(&data))
++                        == contract["data_hash"].as_str().unwrap_or_default(),
++                    "Pudge {name} data hash does not match the local artifact"
++                );
++                if let Some(type_id_args) = contract["type_id_args"].as_str() {
++                    let type_value = &result["cell"]["output"]["type"];
++                    ensure!(
++                        type_value["code_hash"] == type_id_code_hash
++                            && type_value["hash_type"] == "type"
++                            && type_value["args"] == type_id_args,
++                        "Pudge {name} Type-ID script differs from the pinned deployment"
++                    );
++                    let type_script: ckb_jsonrpc_types::Script =
++                        serde_json::from_value(type_value.clone())?;
++                    let packed_script: ckb_types::packed::Script = type_script.into();
++                    ensure!(
++                        format!("{:#x}", packed_script.calc_script_hash())
++                            == contract["fiber_script_hash"].as_str().unwrap_or_default(),
++                        "Pudge {name} script hash differs from the Fiber RC2 configuration"
++                    );
++                }
++            }
++            self.funding_deps = Some(Self::manifest_cell_deps(&manifest["funding_deps"])?);
++            self.udt_deps.clear();
++            return Self::manifest_cell_deps(&manifest["commitment_deps"]);
++        }
+         let cells = genesis
+             .transactions
+             .first()

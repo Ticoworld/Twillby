@@ -46,7 +46,13 @@ def main() -> int:
 
     status = json.loads(args.status_file.read_text(encoding="utf-8"))
     token = status["tenant_token"]
-    tx = json.loads(args.signed_tx.read_text(encoding="utf-8"))
+    signed_payload = json.loads(args.signed_tx.read_text(encoding="utf-8"))
+    if "signed_funding_tx" in signed_payload:
+        if signed_payload.get("channel_id") != args.channel_id:
+            raise SystemExit("signed transaction handoff is for a different channel")
+        tx = signed_payload["signed_funding_tx"]
+    else:
+        tx = signed_payload
     sponsor_lock = json.loads(args.sponsor_lock.read_text(encoding="utf-8"))
     inputs = tx.get("inputs", [])
     outputs = tx.get("outputs", [])

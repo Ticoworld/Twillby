@@ -1,0 +1,99 @@
+{
+  "amount_ckb": 1.0,
+  "amount_shannons": 100000000,
+  "channels_after": {
+    "consumer": {
+      "channel_id": "0xbc2b53824367efb404b4972c9bcfc79967fb1837f9d880a5392b0c2cd2583cbf",
+      "enabled": true,
+      "local_balance_shannons": 10000000000,
+      "pending_tlc_count": 1,
+      "remote_balance_shannons": 10000000000,
+      "state": "ChannelReady"
+    },
+    "sponsor": {
+      "channel_id": "0x1dd8f2fdc1062862f8117354373f3e6ad727ecd0b1d442e30c6d5c5356ef8225",
+      "enabled": true,
+      "local_balance_shannons": 10000000000,
+      "pending_tlc_count": 1,
+      "remote_balance_shannons": 10000000000,
+      "state": "ChannelReady"
+    }
+  },
+  "channels_before": {
+    "consumer": {
+      "channel_id": "0xbc2b53824367efb404b4972c9bcfc79967fb1837f9d880a5392b0c2cd2583cbf",
+      "enabled": true,
+      "local_balance_shannons": 10000000000,
+      "pending_tlc_count": 0,
+      "remote_balance_shannons": 10000000000,
+      "state": "ChannelReady"
+    },
+    "sponsor": {
+      "channel_id": "0x1dd8f2fdc1062862f8117354373f3e6ad727ecd0b1d442e30c6d5c5356ef8225",
+      "enabled": true,
+      "local_balance_shannons": 10000000000,
+      "pending_tlc_count": 0,
+      "remote_balance_shannons": 10000000000,
+      "state": "ChannelReady"
+    }
+  },
+  "currency": "Fibt",
+  "elapsed_ms": 360775,
+  "final_invoice_status": "Cancelled",
+  "final_sponsor_payment": {
+    "created_at": "0x1a243073ad4",
+    "failed_error": null,
+    "fee": "0x7a120",
+    "last_updated_at": "0x1a243073ad4",
+    "payment_hash": "0x16f636c3048941aef63a7aada247102277e22a2e0814923e92c50681e85e6f0f",
+    "status": "Inflight"
+  },
+  "finished_at_utc": "2026-12-04T21:53:57.671049+00:00",
+  "invoice": {
+    "amount_shannons": 100000000,
+    "created": true,
+    "currency": "Fibt",
+    "expires_in_seconds": 3600,
+    "final_tlc_expiry_delta_ms": 86400000
+  },
+  "network": "Pudge testnet",
+  "payment_hash": "0x16f636c3048941aef63a7aada247102277e22a2e0814923e92c50681e85e6f0f",
+  "pending_tlcs_reconciled": false,
+  "postimage_or_secret_in_receipt": false,
+  "preimage_recorded": false,
+  "software": {
+    "fiber_commit": "b6f722f5a5459f56bc253547a713de69e4443b02",
+    "fiber_version": "0.11.0-rc2",
+    "signer": "fiber-lsp-sdk native manual-signing fixture"
+  },
+  "sponsor_payment_initial": {
+    "created_at": "0x1a243073ad4",
+    "failed_error": null,
+    "fee": "0x7a120",
+    "last_updated_at": "0x1a243073ad4",
+    "payment_hash": "0x16f636c3048941aef63a7aada247102277e22a2e0814923e92c50681e85e6f0f",
+    "status": "Created"
+  },
+  "sponsor_payment_latest": {
+    "created_at": "0x1a243073ad4",
+    "failed_error": null,
+    "fee": "0x7a120",
+    "last_updated_at": "0x1a243073ad4",
+    "payment_hash": "0x16f636c3048941aef63a7aada247102277e22a2e0814923e92c50681e85e6f0f",
+    "status": "Inflight"
+  },
+  "stages": {
+    "independent_chain_checked_preimage_release": "not yet",
+    "local_manual_signer_invoice_authorization": "accepted",
+    "observed_invoice_status": "Cancelled",
+    "sponsor_payment_status": "Inflight",
+    "sponsor_send_rpc": "acknowledged"
+  },
+  "started_at_utc": "2026-12-04T21:47:56.895527+00:00",
+  "timings_ms": {
+    "end_to_end": 360775,
+    "invoice_creation": 68,
+    "local_invoice_authorization": 96,
+    "sponsor_send_response": 71
+  }
+}

@@ -1,0 +1,33 @@
+diff --git a/tests/fiber-lsp-sdk-agent/src/agent.rs b/tests/fiber-lsp-sdk-agent/src/agent.rs
+index 50269e4..d3b1ed0 100644
+--- a/tests/fiber-lsp-sdk-agent/src/agent.rs
++++ b/tests/fiber-lsp-sdk-agent/src/agent.rs
+@@ -233,6 +233,11 @@ pub enum FixtureAuthorization {
+         preimage: Hash256,
+         target: PreimageTarget,
+     },
++    /// Authorize removal of a TLC after its invoice has been cancelled.
++    Cancellation {
++        channel_id: Hash256,
++        payment_hash: Hash256,
++    },
+     /// Approve both fee shares for a plain CKB close at explicit fixture rates.
+     Close {
+         channel_id: Hash256,
+@@ -541,6 +546,16 @@ impl<R: FiberRpc, S: SignerStore> Agent<R, S> {
+                 self.release_preimage_verified(channel_id, payment_hash, preimage, target, chain)
+                     .await?;
+             }
++            FixtureAuthorization::Cancellation {
++                channel_id,
++                payment_hash,
++            } => {
++                self.session
++                    .channel_signer(channel_id)
++                    .await?
++                    .authorize_cancellation(payment_hash)
++                    .await?;
++            }
+             FixtureAuthorization::Close {
+                 channel_id,
+                 local_script,

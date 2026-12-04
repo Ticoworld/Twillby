@@ -1,0 +1,91 @@
+diff --git a/tests/fiber-lsp-sdk-agent/src/main.rs b/tests/fiber-lsp-sdk-agent/src/main.rs
+index e4f1022..8b8e39d 100644
+--- a/tests/fiber-lsp-sdk-agent/src/main.rs
++++ b/tests/fiber-lsp-sdk-agent/src/main.rs
+@@ -65,6 +65,10 @@ struct Args {
+     /// Query and process current pending requests once, then exit.
+     #[arg(long)]
+     once: bool,
++
++    /// Skip the optional chain/watchtower fixture scan for payment-only test identities.
++    #[arg(long)]
++    skip_chain_config: bool,
+ }
+ 
+ #[derive(Debug, Deserialize)]
+@@ -106,9 +110,11 @@ async fn main() -> Result<()> {
+     if args.once {
+         initialize_with_retry(&mut agent, &mut None).await?;
+         info!(tenant_id = %agent.tenant_id(), "hosted LSP SDK agent ready");
+-        agent
+-            .configure_chain(&args.ckb_rpc, &args.contracts_dir)
+-            .await?;
++        if !args.skip_chain_config {
++            agent
++                .configure_chain(&args.ckb_rpc, &args.contracts_dir)
++                .await?;
++        }
+         agent.poll_once().await?;
+         return Ok(());
+     }
+@@ -140,9 +146,11 @@ async fn main() -> Result<()> {
+         return finish_control_server(control).await;
+     }
+ 
+-    agent
+-        .configure_chain(&args.ckb_rpc, &args.contracts_dir)
+-        .await?;
++    if !args.skip_chain_config {
++        agent
++            .configure_chain(&args.ckb_rpc, &args.contracts_dir)
++            .await?;
++    }
+     info!(tenant_id = %agent.tenant_id(), "hosted LSP SDK agent ready");
+     let mut events = EventStream::connect(
+         args.ws_rpc
+@@ -221,13 +229,32 @@ where
+     R: fiber_lsp_sdk_agent::FiberRpc,
+     S: fiber_lsp_sdk::SignerStore,
+ {
++    let manifest_path = contracts.join("manifest.json");
++    let manifest: Option<serde_json::Value> = if manifest_path.exists() {
++        Some(serde_json::from_slice(&std::fs::read(manifest_path)?)?)
++    } else {
++        None
++    };
+     let script = |name: &str| -> Result<ckb_types::packed::Script> {
++        if let Some(manifest) = manifest.as_ref() {
++            let script: ckb_jsonrpc_types::Script = serde_json::from_value(
++                manifest["contracts"][name]["fiber_script"].clone(),
++            )?;
++            return Ok(script.into());
++        }
+         let bytes = std::fs::read(contracts.join(name))?;
+         Ok(ckb_types::packed::Script::new_builder()
+             .code_hash(fiber_types::blake2b_hash_with_salt(&bytes, &[]).pack())
+             .hash_type(ckb_types::core::ScriptHashType::Data2)
+             .build())
+     };
++    let epoch_duration_ms = match manifest.as_ref() {
++        Some(manifest) => manifest["epoch_duration_ms"]
++            .as_u64()
++            .context("manifest epoch_duration_ms missing")?,
++        None if cfg!(debug_assertions) => 2000,
++        None => 14_400_000,
++    };
+     let network = fiber_lsp_sdk::OpeningNetwork {
+         funding_lock: script("funding-lock")?,
+         commitment_lock: script("commitment-lock")?,
+@@ -236,11 +263,7 @@ where
+         } else {
+             2
+         },
+-        epoch_duration_ms: if cfg!(debug_assertions) {
+-            2000
+-        } else {
+-            14_400_000
+-        },
++        epoch_duration_ms,
+         minimum_shutdown_fee: 100_000_000,
+     };
+     let result = agent

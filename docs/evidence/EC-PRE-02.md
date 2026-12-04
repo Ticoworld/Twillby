@@ -49,3 +49,32 @@ LSP starting funds include faucet output 0x81e2a271aef9f4007917e6d7779bf1de7742a
 - Required negative checks: NOT RUN.
 
 Reproduce the current channel and chain snapshot from WSL, without printing credentials: python3 scripts/verify-funded-channel-state.py --tenant-status-file /home/timot/.local/share/twillby/rc2-consumer-native-01/status.json --sponsor-token-file /mnt/c/Users/timot/Desktop/2026/CKB/Twillby/.runtime/secrets/node-operator-token.txt. The output is allowlisted to channel status, balances, transaction status, and cell capacity.
+
+## Continuation update (2026-12-05)
+
+This update supersedes the earlier open-channel snapshot above. The previous native consumer channel has since closed uncooperatively; its capital has not yet returned to a spendable CKB account.
+
+### Failed incoming attempt and channel state
+
+- Sponsor payment hash: `0x16f636c3048941aef63a7aada247102277e22a2e0814923e92c50681e85e6f0f`; invoice amount: 100000000 shannons (1 CKB). The hosted invoice is `Cancelled`; the sponsor's final payment status is `Failed`, error `TemporaryNodeFailure`. The final API-reported fee is 0 shannons; the initial route request included 500000 shannons (0.005 CKB) as its attempted routing fee. No receiver receipt or preimage was produced.
+- Elapsed time from invoice creation to the recorded cancelled result was 360775 ms. The sponsor send RPC acknowledged in 71 ms; these are measurements of a failed attempt, not successful-payment timings.
+- Consumer channel `0xbc2b53824367efb404b4972c9bcfc79967fb1837f9d880a5392b0c2cd2583cbf` now reports `Closed` with `UNCOOPERATIVE_REMOTE|WAITING_ONCHAIN_SETTLEMENT`. Its last signed balance snapshot remained 10000000000 shannons local and remote. One uncommitted inbound TLC remains, 100000000 shannons, status `Inbound:RemoteAnnounced`.
+- The sponsor route channel `0x1dd8f2fdc1062862f8117354373f3e6ad727ecd0b1d442e30c6d5c5356ef8225` remains `ChannelReady`, with one corresponding outbound TLC for 100500000 shannons, status `Outbound:RemoveAckConfirmed`. Do not retry the same payment hash. The TLCs are not a settled balance transfer.
+- The LSP log records a forceful close for the consumer channel. Independent Pudge RPC confirms transaction `0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268` committed in block `0xf61d908b4729ee6fa26e87f096f50bc374400d65230964e1d7790500209d4864` at height `0x1633e4c`; one 39999999543-shannon output is live. The fee was 457 shannons. No final settlement or recovery transaction is recorded, so the 400 CKB funding output is not yet a completed withdrawal.
+- Provider B remains a separate Hosted LSP tenant and its channel `0x76e19afa4255e390c9bba5aeae4c5277ae2f5e4f5eb485e9c679864d3959fbfa` is `ChannelReady` with 10000000000 shannons local and remote, no pending TLCs. Its 400 CKB funding transaction `0xca80c38e3634655ef6b7bab14a2b542a6dbbeaa480bd01accb02c558a0b4c48b` is committed, but it has not received a payment.
+- The failed payment's diagnosed signing blocker is the SDK's bounded authorization expiry: the route's proposed TLC exceeded the then-approved expiry window, producing `new TLC is resolved, expired or outside authorized expiry bounds`. The native payment was not retried with the same hash. The later peer reestablishment timeout and force close are documented as separate runtime events; no claim is made that the expiry fix or channel recovery is qualified.
+
+The sanitized final status is in `receipts/EC-PRE-02-incoming-final-reconciliation.json`; the original failed-attempt receipt remains unchanged as a time-of-attempt record.
+
+### Current acceptance result
+
+- Fresh browser consumer identity: NOT YET CREATED.
+- Live funded consumer channel available for a new payment: NO; the existing native channel is waiting for on-chain settlement.
+- Successful incoming Fiber payment: FAIL (one real attempt failed; no funds settled).
+- Two independently controlled provider payments: NOT RUN.
+- Post-payment ledger and pending-TLC reconciliation: FAIL / INCOMPLETE.
+- Cooperative consumer withdrawal: NOT RUN. The committed uncooperative close is not a successful exit.
+- Negative checks: NOT RUN.
+- Sponsored zero-CKB onboarding: PARTIAL; sponsor/LSP-funded channel capital was provided, but consumer initial CKB was not measured and no receive/spend completed.
+
+Current EC-PRE-02 result: **PARTIAL; acceptance criteria not met**. Preserve the failed hash and the pending TLCs; reconcile those exact operations before any further payment attempt.

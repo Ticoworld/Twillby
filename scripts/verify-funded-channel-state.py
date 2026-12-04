@@ -69,6 +69,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tenant-status-file", required=True, type=pathlib.Path)
     parser.add_argument("--sponsor-token-file", required=True, type=pathlib.Path)
+    parser.add_argument("--extra-tenant-status-file", type=pathlib.Path)
+    parser.add_argument("--extra-channel-id")
+    parser.add_argument("--extra-funding-tx")
     parser.add_argument("--tenant-rpc", default="http://127.0.0.1:18227")
     parser.add_argument("--sponsor-rpc", default="http://127.0.0.1:18228")
     parser.add_argument("--ckb-rpc", default="http://172.23.32.1:18116/")
@@ -94,6 +97,15 @@ def main():
         ],
         "secrets_printed": False,
     }
+    if args.extra_tenant_status_file or args.extra_channel_id or args.extra_funding_tx:
+        if not (args.extra_tenant_status_file and args.extra_channel_id and args.extra_funding_tx):
+            raise SystemExit("extra tenant status, channel ID, and funding transaction are required together")
+        extra_token = json.loads(args.extra_tenant_status_file.read_text(encoding="utf-8")).get("tenant_token")
+        if not extra_token:
+            raise SystemExit("extra tenant credential is missing")
+        result["provider_b"] = channel_snapshot(args.tenant_rpc, extra_token, args.extra_channel_id)
+        result["provider_b_transaction"] = tx_snapshot(args.ckb_rpc, args.extra_funding_tx)
+        result["provider_b_funding_cell"] = cell_snapshot(args.ckb_rpc, args.extra_funding_tx, 0)
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

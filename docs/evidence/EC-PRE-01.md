@@ -44,3 +44,12 @@ Result: **PARTIAL; acceptance criteria not met.** Updated 2026-12-04.
 ## Still unqualified
 
 No Fiber invoice has been paid, no payment has been received or spent, and no exit transaction exists. Live browser registration/signing/payment, Provider A/B, tenant isolation, watchtower behavior, negative checks, cooperative close, unilateral recovery, and stable-version interoperability remain unqualified. EC-PRE-01 is PARTIAL and does not pass its acceptance criteria.
+
+## Continuation update (2026-12-05)
+
+- `packages/fiber-browser` now includes the live qualification interface, IndexedDB account store, direct tenant-authenticated Fiber RPC bridge, independent CKB RPC verification bridge, manual signing review, receive invoice creation, outgoing payment authorization and reconciliation controls. The adapter WASM and JS bridge were built/checked before this update; no live account action has been performed.
+- The browser helper is listening on `127.0.0.1:8766`; CORS preflight and the read-only config route previously returned successfully. A fresh browser RootSigner identity, tenant registration, funded browser channel, live manual signature, receipt, spend and reload reconciliation remain unqualified. Account creation is awaiting the user to enter their unlock phrase directly in the page.
+- Hosted LSP remains operational as a service. However, the original consumer channel is `Closed` with `UNCOOPERATIVE_REMOTE|WAITING_ONCHAIN_SETTLEMENT`; it is not an available payment channel. Provider B is a separate hosted tenant with one ready channel but has not received a payment.
+- The Pudge public peer incompatibility and bounded two-byte Type-ID search limitation remain. Four store migration test failures remain diagnosed but not resolved or qualified. Windows ACL access for runtime state was restricted to the local account, SYSTEM and Administrators; DrvFs still reports permissive Unix modes, so the FNN network-key mode warning remains open pending a safe metadata-mode correction.
+
+Current overall result: **PARTIAL**. The browser path has not met the live-signing criterion.

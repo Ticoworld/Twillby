@@ -1,14 +1,282 @@
+use ckb_types::packed::{CellInput, OutPoint};
 use fiber_lsp_sdk::{
-    HostedSession, HostedSessionState, PendingRequest, ProcessOutcome, RootKey, RootSigner,
-    SignerStore, SigningPolicy, SubmitParams,
+    ChainVerifier, FundingVerifier, HostedSession, HostedSessionState, OpeningNetwork,
+    OpeningPersistence, PendingRequest, ProcessOutcome, RootKey, RootSigner, SignerError,
+    SignerStore, SigningPolicy, SubmitParams, TenantOpeningRpc, VerifiedCell,
 };
+use serde_json::{json, Value};
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
+use wasm_bindgen_futures::JsFuture;
 
 mod indexed_db;
 use indexed_db::{AccountLock, IndexedDbSignerStore};
 
 const SESSION_KEY: &[u8] = b"twillby/session-v1";
+
+fn session_error(error: impl std::fmt::Display) -> fiber_lsp_sdk::SessionError {
+    fiber_lsp_sdk::SessionError::Invalid(error.to_string())
+}
+
+async fn browser_rpc(
+    target: &str,
+    method: &str,
+    params: Value,
+    token: &str,
+) -> Result<Value, String> {
+    let global = js_sys::global();
+    let function = js_sys::Reflect::get(&global, &JsValue::from_str("twillbyRpc"))
+        .map_err(|_| "browser RPC bridge is unavailable".to_owned())?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| "browser RPC bridge is unavailable".to_owned())?;
+    let request =
+        serde_json::to_string(&params).map_err(|_| "invalid RPC parameters".to_owned())?;
+    let promise = function
+        .call4(
+            &global,
+            &JsValue::from_str(target),
+            &JsValue::from_str(method),
+            &JsValue::from_str(&request),
+            &JsValue::from_str(token),
+        )
+        .map_err(|_| format!("{target} RPC transport failed"))?
+        .dyn_into::<js_sys::Promise>()
+        .map_err(|_| format!("{target} RPC bridge returned no promise"))?;
+    let raw = JsFuture::from(promise)
+        .await
+        .map_err(|_| format!("{target} RPC transport failed"))?
+        .as_string()
+        .ok_or_else(|| format!("{target} RPC returned a non-text response"))?;
+    let response: Value =
+        serde_json::from_str(&raw).map_err(|_| format!("{target} RPC returned invalid JSON"))?;
+    if let Some(error) = response.get("error") {
+        let code = error
+            .get("code")
+            .and_then(Value::as_i64)
+            .unwrap_or_default();
+        let message = error
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("request rejected");
+        return Err(format!("{method} failed ({code}): {message}"));
+    }
+    response
+        .get("result")
+        .cloned()
+        .ok_or_else(|| format!("{method} returned no result"))
+}
+
+struct BrowserOpeningRpc;
+
+#[async_trait::async_trait(?Send)]
+impl TenantOpeningRpc for BrowserOpeningRpc {
+    async fn open_channel_with_external_funding(
+        &self,
+        token: &str,
+        request: fiber_json_types::OpenChannelWithExternalFundingParams,
+    ) -> Result<fiber_json_types::OpenChannelWithExternalFundingResult, fiber_lsp_sdk::SessionError>
+    {
+        let params = serde_json::to_value(request).map_err(session_error)?;
+        let result = browser_rpc(
+            "fiber",
+            "open_channel_with_external_funding",
+            json!([params]),
+            token,
+        )
+        .await
+        .map_err(session_error)?;
+        serde_json::from_value(result).map_err(session_error)
+    }
+}
+
+struct BrowserFundingVerifier {
+    wallet_lock_script: ckb_jsonrpc_types::Script,
+}
+
+#[async_trait::async_trait(?Send)]
+impl FundingVerifier for BrowserFundingVerifier {
+    async fn verify_funding(
+        &self,
+        request: &fiber_json_types::OpenChannelWithExternalFundingParams,
+        result: &fiber_json_types::OpenChannelWithExternalFundingResult,
+    ) -> Result<Vec<OutPoint>, fiber_lsp_sdk::SessionError> {
+        if request.funding_udt_type_script.is_some()
+            || request.funding_lock_script != self.wallet_lock_script
+        {
+            return Err(session_error(
+                "this browser funding path only approves the configured plain CKB sponsor",
+            ));
+        }
+        let mut inputs = Vec::new();
+        let mut sponsor_input_capacity = 0u128;
+        let mut total_input_capacity = 0u128;
+        for input in &result.unsigned_funding_tx.inputs {
+            let resolved = browser_rpc(
+                "ckb",
+                "get_live_cell",
+                json!([input.previous_output, true]),
+                "",
+            )
+            .await
+            .map_err(session_error)?;
+            if resolved.get("status").and_then(Value::as_str) != Some("live") {
+                return Err(session_error(
+                    "funding input is not independently live on CKB",
+                ));
+            }
+            let output: ckb_jsonrpc_types::CellOutput = serde_json::from_value(
+                resolved
+                    .get("cell")
+                    .and_then(|cell| cell.get("output"))
+                    .cloned()
+                    .ok_or_else(|| session_error("CKB RPC omitted a live funding output"))?,
+            )
+            .map_err(session_error)?;
+            if output.type_.is_some() {
+                return Err(session_error(
+                    "typed funding inputs are not approved in this qualification",
+                ));
+            }
+            let capacity = u128::from(output.capacity.value());
+            total_input_capacity = total_input_capacity
+                .checked_add(capacity)
+                .ok_or_else(|| session_error("funding input capacity overflow"))?;
+            if output.lock == self.wallet_lock_script {
+                sponsor_input_capacity = sponsor_input_capacity
+                    .checked_add(capacity)
+                    .ok_or_else(|| session_error("sponsor input capacity overflow"))?;
+            }
+            inputs.push(input.previous_output.clone().into());
+        }
+        let mut total_output_capacity = 0u128;
+        let mut sponsor_change = 0u128;
+        for output in &result.unsigned_funding_tx.outputs {
+            let capacity = u128::from(output.capacity.value());
+            total_output_capacity = total_output_capacity
+                .checked_add(capacity)
+                .ok_or_else(|| session_error("funding output capacity overflow"))?;
+            if output.lock == self.wallet_lock_script && output.type_.is_none() {
+                sponsor_change = sponsor_change
+                    .checked_add(capacity)
+                    .ok_or_else(|| session_error("sponsor change overflow"))?;
+            }
+        }
+        let fee = total_input_capacity
+            .checked_sub(total_output_capacity)
+            .ok_or_else(|| session_error("funding outputs exceed live input capacity"))?;
+        let tx: ckb_types::packed::Transaction = result.unsigned_funding_tx.clone().into();
+        let max_fee = u128::from(request.funding_fee_rate.unwrap_or(1000))
+            .checked_mul(tx.serialized_size_in_block() as u128 + 1024)
+            .ok_or_else(|| session_error("funding fee bound overflow"))?
+            / 1000;
+        if fee > max_fee {
+            return Err(session_error(
+                "funding transaction fee exceeds the wallet bound",
+            ));
+        }
+        let debit = sponsor_input_capacity
+            .checked_sub(sponsor_change)
+            .ok_or_else(|| session_error("sponsor change exceeds verified inputs"))?;
+        let contribution = request.funding_amount;
+        if debit < contribution || debit > contribution.saturating_add(max_fee) {
+            return Err(session_error(
+                "sponsor debit differs from approved contribution and fee",
+            ));
+        }
+        Ok(inputs)
+    }
+}
+
+struct BrowserChainVerifier;
+
+#[async_trait::async_trait(?Send)]
+impl ChainVerifier for BrowserChainVerifier {
+    async fn live_cell(&self, outpoint: &OutPoint) -> Result<VerifiedCell, SignerError> {
+        let point: ckb_jsonrpc_types::OutPoint = outpoint.clone().into();
+        let result = browser_rpc("ckb", "get_live_cell", json!([point, true]), "")
+            .await
+            .map_err(|error| {
+                SignerError::InvalidContent(format!("independent CKB RPC: {error}"))
+            })?;
+        if result.get("status").and_then(Value::as_str) != Some("live") {
+            return Err(SignerError::InvalidContent(
+                "independent CKB RPC reports the funding cell is not live".into(),
+            ));
+        }
+        let cell = result
+            .get("cell")
+            .ok_or_else(|| SignerError::InvalidContent("CKB RPC omitted the live cell".into()))?;
+        let output: ckb_jsonrpc_types::CellOutput =
+            serde_json::from_value(cell.get("output").cloned().ok_or_else(|| {
+                SignerError::InvalidContent("CKB RPC omitted the live output".into())
+            })?)
+            .map_err(|error| SignerError::InvalidContent(error.to_string()))?;
+        let data: ckb_jsonrpc_types::JsonBytes = serde_json::from_value(
+            cell.get("data")
+                .and_then(|x| x.get("content"))
+                .cloned()
+                .ok_or_else(|| {
+                    SignerError::InvalidContent("CKB RPC omitted live cell data".into())
+                })?,
+        )
+        .map_err(|error| SignerError::InvalidContent(error.to_string()))?;
+        Ok(VerifiedCell {
+            output: output.into(),
+            data: data.into_bytes().to_vec(),
+        })
+    }
+
+    async fn verify_commitment_lineage(
+        &self,
+        _source: fiber_types::Hash256,
+        _outpoint: &OutPoint,
+    ) -> Result<(), SignerError> {
+        Err(SignerError::InvalidContent(
+            "browser chain verifier does not authorize on-chain spends".into(),
+        ))
+    }
+
+    async fn verify_maturity(&self, _inputs: &[CellInput]) -> Result<(), SignerError> {
+        Err(SignerError::InvalidContent(
+            "browser chain verifier does not authorize on-chain spends".into(),
+        ))
+    }
+
+    async fn median_time_ms(&self) -> Result<u64, SignerError> {
+        let tip = browser_rpc("ckb", "get_tip_header", json!([]), "")
+            .await
+            .map_err(|error| {
+                SignerError::InvalidContent(format!("independent CKB RPC: {error}"))
+            })?;
+        let hash = tip
+            .get("hash")
+            .cloned()
+            .ok_or_else(|| SignerError::InvalidContent("CKB tip omitted its hash".into()))?;
+        let value = browser_rpc("ckb", "get_block_median_time", json!([hash]), "")
+            .await
+            .map_err(|error| {
+                SignerError::InvalidContent(format!("independent CKB RPC: {error}"))
+            })?;
+        let hex = value
+            .as_str()
+            .ok_or_else(|| SignerError::InvalidContent("CKB median time is not hex".into()))?;
+        u64::from_str_radix(hex.trim_start_matches("0x"), 16).map_err(|error| {
+            SignerError::InvalidContent(format!("invalid CKB median time: {error}"))
+        })
+    }
+}
+
+#[async_trait::async_trait(?Send)]
+impl OpeningPersistence for IndexedDbSignerStore {
+    async fn save_session(
+        &self,
+        state: &HostedSessionState,
+    ) -> Result<(), fiber_lsp_sdk::SessionError> {
+        let bytes = serde_json::to_vec(state).map_err(session_error)?;
+        self.put(SESSION_KEY, &bytes).await.map_err(session_error)
+    }
+}
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
@@ -69,7 +337,10 @@ impl BrowserSigner {
     /// Reopen an existing signer using its root backup. Active channel recovery also
     /// requires the original IndexedDB state to remain intact.
     #[wasm_bindgen(js_name = reopen)]
-    pub async fn reopen(database_name: String, root_key_hex: String) -> Result<BrowserSigner, JsValue> {
+    pub async fn reopen(
+        database_name: String,
+        root_key_hex: String,
+    ) -> Result<BrowserSigner, JsValue> {
         let store = IndexedDbSignerStore::new(database_name.clone());
         store.open().await?;
         let lock = AccountLock::acquire(&database_name).await?;
@@ -156,6 +427,117 @@ impl BrowserSigner {
             .map_err(js_error)?;
         persist_session(&self.store, &self.session).await?;
         serde_json::to_string(&material).map_err(js_error)
+    }
+
+    /// Hash a client-owned preimage with Fiber's CKBHash algorithm without sending it anywhere.
+    #[wasm_bindgen(js_name = hashPreimageCkb)]
+    pub fn hash_preimage_ckb(&self, preimage_hex: String) -> Result<String, JsValue> {
+        let preimage = parse_entity::<fiber_types::Hash256>(&preimage_hex, "payment preimage")?;
+        let hash = fiber_types::HashAlgorithm::CkbHash.hash(preimage.as_ref());
+        Ok(format!("0x{}", hex::encode(hash)))
+    }
+
+    /// Open a browser-signed tenant channel after independent CKB input and fee verification.
+    /// The sponsor funding signature remains in the separate local funding wallet.
+    #[wasm_bindgen(js_name = openTenantChannel)]
+    pub async fn open_tenant_channel(
+        &mut self,
+        request_json: String,
+        network_json: String,
+    ) -> Result<String, JsValue> {
+        let request: fiber_json_types::OpenChannelWithExternalFundingParams =
+            serde_json::from_str(&request_json).map_err(js_error)?;
+        let network: OpeningNetwork = serde_json::from_str(&network_json).map_err(js_error)?;
+        let wallet_lock_script = request.funding_lock_script.clone();
+        let rpc = BrowserOpeningRpc;
+        let wallet = BrowserFundingVerifier { wallet_lock_script };
+        let result = self
+            .session
+            .open_tenant_channel(request, &network, &rpc, &wallet, &self.store)
+            .await
+            .map_err(js_error)?;
+        persist_session(&self.store, &self.session).await?;
+        serde_json::to_string(&result).map_err(js_error)
+    }
+
+    /// True only after the SDK has verified and durably recorded the initial local recovery lane.
+    #[wasm_bindgen(js_name = hasVerifiedOpeningExit)]
+    pub async fn has_verified_opening_exit(&self, channel_id_hex: String) -> Result<bool, JsValue> {
+        let channel_id = parse_entity::<fiber_types::Hash256>(&channel_id_hex, "channel id")?;
+        self.session
+            .channel_signer(channel_id)
+            .await
+            .map_err(js_error)?
+            .has_verified_opening_exit()
+            .await
+            .map_err(js_error)
+    }
+
+    /// Expose only public recovery facts needed to gate wallet funding signatures.
+    #[wasm_bindgen(js_name = openingRecoveryState)]
+    pub async fn opening_recovery_state(&self, channel_id_hex: String) -> Result<String, JsValue> {
+        let channel_id = parse_entity::<fiber_types::Hash256>(&channel_id_hex, "channel id")?;
+        let records = self
+            .session
+            .channel_signer(channel_id)
+            .await
+            .map_err(js_error)?
+            .recovery_records()
+            .await
+            .map_err(js_error)?;
+        let safe: Vec<_> = records
+            .iter()
+            .map(|record| {
+                json!({
+                    "for_remote": record.reference.for_remote,
+                    "version": record.reference.version,
+                    "complete_signature": record.complete_signature.is_some()
+                })
+            })
+            .collect();
+        serde_json::to_string(&safe).map_err(js_error)
+    }
+
+    /// Authorize failing one previously approved unresolved payment after invoice cancellation.
+    #[wasm_bindgen(js_name = authorizeCancellation)]
+    pub async fn authorize_cancellation(
+        &self,
+        channel_id_hex: String,
+        payment_hash_hex: String,
+    ) -> Result<(), JsValue> {
+        let channel_id = parse_entity::<fiber_types::Hash256>(&channel_id_hex, "channel id")?;
+        let payment_hash = parse_entity::<fiber_types::Hash256>(&payment_hash_hex, "payment hash")?;
+        self.session
+            .channel_signer(channel_id)
+            .await
+            .map_err(js_error)?
+            .authorize_cancellation(payment_hash)
+            .await
+            .map_err(js_error)
+    }
+
+    /// Authorize a preimage only after checking the approved funding output and CKB median time.
+    /// The caller must immediately send it to the LSP settlement RPC and erase its local copy.
+    #[wasm_bindgen(js_name = authorizePreimageRelease)]
+    pub async fn authorize_preimage_release(
+        &self,
+        channel_id_hex: String,
+        payment_hash_hex: String,
+        preimage_hex: String,
+        now_ms: u64,
+    ) -> Result<String, JsValue> {
+        let channel_id = parse_entity::<fiber_types::Hash256>(&channel_id_hex, "channel id")?;
+        let payment_hash = parse_entity::<fiber_types::Hash256>(&payment_hash_hex, "payment hash")?;
+        let preimage = parse_entity::<fiber_types::Hash256>(&preimage_hex, "payment preimage")?;
+        let record = self
+            .session
+            .channel_signer(channel_id)
+            .await
+            .map_err(js_error)?
+            .authorize_preimage_release(payment_hash, preimage, now_ms, &BrowserChainVerifier)
+            .await
+            .map_err(js_error)?;
+        serde_json::to_string(&record).map_err(js_error)
     }
 
     /// Persist a locally approved fixed-amount outgoing payment authorization.
@@ -271,7 +653,11 @@ impl BrowserSigner {
             .get(&request_id_hex)
             .cloned()
             .ok_or_else(|| JsValue::from_str("no reviewed request matches that id"))?;
-        let submit = self.session.confirm(pending, now_ms).await.map_err(js_error)?;
+        let submit = self
+            .session
+            .confirm(pending, now_ms)
+            .await
+            .map_err(js_error)?;
         let (method, params) = match submit {
             SubmitParams::Channel(params) => (
                 "submit_channel_signature",

@@ -1799,11 +1799,14 @@ name = "twillby-fiber-browser"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "ckb-jsonrpc-types",
+ "ckb-types",
  "fiber-json-types",
  "fiber-lsp-sdk",
  "fiber-types",
  "getrandom 0.3.4",
  "hex",
+ "js-sys",
  "serde",
  "serde_json",
  "wasm-bindgen",

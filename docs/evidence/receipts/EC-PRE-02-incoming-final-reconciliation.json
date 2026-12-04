@@ -1,0 +1,65 @@
+{
+  "network": "Pudge testnet",
+  "observed_date": "2026-12-05",
+  "source": [
+    "Hosted LSP list_channels with include_closed=true",
+    "Sponsor FNN get_payment and list_channels",
+    "Independent CKB RPC get_transaction and get_live_cell",
+    "Hosted LSP RC2 debug log"
+  ],
+  "payment": {
+    "payment_hash": "0x16f636c3048941aef63a7aada247102277e22a2e0814923e92c50681e85e6f0f",
+    "invoice_amount_shannons": 100000000,
+    "invoice_status": "Cancelled",
+    "sponsor_status": "Failed",
+    "sponsor_failure": "TemporaryNodeFailure",
+    "sponsor_final_reported_fee_shannons": 0,
+    "initial_attempted_routing_fee_shannons": 500000,
+    "preimage_recorded": false,
+    "receiver_receipt": false
+  },
+  "consumer_channel": {
+    "channel_id": "0xbc2b53824367efb404b4972c9bcfc79967fb1837f9d880a5392b0c2cd2583cbf",
+    "funding_transaction": "0x7d4b5be5b1292441c0c4234016924c9960e09f9ce5a300ac093d6ea95f5de945",
+    "state": "Closed",
+    "state_flags": "UNCOOPERATIVE_REMOTE|WAITING_ONCHAIN_SETTLEMENT",
+    "last_signed_local_balance_shannons": 10000000000,
+    "last_signed_remote_balance_shannons": 10000000000,
+    "pending_tlc_count": 1,
+    "pending_tlc": {
+      "payment_hash": "0x16f636c3048941aef63a7aada247102277e22a2e0814923e92c50681e85e6f0f",
+      "amount_shannons": 100000000,
+      "direction_status": "Inbound:RemoteAnnounced"
+    }
+  },
+  "force_close": {
+    "transaction_hash": "0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268",
+    "transaction_kind": "uncooperative remote close, confirmed in Hosted LSP log",
+    "trigger_observed_in_log": "channel peer reestablishing too long; LSP forcefully shut down the channel",
+    "force_close_logged_at_utc": "2026-12-04T23:05:26.630722Z",
+    "chain_confirmation_logged_at_utc": "2026-12-04T23:06:40.936687Z",
+    "status": "committed",
+    "block_hash": "0xf61d908b4729ee6fa26e87f096f50bc374400d65230964e1d7790500209d4864",
+    "block_number_hex": "0x1633e4c",
+    "input_count": 1,
+    "output_count": 1,
+    "output_0_capacity_shannons": 39999999543,
+    "output_0_live": true,
+    "transaction_fee_shannons": 457,
+    "returned_to_spendable_account": false,
+    "settlement_or_recovery_transaction": null
+  },
+  "sponsor_route_channel": {
+    "channel_id": "0x1dd8f2fdc1062862f8117354373f3e6ad727ecd0b1d442e30c6d5c5356ef8225",
+    "state": "ChannelReady",
+    "local_balance_shannons": 10000000000,
+    "remote_balance_shannons": 10000000000,
+    "pending_tlc_count": 1,
+    "pending_tlc": {
+      "payment_hash": "0x16f636c3048941aef63a7aada247102277e22a2e0814923e92c50681e85e6f0f",
+      "amount_shannons": 100500000,
+      "direction_status": "Outbound:RemoveAckConfirmed"
+    }
+  },
+  "receipt_contains_private_keys_tokens_or_preimages": false
+}
