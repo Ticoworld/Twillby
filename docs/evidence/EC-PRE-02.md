@@ -104,7 +104,8 @@ Current Pudge status for the original consumer close output was independently re
 - Payments to two independent receiving destinations: **FAIL / NOT RUN**.
 - Complete payment and channel reconciliation: **PARTIAL**. Contributor funding is reconciled; the failed TLC is still pending in channel state and no successful payment ledger exists.
 - Verified cooperative withdrawal or completed settlement: **FAIL**. Only the uncooperative force-close transaction is committed; the resulting output remains live under the CommitmentLock.
-- Required negative checks: **FAIL / NOT RUN**.
+- Invalid outgoing payment authorization: **PASS**. A zero-shannon `PaymentAuthorization` was rejected with HTTP 400 by the Provider B SDK agent; its channel remained `ChannelReady` with zero pending TLCs and no payment was submitted. See `receipts/EC-PRE-02-invalid-payment-authorization.json`.
+- Insufficient inbound/outbound capacity, lost payment acknowledgement, browser reload during a pending payment, and concurrent signer-store mutation: **NOT RUN**.
 - Sponsored zero-CKB onboarding: **PARTIAL**. Sponsor and LSP funded 200 CKB each into each observed 400 CKB channel. Consumer starting CKB was not measured, and no immediately usable receive/spend journey succeeded.
 
 EC-PRE-02 remains **PARTIAL; acceptance criteria not met**.

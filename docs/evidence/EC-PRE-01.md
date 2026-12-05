@@ -58,6 +58,7 @@ Current overall result: **PARTIAL**. The browser path has not met the live-signi
 
 - Loopback checks returned HTTP 200 for the qualification page, public configuration, generated WASM bindings, WASM binary and `live-qualification.js` on `127.0.0.1:8766`. This proves the helper serves the build; it does not prove browser signer execution. No account has registered or signed live requests.
 - The browser adapter now contains a cooperative-close request and SDK `CloseAuthorization` binding. Its close review checks the independent live funding cell, exact input, output arithmetic, empty output data, expected destination and a bounded fee before asking for manual approval. This remains candidate code only. The UI and request handler now fail closed because the helper supplies only the sponsor CKB lock and no consumer-owned exit script or ownership proof.
+- A read-only tenant check passed: the consumer token listed only its channel, could not access Provider B's `get_channel_signing_status`, and an invalid token was denied. Reproduce with `scripts/verify-tenant-isolation.py`; sanitized results are in `receipts/EC-PRE-01-tenant-isolation.json`. This does not qualify every tenant-scoped RPC or data-plane method.
 - Independent direct Pudge RPC returns the force-close block header by number. The active relay returns HTTP 403 for `get_header_by_number`; the allowlist omitted this RC2 watchtower method. The relay source allowlist now includes the method, but an automated restart of the isolated relay process was rejected by execution policy, so the running process and watchtower behavior were not requalified. Recent LSP logs still show CKB header decoding errors.
 - Relay calls for `get_block_median_time` are now passing through to the official Pudge endpoint. The CKB node remains in initial sync; Fiber administrative RPC/WebSocket remain loopback-only. This does not qualify watchtower settlement.
 
@@ -66,6 +67,7 @@ Current overall result: **PARTIAL**. The browser path has not met the live-signi
 - Compatible operational runtime: **PARTIAL**. Hosted LSP and tenant channels run on Pudge, but watchtower RPC is blocked by the active relay and public RC2 peer interoperability is not established.
 - Native client signer: **PARTIAL**. SDK-backed tenant registration and funded channel opening have worked; no successful payment path is proven.
 - Live browser client signing: **PARTIAL**. RootSigner/IndexedDB create-reopen passed locally, the live assets are served, but registration, live signing, payment, reload reconciliation and exit have not run.
-- Measured relevant payment interoperability and tenant isolation: **FAIL / NOT RUN**.
+- Basic channel-list/signing-status tenant isolation: **PASS for the tested methods only**. Broader tenant/data-plane isolation remains unqualified.
+- Measured relevant payment interoperability: **FAIL / NOT RUN**.
 
 EC-PRE-01 remains **PARTIAL; acceptance criteria not met**.

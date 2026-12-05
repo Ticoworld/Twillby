@@ -1,0 +1,20 @@
+{
+  "evidence_id": "EC-PRE-02-invalid-payment-authorization-2026-12-05",
+  "network": "Pudge testnet local SDK signer",
+  "reproduction": "wsl.exe --exec bash -lc \"python3 /mnt/c/Users/timot/Desktop/2026/CKB/Twillby/scripts/verify-invalid-payment-authorization.py\"",
+  "channel_id": "0x76e19afa4255e390c9bba5aeae4c5277ae2f5e4f5eb485e9c679864d3959fbfa",
+  "probe": {
+    "type": "Payment",
+    "amount_shannons": 0,
+    "payment_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "payment_submitted": false
+  },
+  "result": {
+    "signer_authorization_http_status": 400,
+    "channel_after_state": "ChannelReady",
+    "channel_after_pending_tlc_count": 0,
+    "channel_unchanged": true,
+    "qualification": "PASS"
+  },
+  "secrets_omitted": true
+}

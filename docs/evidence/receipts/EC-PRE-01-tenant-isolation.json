@@ -1,0 +1,22 @@
+{
+  "evidence_id": "EC-PRE-01-tenant-isolation-2026-12-05",
+  "network": "Pudge testnet local Hosted LSP",
+  "method": "read-only tenant-scoped JSON-RPC",
+  "reproduction": "wsl.exe --exec bash -lc \"python3 /mnt/c/Users/timot/Desktop/2026/CKB/Twillby/scripts/verify-tenant-isolation.py\"",
+  "identities": {
+    "consumer_tenant_id": "eae29cfcd715b72409d25c36ab1f88b0746d267b3ff0090746232f442c55026c",
+    "consumer_visible_channel_count": 1,
+    "provider_b_tenant_id": "cdb7ae8c0b1afaac36cf31615c02977c4c2c3890423a048c910cf45980f5b18a",
+    "provider_b_channel_id": "0x76e19afa4255e390c9bba5aeae4c5277ae2f5e4f5eb485e9c679864d3959fbfa",
+    "provider_b_visible_channel_count": 1
+  },
+  "checks": {
+    "provider_b_channel_hidden_from_consumer_list": true,
+    "cross_tenant_get_channel_signing_status_denied": true,
+    "cross_tenant_rpc_error_code": -32000,
+    "invalid_token_list_channels_denied": true,
+    "invalid_token_rpc_error_code": -32999
+  },
+  "result": "PASS for the tested channel-list and signing-status scope only; other tenant methods are unqualified",
+  "secrets_omitted": true
+}
