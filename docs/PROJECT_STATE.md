@@ -47,3 +47,7 @@ Portable Fiber and CKB payment account for discovery, earning, spending, provide
 ## Current acceptance and security posture
 
 Overall TW-WO-002 remains PARTIAL. Preserve the native consumer and sponsor signer stores, including their unresolved channel state. Browser live signing is not yet qualified. The LSP CKB key has a local encrypted backup but no off-device backup. The DrvFs Unix-mode warning, signer-state rollback/nonce risks, watchtower behavior and unilateral recovery remain open.
+
+### Browser account creation triage (2026-12-05)
+
+The attempted fresh browser account did not reach WASM or IndexedDB. The click handler stopped at the local minimum phrase length check (12 characters); browser console errors/warnings were empty. The qualification page now explains the minimum beside the field and disables creation until it is met. This UI change passed a JavaScript syntax check but still needs a browser reload and a user-entered qualifying phrase before WASM, RootSigner creation, or IndexedDB can be evaluated. No passphrase was read or logged.

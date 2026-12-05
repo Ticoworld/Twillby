@@ -33,8 +33,9 @@
     <section>
       <h2>Account and signer</h2>
       <label for="passphrase">Local account unlock phrase</label>
-      <input id="passphrase" type="password" autocomplete="current-password" minlength="12" />
-      <button id="create">Create fresh browser account</button>
+      <input id="passphrase" type="password" autocomplete="new-password" minlength="12" aria-describedby="passphrase-help" />
+      <p id="passphrase-help" class="small" aria-live="polite">Use at least 12 characters. The phrase stays in this browser and is never logged.</p>
+      <button id="create" disabled>Create fresh browser account</button>
       <button id="unlock" class="secondary">Unlock saved account</button>
       <button id="register" class="secondary" disabled>Register with Hosted LSP</button>
       <div id="account" class="status" aria-live="polite">No account is open.</div>
@@ -83,6 +84,6 @@
       <div id="runtime" class="status" aria-live="polite">Checking local configuration…</div>
     </section>
 
-    <script type="module" src="./js/live-qualification.js?v=1"></script>
+    <script type="module" src="./js/live-qualification.js?v=2"></script>
   </body>
 </html>

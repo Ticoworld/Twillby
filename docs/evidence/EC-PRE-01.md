@@ -71,3 +71,10 @@ Current overall result: **PARTIAL**. The browser path has not met the live-signi
 - Measured relevant payment interoperability: **FAIL / NOT RUN**.
 
 EC-PRE-01 remains **PARTIAL; acceptance criteria not met**.
+
+### Browser account creation triage (2026-12-05)
+
+- In the open qualification page, clicking “Create fresh browser account” reached the JavaScript click handler and produced its local validation message: `choose a local unlock phrase of at least 12 characters`. Browser console error/warning logs were empty.
+- `createAccount()` checks the phrase length before calling the generated WASM `init()`, `BrowserSigner.createFresh()`, or any IndexedDB method. Therefore this attempt did not initialize WASM, touch IndexedDB, create a RootSigner, or persist an account. Those layers are not implicated by this observation and remain untested in this attempt.
+- The page previously left the create button enabled and showed the validation only in the general runtime panel. The local UI fix adds visible phrase guidance, disables creation until the minimum is met, and reports creation errors in the account panel. The script query version was bumped to avoid a stale JS module after reload.
+- The open tab was not refreshed to preserve the phrase already entered there. The updated UI is not yet browser-runtime verified; the user must reload the local page and enter a phrase of at least 12 characters directly in the password field. No phrase was read, logged, or saved by this investigation.

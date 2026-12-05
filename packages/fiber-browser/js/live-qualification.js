@@ -122,6 +122,20 @@ function setAccountButtons(ready) {
   $("close").disabled = !ready || !config?.consumer_exit_lock_script;
 }
 
+function refreshCreateButton() {
+  const field = $("passphrase");
+  const savedAccount = Boolean(localStorage.getItem(VAULT_KEY));
+  const meetsMinimum = field.value.length >= 12;
+  $("create").disabled = !meetsMinimum || savedAccount || Boolean(signer);
+  if (savedAccount) {
+    output("passphrase-help", "A saved browser account exists here. Enter its phrase and choose Unlock saved account.");
+  } else if (!meetsMinimum) {
+    output("passphrase-help", "Use at least 12 characters. The phrase stays in this browser and is never logged.");
+  } else {
+    output("passphrase-help", "Minimum length met. The phrase stays in this browser and is never logged.");
+  }
+}
+
 function showAccount() {
   if (!signer) return;
   let registered = false;
@@ -142,7 +156,7 @@ function showChannelSnapshot(extra = "") {
 
 async function createAccount() {
   const passphrase = $("passphrase").value;
-  if (passphrase.length < 12) throw new Error("choose a local unlock phrase of at least 12 characters");
+  if (passphrase.length < 12) throw new Error("use a local unlock phrase of at least 12 characters");
   if (localStorage.getItem(VAULT_KEY)) throw new Error("a saved account exists; unlock it or use a separate browser profile");
   await init();
   databaseName = `twillby-browser-${crypto.randomUUID()}`;
@@ -708,10 +722,13 @@ function bind(id, fn) {
     button.disabled = true;
     try { await fn(); }
     catch (error) {
-      output("runtime", `Action stopped safely: ${error instanceof Error ? error.message : "unknown error"}`);
+      const message = error instanceof Error ? error.message : "unknown error";
+      if (id === "create") output("account", `Account not created: ${message}`);
+      else output("runtime", `Action stopped safely: ${message}`);
     } finally {
       if (signer) showAccount();
-      button.disabled = false;
+      if (id === "create") refreshCreateButton();
+      else button.disabled = false;
     }
   });
 }
@@ -728,6 +745,9 @@ bind("close", requestCooperativeClose);
 bind("invoice", createInvoice);
 bind("saveInvoice", saveInvoiceForPayer);
 bind("pay", payInvoice);
+
+$("passphrase").addEventListener("input", refreshCreateButton);
+refreshCreateButton();
 
 loadConfig().catch((error) => output("runtime", error.message));
 setInterval(poll, 1500);
