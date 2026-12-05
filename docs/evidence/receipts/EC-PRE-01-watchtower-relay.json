@@ -1,0 +1,21 @@
+{
+  "evidence_id": "EC-PRE-01-watchtower-relay-2026-12-05",
+  "network": "Pudge ckb_testnet",
+  "reproduction": "powershell -File scripts/verify-pudge-watchtower-rpc.ps1",
+  "direct_rpc": "https://testnet.ckbapp.dev/",
+  "local_relay": "http://172.23.32.1:18116/",
+  "sample_tip": {
+    "number": "0x16340af",
+    "hash": "0x87744fae772eccb29fd5b920cd8c664c174701421e9b75365201dfba46fef6c8"
+  },
+  "checks": {
+    "direct_get_tip_header": "PASS",
+    "direct_get_block_median_time": "PASS",
+    "relay_get_block_median_time": "PASS",
+    "direct_get_header_by_number": "PASS",
+    "relay_get_header_by_number": "FAIL: HTTP 403",
+    "relay_matches_direct": false
+  },
+  "result": "The currently running relay has not loaded the updated allowlist.",
+  "secrets_omitted": true
+}
