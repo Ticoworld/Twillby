@@ -19,7 +19,7 @@ Updated 2026-12-05 from live Pudge RPC, channel snapshots, runtime logs and sani
 
 ## Product direction
 
-Portable Fiber and CKB payment account for discovery, earning, spending, provider participation, recovery, and related capabilities described in TW-WO-001. These product capabilities remain direction, not completed application functionality.
+SPEC.md v2.0 governs: communities run funded programmes, sponsor access to independently delivered services, and enable portable member-owned earnings. Sponsored passes authorize treasury spending; they are not member balances. These product capabilities remain direction, not completed application functionality.
 
 ## Version and implementation
 
