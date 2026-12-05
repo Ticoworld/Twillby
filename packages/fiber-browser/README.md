@@ -1,23 +1,35 @@
 # Twillby browser signer candidate
 
-This crate is pinned to Fiber v0.11.0-rc2 commit `b6f722f5a5459f56bc253547a713de69e4443b02`. Its SDK dependency is the upstream MIT `fiber-lsp-sdk` 0.1.0 from the same commit.
+This WASM adapter is pinned to Fiber v0.11.0-rc2 commit `b6f722f5a5459f56bc253547a713de69e4443b02` and the matching upstream MIT `fiber-lsp-sdk` 0.1.0.
 
-The adapter implements a durable IndexedDB `SignerStore` with transaction-scoped insert-if-absent and compare-and-swap, strict write durability, and an exclusive Web Lock held for the lifetime of a signer session. It defaults to `SigningPolicy::Manual`; signature requests produce a locally verified review object, and only `confirmSigningRequest` signs the exact pending request. It has no approve-everything setting.
+## Implemented candidate paths
 
-Root key backup bytes are returned once by `takeRootKeyBackupHex`; the caller must keep them outside the application database. A root backup alone cannot recover active channels if IndexedDB signer records are lost or rolled back. The harness keeps the backup only in page memory and never prints it.
+- IndexedDB `SignerStore` uses transaction-scoped insert-if-absent and compare-and-swap with strict write durability. An exclusive Web Lock protects a live signer session in this browser profile.
+- `RootSigner` create/reopen and channel signer allocation are implemented. A local Chrome persistence check passed once; it did not contact Fiber or CKB.
+- `SigningPolicy::Manual` is selected. The UI prepares a locally verified request and requires an explicit click to sign that exact request. There is no approve-everything path.
+- The qualification page contains tenant registration, channel opening/funding handoff, independent CKB checks, receive invoice/preimage handling, outgoing payment authorization, status reconciliation and a cooperative-close review candidate.
+- Root key backup bytes are returned once. The local harness keeps them in page memory and never writes them to the application store or logs. A root key alone cannot recover active channels if signer state is lost or rolled back.
 
-## Local browser qualification
+These paths are implementation candidates, not end-to-end qualifications. At the 2026-12-05 check, the loopback page and generated JS/WASM assets returned HTTP 200 from `127.0.0.1:8766`; no browser identity had registered with the live LSP or signed a live channel or payment request.
 
-Build the wasm target and generate JS bindings with `wasm-bindgen` 0.2.130:
+## Local use
+
+For the live Pudge qualification, the existing loopback helper is `scripts/fiber-browser-qualification-server.py` at `http://127.0.0.1:8766/`. It exposes narrowly allowlisted CKB reads and registration/transaction handoff routes; Fiber tenant RPC remains direct from the browser to loopback and must stay private. Do not start a second helper while the existing runtime owns this port.
+
+For an isolated signer-store check only, build the pinned WASM target and serve the page on a free port other than 8765:
 
 ```sh
 cargo build --release --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir pkg --out-name twillby_fiber_browser target/wasm32-unknown-unknown/release/twillby_fiber_browser.wasm
-python -m http.server 8765 --bind 127.0.0.1
+python -m http.server 8767 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8765/` and run the local signer check. The Chrome run passed fresh IndexedDB account creation, RootSigner generation, channel signer allocation, close/reopen, and matching public identity and channel material. During qualification, a Rust `Option::None` to JavaScript `undefined` versus IndexedDB `null` mismatch was fixed in compare-and-swap and the WASM bindings were rebuilt. The run completed in under 6 seconds. It does not contact an LSP or CKB node and does not qualify payments.
+That static server does not provide live RPC endpoints and cannot qualify payments.
 
-## Current limits
+## Limits and security
 
-This remains a candidate adapter, not a production-qualified payment path. Funding construction and independent CKB transaction verification, live Hosted LSP transport/signing, tenant permission enforcement, invoice encoding/decoding, incoming claimability verification, exit/recovery, signing approval, and multi-browser rollback detection still need implementation and runtime qualification.
+- Live browser registration, tenant isolation, channel signer allocation against the LSP, manual signing submission, receiving, spending, reload reconciliation and exit remain unqualified.
+- Cooperative-close review requires a `consumer_exit_lock_script`. The current helper exposes only the sponsor lock, so the UI disables cooperative exit and the request handler fails closed. Consumer lock ownership proof is not implemented; do not treat this candidate as an exit path.
+- Browser storage rollback, crash recovery, concurrent-profile mutation, watchtower coverage and active-channel migration remain unqualified. Do not open the native consumer's active signer state in a browser.
+- Incoming payment must keep its preimage local and independently verify claimability before release. No successful receive has been demonstrated.
+- Never put the unlock phrase, root key, Biscuit token, channel secret, preimage or recovery material in Git, page logs, or chat.

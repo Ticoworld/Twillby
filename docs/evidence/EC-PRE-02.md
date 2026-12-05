@@ -78,3 +78,33 @@ The sanitized final status is in `receipts/EC-PRE-02-incoming-final-reconciliati
 - Sponsored zero-CKB onboarding: PARTIAL; sponsor/LSP-funded channel capital was provided, but consumer initial CKB was not measured and no receive/spend completed.
 
 Current EC-PRE-02 result: **PARTIAL; acceptance criteria not met**. Preserve the failed hash and the pending TLCs; reconcile those exact operations before any further payment attempt.
+
+## Latest chain and funding reconciliation (2026-12-05)
+
+The separate Provider B channel was rechecked using tenant-scoped `list_channels(include_closed=true)` and direct Pudge RPC. Its funding transaction is committed, output 0 is live, and the channel is `ChannelReady` with 10000000000 shannons local and remote and no TLCs. This is a separate funded tenant, not evidence that the consumer received or spent funds.
+
+The transaction inputs were independently resolved to their previous outputs and lock scripts. This reconciles the Provider B 400 CKB channel as follows:
+
+| Item | Sponsor | Hosted LSP | Consumer |
+|---|---:|---:|---:|
+| Net contribution to Provider B channel | 20000000464 shannons | 20000000246 shannons | 0 |
+| Net contribution in CKB | 200.00000464 | 200.00000246 | 0 |
+| Funding fee | — | — | 710 shannons total |
+| Funding output capacity | — | — | 40000000000 shannons |
+
+Provider B receipt: `receipts/EC-PRE-02-provider-b-funding.json`. The three 400 CKB channel funding outputs (original consumer, sponsor route and Provider B) required 120000000000 shannons of capacity and 2130 shannons of funding fees. Across them, the sponsor's net debit was 60000001392 shannons and the LSP's net debit was 60000000738 shannons. This is capital committed to channels, not subsidy expenditure; no CKB was contributed by the consumer. The consumer's initial wallet balance was not measured.
+
+Current Pudge status for the original consumer close output was independently rechecked: transaction `0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268` is committed and output 0 remains live at 39999999543 shannons. Its 457-shannon close fee is known, but no settlement/recovery transaction has returned the output to a spendable account. The consumer and sponsor channels still show the matching 1 CKB / 1.005 CKB failed-payment TLC states; do not count those amounts as settled.
+
+### Acceptance breakdown
+
+- Fresh consumer identity and ready consumer channel: **PARTIAL**. The originally fresh native consumer channel is now closed pending settlement; Provider B is a distinct ready tenant but has not been used as the consumer in this lifecycle.
+- Real funded CKB channel: **PASS** for the original and Provider B funding transactions.
+- Successful incoming Fiber payment: **FAIL**. One sponsor payment attempt was made and failed with `TemporaryNodeFailure`; the consumer invoice was cancelled.
+- Payments to two independent receiving destinations: **FAIL / NOT RUN**.
+- Complete payment and channel reconciliation: **PARTIAL**. Contributor funding is reconciled; the failed TLC is still pending in channel state and no successful payment ledger exists.
+- Verified cooperative withdrawal or completed settlement: **FAIL**. Only the uncooperative force-close transaction is committed; the resulting output remains live under the CommitmentLock.
+- Required negative checks: **FAIL / NOT RUN**.
+- Sponsored zero-CKB onboarding: **PARTIAL**. Sponsor and LSP funded 200 CKB each into each observed 400 CKB channel. Consumer starting CKB was not measured, and no immediately usable receive/spend journey succeeded.
+
+EC-PRE-02 remains **PARTIAL; acceptance criteria not met**.

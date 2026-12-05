@@ -3,6 +3,7 @@ import init, { BrowserSigner } from "../pkg/twillby_fiber_browser.js";
 const VAULT_KEY = "twillby.browser.qualification.v1";
 const CHANNEL_KEY = "twillby.browser.channel.v1";
 const FUNDING_ATTEMPT_KEY = "twillby.browser.funding-attempt.v1";
+const CLOSE_ATTEMPT_PREFIX = "twillby.browser.close-attempt.v1:";
 const FEE_BUDGET_SHANNONS = 1_000_000n;
 const $ = (id) => document.getElementById(id);
 const output = (id, value) => { $(id).textContent = value; };
@@ -14,6 +15,7 @@ let currentChannelId = localStorage.getItem(CHANNEL_KEY) || "";
 let currentOpening;
 let pendingReview;
 let pollBusy = false;
+const closeReviewSummaries = new Map();
 let fundingSubmissionStarted = localStorage.getItem(FUNDING_ATTEMPT_KEY) === "yes";
 let fundingTxHash = localStorage.getItem("twillby.browser.funding-tx.v1") || "";
 
@@ -114,7 +116,10 @@ async function openVault(passphrase) {
 }
 
 function setAccountButtons(ready) {
-  for (const id of ["register", "allocate", "open", "recovery", "fund", "reconcile", "invoice", "pay"]) $(id).disabled = !ready;
+  for (const id of ["register", "allocate", "open", "recovery", "fund", "reconcile", "close", "invoice", "pay"]) $(id).disabled = !ready;
+  // The current helper exposes only the sponsor CKB lock. Never offer a browser
+  // close that would route consumer funds to an address not controlled by them.
+  $("close").disabled = !ready || !config?.consumer_exit_lock_script;
 }
 
 function showAccount() {
@@ -229,6 +234,113 @@ async function checkRecovery() {
   return complete;
 }
 
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+async function chainRpc(method, params) {
+  const raw = await window.twillbyRpc("ckb", method, JSON.stringify(params), "");
+  const body = JSON.parse(raw);
+  if (body.error) throw new Error(`${method} failed (${body.error.code}): ${body.error.message}`);
+  return body.result;
+}
+
+function signingCloseTransaction(status) {
+  if (status?.type !== "SignatureRequired" || status.transition !== "SendClosingSigned") return undefined;
+  const signable = status.content?.content;
+  if (signable?.type !== "CooperativeCloseTransaction" || !signable.transaction) return undefined;
+  return signable.transaction;
+}
+
+async function authorizeCloseRequest(status) {
+  const transaction = signingCloseTransaction(status);
+  if (!transaction) return undefined;
+  const consumerExitScript = config?.consumer_exit_lock_script;
+  if (!consumerExitScript) throw new Error("cooperative close is disabled until a consumer-controlled CKB exit script is configured and ownership is verified");
+  if (!currentChannelId || !signer) throw new Error("cooperative close has no active browser signer");
+  const channel = await channelSnapshot();
+  if (!channel) throw new Error("cooperative close channel is not visible to this tenant");
+  const raw = transaction.raw || transaction.inner || transaction;
+  const inputs = raw.inputs || [];
+  const outputs = raw.outputs || [];
+  const outputsData = raw.outputs_data || [];
+  if (inputs.length !== 1 || outputs.length !== 2 || outputsData.length !== 2) {
+    throw new Error("close request must spend one funding cell and create two plain CKB outputs");
+  }
+  const outpoint = channel.channel_outpoint || "";
+  if (!/^0x[0-9a-f]{72}$/i.test(outpoint)) throw new Error("channel funding outpoint is malformed");
+  const expectedHash = outpoint.slice(0, 66).toLowerCase();
+  const indexBytes = outpoint.slice(66).match(/.{2}/g) || [];
+  const expectedIndex = Number.parseInt(indexBytes.reverse().join(""), 16);
+  const previous = inputs[0].previous_output;
+  if (!previous || previous.tx_hash?.toLowerCase() !== expectedHash || Number(fromHex(previous.index)) !== expectedIndex) {
+    throw new Error("close request does not spend this browser channel funding outpoint");
+  }
+  const live = await chainRpc("get_live_cell", [previous, true]);
+  if (live.status !== "live" || !live.cell?.output || live.cell.output.type) {
+    throw new Error("independent CKB RPC did not verify a live plain-CKB channel funding cell");
+  }
+  if (outputsData.some((data) => data !== "0x")) throw new Error("close request includes unexpected output data");
+  const expectedLocalScript = canonical(consumerExitScript);
+  const localIndexes = outputs.flatMap((item, index) => canonical(item.lock) === expectedLocalScript ? [index] : []);
+  if (localIndexes.length !== 1) throw new Error("close request does not pay exactly one output to the configured CKB-controlled destination");
+  const totalOutput = outputs.reduce((sum, item) => sum + fromHex(item.capacity), 0n);
+  const fee = fromHex(live.cell.output.capacity) - totalOutput;
+  if (fee < 0n || fee > FEE_BUDGET_SHANNONS) throw new Error("cooperative close fee is outside the 0–0.01 CKB approval bound");
+  const outputsReview = outputs.map((item, index) => ({
+    index,
+    capacity_shannons: fromHex(item.capacity).toString(),
+    capacity: shannons(fromHex(item.capacity)),
+    destination_script: item.lock,
+    consumer_destination: index === localIndexes[0],
+  }));
+  await signer.authorizeClose(currentChannelId, fee.toString(), fee.toString(), "0");
+  const summary = {
+    network: "Pudge testnet",
+    transaction_fee_shannons: fee.toString(),
+    transaction_fee: shannons(fee),
+    outputs: outputsReview,
+    ckb_funding_cell_status: live.status,
+    sdk_checks: "funding outpoint, balance accounting, and both shutdown scripts are validated again before signing",
+  };
+  closeReviewSummaries.set(String(status.request_id).replace(/^0x/i, ""), summary);
+  return summary;
+}
+
+async function requestCooperativeClose() {
+  if (!signer || !currentChannelId) throw new Error("open a browser consumer channel first");
+  const consumerExitScript = config?.consumer_exit_lock_script;
+  if (!consumerExitScript) throw new Error("cooperative close is disabled until a consumer-controlled CKB exit script is configured and ownership is verified");
+  const key = `${CLOSE_ATTEMPT_PREFIX}${currentChannelId}`;
+  if (localStorage.getItem(key)) {
+    await reconcile();
+    throw new Error("a close request was already attempted; reconcile the same channel instead of repeating it");
+  }
+  const channel = await channelSnapshot();
+  const state = typeof channel?.state === "object" ? channel.state.state_name : channel?.state;
+  if (state !== "ChannelReady" || (channel.pending_tlcs || []).length !== 0) {
+    throw new Error("cooperative close requires a ready channel with no unresolved TLCs");
+  }
+  localStorage.setItem(key, "requested");
+  try {
+    await directRpc("shutdown_channel", [{
+      channel_id: currentChannelId,
+      close_script: consumerExitScript,
+      fee_rate: "0x3e8",
+      force: false,
+    }]);
+    output("channel", "Cooperative close requested once. Review every browser signing prompt and reconcile the same channel until its CKB transaction is committed.");
+  } catch (error) {
+    output("channel", `Close response is ambiguous (${error instanceof Error ? error.message : "transport error"}). Reconcile this channel; the close request will not be resent automatically.`);
+    throw error;
+  }
+  await reconcile();
+}
+
 async function submitSponsorFunding() {
   if (!(await checkRecovery())) throw new Error("both initial recovery lanes must be verified before funding");
   if (fundingSubmissionStarted) throw new Error("funding submission was already attempted; reconcile channel state instead of resubmitting");
@@ -259,8 +371,10 @@ async function pollSignatureRequest() {
   if (!signer || !currentChannelId || pendingReview) return;
   const response = await directRpc("get_channel_signing_status", [{ channel_id: currentChannelId }]);
   if (!response || !response.status) return;
+  await authorizeCloseRequest(response.status);
   const review = JSON.parse(await signer.processChannelSigningStatus(currentChannelId, JSON.stringify(response.status), Date.now()));
   if (review.result === "confirmation_required") {
+    review.close_summary = closeReviewSummaries.get(String(response.status.request_id || "").replace(/^0x/i, ""));
     pendingReview = review;
     renderReview();
   }
@@ -280,12 +394,15 @@ function renderReview() {
     intent: pendingReview.intent,
     channel_id: pendingReview.channel_id,
     request_id: pendingReview.request_id,
+    content_hash: pendingReview.content_hash,
+    signing_message: pendingReview.signing_message,
     commitment: pendingReview.commitment,
     warnings: pendingReview.warnings,
+    cooperative_close: pendingReview.close_summary,
   }, null, 2);
   const note = document.createElement("p");
   note.className = "small";
-  note.textContent = "Confirm only after checking the displayed intent and balance transition. This action signs the exact SDK-verified request.";
+  note.textContent = "Confirm only after checking the displayed request hash, intent, balance transition, close fee, and destinations. This action signs the exact SDK-verified request.";
   const approve = document.createElement("button");
   approve.textContent = "Approve and submit this signature";
   approve.addEventListener("click", approveSignature, { once: true });
@@ -306,8 +423,57 @@ async function approveSignature() {
 
 async function channelSnapshot() {
   if (!currentChannelId) return undefined;
-  const result = await directRpc("list_channels", [{ only_pending: false }]);
+  const result = await directRpc("list_channels", [{ include_closed: true }]);
   return (result.channels || []).find((c) => c.channel_id === currentChannelId);
+}
+
+async function verifyCooperativeExit(channel) {
+  const txHash = channel?.shutdown_transaction_hash;
+  if (!txHash) return undefined;
+  vault.closed_transactions ||= {};
+  const saved = vault.closed_transactions[txHash];
+  if (saved?.status === "committed") return saved;
+  const response = await chainRpc("get_transaction", [txHash, "0x2"]);
+  const status = response?.tx_status || {};
+  const tx = response?.transaction;
+  if (!tx || status.status !== "committed") {
+    if (saved?.checked_at_ms && Date.now() - saved.checked_at_ms < 10_000) return saved;
+    const pending = { status: status.status || "unknown", block_hash: status.block_hash || null, outputs: [], checked_at_ms: Date.now() };
+    vault.closed_transactions[txHash] = pending;
+    await saveVault();
+    return pending;
+  }
+  const previousOutput = tx.inputs?.[0]?.previous_output;
+  const fundingTransaction = previousOutput?.tx_hash
+    ? await chainRpc("get_transaction", [previousOutput.tx_hash, "0x2"])
+    : undefined;
+  const inputCapacity = fundingTransaction?.transaction?.outputs?.[Number(fromHex(previousOutput?.index))]?.capacity;
+  const outputTotal = (tx.outputs || []).reduce((sum, item) => sum + fromHex(item.capacity), 0n);
+  const feeAmount = inputCapacity === undefined ? null : fromHex(inputCapacity) - outputTotal;
+  if (feeAmount !== null && feeAmount < 0n) throw new Error("close transaction outputs exceed the independently verified funding input");
+  const fee = feeAmount === null ? null : feeAmount.toString();
+  const outputs = [];
+  for (const [index, item] of (tx.outputs || []).entries()) {
+    const live = await chainRpc("get_live_cell", [{ tx_hash: txHash, index: toHex(index) }, true]);
+    outputs.push({
+      index,
+      capacity_shannons: fromHex(item.capacity).toString(),
+      lock: item.lock,
+      live_status: live.status,
+    });
+  }
+  const receipt = {
+    status: "committed",
+    block_hash: status.block_hash || null,
+    block_number: status.block_number || null,
+    input_capacity_shannons: inputCapacity === undefined ? null : fromHex(inputCapacity).toString(),
+    fee_shannons: fee,
+    outputs,
+    verified_by_independent_ckb_rpc: true,
+  };
+  vault.closed_transactions[txHash] = receipt;
+  await saveVault();
+  return receipt;
 }
 
 async function createInvoice() {
@@ -506,7 +672,8 @@ async function reconcile() {
   const channel = await channelSnapshot();
   if (channel) {
     const state = typeof channel.state === "object" ? channel.state.state_name : channel.state;
-    showChannelSnapshot(`State: ${state} · enabled ${channel.enabled}\nLocal balance: ${shannons(fromHex(channel.local_balance))} · remote balance: ${shannons(fromHex(channel.remote_balance))}\nPending TLCs: ${(channel.pending_tlcs || []).length}\nFunding outpoint: ${channel.channel_outpoint || "not committed"}\nFunding transaction: ${fundingTxHash || "not yet recorded"}`);
+    const exit = await verifyCooperativeExit(channel);
+    showChannelSnapshot(`State: ${state} · enabled ${channel.enabled}\nLocal balance: ${shannons(fromHex(channel.local_balance))} · remote balance: ${shannons(fromHex(channel.remote_balance))}\nPending TLCs: ${(channel.pending_tlcs || []).length}\nFunding outpoint: ${channel.channel_outpoint || "not committed"}\nFunding transaction: ${fundingTxHash || "not yet recorded"}\nClose transaction: ${channel.shutdown_transaction_hash || "none"}${exit ? `\nIndependent CKB status: ${exit.status}; outputs ${exit.outputs.map((item) => `${item.index}: ${shannons(item.capacity_shannons)} (${item.live_status})`).join(" · ")}` : ""}`);
   }
   await pollIncomingInvoices();
   await pollPayments();
@@ -524,7 +691,8 @@ async function poll() {
       const channel = await channelSnapshot();
       if (channel) {
         const state = typeof channel.state === "object" ? channel.state.state_name : channel.state;
-        showChannelSnapshot(`State: ${state} · enabled ${channel.enabled}\nLocal balance: ${shannons(fromHex(channel.local_balance))} · remote balance: ${shannons(fromHex(channel.remote_balance))}\nPending TLCs: ${(channel.pending_tlcs || []).length}\nFunding outpoint: ${channel.channel_outpoint || "not committed"}\nFunding transaction: ${fundingTxHash || "not yet recorded"}`);
+        const exit = await verifyCooperativeExit(channel);
+        showChannelSnapshot(`State: ${state} · enabled ${channel.enabled}\nLocal balance: ${shannons(fromHex(channel.local_balance))} · remote balance: ${shannons(fromHex(channel.remote_balance))}\nPending TLCs: ${(channel.pending_tlcs || []).length}\nFunding outpoint: ${channel.channel_outpoint || "not committed"}\nFunding transaction: ${fundingTxHash || "not yet recorded"}\nClose transaction: ${channel.shutdown_transaction_hash || "none"}${exit ? `\nIndependent CKB status: ${exit.status}; outputs ${exit.outputs.map((item) => `${item.index}: ${shannons(item.capacity_shannons)} (${item.live_status})`).join(" · ")}` : ""}`);
       }
     }
   } catch (error) {
@@ -556,6 +724,7 @@ bind("open", openChannel);
 bind("recovery", checkRecovery);
 bind("fund", submitSponsorFunding);
 bind("reconcile", reconcile);
+bind("close", requestCooperativeClose);
 bind("invoice", createInvoice);
 bind("saveInvoice", saveInvoiceForPayer);
 bind("pay", payInvoice);

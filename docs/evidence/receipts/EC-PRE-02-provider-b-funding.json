@@ -1,0 +1,59 @@
+{
+  "evidence_id": "EC-PRE-02-provider-b-funding-2026-12-05",
+  "observed_date": "2026-12-05",
+  "network": {
+    "name": "Pudge",
+    "ckb_chain": "ckb_testnet",
+    "genesis_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606"
+  },
+  "verification": {
+    "channel_source": "Hosted LSP list_channels with include_closed=true",
+    "chain_source": "Independent direct Pudge RPC at https://testnet.ckbapp.dev",
+    "transaction_status": "committed",
+    "block_hash": "0x5fcbc2bbe960b2eaf7f9af3a53b9b2e5d8a03a23e0e60a75ecfd736ed8b2e261"
+  },
+  "provider_b": {
+    "tenant_id": "cdb7ae8c0b1afaac36cf31615c02977c4c2c3890423a048c910cf45980f5b18a",
+    "channel_id": "0x76e19afa4255e390c9bba5aeae4c5277ae2f5e4f5eb485e9c679864d3959fbfa",
+    "state": "ChannelReady",
+    "funding_transaction_hash": "0xca80c38e3634655ef6b7bab14a2b542a6dbbeaa480bd01accb02c558a0b4c48b",
+    "funding_output_index": 0,
+    "funding_output_status": "live",
+    "capacity_shannons": "40000000000",
+    "local_balance_shannons": "10000000000",
+    "remote_balance_shannons": "10000000000",
+    "pending_tlc_count": 0,
+    "payment_count": 0
+  },
+  "funding_transaction": {
+    "inputs": [
+      {
+        "contributor": "sponsor",
+        "previous_output": "0x7d4b5be5b1292441c0c4234016924c9960e09f9ce5a300ac093d6ea95f5de945:1",
+        "input_capacity_shannons": "959999999072",
+        "change_output_index": 1,
+        "change_capacity_shannons": "939999998608",
+        "net_debit_shannons": "20000000464"
+      },
+      {
+        "contributor": "hosted_lsp",
+        "previous_output": "0x7d4b5be5b1292441c0c4234016924c9960e09f9ce5a300ac093d6ea95f5de945:2",
+        "input_capacity_shannons": "959999999508",
+        "change_output_index": 2,
+        "change_capacity_shannons": "939999999262",
+        "net_debit_shannons": "20000000246"
+      }
+    ],
+    "fee_shannons": "710",
+    "consumer_contribution_shannons": "0"
+  },
+  "accounting": {
+    "sponsor_contribution_shannons": "20000000464",
+    "hosted_lsp_contribution_shannons": "20000000246",
+    "channel_capacity_shannons": "40000000000",
+    "total_funding_fees_shannons": "710",
+    "reserve_inference_shannons": "10000000000 per side",
+    "available_directional_balance_shannons": "10000000000 per side"
+  },
+  "secrets_omitted": true
+}

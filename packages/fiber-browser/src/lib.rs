@@ -581,6 +581,34 @@ impl BrowserSigner {
             .map_err(js_error)
     }
 
+    /// Authorize one exact cooperative-close fee after the browser independently verifies the
+    /// live funding input and output arithmetic. The SDK still validates the destination scripts
+    /// and transaction against the durable channel binding before it will sign.
+    #[wasm_bindgen(js_name = authorizeClose)]
+    pub async fn authorize_close(
+        &self,
+        channel_id_hex: String,
+        fee_shannons: String,
+        local_fee_share_shannons: String,
+        remote_fee_share_shannons: String,
+    ) -> Result<(), JsValue> {
+        let channel_id = parse_entity::<fiber_types::Hash256>(&channel_id_hex, "channel id")?;
+        let parse_amount =
+            |value: String, label: &str| value.parse::<u64>().map_err(|_| JsValue::from_str(label));
+        let authorization = fiber_lsp_sdk::CloseAuthorization {
+            fee: parse_amount(fee_shannons, "invalid close fee")?,
+            local_fee_share: parse_amount(local_fee_share_shannons, "invalid local close fee")?,
+            remote_fee_share: parse_amount(remote_fee_share_shannons, "invalid remote close fee")?,
+        };
+        self.session
+            .channel_signer(channel_id)
+            .await
+            .map_err(js_error)?
+            .authorize_close(authorization)
+            .await
+            .map_err(js_error)
+    }
+
     /// Reconcile one LSP signing status locally. Manual policy always returns a review request
     /// for explicit user approval; the adapter never silently submits a signature.
     #[wasm_bindgen(js_name = processChannelSigningStatus)]
