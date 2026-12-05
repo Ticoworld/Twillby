@@ -50,4 +50,6 @@ Overall TW-WO-002 remains PARTIAL. Preserve the native consumer and sponsor sign
 
 ### Browser account creation triage (2026-12-05)
 
-The attempted fresh browser account did not reach WASM or IndexedDB. The click handler stopped at the local minimum phrase length check (12 characters); browser console errors/warnings were empty. The qualification page now explains the minimum beside the field and disables creation until it is met. This UI change passed a JavaScript syntax check but still needs a browser reload and a user-entered qualifying phrase before WASM, RootSigner creation, or IndexedDB can be evaluated. No passphrase was read or logged.
+At the initial browser inspection, account creation stopped at the local minimum phrase length check (12 characters); browser console errors/warnings were empty. The qualification page was updated to explain the minimum beside the field and disable creation until it is met. No passphrase was read or logged. The later browser account creation is recorded in the follow-up below.
+
+Follow-up browser observation: the user successfully created/opened the fresh browser signer after that initial attempt. The page displayed its tenant identity and IndexedDB-backed signer status; Hosted LSP registration was still required. The open page was still serving JS `v=1`, whose registration control was disabled by a source-level readiness-gate bug. Fixed the gate and bumped the asset URL to `v=3`. A page reload and user-entered unlock phrase are required before live browser registration can proceed.

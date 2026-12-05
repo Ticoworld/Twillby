@@ -116,7 +116,9 @@ async function openVault(passphrase) {
 }
 
 function setAccountButtons(ready) {
-  for (const id of ["register", "allocate", "open", "recovery", "fund", "reconcile", "close", "invoice", "pay"]) $(id).disabled = !ready;
+  // Registration is the action that makes the other tenant-scoped controls ready.
+  // Keep it available while a signer exists but has not yet received a tenant token.
+  for (const id of ["allocate", "open", "recovery", "fund", "reconcile", "close", "invoice", "pay"]) $(id).disabled = !ready;
   // The current helper exposes only the sponsor CKB lock. Never offer a browser
   // close that would route consumer funds to an address not controlled by them.
   $("close").disabled = !ready || !config?.consumer_exit_lock_script;
