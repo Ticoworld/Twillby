@@ -21,6 +21,7 @@ let fundingTxHash = localStorage.getItem("twillby.browser.funding-tx.v1") || "";
 
 const toHex = (number) => `0x${BigInt(number).toString(16)}`;
 const fromHex = (value) => BigInt(value || "0x0");
+const wasmTimeMs = () => BigInt(Date.now());
 const shannons = (value) => {
   const n = BigInt(value);
   const whole = n / 100_000_000n;
@@ -186,7 +187,7 @@ async function unlockAccount() {
 async function registerTenant() {
   if (!signer) throw new Error("create or unlock an account first");
   const requestId = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
-  const proof = JSON.parse(signer.registrationProof(config.lsp_node_id, requestId, Date.now()));
+  const proof = JSON.parse(signer.registrationProof(config.lsp_node_id, requestId, wasmTimeMs()));
   const response = await apiPost("/api/register", proof);
   if (response.error) throw new Error(`Hosted LSP registration failed (${response.error.code}): ${response.error.message}`);
   if (!response.result?.access_token) throw new Error("Hosted LSP returned no tenant token");
@@ -388,7 +389,7 @@ async function pollSignatureRequest() {
   const response = await directRpc("get_channel_signing_status", [{ channel_id: currentChannelId }]);
   if (!response || !response.status) return;
   await authorizeCloseRequest(response.status);
-  const review = JSON.parse(await signer.processChannelSigningStatus(currentChannelId, JSON.stringify(response.status), Date.now()));
+  const review = JSON.parse(await signer.processChannelSigningStatus(currentChannelId, JSON.stringify(response.status), wasmTimeMs()));
   if (review.result === "confirmation_required") {
     review.close_summary = closeReviewSummaries.get(String(response.status.request_id || "").replace(/^0x/i, ""));
     pendingReview = review;
@@ -431,7 +432,7 @@ async function approveSignature() {
   const review = pendingReview;
   pendingReview = undefined;
   renderReview();
-  const submission = JSON.parse(await signer.confirmSigningRequest(review.request_id, Date.now()));
+  const submission = JSON.parse(await signer.confirmSigningRequest(review.request_id, wasmTimeMs()));
   const response = await directRpc(submission.method, [submission.params]);
   output("channel", `Approved one SDK-verified ${review.intent} signing request.\nSubmission response: ${JSON.stringify(response)}\nWaiting for the next protocol round…`);
   await reconcile();
@@ -568,7 +569,7 @@ async function pollIncomingInvoices() {
       const channel = await channelSnapshot();
       const matching = (channel?.pending_tlcs || []).some((tlc) => tlc.payment_hash === hash);
       if (matching) {
-        await signer.authorizePreimageRelease(invoice.channel_id, hash, invoice.preimage, Date.now());
+        await signer.authorizePreimageRelease(invoice.channel_id, hash, invoice.preimage, wasmTimeMs());
         // Persist before the disclosure call so an ambiguous acknowledgement never
         // causes an automatic repeated preimage release after polling or reload.
         invoice.settlement_attempted = true;
