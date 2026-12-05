@@ -55,3 +55,7 @@ At the initial browser inspection, account creation stopped at the local minimum
 Follow-up browser observation: the user successfully created/opened the fresh browser signer after that initial attempt. The page displayed its tenant identity and IndexedDB-backed signer status; Hosted LSP registration was still required. The open page was still serving JS `v=1`, whose registration control was disabled by a source-level readiness-gate bug. Fixed the gate and bumped the asset URL to `v=3`. A page reload and user-entered unlock phrase are required before live browser registration can proceed.
 
 The browser registration control then enabled correctly. The first click stopped locally because JavaScript passed `Date.now()` as Number to a WASM Rust `u64` parameter; no registration HTTP request was sent. Updated all four browser time arguments to `BigInt(Date.now())` and bumped the page asset to `v=4`. The saved browser account remains unregistered; reload and local unlock are needed before retrying.
+
+## TW-WO-003 checkpoint
+
+PARTIAL: the specification is now `SPEC.md`. The first application foundation is in `apps/twillby`: an unapplied PostgreSQL schema, reservation transaction, and fail-closed treasury interface. It is not yet an authenticated product or a payment implementation. See `docs/evidence/TW-WO-003.md` for current channel and relay observations and the remaining qualification limits.
