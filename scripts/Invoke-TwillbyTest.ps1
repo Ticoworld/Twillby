@@ -180,6 +180,9 @@ switch ($Action) {
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' $appPassword
         Run-Npm @('run','test:tasks')
         Push-Location $appDirectory
+        try { & node.exe --test 'test/reward-payout.integration.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Reward payout integration tests failed.' } }
+        finally { Pop-Location }
+        Push-Location $appDirectory
         try { & node.exe --test 'test/payment-engine.integration.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Payment-engine integration tests failed.' } }
         finally { Pop-Location }
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)

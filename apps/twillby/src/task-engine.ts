@@ -132,7 +132,11 @@ export async function closeTask(pool:Pool,organizerId:string,taskId:string){
 }
 
 export async function listMemberRewards(pool:Pool,memberId:string){
-  const result=await pool.query(`SELECT r.id,r.task_id,t.title,t.programme_id,r.amount_shannons::text,r.state,r.approved_at,r.paid_at FROM member_rewards r JOIN tasks t ON t.id=r.task_id WHERE r.member_id=$1 ORDER BY r.approved_at DESC`,[memberId]);
+  const result=await pool.query(`SELECT r.id,r.task_id,t.title,t.programme_id,r.amount_shannons::text,r.state,r.approved_at,r.paid_at,
+    latest.id AS payout_attempt_id,latest.state AS payout_attempt_state
+    FROM member_rewards r JOIN tasks t ON t.id=r.task_id
+    LEFT JOIN LATERAL (SELECT id,state FROM reward_payout_attempts WHERE reward_id=r.id ORDER BY attempt_number DESC LIMIT 1) latest ON true
+    WHERE r.member_id=$1 ORDER BY r.approved_at DESC`,[memberId]);
   return result.rows;
 }
 

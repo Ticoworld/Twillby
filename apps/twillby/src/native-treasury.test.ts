@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
-import {NativeFiberTreasury} from './native-treasury.js';
+import {NativeFiberTreasury,NativeFiberRewardTreasury} from './native-treasury.js';
 
 const hash='0x'+'ab'.repeat(32),otherHash='0x'+'cd'.repeat(32);
 const destination='02'+'12'.repeat(32),channelId='channel',otherChannel='other';
@@ -61,5 +61,57 @@ test('adapter fails closed before dispatch when Fiber proposes a different route
   throw Error(`unexpected or unsafe RPC ${method}`);
  },channelId,destination,async()=> '0','Fibt');
  assert.deepEqual(await a.payAuthorized(terms),{state:'failed',evidence:{notDispatched:true}});
+ assert.equal(sends,0);
+});
+
+test('member reward adapter pins the treasury LSP channel and exact member invoice route',async()=>{
+ const member='02'+'12'.repeat(32),lsp='03'+'78'.repeat(32),memberHash='0x'+'ef'.repeat(32);
+ const channelOutpoint='0x'+'ab'.repeat(32)+'00000000';
+ const memberInvoice={currency:'Fibd',amount:'0x64',signature:'signed',data:{timestamp:'0x'+Date.now().toString(16),payment_hash:memberHash,attrs:[{payee_public_key:member},{expiry_time:'0xe10'}]}};
+ const pending=[];let sends=0,requestedHops:any[]=[];
+ const rpc=async(method:string,params:any[])=>{
+  if(method==='parse_invoice')return {invoice:memberInvoice};
+  if(method==='list_channels')return {channels:[{channel_id:'member-route',channel_outpoint:channelOutpoint,pubkey:lsp,state:{state_name:'ChannelReady'},enabled:true,local_balance:'0x3e8',pending_tlcs:pending}]};
+  if(method==='build_router'){
+   requestedHops=params[0].hops_info;
+   return {router_hops:[
+    {target:lsp,channel_outpoint:channelOutpoint,amount_received:'0x66',incoming_tlc_expiry:'0x100'},
+    {target:member,channel_outpoint:'0x'+'cd'.repeat(32)+'00000000',amount_received:'0x64',incoming_tlc_expiry:'0x80'},
+   ]};
+  }
+  if(method==='send_payment_with_router'){sends++;throw Error('lost acknowledgement');}
+  if(method==='get_payment')return {payment_hash:memberHash,status:'Success',fee:'0x2'};
+  throw Error(`unexpected RPC ${method}`);
+ };
+ const adapter=new NativeFiberRewardTreasury(rpc,'member-route',lsp,async()=> '100','Fibd');
+ const authorized={invoice:'member-invoice',paymentHash:memberHash,reference:'reward-reference',destination:member,asset:'CKB' as const,amount:'100',maxFee:'2',expiresAt:new Date(Date.now()+3_000_000).toISOString()};
+ assert.equal((await adapter.capacity()).available,'900');
+ assert.deepEqual(await adapter.payAuthorized({...authorized,destination:'03'+'44'.repeat(32)}),{state:'failed',evidence:{notDispatched:true}});
+ assert.equal(sends,0);
+ assert.deepEqual(await adapter.payAuthorized(authorized),{state:'ambiguous',evidence:{paymentHash:memberHash,channelOutpoint:channelOutpoint}});
+ assert.deepEqual(requestedHops,[{pubkey:lsp,channel_outpoint:channelOutpoint},{pubkey:member}]);
+ assert.equal(sends,1);
+ assert.deepEqual(await adapter.reconcile('reward-reference',memberHash),{state:'settled',fee:'2',evidence:{paymentHash:memberHash}});
+});
+
+test('member reward adapter rejects excess fees and any route that escapes the pinned first channel',async()=>{
+ const member='02'+'12'.repeat(32),lsp='03'+'78'.repeat(32),channelOutpoint='0x'+'ab'.repeat(32)+'00000000';
+ const memberInvoice={currency:'Fibd',amount:'0x64',signature:'signed',data:{timestamp:'0x'+Date.now().toString(16),payment_hash:otherHash,attrs:[{payee_public_key:member},{expiry_time:'0xe10'}]}};
+ let sends=0,routeChannel='0x'+'ee'.repeat(32)+'00000000';
+ const adapter=new NativeFiberRewardTreasury(async(method:string)=>{
+  if(method==='parse_invoice')return {invoice:memberInvoice};
+  if(method==='list_channels')return {channels:[{channel_id:'member-route',channel_outpoint:channelOutpoint,pubkey:lsp,state:{state_name:'ChannelReady'},enabled:true,local_balance:'0x3e8',pending_tlcs:[]}]};
+  if(method==='build_router')return {router_hops:[
+   {target:lsp,channel_outpoint:routeChannel,amount_received:'0x66'},
+   {target:member,channel_outpoint:'0x'+'cd'.repeat(32)+'00000000',amount_received:'0x64'},
+  ]};
+  if(method==='send_payment_with_router')sends++;
+  throw Error(`unexpected RPC ${method}`);
+ },'member-route',lsp,async()=> '0','Fibd');
+ const authorized={invoice:'member-invoice',paymentHash:otherHash,reference:'reward-reference',destination:member,asset:'CKB' as const,amount:'100',maxFee:'2',expiresAt:new Date(Date.now()+3_000_000).toISOString()};
+ assert.deepEqual(await adapter.payAuthorized(authorized),{state:'failed',evidence:{notDispatched:true}});
+ assert.equal(sends,0);
+ routeChannel=channelOutpoint;
+ assert.deepEqual(await adapter.payAuthorized({...authorized,maxFee:'1'}),{state:'failed',evidence:{notDispatched:true}});
  assert.equal(sends,0);
 });
