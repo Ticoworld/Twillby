@@ -68,7 +68,7 @@ test('member reward adapter pins the treasury LSP channel and exact member invoi
  const member='02'+'12'.repeat(32),lsp='03'+'78'.repeat(32),memberHash='0x'+'ef'.repeat(32);
  const channelOutpoint='0x'+'ab'.repeat(32)+'00000000';
  const memberInvoice={currency:'Fibd',amount:'0x64',signature:'signed',data:{timestamp:'0x'+Date.now().toString(16),payment_hash:memberHash,attrs:[{payee_public_key:member},{expiry_time:'0xe10'}]}};
- const pending=[];let sends=0,requestedHops:any[]=[];
+ const pending:Array<{payment_hash:string}>=[];let sends=0,requestedHops:any[]=[];
  const rpc=async(method:string,params:any[])=>{
   if(method==='parse_invoice')return {invoice:memberInvoice};
   if(method==='list_channels')return {channels:[{channel_id:'member-route',channel_outpoint:channelOutpoint,pubkey:lsp,state:{state_name:'ChannelReady'},enabled:true,local_balance:'0x3e8',pending_tlcs:pending}]};
@@ -84,7 +84,7 @@ test('member reward adapter pins the treasury LSP channel and exact member invoi
   throw Error(`unexpected RPC ${method}`);
  };
  const adapter=new NativeFiberRewardTreasury(rpc,'member-route',lsp,async()=> '100','Fibd');
- const authorized={invoice:'member-invoice',paymentHash:memberHash,reference:'reward-reference',destination:member,asset:'CKB' as const,amount:'100',maxFee:'2',expiresAt:new Date(Date.now()+3_000_000).toISOString()};
+ const authorized={invoice:'member-invoice',paymentHash:memberHash,reference:'reward-reference',destination:member,asset:'CKB' as const,amount:'100',maxFee:'2',expiresAt:new Date(Date.now()+4_000_000).toISOString()};
  assert.equal((await adapter.capacity()).available,'900');
  assert.deepEqual(await adapter.payAuthorized({...authorized,destination:'03'+'44'.repeat(32)}),{state:'failed',evidence:{notDispatched:true}});
  assert.equal(sends,0);
@@ -108,7 +108,7 @@ test('member reward adapter rejects excess fees and any route that escapes the p
   if(method==='send_payment_with_router')sends++;
   throw Error(`unexpected RPC ${method}`);
  },'member-route',lsp,async()=> '0','Fibd');
- const authorized={invoice:'member-invoice',paymentHash:otherHash,reference:'reward-reference',destination:member,asset:'CKB' as const,amount:'100',maxFee:'2',expiresAt:new Date(Date.now()+3_000_000).toISOString()};
+ const authorized={invoice:'member-invoice',paymentHash:otherHash,reference:'reward-reference',destination:member,asset:'CKB' as const,amount:'100',maxFee:'2',expiresAt:new Date(Date.now()+4_000_000).toISOString()};
  assert.deepEqual(await adapter.payAuthorized(authorized),{state:'failed',evidence:{notDispatched:true}});
  assert.equal(sends,0);
  routeChannel=channelOutpoint;

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
+import {startReconciliationWorker} from '../build/reconciliation-worker.js';
 import {prepareRewardPayout,dispatchRewardPayout,reconcileRewardPayout} from '../build/reward-payout-engine.js';
 
 const database=process.env.PGDATABASE||'';
@@ -63,6 +64,8 @@ test('member reward payout binds a verified account, dispatches once, and reconc
     const duplicate=await Promise.all([prep(),prep()]);
     assert.equal(duplicate[0].id,duplicate[1].id,'concurrent idempotent preparation returns the original attempt');
     const attemptOne=duplicate[0];
+    await assert.rejects(prepareRewardPayout(pool,adapter,memberTwo,rewardOne,'reward-one-key','member-invoice-one','10000','isolated-devnet',await adapter.capacity()),/not found/);
+    await assert.rejects(reconcileRewardPayout(pool,adapter,attemptOne.id,memberTwo),/not found/);
     assert.equal((await pool.query('SELECT reserved::text FROM programmes WHERE id=$1',[programme])).rows[0].reserved,'10000');
 
     let failQueue=true;
@@ -81,7 +84,23 @@ test('member reward payout binds a verified account, dispatches once, and reconc
     assert.deepEqual(await reconcileRewardPayout(pool,adapter,attemptOne.id,memberOne),{state:'dispatching'});
     assert.equal((await pool.query('SELECT state FROM member_rewards WHERE id=$1',[rewardOne])).rows[0].state,'ambiguous');
     assert.equal((await pool.query('SELECT reserved::text,task_reserved::text,spent::text FROM programmes WHERE id=$1',[programme])).rows[0].reserved,'10000');
+    // Exercise the real durable queue on the isolated PostgreSQL database.
+    // No order fixtures remain active; provider methods must never be called here.
+    const provider=new Proxy({}, {get:()=>()=>{throw Error('unexpected provider operation');}});
+    let worker=await startReconciliationWorker(pool,adapter,provider,{rewardTreasury:adapter});
+    await worker.stop();
     statuses.push({state:'settled',fee:'4000',evidence:{paymentHash:hashOne,verifiedBy:'sender-status'}});
+    worker=await startReconciliationWorker(pool,adapter,provider,{rewardTreasury:adapter});
+    try{
+      const deadline=Date.now()+20000;
+      while(Date.now()<deadline){
+        const state=(await pool.query('SELECT state FROM reward_payout_attempts WHERE id=$1',[attemptOne.id])).rows[0].state;
+        if(state==='settled')break;
+        await new Promise(resolve=>setTimeout(resolve,250));
+      }
+      assert.equal((await pool.query('SELECT state FROM reward_payout_attempts WHERE id=$1',[attemptOne.id])).rows[0].state,'settled','restart recovers the stored attempt through the real pg-boss worker');
+      assert.equal(sends.length,1,'worker restart never redispatches');
+    }finally{await worker.stop();}
     assert.deepEqual(await reconcileRewardPayout(pool,adapter,attemptOne.id,memberOne),{state:'settled'});
     assert.deepEqual((await pool.query('SELECT state,paid_at IS NOT NULL AS has_paid_at FROM member_rewards WHERE id=$1',[rewardOne])).rows[0],{state:'paid',has_paid_at:true});
     assert.deepEqual((await pool.query('SELECT reserved::text,task_reserved::text,spent::text FROM programmes WHERE id=$1',[programme])).rows[0],{reserved:'0',task_reserved:'1000000',spent:'1004000'});

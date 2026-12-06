@@ -33,7 +33,7 @@ export function liveConfig(pool:Pool){
  }
  const readiness=async()=>{const node=await rpc('node_info',[]);if(node?.chain_hash!==chain||String(node.pubkey).toLowerCase()===providerKey.toLowerCase())throw Error('Wrong chain or provider is treasury node');return treasury.capacity();};
  const memberReadiness=async()=>{if(!memberTreasury)throw Error('Member reward route is not configured');const node=await rpc('node_info',[]);if(node?.chain_hash!==chain||String(node.pubkey).toLowerCase()===normalize(rewardPeerKey!))throw Error('Wrong chain or member route peer');return memberTreasury.capacity();};
- return {reference,ownerId:ownerIdValid?ownerId:undefined,ownerEmail:ownerEmailValid?normalizedOwnerEmail:undefined,network:network==='explicit-devnet-only'?'isolated devnet':'Pudge testnet',networkCode:network==='explicit-devnet-only'?'isolated-devnet':'pudge-testnet',provider,providerUrl:providerUrl.replace(/\/$/,''),providerKey:providerKey.toLowerCase(),fee,treasury,memberTreasury,readiness,memberReadiness};
+ return {reference,ownerId:ownerIdValid?ownerId:undefined,ownerEmail:ownerEmailValid?normalizedOwnerEmail:undefined,network:network==='explicit-devnet-only'?'isolated devnet':'Pudge testnet',networkCode:network==='explicit-devnet-only'?'isolated-devnet' as const:'pudge-testnet' as const,provider,providerUrl:providerUrl.replace(/\/$/,''),providerKey:providerKey.toLowerCase(),fee,treasury,memberTreasury,readiness,memberReadiness};
 }
 
 function normalize(value:string){return value.toLowerCase().replace(/^0x/,'');}

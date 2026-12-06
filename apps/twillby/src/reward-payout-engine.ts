@@ -68,6 +68,8 @@ export async function prepareRewardPayout(
   const client=await pool.connect();
   try{
     await client.query('BEGIN');
+    const owner=await client.query('SELECT 1 FROM member_rewards WHERE id=$1 AND member_id=$2',[rewardId,memberId]);
+    if(!owner.rowCount)throw new Error('Verified member account or reward not found');
     const existing=await client.query(`SELECT id,reward_id,idempotency_key,receiver_invoice,payment_hash,
       amount_shannons::text,destination,max_fee_shannons::text,state
       FROM reward_payout_attempts WHERE reward_id=$1 AND idempotency_key=$2`,[rewardId,key]);

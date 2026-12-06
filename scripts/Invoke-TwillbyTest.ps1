@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('bootstrap','integration-bootstrap','migrate','inspect-qualification','api-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('bootstrap','integration-bootstrap','migrate','inspect-qualification','api-test','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -187,6 +187,13 @@ switch ($Action) {
         finally { Pop-Location }
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
         Run-Npm @('run','test:auth:migration')
+    }
+    'reward-test' {
+        Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','migrate:test')
+        Push-Location $appDirectory
+        try { & node.exe --test 'test/reward-payout.integration.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Reward payout integration tests failed.' } }
+        finally { Pop-Location }
     }
     'build' { Run-Npm @('run','build') }
     'api-test' {
