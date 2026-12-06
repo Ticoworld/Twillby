@@ -7,3 +7,6 @@ packages/fiber-browser/pkg/
 !.env.example
 
 **/node_modules/
+
+apps/twillby/build/
+apps/twillby/dist/

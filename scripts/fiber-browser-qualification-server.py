@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import pathlib
 import urllib.error
 import urllib.request
@@ -31,7 +32,12 @@ SIGNED_FILE = RUNTIME / "transactions" / "browser-consumer-signed.json"
 
 
 def read_token(name: str) -> str:
-    return (RUNTIME / "secrets" / name).read_text(encoding="utf-8").strip()
+    # Development qualification only: an explicitly selected local token file
+    # lets disposable automation use a short-lived credential without changing
+    # the operator's existing token. Never serve this helper publicly.
+    override = os.environ.get("TWILLBY_QUALIFICATION_OPERATOR_TOKEN_FILE") if name == "operator-token.txt" else None
+    path = pathlib.Path(override) if override else RUNTIME / "secrets" / name
+    return path.read_text(encoding="utf-8").strip()
 
 
 def rpc(url: str, method: str, params: list, token: str, timeout: int = 30) -> dict:
@@ -99,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
     def _check_same_origin_get(self):
         # Same-origin GET fetches normally omit Origin. Host validation protects
         # the one-shot public funding handoff from another local web origin.
-        if self.headers.get("Host") != "127.0.0.1:8766":
+        if self.headers.get("Host") != urlsplit(ORIGIN).netloc:
             raise PermissionError("qualification host required")
         site = self.headers.get("Sec-Fetch-Site")
         if site and site != "same-origin":

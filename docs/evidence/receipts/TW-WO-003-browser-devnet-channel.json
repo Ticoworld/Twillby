@@ -1,0 +1,38 @@
+{
+  "network": "isolated devnet",
+  "events": [
+    {
+      "stage": "registered"
+    },
+    {
+      "stage": "opening_created",
+      "channelId": "0x5cd6851eb817d67caeab6e67033f56cf866fd1d0acb3de9d6f27487f9b57df49"
+    },
+    {
+      "stage": "signed_initial_commitment",
+      "forRemote": false
+    },
+    {
+      "stage": "signed_initial_commitment",
+      "forRemote": true
+    },
+    {
+      "stage": "local_exit_verified",
+      "remoteAggregate": false
+    },
+    {
+      "stage": "sponsor_funding_signed"
+    },
+    {
+      "stage": "funding_dispatch_started"
+    },
+    {
+      "stage": "funding_submitted",
+      "fundingTxHash": "0x66393bb4e98cad28418c6ff274bbfce576c71906e26f59b7606003b4ea20a166"
+    },
+    {
+      "stage": "channel_ready",
+      "channelId": "0x5cd6851eb817d67caeab6e67033f56cf866fd1d0acb3de9d6f27487f9b57df49"
+    }
+  ]
+}

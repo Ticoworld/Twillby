@@ -36,6 +36,9 @@ struct Args {
     approved_contribution_shannons: u128,
     #[arg(long)]
     describe_lock_script: bool,
+    /// Explicit, isolated devnet only; never enables mainnet or arbitrary chains.
+    #[arg(long)]
+    isolated_devnet: bool,
 }
 
 #[derive(Deserialize)]
@@ -121,7 +124,13 @@ async fn sign(args: &Args, signer: &LocalSigner, sponsor_lock: &packed::Script) 
         &std::fs::read(manifest_path).context("read Pudge contracts manifest")?,
     )
     .context("parse Pudge contracts manifest")?;
-    ensure!(manifest["network"] == "pudge-testnet", "manifest is not for Pudge testnet");
+    let is_devnet = args.isolated_devnet;
+    if is_devnet {
+        ensure!(manifest["network"] == "isolated devnet", "manifest is not the isolated devnet");
+        ensure!(args.ckb_rpc == "http://127.0.0.1:8114" || args.ckb_rpc == "http://127.0.0.1:8114/", "devnet RPC must be local");
+    } else {
+        ensure!(manifest["network"] == "pudge-testnet", "manifest is not for Pudge testnet");
+    }
     let funding_contract: ckb_jsonrpc_types::Script = serde_json::from_value(
         manifest["contracts"]["funding-lock"]["fiber_script"].clone(),
     )
@@ -159,6 +168,16 @@ async fn sign(args: &Args, signer: &LocalSigner, sponsor_lock: &packed::Script) 
         .no_proxy()
         .timeout(std::time::Duration::from_secs(20))
         .build()?;
+    if is_devnet {
+        let genesis: Value = client.post(&args.ckb_rpc)
+            .json(&json!({"jsonrpc":"2.0","id":1,"method":"get_block_by_number","params":["0x0"]}))
+            .send().await?.error_for_status()?.json().await?;
+        ensure!(genesis["result"]["header"]["hash"] == "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19", "unexpected devnet genesis");
+        let code = genesis["result"]["transactions"][0]["outputs_data"][6].as_str().context("missing genesis funding lock")?;
+        let bytes = ckb_types::bytes::Bytes::from(hex::decode(code.trim_start_matches("0x"))?);
+        ensure!(funding_contract.code_hash() == packed::CellOutput::calc_data_hash(&bytes), "funding lock differs from devnet genesis");
+        ensure!(funding_contract.hash_type() == ckb_types::core::ScriptHashType::Data2.into(), "unexpected devnet funding hash type");
+    }
     let mut funding_inputs = HashSet::new();
     let mut input_locks = Vec::<packed::Script>::new();
     let mut sponsor_capacity = 0u128;

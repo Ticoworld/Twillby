@@ -1,0 +1,37 @@
+{
+  "network": "isolated devnet",
+  "paymentHash": "0xff4b5e6740b18fb1b01e05522a256b07301bdfd6ee060e42713806f15b92154c",
+  "channelId": "0x5cd6851eb817d67caeab6e67033f56cf866fd1d0acb3de9d6f27487f9b57df49",
+  "events": [
+    {
+      "stage": "reconciled_start",
+      "senderStatus": "Inflight"
+    },
+    {
+      "stage": "sdk_review_approved",
+      "intent": "Revocation",
+      "requestTag": "f9e99f6386d4c922"
+    },
+    {
+      "stage": "sdk_review_approved",
+      "intent": "CommitmentTransaction",
+      "forRemote": true,
+      "version": 2,
+      "requestTag": "d16f6612bf5efef0"
+    },
+    {
+      "stage": "sdk_review_approved",
+      "intent": "Revocation",
+      "requestTag": "a9104bb9d4ff8d26"
+    },
+    {
+      "stage": "final_observation",
+      "senderStatus": "Inflight",
+      "receiverPaid": false,
+      "pendingCount": 1,
+      "approvedReviewCount": 3,
+      "invoiceAmountShannons": "100000000",
+      "feeShannons": "500000"
+    }
+  ]
+}

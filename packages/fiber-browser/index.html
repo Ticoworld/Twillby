@@ -27,7 +27,7 @@
   <body>
     <header>
       <h1>Twillby Fiber qualification</h1>
-      <p>Loopback Pudge testnet client. The browser holds the tenant signer and approves every signature explicitly.</p>
+      <p>Loopback test-network client. The browser holds the tenant signer and approves every signature explicitly.</p>
     </header>
 
     <section>
@@ -45,7 +45,7 @@
       <h2>Consumer channel</h2>
       <p class="small">Channel funding is sponsored from a separate CKB wallet. The browser must verify both initial recovery lanes before that funding transaction can be submitted.</p>
       <button id="allocate" disabled>Allocate channel signer</button>
-      <button id="open" disabled>Open sponsored Pudge channel</button>
+      <button id="open" disabled>Open sponsored test channel</button>
       <button id="recovery" class="secondary" disabled>Check recovery records</button>
       <button id="fund" disabled>Submit sponsor-signed funding</button>
       <button id="reconcile" class="secondary" disabled>Reconcile account and payments</button>
@@ -84,6 +84,6 @@
       <div id="runtime" class="status" aria-live="polite">Checking local configuration…</div>
     </section>
 
-    <script type="module" src="./js/live-qualification.js?v=4"></script>
+    <script type="module" src="./js/live-qualification.js?v=14"></script>
   </body>
 </html>

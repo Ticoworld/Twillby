@@ -15,6 +15,7 @@ let currentChannelId = localStorage.getItem(CHANNEL_KEY) || "";
 let currentOpening;
 let pendingReview;
 let pollBusy = false;
+let recoveryVerified = false;
 const closeReviewSummaries = new Map();
 let fundingSubmissionStarted = localStorage.getItem(FUNDING_ATTEMPT_KEY) === "yes";
 let fundingTxHash = localStorage.getItem("twillby.browser.funding-tx.v1") || "";
@@ -123,6 +124,7 @@ function setAccountButtons(ready) {
   // The current helper exposes only the sponsor CKB lock. Never offer a browser
   // close that would route consumer funds to an address not controlled by them.
   $("close").disabled = !ready || !config?.consumer_exit_lock_script;
+  $("fund").disabled = !ready || !recoveryVerified || fundingSubmissionStarted;
 }
 
 function refreshCreateButton() {
@@ -146,7 +148,6 @@ function showAccount() {
   output("account", `Tenant ID: ${signer.tenantId}\nBrowser identity: ${signer.identityPublicKey}\nHosted LSP registration: ${registered ? "ready" : "required"}\nSigner state: IndexedDB; unlock data: AES-GCM encrypted in this browser profile.`);
   $("register").disabled = registered;
   setAccountButtons(registered);
-  showChannelSnapshot();
 }
 
 function showChannelSnapshot(extra = "") {
@@ -244,9 +245,16 @@ async function checkRecovery() {
   if (!signer || !currentChannelId) throw new Error("open a channel first");
   const records = JSON.parse(await signer.openingRecoveryState(currentChannelId));
   const local = records.some((r) => r.for_remote === false && r.version === 1 && r.complete_signature);
+  const remoteRecord = records.some((r) => r.for_remote === true && r.version === 1);
   const remote = records.some((r) => r.for_remote === true && r.version === 1 && r.complete_signature);
-  const complete = local && remote;
-  showChannelSnapshot(`Initial recovery lanes: local ${local ? "verified" : "pending"}; remote ${remote ? "verified" : "pending"}.\nSponsor funding gate: ${complete ? "open for external wallet signing" : "closed"}.`);
+  // The pinned SDK's opening-exit contract requires a fully signed local
+  // commitment; the remote lane normally has no peer partial at this stage.
+  // Restrict that experimentally justified gate to this exact devnet helper.
+  const devnetExperiment = config.network === "isolated devnet" && config.devnet_local_exit_experiment === true;
+  const complete = local && (devnetExperiment ? remoteRecord : remote);
+  recoveryVerified = complete;
+  if (devnetExperiment) window.twillbyDevelopmentRecovery = records.map((r) => ({ for_remote: r.for_remote, version: r.version, complete: Boolean(r.complete_signature) }));
+  showChannelSnapshot(`Initial recovery lanes: local ${local ? "verified" : "pending"}; remote ${remote ? "verified" : remoteRecord ? "recorded; peer aggregate unavailable" : "pending"}.\n${devnetExperiment ? "Devnet experiment uses SDK local-exit gate.\n" : ""}Sponsor funding gate: ${complete ? "open for external wallet signing" : "closed"}.`);
   $("fund").disabled = !complete || fundingSubmissionStarted;
   return complete;
 }
@@ -317,7 +325,7 @@ async function authorizeCloseRequest(status) {
   }));
   await signer.authorizeClose(currentChannelId, fee.toString(), fee.toString(), "0");
   const summary = {
-    network: "Pudge testnet",
+    network: config.network,
     transaction_fee_shannons: fee.toString(),
     transaction_fee: shannons(fee),
     outputs: outputsReview,
@@ -503,9 +511,9 @@ async function createInvoice() {
   const invoiceResult = await directRpc("new_invoice", [{
     amount: toHex(amount),
     description: "Twillby browser qualification hold invoice",
-    currency: "Fibt",
+    currency: config.currency,
     payment_hash: hash,
-    expiry: "0xe10",
+    expiry: "0x15180",
     final_expiry_delta: "0x5265c00",
     hash_algorithm: "ckb_hash",
     allow_mpp: false,
@@ -518,8 +526,10 @@ async function createInvoice() {
     payment_hash: hash,
     hash_algorithm: "ckb_hash",
     inbound: true,
-    amount: amount.toString(),
-    expires_at_ms: now + 3_000_000,
+    // The UI caps the amount at 100 CKB, well below Number.MAX_SAFE_INTEGER.
+    // The SDK PaymentAuthorization wire type expects a JSON integer, not a string.
+    amount: Number(amount),
+    expires_at_ms: now + 86_400_000,
     min_tlc_expiry_delta_ms: 60_000,
     max_tlc_expiry_ms: now + 604_800_000,
   };
@@ -553,8 +563,8 @@ async function saveInvoiceForPayer() {
     payment_hash: hash,
     invoice_address: entry.invoice_address,
     amount_shannons: entry.amount_shannons,
-    currency: "Fibt",
-    network: "Pudge testnet",
+    currency: config.currency,
+    network: config.network,
   });
   output("invoiceStatus", `Invoice saved for the separate sponsor payer.\nPayment hash: ${hash}\nAmount: ${shannons(entry.amount_shannons)}\nThe browser will reconcile this same payment after reload.`);
 }
@@ -577,7 +587,7 @@ async function pollIncomingInvoices() {
         try {
           // This direct RPC is the protocol-defined disclosure point for settlement.
           await directRpc("settle_invoice", [{ payment_hash: hash, payment_preimage: invoice.preimage }]);
-          output("invoiceStatus", `Received TLC independently checked against Pudge.\nPreimage release authorized by the SDK and sent directly to the LSP settlement RPC once.\nWaiting for Paid status and channel reconciliation.\nPayment hash: ${hash}`);
+          output("invoiceStatus", `Received TLC independently checked against the configured chain.\nPreimage release authorized by the SDK and sent directly to the LSP settlement RPC once.\nWaiting for Paid status and channel reconciliation.\nPayment hash: ${hash}`);
         } catch (error) {
           output("invoiceStatus", `Settlement acknowledgement is ambiguous (${error instanceof Error ? error.message : "transport error"}).\nThe original invoice and channel will be reconciled; the preimage will not be resent automatically.\nPayment hash: ${hash}`);
         }
@@ -622,8 +632,9 @@ async function payInvoice() {
   const parsedBody = await apiPost("/api/parse-invoice", { invoice: encoded });
   if (parsedBody.error) throw new Error(`invoice parse failed (${parsedBody.error.code}): ${parsedBody.error.message}`);
   const fields = invoiceFields(parsedBody.result);
-  if (!fields.payment_hash || !fields.amount_shannons || fields.currency !== "Fibt") throw new Error("invoice must be a fixed-amount Pudge CKB invoice");
+  if (!fields.payment_hash || !fields.amount_shannons || fields.currency !== config.currency) throw new Error("invoice must be a fixed-amount CKB invoice on this test network");
   const amount = fromHex(fields.amount_shannons);
+  if (amount < 1n || amount > 10_000_000_000n) throw new Error("invoice amount exceeds the 100 CKB qualification limit");
   const paymentHash = fields.payment_hash;
   const existing = vault.pending_payments?.[paymentHash];
   if (existing) {
@@ -636,7 +647,8 @@ async function payInvoice() {
     payment_hash: paymentHash,
     hash_algorithm: fields.hash_algorithm,
     inbound: false,
-    amount: (amount + FEE_BUDGET_SHANNONS).toString(),
+    // This bounded sum remains an exact JavaScript safe integer.
+    amount: Number(amount + FEE_BUDGET_SHANNONS),
     expires_at_ms: now + 3_000_000,
     min_tlc_expiry_delta_ms: 60_000,
     max_tlc_expiry_ms: now + 604_800_000,
@@ -725,12 +737,14 @@ function bind(id, fn) {
     button.disabled = true;
     try { await fn(); }
     catch (error) {
-      const message = error instanceof Error ? error.message : "unknown error";
+      const message = (error instanceof Error ? error.message : typeof error === "string" ? error : "unknown error").replace(/(?:0x)?[0-9a-f]{32,}/gi, "[redacted]").slice(0, 500);
       if (id === "create") output("account", `Account not created: ${message}`);
       else output("runtime", `Action stopped safely: ${message}`);
     } finally {
-      if (signer) showAccount();
-      if (id === "create") refreshCreateButton();
+      if (signer) {
+        showAccount();
+        if (id === "unlock") button.disabled = false;
+      } else if (id === "create") refreshCreateButton();
       else button.disabled = false;
     }
   });

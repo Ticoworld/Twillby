@@ -1,0 +1,19 @@
+{
+  "network": "CKB testnet",
+  "source": "Read-only CKB JSON-RPC relay at 172.23.32.1:18116",
+  "checkedAtUtc": "2026-12-06T05:53:53Z",
+  "closeTransaction": "0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268",
+  "closeTransactionStatus": "committed",
+  "closeBlockNumber": "0x1633e4c",
+  "output0": {
+    "outpoint": "0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268:0",
+    "liveStatus": "live",
+    "capacityShannons": "39999999543"
+  },
+  "tip": {
+    "number": "0x163749a"
+  },
+  "peerSideChannelAndTlcState": "unknown; read-only peer RPC probe through WSL did not complete",
+  "recoveryAttempted": false,
+  "paymentAttempted": false
+}

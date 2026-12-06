@@ -1,0 +1,36 @@
+{
+  "network": "isolated CKB devnet",
+  "checkedAtUtc": "2026-12-06T06:11:04Z",
+  "chainHash": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+  "treasury": {
+    "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+    "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+    "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+    "state": "ChannelReady",
+    "enabled": true,
+    "localShannons": "9800000000",
+    "remoteShannons": "200000000",
+    "pendingTlcCount": 0
+  },
+  "provider": {
+    "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+    "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+    "state": "ChannelReady",
+    "enabled": true,
+    "localShannons": "200000000",
+    "remoteShannons": "9800000000",
+    "pendingTlcCount": 0
+  },
+  "routerPreview": {
+    "amountShannons": "100000000",
+    "hopCount": 1,
+    "target": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+    "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+    "amountReceivedShannons": "100000000",
+    "routeFeeShannons": "0"
+  },
+  "databaseReservationVerified": false,
+  "dispatchAttempted": false,
+  "providerInvoiceCreated": false,
+  "reason": "The live product database was not verified as a disposable test database; route preview alone does not authorize treasury dispatch."
+}

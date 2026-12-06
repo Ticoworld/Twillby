@@ -1,0 +1,65 @@
+import {test} from 'node:test';
+import {strict as assert} from 'node:assert';
+import {NativeFiberTreasury} from './native-treasury.js';
+
+const hash='0x'+'ab'.repeat(32),otherHash='0x'+'cd'.repeat(32);
+const destination='02'+'12'.repeat(32),channelId='channel',otherChannel='other';
+const outpoint='0x'+'34'.repeat(32)+'00000000';
+const now=Date.now();
+const invoice={currency:'Fibt',amount:'0x64',signature:'signed',data:{timestamp:'0x'+now.toString(16),payment_hash:hash,attrs:[{payee_public_key:destination},{expiry_time:'0xe10'}]}};
+const hop={target:destination,channel_outpoint:outpoint,amount_received:'0x64',incoming_tlc_expiry:'0x100'};
+const channels=(selectedPending:any[]=[],otherPending:any[]=[{payment_hash:otherHash}])=>({channels:[
+ {channel_id:channelId,channel_outpoint:outpoint,pubkey:destination,state:{state_name:'ChannelReady'},enabled:true,pending_tlcs:selectedPending,local_balance:'0x3e8'},
+ {channel_id:otherChannel,channel_outpoint:'0x'+'56'.repeat(32)+'00000000',pubkey:'03'+'78'.repeat(32),state:{state_name:'ChannelReady'},enabled:true,pending_tlcs:otherPending,local_balance:'0x3e8'}
+]});
+const terms={invoice:'invoice',paymentHash:hash,reference:'order',destination,asset:'CKB' as const,amount:'100',maxFee:'2',expiresAt:new Date(now+4_000_000).toISOString()};
+
+test('adapter pins dispatch to the approved provider channel and keeps ambiguous sends for reconciliation',async()=>{
+ let sends=0,routerChannel='';
+ const rpc=async(method:string,params:any[])=>{
+  if(method==='parse_invoice')return {invoice};
+  if(method==='build_router'){const request=params[0];assert.equal(request.hops_info[0].pubkey,destination);routerChannel=request.hops_info[0].channel_outpoint;return {router_hops:[hop]};}
+  if(method==='send_payment')throw Error('unrestricted send must not be used');
+  if(method==='send_payment_with_router'){sends++;assert.equal(params[0].router[0].channel_outpoint,outpoint);throw Error('lost response');}
+  if(method==='get_payment')return {payment_hash:hash,status:'Success',fee:'0x2'};
+  if(method==='list_channels')return channels();
+  throw Error(`unexpected RPC ${method}`);
+ };
+ const a=new NativeFiberTreasury(rpc,channelId,destination,async()=> '100','Fibt');
+ assert.equal((await a.capacity()).available,'900');
+ assert.equal(routerChannel,'');
+ assert.deepEqual(await a.payAuthorized({...terms,amount:'101'}),{state:'failed',evidence:{notDispatched:true}});
+ assert.equal(sends,0);
+ assert.deepEqual(await a.payAuthorized(terms),{state:'ambiguous',evidence:{paymentHash:hash,channelOutpoint:outpoint}});
+ assert.equal(routerChannel,outpoint);
+ assert.equal(sends,1);
+ assert.deepEqual(await a.reconcile('order',hash),{state:'settled',fee:'2',evidence:{paymentHash:hash}});
+});
+
+test('an unrelated channel TLC does not block the clean pinned treasury route',async()=>{
+ const a=new NativeFiberTreasury(async()=>channels([], [{payment_hash:otherHash}]),channelId,destination,async()=> '0','Fibt');
+ assert.equal((await a.capacity()).available,'1000');
+});
+
+test('adapter refuses capacity when the selected treasury channel retains a TLC',async()=>{
+ const a=new NativeFiberTreasury(async()=>channels([{payment_hash:otherHash}]),channelId,destination,async()=> '0','Fibt');
+ await assert.rejects(a.capacity(),/unresolved TLC/);
+});
+
+test('adapter does not reconcile Success while the same hash remains on another channel',async()=>{
+ const a=new NativeFiberTreasury(async(method:string)=>method==='get_payment'?{payment_hash:hash,status:'Success',fee:'0x0'}:channels([], [{payment_hash:hash}]),channelId,destination,async()=> '0','Fibt');
+ assert.deepEqual(await a.reconcile('order',hash),{state:'pending',evidence:{paymentHash:hash}});
+});
+
+test('adapter fails closed before dispatch when Fiber proposes a different route',async()=>{
+ let sends=0;
+ const a=new NativeFiberTreasury(async(method:string)=>{
+  if(method==='parse_invoice')return {invoice};
+  if(method==='list_channels')return channels([],[]);
+  if(method==='build_router')return {router_hops:[{...hop,channel_outpoint:'0x'+'90'.repeat(32)+'00000000'}]};
+  if(method==='send_payment_with_router')sends++;
+  throw Error(`unexpected or unsafe RPC ${method}`);
+ },channelId,destination,async()=> '0','Fibt');
+ assert.deepEqual(await a.payAuthorized(terms),{state:'failed',evidence:{notDispatched:true}});
+ assert.equal(sends,0);
+});

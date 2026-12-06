@@ -3,7 +3,39 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "scripts": {"typecheck": "tsc --noEmit", "test": "tsx --test src/*.test.ts"},
-  "dependencies": {"express": "^5.2.1", "pg": "^8.16.3", "react": "^19.2.4", "react-dom": "^19.2.4"},
-  "devDependencies": {"@types/express": "^5.0.6", "@types/node": "^22.0.0", "@types/pg": "^8.16.0", "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "tsx": "^4.20.0", "typescript": "^5.9.0", "vite": "^7.0.0"}
+  "scripts": {
+    "build": "vite build && tsc --rootDir src --outDir build --noEmit false",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts",
+    "test:db": "node --test test/reserve.integration.mjs",
+    "test:api": "node --test test/api.integration.mjs",
+    "test:e2e": "node --test test/e2e-simulated.integration.mjs",
+    "test:provider": "node --test test/provider.integration.mjs",
+    "test:auth:migration": "node --test test/auth-migration.integration.mjs",
+    "test:tasks": "node --test test/tasks.integration.mjs",
+    "test:visual": "node test/visual-preview.mjs",
+    "migrate:test": "tsx src/migrate-test-database.ts",
+    "migrate:provider:test": "tsx src/migrate-provider-test-database.ts",
+    "test:browser": "node test/browser-qualification.mjs",
+    "qualify:sponsored:devnet": "node test/qualify-sponsored-devnet.mjs"
+  },
+  "dependencies": {
+    "better-auth": "1.7.29",
+    "express": "^5.2.1",
+    "pg": "^8.16.3",
+    "pg-boss": "12.41.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.16.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
 }

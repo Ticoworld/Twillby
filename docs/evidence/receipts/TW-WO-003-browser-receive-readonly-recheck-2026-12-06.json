@@ -1,0 +1,26 @@
+{
+  "network": "isolated devnet",
+  "checkedAtUtc": "2026-12-06T08:44:34.474Z",
+  "paymentHash": "0xff4b5e6740b18fb1b01e05522a256b07301bdfd6ee060e42713806f15b92154c",
+  "action": "read-only status inspection; no payment or preimage operation",
+  "observations": [
+    {
+      "node": "treasury sender 18314",
+      "method": "get_payment",
+      "status": "Inflight",
+      "feeShannons": "500000"
+    },
+    {
+      "node": "fiber 18314",
+      "method": "list_channels",
+      "channelFound": false,
+      "state": null,
+      "pendingCount": null
+    },
+    {
+      "node": "fiber 18316",
+      "method": "list_channels",
+      "rpcCode": -32999
+    }
+  ]
+}

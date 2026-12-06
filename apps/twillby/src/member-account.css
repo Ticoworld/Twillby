@@ -1,0 +1,19 @@
+.earnings-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 380px) {
+  .earnings-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 800px) {
+  .earnings-metrics .card {
+    padding: 16px;
+  }
+
+  .earnings-metrics strong {
+    font-size: 22px;
+  }
+}

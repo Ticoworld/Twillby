@@ -67,6 +67,27 @@ async fn browser_rpc(
         .ok_or_else(|| format!("{method} returned no result"))
 }
 
+#[derive(serde::Deserialize)]
+struct BrowserOpeningNetwork {
+    funding_lock: ckb_jsonrpc_types::Script,
+    commitment_lock: ckb_jsonrpc_types::Script,
+    commitment_cell_deps: usize,
+    epoch_duration_ms: u64,
+    minimum_shutdown_fee: u64,
+}
+
+impl From<BrowserOpeningNetwork> for OpeningNetwork {
+    fn from(value: BrowserOpeningNetwork) -> Self {
+        Self {
+            funding_lock: value.funding_lock.into(),
+            commitment_lock: value.commitment_lock.into(),
+            commitment_cell_deps: value.commitment_cell_deps,
+            epoch_duration_ms: value.epoch_duration_ms,
+            minimum_shutdown_fee: value.minimum_shutdown_fee,
+        }
+    }
+}
+
 struct BrowserOpeningRpc;
 
 #[async_trait::async_trait(?Send)]
@@ -426,7 +447,10 @@ impl BrowserSigner {
             .await
             .map_err(js_error)?;
         persist_session(&self.store, &self.session).await?;
-        serde_json::to_string(&material).map_err(js_error)
+        // The SDK's internal material serializes byte vectors as arrays. The
+        // RPC request type requires hex strings for each public nonce.
+        let rpc_material = fiber_lsp_sdk::json::open_material_to_rpc(&material);
+        serde_json::to_string(&rpc_material).map_err(js_error)
     }
 
     /// Hash a client-owned preimage with Fiber's CKBHash algorithm without sending it anywhere.
@@ -447,7 +471,8 @@ impl BrowserSigner {
     ) -> Result<String, JsValue> {
         let request: fiber_json_types::OpenChannelWithExternalFundingParams =
             serde_json::from_str(&request_json).map_err(js_error)?;
-        let network: OpeningNetwork = serde_json::from_str(&network_json).map_err(js_error)?;
+        let network: BrowserOpeningNetwork = serde_json::from_str(&network_json).map_err(js_error)?;
+        let network: OpeningNetwork = network.into();
         let wallet_lock_script = request.funding_lock_script.clone();
         let rpc = BrowserOpeningRpc;
         let wallet = BrowserFundingVerifier { wallet_lock_script };

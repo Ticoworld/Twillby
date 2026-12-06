@@ -1,0 +1,62 @@
+{
+  "network": "isolated devnet",
+  "stage": "reconciled",
+  "startedAt": "2026-12-05T19:56:10.145Z",
+  "secretsRecorded": false,
+  "before": {
+    "sender": {
+      "state": "ChannelReady",
+      "localShannons": "9900000000",
+      "remoteShannons": "100000000",
+      "pendingCount": 0
+    },
+    "receiver": {
+      "state": "ChannelReady",
+      "localShannons": "100000000",
+      "remoteShannons": "9900000000",
+      "pendingCount": 0
+    }
+  },
+  "update": {
+    "communityId": "baa76779-7183-46a7-9d5c-003b79d1e6aa",
+    "programmeId": "ec396b02-668e-44ff-ab24-e0e863da70de",
+    "memberId": "8da06acf-ca5b-46e8-b482-6ba793e5438e",
+    "serviceId": "6eb8b3d1-6fd5-4f1b-8d06-bba8be666d1a",
+    "passId": "e0d61e71-e648-494b-8a65-ab4bc789abf9",
+    "overCap": "rejected",
+    "unapproved": "rejected",
+    "memberChannelRequired": false
+  },
+  "orderId": "9c74338c-00a5-465e-b21d-039004893bcc",
+  "initialState": "pending",
+  "reconcileState": "delivered",
+  "paymentHash": "0x6fa33d086572f5935a6c12eeffd32aea7bf7e758107847e25a435e3b70b18a3a",
+  "orderState": "delivered",
+  "deliveryTitle": "The debugging field guide",
+  "ledger": {
+    "allocation": "500000000",
+    "reserved": "0",
+    "spent": "100000000",
+    "unallocated": "400000000"
+  },
+  "after": {
+    "sender": {
+      "state": "ChannelReady",
+      "localShannons": "9800000000",
+      "remoteShannons": "200000000",
+      "pendingCount": 0
+    },
+    "receiver": {
+      "state": "ChannelReady",
+      "localShannons": "200000000",
+      "remoteShannons": "9800000000",
+      "pendingCount": 0
+    }
+  },
+  "elapsedMs": 1375,
+  "senderStatus": "Success",
+  "receiverStatus": "Paid",
+  "feeShannons": "0",
+  "repeatSameOrder": true,
+  "finishedAt": "2026-12-05T19:56:12.027Z"
+}

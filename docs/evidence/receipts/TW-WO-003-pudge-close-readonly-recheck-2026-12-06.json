@@ -1,0 +1,14 @@
+{
+  "network": "CKB Pudge testnet",
+  "source": "Existing local allowlisted relay at 172.23.32.1:18116",
+  "checkedAtUtc": "2026-12-06T08:50:41.766Z",
+  "closeTransaction": "0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268",
+  "output0": {
+    "outpoint": "0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268:0",
+    "liveStatus": "live",
+    "capacityShannons": "39999999543"
+  },
+  "tipBlockNumber": "0x16379c6",
+  "recoveryAttempted": false,
+  "paymentAttempted": false
+}

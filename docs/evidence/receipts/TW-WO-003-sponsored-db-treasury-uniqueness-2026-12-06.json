@@ -1,0 +1,22 @@
+{
+  "network": "isolated devnet",
+  "stage": "error",
+  "startedAt": "2026-12-06T08:33:12.840Z",
+  "secretsRecorded": false,
+  "before": {
+    "sender": {
+      "state": "ChannelReady",
+      "localShannons": "9800000000",
+      "remoteShannons": "200000000",
+      "pendingCount": 0
+    },
+    "receiver": {
+      "state": "ChannelReady",
+      "localShannons": "200000000",
+      "remoteShannons": "9800000000",
+      "pendingCount": 0
+    }
+  },
+  "error": "programme returned HTTP 500",
+  "finishedAt": "2026-12-06T08:33:13.366Z"
+}

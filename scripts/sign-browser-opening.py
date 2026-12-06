@@ -54,6 +54,7 @@ def main() -> int:
     parser.add_argument("--ckb-rpc", default="http://172.23.32.1:18116")
     parser.add_argument("--approved-contribution-shannons", type=int, default=20_000_000_000)
     parser.add_argument("--sign", action="store_true")
+    parser.add_argument("--isolated-devnet", action="store_true")
     args = parser.parse_args()
 
     opening = json.loads(args.opening.read_text(encoding="utf-8"))
@@ -94,6 +95,8 @@ def main() -> int:
         "--approved-contribution-shannons",
         str(args.approved_contribution_shannons),
     ]
+    if args.isolated_devnet:
+        command.append("--isolated-devnet")
     result = subprocess.run(
         command,
         input=json.dumps({"unsigned_funding_tx": tx}, separators=(",", ":")),

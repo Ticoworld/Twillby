@@ -1,0 +1,16 @@
+import {test} from 'node:test';import {strict as assert} from 'node:assert';import {createServer} from 'node:http';import {spawn} from 'node:child_process';import {randomUUID,createHash} from 'node:crypto';import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+const safeTestDatabase=process.env.TWILLBY_TEST_DATABASE==='1'&&/(^|[_-])test([_-]|$)/i.test(process.env.PGDATABASE||'');
+test('provider independently gates and idempotently delivers, including lost invoice acknowledgement',{skip:!safeTestDatabase},async()=>{
+ const temp=mkdtempSync(join(tmpdir(),'twillby-provider-'));const secret='test-only-provider-key-12345678901234567890';writeFileSync(join(temp,'key'),secret,{mode:0o600});writeFileSync(join(temp,'rpc'),'test-rpc-token',{mode:0o600});
+ const invoices=new Map();let loseFirst=true,paid=false,calls=0;const mock=createServer(async(req,res)=>{let body='';for await(const c of req)body+=c;const j=JSON.parse(body);if(j.method==='node_info'){res.end(JSON.stringify({result:{chain_hash:'0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606'}}));}else if(j.method==='new_invoice'){calls++;const p=j.params[0],h='0x'+createHash('sha256').update(Buffer.from(p.payment_preimage.slice(2),'hex')).digest('hex');const i={invoice_address:'fake-invoice-'+h,invoice:{currency:'Fibt',amount:p.amount,data:{payment_hash:h}}};invoices.set(h,i);if(loseFirst){loseFirst=false;req.socket.destroy();return;}res.end(JSON.stringify({result:i}));}else{const i=invoices.get(j.params[0].payment_hash);res.end(JSON.stringify(i?{result:{...i,status:paid?'Paid':'Open'}}:{error:{code:-1}}));}});
+ await new Promise(r=>mock.listen(18782,'127.0.0.1',r));const child=spawn(process.execPath,['build/provider.js'],{cwd:process.cwd(),env:{...process.env,PROVIDER_NETWORK:'explicit-pudge-only',PROVIDER_PORT:'18781',PROVIDER_FIBER_RPC:'http://127.0.0.1:18782',PROVIDER_API_KEY_FILE:join(temp,'key'),PROVIDER_FIBER_TOKEN_FILE:join(temp,'rpc')},stdio:'ignore'});
+ const order=randomUUID(),base=`http://127.0.0.1:18781/orders/${order}`,headers={authorization:'Bearer '+secret,'content-type':'application/json'};
+ try{for(let i=0;i<50;i++){try{await fetch(base+'/delivery',{headers});break}catch{await new Promise(r=>setTimeout(r,50));}}
+  let r=await fetch(base+'/invoice',{method:'POST',headers,body:'{}'});assert.equal(r.status,202);let a=await r.json();assert.equal(a.state,'ambiguous');
+  r=await fetch(base+'/invoice',{method:'POST',headers,body:'{}'});assert.equal(r.status,200);const invoice=await r.json();assert.equal(invoice.paymentHash,a.paymentHash);assert.equal(calls,1);
+  r=await fetch(base+'/delivery',{headers});assert.equal(r.status,409);
+  paid=true;r=await fetch(base+'/delivery',{headers});assert.equal(r.status,200);const delivery=await r.json();assert.equal(delivery.state,'delivered');assert.equal(delivery.paymentHash,a.paymentHash);assert.ok(delivery.content.length>1);
+  r=await fetch(base+'/delivery',{headers});assert.equal((await r.json()).paymentHash,a.paymentHash);
+  r=await fetch(base+'/delivery');assert.equal(r.status,401);
+ }finally{child.kill();mock.close();rmSync(temp,{recursive:true,force:true});}
+});

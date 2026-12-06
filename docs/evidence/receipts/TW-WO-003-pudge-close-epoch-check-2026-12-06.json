@@ -1,0 +1,35 @@
+{
+  "network": "CKB testnet",
+  "source": "Read-only CKB JSON-RPC relay at 172.23.32.1:18116",
+  "checkedAtUtc": "2026-12-06T06:51:08Z",
+  "closeTransaction": "0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268",
+  "closeTransactionStatus": "committed",
+  "closeBlockHeader": {
+    "number": "0x1633e4c",
+    "epoch": "0x70806f00037e7",
+    "hash": "0xf61d908b4729ee6fa26e87f096f50bc374400d65230964e1d7790500209d4864"
+  },
+  "tip": {
+    "number": "0x163765e",
+    "epoch": "0x70806c20037ef",
+    "hash": "0xcb5eb548d9182aecee38e8d6f8aa50ebe96f69093a8dd5e6d6635d88dd08faa5"
+  },
+  "output0": {
+    "outpoint": "0x5c4bd2c23b67e1d62ece2609adc68f1a3de0cf9f3270cfe83c8375f7fb137268:0",
+    "liveStatus": "live",
+    "capacityShannons": "39999999543",
+    "lockCodeHash": "0x740dee83f87c6f309824d8fd3fbdd3c8380ee6fc9acc90b1a748438afcdf81d8",
+    "lockCodeHashMatches": ".runtime/contracts/pudge-rc2/manifest.json commitment-lock",
+    "lockArgsBytes": 58,
+    "lockArgsFeatureByte": "0x01"
+  },
+  "delayInterpretation": {
+    "encodedSinceLittleEndian": "0xa000010000000001",
+    "interpretation": "Local Fiber channel source layout decodes this as one relative epoch. The close header is epoch 14311 + 1776/1800; the current tip is epoch 14319 + 1730/1800, so the relative delay appears elapsed.",
+    "sourceQualification": "Inference only: the local source snapshot has no available Git HEAD and is not proven here to match baseline b6f722f5a5459f56bc253547a713de69e4443b02. Do not treat this interpretation as settlement authorization."
+  },
+  "peerSideChannelAndTlcState": "unknown; prior read-only peer RPC probe did not complete",
+  "settlementWitnessAndRequiredSigner": "not verified from the preserved channel database or matching RC2 source",
+  "recoveryAttempted": false,
+  "paymentAttempted": false
+}
