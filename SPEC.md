@@ -44,3 +44,17 @@ This contract supersedes the original Ecoview product framing and execution orde
 - Hold invoices: https://www.fiber.world/docs/concept/payments/hold-invoice
 - Prior results: https://talk.nervos.org/t/gone-in-60ms-fiber-network-infrastructure-hackathon-results/10671 and https://talk.nervos.org/t/claw-order-ckb-ai-agent-hackathon-results/10173
 - Internal references: Ecoview Master Product & Engineering Blueprint, `/Hackathons/HACKATHON_OPERATING_RULES(1).md`, latest Twillby project state and qualification evidence.
+
+## 7. Completion matrix — 6 December 2026, TW-WO-004 initial checkpoint
+
+| Capability | Verified state |
+| --- | --- |
+| Sponsored access without member channel | Retained isolated-devnet qualification |
+| Funded contribution and unpaid reward | PostgreSQL integration verified |
+| Payout adapter and durable worker | Build/unit/DB verified with mock payment outcomes; live payout unqualified |
+| Owned account, receipt, earned-fund purchase | Incomplete |
+| Withdrawal and active-channel recovery | Unqualified |
+| Metering and conditional settlement | Incomplete |
+| Hosted public-testnet product | Incomplete |
+
+Overall PARTIAL. Exact limits and next work: `docs/evidence/TW-WO-004.md`.

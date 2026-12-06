@@ -1,4 +1,4 @@
-# TW-WO-004 initial payout safety checkpoint — 2026-12-06
+# TW-WO-004 initial payout safety checkpoint â€” 2026-12-06
 
 Status: PARTIAL. The complete earn-and-spend acceptance checkpoint has not been reached.
 
