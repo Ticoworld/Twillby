@@ -1,0 +1,11 @@
+{
+  "network": "isolated-devnet",
+  "route": "member-provider-b",
+  "senderKey": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+  "receiverKey": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+  "fundingEachShannons": "20000000000",
+  "stage": "opening-acknowledged",
+  "result": {
+    "temporary_channel_id": "0x1bebbd9d54205d4b6a9142cece68f5240d91ff03cf9b3402fcd92849292320db"
+  }
+}

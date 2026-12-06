@@ -17,3 +17,7 @@
     font-size: 22px;
   }
 }
+
+.member-account,.member-account .service{min-width:0}
+.member-account small{overflow-wrap:anywhere}
+.member-account p,.member-account code{overflow-wrap:anywhere}

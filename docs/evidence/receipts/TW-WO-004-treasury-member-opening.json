@@ -1,0 +1,11 @@
+{
+  "network": "isolated-devnet",
+  "route": "treasury-member",
+  "senderKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+  "receiverKey": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+  "fundingEachShannons": "20000000000",
+  "stage": "opening-acknowledged",
+  "result": {
+    "temporary_channel_id": "0x342fe1baa3cabe0c2b9d4f11a30f57a6b1c4efe7a10816d9597c61241a5dc556"
+  }
+}

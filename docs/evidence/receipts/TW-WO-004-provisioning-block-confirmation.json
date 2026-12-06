@@ -1,0 +1,20 @@
+{
+  "network": "isolated-devnet",
+  "reason": "Confirm fresh member account provisioning; no node restart or clock override",
+  "beforeHeight": "0x4f",
+  "generatedBlocks": [
+    "0xcdf6a0aebcd3e439a78b3774099c1758e6fce5db79e239687f801f6c6e6ebfcf",
+    "0xb3adcdad6ea35d3e4c140e9699761f66b6a2f2d0ad309ae1e8858708b6053c04",
+    "0x24d9fd73d4652b433b6be1892cb2b2a4a931dcdf0b16d31060014e87241f1360",
+    "0x19b081e9195165050e9b5ca42f17d61fa5ec25149daaf797c2233fcfa859d975",
+    "0xd245205ffa15553ca50b962b9898d0c013685f917acd34af54201fdbad8ff74e"
+  ],
+  "afterHeight": "0x54",
+  "memberFundingStatus": {
+    "block_hash": "0x24d9fd73d4652b433b6be1892cb2b2a4a931dcdf0b16d31060014e87241f1360",
+    "block_number": "0x52",
+    "reason": null,
+    "status": "committed",
+    "tx_index": "0x1"
+  }
+}

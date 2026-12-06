@@ -1,8 +1,9 @@
 import {test} from 'node:test';
+import {fork} from 'node:child_process';
+import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {startReconciliationWorker} from '../build/reconciliation-worker.js';
 import {prepareRewardPayout,dispatchRewardPayout,reconcileRewardPayout} from '../build/reward-payout-engine.js';
 
 const database=process.env.PGDATABASE||'';
@@ -48,9 +49,9 @@ test('member reward payout binds a verified account, dispatches once, and reconc
             ($5,$2,$6,'submission-two','A second useful contribution with evidence and a tested result.','approved',$4,now())`,[
       submissionOne,task,memberOne,organizer,submissionTwo,memberTwo,
     ]);
-    await pool.query(`INSERT INTO member_payment_accounts(id,member_id,network,fiber_public_key,state,inbound_capacity_shannons,verification_evidence,verified_at)
-      VALUES($1,$2,'isolated-devnet',$3,'ready',2000000,'{"source":"test fixture"}',now()),
-            ($4,$5,'isolated-devnet',$6,'ready',2000000,'{"source":"test fixture"}',now())`,[
+    await pool.query(`INSERT INTO member_payment_accounts(id,member_id,network,fiber_public_key,state,inbound_capacity_shannons,verification_evidence,verified_at,control_verified_at)
+      VALUES($1,$2,'isolated-devnet',$3,'ready',2000000,'{"source":"test fixture"}',now(),now()),
+            ($4,$5,'isolated-devnet',$6,'ready',2000000,'{"source":"test fixture"}',now(),now())`,[
       accountOne,memberOne,'02'+keyOne,accountTwo,memberTwo,'03'+keyTwo,
     ]);
     await pool.query(`INSERT INTO member_rewards(id,task_id,submission_id,member_id,member_account_id,amount_shannons,state,approved_by)
@@ -58,13 +59,17 @@ test('member reward payout binds a verified account, dispatches once, and reconc
       rewardOne,task,submissionOne,memberOne,accountOne,organizer,rewardTwo,submissionTwo,memberTwo,accountTwo,
     ]);
 
-    const prep=async()=>prepareRewardPayout(pool,adapter,memberOne,rewardOne,'reward-one-key','member-invoice-one','10000','isolated-devnet',await adapter.capacity());
-    await assert.rejects(prepareRewardPayout(pool,adapter,memberTwo,rewardOne,'wrong-owner','member-invoice-one','10000','isolated-devnet',await adapter.capacity()),/not found/);
-    await assert.rejects(prepareRewardPayout(pool,adapter,memberOne,rewardOne,'wrong-destination','member-invoice-two','10000','isolated-devnet',await adapter.capacity()),/Invoice does not match/);
+    await pool.query('UPDATE member_payment_accounts SET control_verified_at=NULL WHERE id=$1',[accountOne]);
+    await assert.rejects(prepareRewardPayout(pool,adapter,memberOne,rewardOne,'missing-control','member-invoice-one','10000','isolated-devnet',await adapter.capacity(),treasury),/not found/);
+    await pool.query('UPDATE member_payment_accounts SET control_verified_at=now() WHERE id=$1',[accountOne]);
+    const prep=async()=>prepareRewardPayout(pool,adapter,memberOne,rewardOne,'reward-one-key','member-invoice-one','10000','isolated-devnet',await adapter.capacity(),treasury);
+    await assert.rejects(prepareRewardPayout(pool,adapter,memberTwo,rewardOne,'wrong-owner','member-invoice-one','10000','isolated-devnet',await adapter.capacity(),treasury),/not found/);
+    await assert.rejects(prepareRewardPayout(pool,adapter,memberOne,rewardOne,'wrong-destination','member-invoice-two','10000','isolated-devnet',await adapter.capacity(),treasury),/Invoice does not match/);
+    await assert.rejects(prepareRewardPayout(pool,adapter,memberOne,rewardOne,'wrong-treasury','member-invoice-one','10000','isolated-devnet',await adapter.capacity(),'different-treasury'),/not found/);
     const duplicate=await Promise.all([prep(),prep()]);
     assert.equal(duplicate[0].id,duplicate[1].id,'concurrent idempotent preparation returns the original attempt');
     const attemptOne=duplicate[0];
-    await assert.rejects(prepareRewardPayout(pool,adapter,memberTwo,rewardOne,'reward-one-key','member-invoice-one','10000','isolated-devnet',await adapter.capacity()),/not found/);
+    await assert.rejects(prepareRewardPayout(pool,adapter,memberTwo,rewardOne,'reward-one-key','member-invoice-one','10000','isolated-devnet',await adapter.capacity(),treasury),/not found/);
     await assert.rejects(reconcileRewardPayout(pool,adapter,attemptOne.id,memberTwo),/not found/);
     assert.equal((await pool.query('SELECT reserved::text FROM programmes WHERE id=$1',[programme])).rows[0].reserved,'10000');
 
@@ -84,36 +89,40 @@ test('member reward payout binds a verified account, dispatches once, and reconc
     assert.deepEqual(await reconcileRewardPayout(pool,adapter,attemptOne.id,memberOne),{state:'dispatching'});
     assert.equal((await pool.query('SELECT state FROM member_rewards WHERE id=$1',[rewardOne])).rows[0].state,'ambiguous');
     assert.equal((await pool.query('SELECT reserved::text,task_reserved::text,spent::text FROM programmes WHERE id=$1',[programme])).rows[0].reserved,'10000');
-    // Exercise the real durable queue on the isolated PostgreSQL database.
-    // No order fixtures remain active; provider methods must never be called here.
-    const provider=new Proxy({}, {get:()=>()=>{throw Error('unexpected provider operation');}});
-    let worker=await startReconciliationWorker(pool,adapter,provider,{rewardTreasury:adapter});
-    await worker.stop();
-    statuses.push({state:'settled',fee:'4000',evidence:{paymentHash:hashOne,verifiedBy:'sender-status'}});
-    worker=await startReconciliationWorker(pool,adapter,provider,{rewardTreasury:adapter});
+    // Kill a separate worker process after queue startup, then recover using
+    // a new process. Both processes can query mock status only; neither can send.
+    async function child(result){
+      const process=fork(new URL('./reward-worker-child.mjs',import.meta.url),[],{env:{...globalThis.process.env,TWILLBY_WORKER_FIXTURE_RESULT:result},stdio:['ignore','ignore','pipe','ipc']});
+      const ready=once(process,'message');
+      await Promise.race([ready,new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('worker child startup timed out')),15000);timer.unref();})]);
+      return process;
+    }
+    let worker=await child('ambiguous');
+    const killed=once(worker,'exit');worker.kill('SIGKILL');await killed;
+    worker=await child('settled');
     try{
-      const deadline=Date.now()+20000;
+      const deadline=Date.now()+25000;
       while(Date.now()<deadline){
         const state=(await pool.query('SELECT state FROM reward_payout_attempts WHERE id=$1',[attemptOne.id])).rows[0].state;
         if(state==='settled')break;
         await new Promise(resolve=>setTimeout(resolve,250));
       }
-      assert.equal((await pool.query('SELECT state FROM reward_payout_attempts WHERE id=$1',[attemptOne.id])).rows[0].state,'settled','restart recovers the stored attempt through the real pg-boss worker');
+      assert.equal((await pool.query('SELECT state FROM reward_payout_attempts WHERE id=$1',[attemptOne.id])).rows[0].state,'settled','new worker process recovers the stored attempt after process death');
       assert.equal(sends.length,1,'worker restart never redispatches');
-    }finally{await worker.stop();}
+    }finally{const stopped=once(worker,'exit');worker.kill('SIGKILL');await stopped;}
     assert.deepEqual(await reconcileRewardPayout(pool,adapter,attemptOne.id,memberOne),{state:'settled'});
     assert.deepEqual((await pool.query('SELECT state,paid_at IS NOT NULL AS has_paid_at FROM member_rewards WHERE id=$1',[rewardOne])).rows[0],{state:'paid',has_paid_at:true});
     assert.deepEqual((await pool.query('SELECT reserved::text,task_reserved::text,spent::text FROM programmes WHERE id=$1',[programme])).rows[0],{reserved:'0',task_reserved:'1000000',spent:'1004000'});
     assert.deepEqual((await pool.query('SELECT reserved_shannons::text FROM tasks WHERE id=$1',[task])).rows[0],{reserved_shannons:'1000000'});
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM activity WHERE community_id=$1 AND kind='member_reward_paid'",[community])).rows[0].count,1);
 
-    const attemptTwo=await prepareRewardPayout(pool,adapter,memberTwo,rewardTwo,'reward-two-key','member-invoice-two','10000','isolated-devnet',await adapter.capacity());
+    const attemptTwo=await prepareRewardPayout(pool,adapter,memberTwo,rewardTwo,'reward-two-key','member-invoice-two','10000','isolated-devnet',await adapter.capacity(),treasury);
     assert.deepEqual(await dispatchRewardPayout(pool,adapter,attemptTwo.id,queue),{state:'failed'});
     assert.deepEqual((await pool.query('SELECT state FROM member_rewards WHERE id=$1',[rewardTwo])).rows[0],{state:'approved_unpaid'});
     assert.equal((await pool.query('SELECT reserved::text FROM programmes WHERE id=$1',[programme])).rows[0].reserved,'0');
-    await assert.rejects(prepareRewardPayout(pool,adapter,memberTwo,rewardTwo,'replay-used-hash','member-invoice-two','10000','isolated-devnet',await adapter.capacity()),/payment hash was already used/);
+    await assert.rejects(prepareRewardPayout(pool,adapter,memberTwo,rewardTwo,'replay-used-hash','member-invoice-two','10000','isolated-devnet',await adapter.capacity(),treasury),/payment hash was already used/);
 
-    const retry=await prepareRewardPayout(pool,adapter,memberTwo,rewardTwo,'reward-two-retry','member-invoice-retry','10000','isolated-devnet',await adapter.capacity());
+    const retry=await prepareRewardPayout(pool,adapter,memberTwo,rewardTwo,'reward-two-retry','member-invoice-retry','10000','isolated-devnet',await adapter.capacity(),treasury);
     assert.deepEqual(await dispatchRewardPayout(pool,adapter,retry.id,queue),{state:'dispatching'});
     statuses.push({state:'failed',evidence:{paymentHash:hashThree,confirmed:true}});
     assert.deepEqual(await reconcileRewardPayout(pool,adapter,retry.id,memberTwo),{state:'failed'});

@@ -1,0 +1,37 @@
+{
+  "network": "isolated-devnet",
+  "checkedAt": "2026-12-06T11:05:17.609837+00:00",
+  "action": "read-only terminal sender and independent receiver evidence; no dispatch or preimage operation",
+  "payments": [
+    {
+      "role": "sponsored",
+      "senderPort": 18314,
+      "receiverPort": 18315,
+      "paymentHash": "0x97453b5de8f0069d9a204571b03d3f9835aec9436e260ee0062c16ccddff8e09",
+      "amountShannons": "100000000",
+      "senderStatus": "Success",
+      "receiverStatus": "Paid",
+      "routingFeeShannons": "0"
+    },
+    {
+      "role": "reward",
+      "senderPort": 18314,
+      "receiverPort": 18414,
+      "paymentHash": "0xfcd416fd369c98661c19d5c19c9f0924cd4835236cb5413eaf86919efc2c92df",
+      "amountShannons": "200000000",
+      "senderStatus": "Success",
+      "receiverStatus": "Paid",
+      "routingFeeShannons": "0"
+    },
+    {
+      "role": "personal_purchase",
+      "senderPort": 18414,
+      "receiverPort": 18415,
+      "paymentHash": "0x5ef81e6be523e1752f879f1aa677db085165be7019f82dd1ca7076728aadd44e",
+      "amountShannons": "100000000",
+      "senderStatus": "Success",
+      "receiverStatus": "Paid",
+      "routingFeeShannons": "0"
+    }
+  ]
+}

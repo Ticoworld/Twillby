@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('bootstrap','integration-bootstrap','migrate','inspect-qualification','api-test','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -55,6 +55,16 @@ function Write-SecretFile([string] $Name, [string] $Value) {
     }
     [System.IO.File]::WriteAllText($path, $Value, [System.Text.UTF8Encoding]::new($false))
     return $path
+}
+
+function Economy-SecretFile([string] $Name) {
+    if (-not $config.PSObject.Properties[$Name]) {
+        $value = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+        $encrypted = ConvertFrom-SecureString (ConvertTo-SecureString -String $value -AsPlainText -Force)
+        $config | Add-Member -NotePropertyName $Name -NotePropertyValue $encrypted
+        [IO.File]::WriteAllText($configPath,($config | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
+    }
+    return Write-SecretFile ($Name + '.txt') (Unprotect-ForCurrentUser $config.$Name)
 }
 
 function Assert-FreePort([int] $Port) {
@@ -144,6 +154,49 @@ switch ($Action) {
         try { & node.exe 'test/provision-test-databases.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Disposable database bootstrap failed.' } }
         finally { Pop-Location }
     }
+    'economy-audit' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        $env:TWILLBY_ECONOMY_RECEIPT=Join-Path $repo 'docs/evidence/receipts/TW-WO-004-economy-devnet-r1.json'
+        $env:TWILLBY_ECONOMY_WALLET_TOKEN_FILE=Economy-SecretFile 'economyMemberWalletKey'
+        Push-Location $appDirectory
+        try { & node.exe 'test/audit-economy-qualification.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Economy financial audit failed.' } }
+        finally { Pop-Location }
+    }
+    'economy-qualify' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        $env:TWILLBY_TREASURY_OWNER_EMAIL=$config.organizerEmail
+        $env:TWILLBY_ECONOMY_RECEIPT=Join-Path $repo 'docs/evidence/receipts/TW-WO-004-economy-devnet-r1.json'
+        $env:TWILLBY_ECONOMY_CREDENTIALS=Join-Path $runtimeDirectory 'economy-r1.credentials.json'
+        $env:TWILLBY_ECONOMY_BROWSER_PROFILE=Join-Path $repo '.runtime/state/wo004-economy-r1-profile'
+        $env:TWILLBY_ECONOMY_WALLET_TOKEN_FILE=Economy-SecretFile 'economyMemberWalletKey'
+        $env:TWILLBY_ECONOMY_PROVIDER_A_KEY_FILE=Economy-SecretFile 'economyProviderAKey'
+        $env:TWILLBY_ECONOMY_PROVIDER_B_KEY_FILE=Economy-SecretFile 'economyProviderBKey'
+        Push-Location $appDirectory
+        try { & node.exe 'test/qualify-economy-devnet.mjs' '--execute-isolated-devnet-economy'; if ($LASTEXITCODE -ne 0) { throw 'Economy qualifier stopped; inspect its exclusive receipt before any further dispatch.' } }
+        finally { Pop-Location }
+    }
+    'economy-inspect' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/inspect-economy-state.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Economy inspection failed.' } }
+        finally { Pop-Location }
+    }
+    'economy-bootstrap' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Push-Location $appDirectory
+        try { & node.exe 'test/provision-economy-databases.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Economy database setup failed.' } }
+        finally { Pop-Location }
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','migrate:test')
+        Set-DatabaseEnvironment 'twillby_economy_provider_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','migrate:provider:test')
+        Set-DatabaseEnvironment 'twillby_economy_provider_a_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','migrate:provider:test')
+        Set-DatabaseEnvironment 'twillby_economy_member_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/migrate-member-wallet-database.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Member wallet migration failed.' } }
+        finally { Pop-Location }
+    }
     'integration-bootstrap' {
         Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
         Push-Location $appDirectory
@@ -211,6 +264,43 @@ switch ($Action) {
         $env:PROVIDER_PGDATABASE = 'twillby_integration_provider_test'
         foreach ($port in @(18780,18781,18782)) { Assert-FreePort $port }
         Run-Npm @('run','test:e2e')
+    }
+    'start-economy-provider-a' {
+        Set-DatabaseEnvironment 'twillby_economy_provider_a_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        $env:PROVIDER_NETWORK='explicit-devnet-only'; $env:PROVIDER_PORT='18886'; $env:PROVIDER_FIBER_RPC='http://127.0.0.1:18315'
+        $env:PROVIDER_FIBER_TOKEN_FILE=Write-SecretFile 'provider-fiber-token.txt' (Unprotect-ForCurrentUser $config.providerRpcToken)
+        $env:PROVIDER_API_KEY_FILE=Economy-SecretFile 'economyProviderAKey'; $env:PROVIDER_RESOURCE='debugging'
+        Start-LocalService 'economy-provider-a' 'build/provider.js' 18886
+    }
+    'start-economy-provider-b' {
+        Set-DatabaseEnvironment 'twillby_economy_provider_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        $env:PROVIDER_NETWORK='explicit-devnet-only'; $env:PROVIDER_PORT='18885'; $env:PROVIDER_FIBER_RPC='http://127.0.0.1:18415'
+        $env:PROVIDER_FIBER_TOKEN_FILE=Write-SecretFile 'provider-fiber-token.txt' (Unprotect-ForCurrentUser $config.providerRpcToken)
+        $env:PROVIDER_API_KEY_FILE=Economy-SecretFile 'economyProviderBKey'; $env:PROVIDER_RESOURCE='community-lab'
+        Start-LocalService 'economy-provider-b' 'build/provider.js' 18885
+    }
+    'start-economy-app' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Set-OrganizerPaymentEnvironment
+        $env:PORT='18884'; $env:TWILLBY_ORIGIN='http://127.0.0.1:18884'; $env:BETTER_AUTH_URL=$env:TWILLBY_ORIGIN
+        $env:TWILLBY_PROVIDER_URL='http://127.0.0.1:18886'; $env:TWILLBY_PROVIDER_KEY_FILE=Economy-SecretFile 'economyProviderAKey'
+        $env:TWILLBY_ENABLE_MEMBER_REWARD_PAYOUTS='explicit-testnet-only'
+        $env:TWILLBY_MEMBER_PAYOUT_CHANNEL='0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198'
+        $env:TWILLBY_MEMBER_PAYOUT_PEER_KEY='02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2'
+        $env:TWILLBY_EXTERNAL_MEMBER_CKB_RPC='http://127.0.0.1:8114'; $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC='http://127.0.0.1:18414'; $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE=$env:TWILLBY_FIBER_TOKEN_FILE
+        $env:TWILLBY_PERSONAL_PROVIDER_URL='http://127.0.0.1:18885'; $env:TWILLBY_PERSONAL_PROVIDER_PUBKEY='021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61'
+        $env:TWILLBY_PERSONAL_PROVIDER_KEY_FILE=Economy-SecretFile 'economyProviderBKey'
+        Start-LocalService 'economy-app' 'build/server.js' 18884
+    }
+    'start-economy-wallet' {
+        Set-DatabaseEnvironment 'twillby_economy_member_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        $env:TWILLBY_EXTERNAL_WALLET_MODE='isolated-devnet-only'; $env:TWILLBY_EXTERNAL_WALLET_ORIGIN='http://127.0.0.1:18884'
+        $env:TWILLBY_EXTERNAL_WALLET_TOKEN_FILE=Economy-SecretFile 'economyMemberWalletKey'
+        $env:TWILLBY_EXTERNAL_WALLET_PROVIDER_KEY='021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61'
+        $env:TWILLBY_EXTERNAL_WALLET_PROVIDER_CHANNEL=$env:TWILLBY_ECONOMY_PROVIDER_CHANNEL
+        $env:TWILLBY_EXTERNAL_WALLET_TREASURY_CHANNEL='0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198'
+        if(-not $env:TWILLBY_EXTERNAL_WALLET_PROVIDER_CHANNEL){ throw 'Inspect the ready member/provider channel and set TWILLBY_ECONOMY_PROVIDER_CHANNEL first.' }
+        Start-LocalService 'economy-wallet' 'build/external-wallet-gateway.js' 18416
     }
     'start-provider' {
         Set-DatabaseEnvironment 'twillby_provider_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)

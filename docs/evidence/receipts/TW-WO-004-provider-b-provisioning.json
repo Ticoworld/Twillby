@@ -1,0 +1,17 @@
+{
+  "network": "isolated-devnet",
+  "chainHash": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+  "role": "provider-b",
+  "destinationLock": {
+    "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+    "hash_type": "type",
+    "args": "0xb371ed4a0c0f054cb2b6ebed51788c8c90ef0a70"
+  },
+  "destinationAddress": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqdnw8k55rq0q4xt9dhta4gh3ryvjrhs5uqn2dm0r",
+  "amountShannons": "50000000000",
+  "maxFeeCKB": "0.01",
+  "stage": "ambiguous",
+  "createdAt": "2026-12-06T10:23:41.291609+00:00",
+  "transactionHash": null,
+  "signerExitCode": 1
+}

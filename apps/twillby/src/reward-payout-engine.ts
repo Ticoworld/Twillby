@@ -46,6 +46,7 @@ export async function prepareRewardPayout(
   maxFeeShannons:string,
   expectedNetwork:'pudge-testnet'|'isolated-devnet'|'mainnet',
   capacity:{available:string;reserved:string;observedAt:string},
+  expectedTreasuryReference:string,
   now=Date.now(),
 ){
   const key=idempotencyKey.trim();
@@ -68,7 +69,7 @@ export async function prepareRewardPayout(
   const client=await pool.connect();
   try{
     await client.query('BEGIN');
-    const owner=await client.query('SELECT 1 FROM member_rewards WHERE id=$1 AND member_id=$2',[rewardId,memberId]);
+    const owner=await client.query(`SELECT 1 FROM member_rewards r JOIN tasks t ON t.id=r.task_id JOIN programmes p ON p.id=t.programme_id JOIN treasury_accounts ta ON ta.id=p.treasury_id WHERE r.id=$1 AND r.member_id=$2 AND ta.adapter_reference=$3`,[rewardId,memberId,expectedTreasuryReference]);
     if(!owner.rowCount)throw new Error('Verified member account or reward not found');
     const existing=await client.query(`SELECT id,reward_id,idempotency_key,receiver_invoice,payment_hash,
       amount_shannons::text,destination,max_fee_shannons::text,state
@@ -89,12 +90,12 @@ export async function prepareRewardPayout(
       p.allocation::text,p.reserved::text AS programme_reserved,p.spent::text AS programme_spent,
       p.task_reserved::text AS programme_task_reserved,p.treasury_id,ta.adapter_reference
       FROM member_rewards r
-      JOIN member_payment_accounts a ON a.id=r.member_account_id AND a.member_id=r.member_id
+      JOIN member_payment_accounts a ON a.member_id=r.member_id AND a.network=$3 AND (r.member_account_id IS NULL OR a.id=r.member_account_id)
       JOIN tasks t ON t.id=r.task_id
       JOIN programmes p ON p.id=t.programme_id
       JOIN treasury_accounts ta ON ta.id=p.treasury_id
-      WHERE r.id=$1 AND r.member_id=$2
-      FOR UPDATE OF p,ta,t,r,a`,[rewardId,memberId]);
+      WHERE r.id=$1 AND r.member_id=$2 AND a.control_verified_at IS NOT NULL
+      FOR UPDATE OF p,ta,t,r,a`,[rewardId,memberId,expectedNetwork]);
     if(!selected.rowCount)throw new Error('Verified member account or reward not found');
     const row=selected.rows[0];
     const raced=await client.query(`SELECT id,reward_id,idempotency_key,receiver_invoice,payment_hash,
@@ -114,7 +115,7 @@ export async function prepareRewardPayout(
       throw new Error('Member receiving capacity needs a fresh verification');
     if(BigInt(row.inbound_capacity)<amount||BigInt(row.amount)!==amount||normalizeKey(row.fiber_public_key)!==destination)
       throw new Error('Invoice does not match the member account or reward amount');
-    if(row.adapter_reference==='unconfigured')throw new Error('Programme treasury is not connected');
+    if(row.adapter_reference==='unconfigured'||row.adapter_reference!==expectedTreasuryReference)throw new Error('Programme treasury is not connected');
 
     const held=await client.query(`SELECT COALESCE(SUM(reserved+task_reserved),0)::text AS total
       FROM programmes WHERE treasury_id=$1`,[row.treasury_id]);
@@ -125,7 +126,7 @@ export async function prepareRewardPayout(
 
     const active=await client.query("SELECT 1 FROM reward_payout_attempts WHERE reward_id=$1 AND state IN ('prepared','dispatching','ambiguous') LIMIT 1",[rewardId]);
     if(active.rowCount)throw new Error('A reward payout needs reconciliation before another attempt');
-    const reusedHash=await client.query('SELECT 1 FROM reward_payout_attempts WHERE payment_hash=$1 LIMIT 1',[paymentHash]);
+    const reusedHash=await client.query('SELECT 1 FROM reward_payout_attempts WHERE payment_hash=$1 UNION ALL SELECT 1 FROM member_account_challenges WHERE proof_payment_hash=$1 LIMIT 1',[paymentHash]);
     if(reusedHash.rowCount)throw new Error('Invoice payment hash was already used');
     const attemptNumber=await client.query('SELECT COALESCE(MAX(attempt_number),0)+1 AS next FROM reward_payout_attempts WHERE reward_id=$1',[rewardId]);
     const attemptId=randomUUID(),reference=`reward:${rewardId}:${randomUUID()}`;

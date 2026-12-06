@@ -1,0 +1,135 @@
+{
+  "network": "isolated-devnet",
+  "checkedAt": "2026-12-06T10:59:51.513Z",
+  "programme": {
+    "allocation": "500000000",
+    "spent": "300000000",
+    "reserved": "0",
+    "task_reserved": "0"
+  },
+  "reward": {
+    "state": "paid",
+    "amount_shannons": "200000000",
+    "paid_at": "2026-12-06T10:55:48.250Z"
+  },
+  "attempts": [
+    {
+      "id": "072fe76f-e212-4423-9e77-41105bf4961e",
+      "payment_hash": "0xfcd416fd369c98661c19d5c19c9f0924cd4835236cb5413eaf86919efc2c92df",
+      "state": "settled",
+      "amount_shannons": "200000000",
+      "fee_shannons": "0"
+    }
+  ],
+  "memberPayments": [
+    {
+      "payment_hash": "0x5ef81e6be523e1752f879f1aa677db085165be7019f82dd1ca7076728aadd44e",
+      "amount_shannons": "100000000",
+      "state": "settled",
+      "fee_shannons": "0"
+    }
+  ],
+  "closures": [
+    {
+      "channel_id": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+      "state": "acknowledged"
+    },
+    {
+      "channel_id": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+      "state": "acknowledged"
+    }
+  ],
+  "providerA": [
+    {
+      "order_id": "6619a577-559a-4dc3-9584-a4858bd62f40",
+      "payment_hash": "0x97453b5de8f0069d9a204571b03d3f9835aec9436e260ee0062c16ccddff8e09",
+      "amount": "100000000",
+      "state": "paid"
+    }
+  ],
+  "providerB": [
+    {
+      "order_id": "d94894c3-4c3a-4d3c-8739-bea955e3a08c",
+      "payment_hash": "0x5ef81e6be523e1752f879f1aa677db085165be7019f82dd1ca7076728aadd44e",
+      "amount": "100000000",
+      "state": "paid"
+    }
+  ],
+  "retainedQualification": {
+    "orders": 1,
+    "delivered": 1,
+    "spent": "100000000",
+    "reserved": "0",
+    "migrations": 8
+  },
+  "memberOnchainLiveShannons": "50099998234",
+  "memberLiveCellCount": 3,
+  "onchainFees": [
+    {
+      "transactionHash": "0xde6c27e1394683434abf8f8a45e91962c212d74133d144173c957242e7e8a1f2",
+      "feeShannons": "464",
+      "witnessCount": 1
+    },
+    {
+      "transactionHash": "0xd6fc105828fe753036ec18c1ff8bf5416b2e0209b20239d6686c81b77d236a37",
+      "feeShannons": "464",
+      "witnessCount": 1
+    },
+    {
+      "transactionHash": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f",
+      "feeShannons": "710",
+      "witnessCount": 2
+    },
+    {
+      "transactionHash": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe",
+      "feeShannons": "710",
+      "witnessCount": 2
+    },
+    {
+      "transactionHash": "0xc82f46625737cc533af685c5f8b9ce22154464f9d07939e76f9036f4f1a53a00",
+      "feeShannons": "528",
+      "witnessCount": 1
+    },
+    {
+      "transactionHash": "0x4c3240a47c8159bb9c9a2cbfea245018ffc9b38e493c827a2a57b3d6ab505ba1",
+      "feeShannons": "528",
+      "witnessCount": 1
+    }
+  ],
+  "totalOnchainFeeShannons": "3404",
+  "onchainExit": {
+    "state": "closed",
+    "outputs": [
+      {
+        "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+        "transactionHash": "0xc82f46625737cc533af685c5f8b9ce22154464f9d07939e76f9036f4f1a53a00",
+        "outputIndex": 0,
+        "capacityShannons": "19899999472",
+        "transactionFeeShannons": "528",
+        "destination": {
+          "args": "0x7ab6f941f1275ee0652aef4dbc6eed901dd9f174",
+          "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+          "hash_type": "type"
+        },
+        "live": true,
+        "committed": true
+      },
+      {
+        "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+        "transactionHash": "0x4c3240a47c8159bb9c9a2cbfea245018ffc9b38e493c827a2a57b3d6ab505ba1",
+        "outputIndex": 0,
+        "capacityShannons": "20199999472",
+        "transactionFeeShannons": "528",
+        "destination": {
+          "args": "0x7ab6f941f1275ee0652aef4dbc6eed901dd9f174",
+          "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+          "hash_type": "type"
+        },
+        "live": true,
+        "committed": true
+      }
+    ],
+    "returnedShannons": "40099998944"
+  },
+  "independentStatusOnlyReconciliation": true
+}

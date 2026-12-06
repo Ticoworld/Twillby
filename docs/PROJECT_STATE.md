@@ -137,3 +137,13 @@ Pudge close output recheck at 2026-12-06 06:51 UTC: output 0 remains live (39,99
 ## TW-WO-004 initial payout checkpoint — 2026-12-06
 
 Build, 26 unit tests and full isolated PostgreSQL regression suite pass. Cross-member payout replay now rejects. Real pg-boss stop/restart recovery passed with mock payment status and no redispatch. Actual member ownership, receipt, spending and withdrawal remain unqualified. See [evidence](evidence/TW-WO-004.md). Financial services and retained qualification databases were preserved.
+
+## TW-WO-004 integrated checkpoint — COMPLETE for external-account devnet path
+
+On 6 December 2026 at 10:55–10:56 UTC, the actual product UI completed sponsorship (1 CKB), funded contribution approval, verified external-account connection, reward receipt (2 CKB), independent Provider B purchase/delivery (1 CKB), reload/reconciliation and cooperative account closure. All Fiber routing fees were zero. Programme accounting is 5 CKB allocation / 3 spent / 0 reserved / 0 task-reserved. Member channel funds moved 200 → 202 → 201 CKB before closing; 400.99998944 CKB including channel reserves returned in two independently verified live CKB outputs. Total member on-chain holdings are 500.99998234 CKB including the initial 500 CKB bootstrap funding.
+
+This is the preprovisioned external native-account path, with separate keys/state and explicit native-operator custody. It is not built-in browser receiving, zero-capital provisioning, public testnet or production qualification. The financial audit confirms one reward attempt, one member payment, two close claims, both provider orders paid, and the retained fallback DB unchanged at migrations 001–008 / one delivered order. The original sponsored channel remains ready at 96/4 CKB after the additional sponsored payment; no old receipt was replayed. Old Pudge/browser unresolved state remains untouched.
+
+Build and 30 unit tests pass; full PostgreSQL suites passed, including process-kill pg-boss recovery with mock status. Final targeted simulated HTTP commerce test passes. Actual financial evidence and screenshots are in [TW-WO-004](evidence/TW-WO-004.md). Original qualification databases were not migrated; the four new economy databases retain this checkpoint. New member channels are now intentionally closed. Do not replay the one-shot qualifier or reopen fixture identities to reconstruct evidence.
+
+Remaining: built-in browser receive/recovery, general account/session onboarding, production RPC/auth isolation and unified treasury accounting, capital efficiency, metering, conditional services, public hosting/testnet and pilot evidence. Current assessment: NOT WINNER-COMPETITIVE yet. Preserve/report this completed integrated checkpoint before expanding scope.

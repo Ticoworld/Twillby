@@ -1,3 +1,4 @@
+import {ExternalFiberAccountObserver} from './member-account-observer.js';
 import {readFileSync} from 'node:fs';
 import type {Pool} from 'pg';
 import {fiberRpc,NativeFiberTreasury,NativeFiberRewardTreasury} from './native-treasury.js';
@@ -31,9 +32,16 @@ export function liveConfig(pool:Pool){
    throw Error('Member reward route requires explicit isolated testnet configuration');
   memberTreasury=new NativeFiberRewardTreasury(rpc,rewardChannel,rewardPeerKey,reserved,currency);
  }
+ const personalUrl=process.env.TWILLBY_PERSONAL_PROVIDER_URL,personalKey=process.env.TWILLBY_PERSONAL_PROVIDER_PUBKEY,personalCredential=process.env.TWILLBY_PERSONAL_PROVIDER_KEY_FILE;
+ if([personalUrl,personalKey,personalCredential].some(Boolean)&&![personalUrl,personalKey,personalCredential].every(Boolean))throw Error('Incomplete personal service provider configuration');
+ const personalProvider=personalUrl&&personalKey&&personalCredential?{client:new ReferenceProvider(personalUrl,readFileSync(personalCredential,'utf8').trim()),url:personalUrl.replace(/\/$/,''),publicKey:personalKey.toLowerCase(),price:'100000000'}:null;
+ if(personalProvider&&!/^(02|03)[0-9a-f]{64}$/.test(personalProvider.publicKey))throw Error('Invalid personal provider identity');
+ const observerUrl=process.env.TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC,observerTokenFile=process.env.TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE;
+ if(Boolean(observerUrl)!==Boolean(observerTokenFile))throw Error('External member observer requires endpoint and protected read-only token');
+ const memberObserver=observerUrl&&observerTokenFile?new ExternalFiberAccountObserver(fiberRpc(observerUrl,readFileSync(observerTokenFile,'utf8').trim()),network==='explicit-devnet-only'?'isolated-devnet':'pudge-testnet',process.env.TWILLBY_EXTERNAL_MEMBER_CKB_RPC?fiberRpc(process.env.TWILLBY_EXTERNAL_MEMBER_CKB_RPC,'independent-read-only-chain'):undefined):null;
  const readiness=async()=>{const node=await rpc('node_info',[]);if(node?.chain_hash!==chain||String(node.pubkey).toLowerCase()===providerKey.toLowerCase())throw Error('Wrong chain or provider is treasury node');return treasury.capacity();};
  const memberReadiness=async()=>{if(!memberTreasury)throw Error('Member reward route is not configured');const node=await rpc('node_info',[]);if(node?.chain_hash!==chain||String(node.pubkey).toLowerCase()===normalize(rewardPeerKey!))throw Error('Wrong chain or member route peer');return memberTreasury.capacity();};
- return {reference,ownerId:ownerIdValid?ownerId:undefined,ownerEmail:ownerEmailValid?normalizedOwnerEmail:undefined,network:network==='explicit-devnet-only'?'isolated devnet':'Pudge testnet',networkCode:network==='explicit-devnet-only'?'isolated-devnet' as const:'pudge-testnet' as const,provider,providerUrl:providerUrl.replace(/\/$/,''),providerKey:providerKey.toLowerCase(),fee,treasury,memberTreasury,readiness,memberReadiness};
+ return {reference,ownerId:ownerIdValid?ownerId:undefined,ownerEmail:ownerEmailValid?normalizedOwnerEmail:undefined,network:network==='explicit-devnet-only'?'isolated devnet':'Pudge testnet',networkCode:network==='explicit-devnet-only'?'isolated-devnet' as const:'pudge-testnet' as const,provider,providerUrl:providerUrl.replace(/\/$/,''),providerKey:providerKey.toLowerCase(),fee,treasury,memberTreasury,memberObserver,personalProvider,readiness,memberReadiness};
 }
 
 function normalize(value:string){return value.toLowerCase().replace(/^0x/,'');}

@@ -1,22 +1,26 @@
 // Isolated integration test only: every Fiber response below is simulated.
 import {test} from 'node:test';import {strict as assert} from 'node:assert';import {createServer} from 'node:http';import {spawn} from 'node:child_process';import {randomUUID,createHash,randomBytes} from 'node:crypto';import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import pg from 'pg';
 const appOrigin='http://127.0.0.1:18780',providerUrl='http://127.0.0.1:18781',fiberUrl='http://127.0.0.1:18782',providerKey='02'+'12'.repeat(32),treasuryKey='03'+'34'.repeat(32),channel='0x'+'56'.repeat(32),channelOutpoint='0x'+'56'.repeat(32)+'00000000',pudge='0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606';
 const safeTestDatabase=process.env.TWILLBY_TEST_DATABASE==='1'&&/(^|[_-])test([_-]|$)/i.test(process.env.PGDATABASE||'');
 test('simulated end-to-end sponsored access retains accounting and delivers once',{skip:!safeTestDatabase},async()=>{
  const ownerEmail=`owner-${randomUUID()}@twillby.test.invalid`;
- const temp=mkdtempSync(join(tmpdir(),'twillby-e2e-'));const key='test-only-provider-key-12345678901234567890';writeFileSync(join(temp,'key'),key,{mode:0o600});writeFileSync(join(temp,'rpc'),'test-rpc-token',{mode:0o600});let stored,paid=false,sends=0;
+ const temp=mkdtempSync(join(tmpdir(),'twillby-e2e-'));const key='test-only-provider-key-12345678901234567890';writeFileSync(join(temp,'key'),key,{mode:0o600});writeFileSync(join(temp,'rpc'),'test-rpc-token',{mode:0o600});let stored,paid=false,sends=0,rewardSends=0;
+ const memberKey='02'+randomBytes(32).toString('hex'),rewardChannel='0x'+'89'.repeat(32),rewardOutpoint=rewardChannel+'00000000',rewardHash='0x'+randomBytes(32).toString('hex');
+ let proofInvoice;
+ const rewardInvoice={currency:'Fibt',amount:'0x2faf080',signature:'simulated',data:{timestamp:'0x'+Date.now().toString(16),payment_hash:rewardHash,attrs:[{expiry_time:'0xe10'},{payee_public_key:memberKey}]}};
  const mock=createServer(async(req,res)=>{let body='';for await(const c of req)body+=c;const j=JSON.parse(body),p=j.params?.[0]||{};let result;
-  if(j.method==='node_info')result={pubkey:treasuryKey,chain_hash:pudge};
-  else if(j.method==='list_channels')result={channels:[{channel_id:channel,channel_outpoint:channelOutpoint,pubkey:providerKey,state:{state_name:'ChannelReady'},enabled:true,pending_tlcs:[],local_balance:'0x2540be400'}]};
-  else if(j.method==='build_router')result={router_hops:[{amount_received:p.amount,target:providerKey,channel_outpoint:channelOutpoint}]};
-  else if(j.method==='new_invoice'){const hash='0x'+createHash('sha256').update(Buffer.from(p.payment_preimage.slice(2),'hex')).digest('hex');stored={invoice_address:'fake-invoice-'+hash,invoice:{currency:'Fibt',amount:p.amount,signature:'simulated',data:{timestamp:'0x'+Date.now().toString(16),payment_hash:hash,attrs:[{expiry_time:'0xe10'},{payee_public_key:providerKey}]}}};result=stored;}
-  else if(j.method==='parse_invoice')result={invoice:stored.invoice};
-  else if(j.method==='send_payment_with_router'){sends++;paid=true;result={payment_hash:stored.invoice.data.payment_hash,status:'Success',fee:'0x2'};}
-  else if(j.method==='get_payment')result={payment_hash:p.payment_hash,status:paid?'Success':'Inflight',fee:'0x2'};
+  if(j.method==='node_info')result={pubkey:req.url==='/member'?memberKey:treasuryKey,chain_hash:pudge};
+  else if(j.method==='list_channels')result={channels:[{channel_id:channel,channel_outpoint:channelOutpoint,pubkey:providerKey,state:{state_name:'ChannelReady'},enabled:true,pending_tlcs:[],local_balance:'0x2540be400',remote_balance:'0x2540be400'},{channel_id:rewardChannel,channel_outpoint:rewardOutpoint,pubkey:providerKey,state:{state_name:'ChannelReady'},enabled:true,pending_tlcs:[],local_balance:'0x2540be400',remote_balance:'0x2540be400'}]};
+  else if(j.method==='build_router')result={router_hops:p.hops_info?.[0]?.channel_outpoint===rewardOutpoint?[{amount_received:p.amount,target:providerKey,channel_outpoint:rewardOutpoint},{amount_received:p.amount,target:memberKey,channel_outpoint:'0x'+'90'.repeat(32)+'00000000'}]:[{amount_received:p.amount,target:providerKey,channel_outpoint:channelOutpoint}]};
+  else if(j.method==='new_invoice'){paid=false;const hash='0x'+createHash('sha256').update(Buffer.from(p.payment_preimage.slice(2),'hex')).digest('hex');stored={invoice_address:'fake-invoice-'+hash,invoice:{currency:'Fibt',amount:p.amount,signature:'simulated',data:{timestamp:'0x'+Date.now().toString(16),payment_hash:hash,attrs:[{expiry_time:'0xe10'},{payee_public_key:providerKey}]}}};result=stored;}
+  else if(j.method==='parse_invoice')result={invoice:p.invoice==='simulated-account-proof'?proofInvoice:p.invoice==='simulated-member-reward'?rewardInvoice:stored.invoice};
+  else if(j.method==='send_payment_with_router'){if(p.invoice==='simulated-member-reward'){rewardSends++;result={payment_hash:rewardHash,status:'Success',fee:'0x0'};}else{sends++;paid=true;result={payment_hash:stored.invoice.data.payment_hash,status:'Success',fee:'0x2'};}}
+  else if(j.method==='get_payment')result={payment_hash:p.payment_hash,status:p.payment_hash===rewardHash?(rewardSends?'Success':'Inflight'):(paid?'Success':'Inflight'),fee:p.payment_hash===rewardHash?'0x0':'0x2'};
   else if(j.method==='get_invoice')result={...stored,status:paid?'Paid':'Open'};
   res.setHeader('content-type','application/json');res.end(JSON.stringify({jsonrpc:'2.0',id:1,result}));});await new Promise(r=>mock.listen(18782,'127.0.0.1',r));
  const env={...process.env,PROVIDER_NETWORK:'explicit-pudge-only',PROVIDER_PORT:'18781',PROVIDER_FIBER_RPC:fiberUrl,PROVIDER_API_KEY_FILE:join(temp,'key'),PROVIDER_FIBER_TOKEN_FILE:join(temp,'rpc'),PGDATABASE:process.env.PROVIDER_PGDATABASE};const provider=spawn(process.execPath,['build/provider.js'],{cwd:process.cwd(),env,stdio:'ignore'});
- const app=spawn(process.execPath,['build/server.js'],{cwd:process.cwd(),env:{...process.env,PORT:'18780',TWILLBY_ORIGIN:appOrigin,BETTER_AUTH_URL:appOrigin,BETTER_AUTH_SECRET:randomBytes(32).toString('base64url'),TWILLBY_TEST_DISABLE_AUTH_RATE_LIMIT:'1',TWILLBY_ENABLE_TESTNET_PAYMENTS:'explicit-pudge-only',TWILLBY_FIBER_RPC:fiberUrl,TWILLBY_FIBER_TOKEN_FILE:join(temp,'rpc'),TWILLBY_TREASURY_CHANNEL:channel,TWILLBY_TREASURY_REF:'simulated-'+randomUUID(),TWILLBY_TREASURY_OWNER_EMAIL:ownerEmail,TWILLBY_PROVIDER_URL:providerUrl,TWILLBY_PROVIDER_KEY_FILE:join(temp,'key'),TWILLBY_PROVIDER_PUBKEY:providerKey,TWILLBY_MAX_FEE_SHANNONS:'10'},stdio:['ignore','ignore','pipe']});let appErrors='';app.stderr.on('data',chunk=>{appErrors=(appErrors+chunk.toString()).slice(-6000);});
+ const app=spawn(process.execPath,['build/server.js'],{cwd:process.cwd(),env:{...process.env,PORT:'18780',TWILLBY_ORIGIN:appOrigin,BETTER_AUTH_URL:appOrigin,BETTER_AUTH_SECRET:randomBytes(32).toString('base64url'),TWILLBY_TEST_DISABLE_AUTH_RATE_LIMIT:'1',TWILLBY_ENABLE_TESTNET_PAYMENTS:'explicit-pudge-only',TWILLBY_FIBER_RPC:fiberUrl,TWILLBY_FIBER_TOKEN_FILE:join(temp,'rpc'),TWILLBY_TREASURY_CHANNEL:channel,TWILLBY_TREASURY_REF:'simulated-'+randomUUID(),TWILLBY_TREASURY_OWNER_EMAIL:ownerEmail,TWILLBY_PROVIDER_URL:providerUrl,TWILLBY_PROVIDER_KEY_FILE:join(temp,'key'),TWILLBY_PROVIDER_PUBKEY:providerKey,TWILLBY_MAX_FEE_SHANNONS:'10',TWILLBY_ENABLE_MEMBER_REWARD_PAYOUTS:'explicit-testnet-only',TWILLBY_MEMBER_PAYOUT_CHANNEL:rewardChannel,TWILLBY_MEMBER_PAYOUT_PEER_KEY:providerKey,TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC:fiberUrl+'/member',TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE:join(temp,'rpc'),TWILLBY_PERSONAL_PROVIDER_URL:providerUrl,TWILLBY_PERSONAL_PROVIDER_PUBKEY:providerKey,TWILLBY_PERSONAL_PROVIDER_KEY_FILE:join(temp,'key')},stdio:['ignore','ignore','pipe']});let appErrors='';app.stderr.on('data',chunk=>{appErrors=(appErrors+chunk.toString()).slice(-6000);});
  async function call(path,{method='GET',body,cookie}={}){const r=await fetch(appOrigin+'/api'+path,{method,headers:{...(method==='POST'?{'content-type':'application/json',origin:appOrigin}:{}),...(cookie?{cookie}:{})},body:method==='POST'?JSON.stringify(body||{}):undefined});const text=await r.text();let data;try{data=JSON.parse(text)}catch{throw Error(`Invalid response ${r.status}`)}const cookies=r.headers.getSetCookie?.()||[r.headers.get('set-cookie')||''];return {status:r.status,data,cookie:cookies.map(x=>x.split(';')[0]).filter(Boolean).join('; ')};}
  try{let started=false;for(let i=0;i<80;i++){try{await fetch(appOrigin+'/api/me');started=true;break}catch{if(app.exitCode!==null)break;await new Promise(r=>setTimeout(r,50));}}assert.equal(started,true,`simulated application failed to start (exit ${app.exitCode})`);
   const id=randomUUID(),owner=await call('/auth/sign-up/email',{method:'POST',body:{name:'Organizer',email:ownerEmail,password:'test-password-123'}});assert.equal(owner.status,200,JSON.stringify(owner.data));const oc=owner.cookie;
@@ -34,5 +38,55 @@ test('simulated end-to-end sponsored access retains accounting and delivers once
   const request={passId:pass.data.id,offeringId:s.data.id,idempotencyKey:randomUUID(),confirm:true};let order;for(let i=0;i<80;i++){order=await call('/orders',{method:'POST',cookie:m.cookie,body:request});if(order.status!==503||order.data.error!=='Payment reconciliation is unavailable')break;await new Promise(r=>setTimeout(r,100));}assert.equal(order.status,202,JSON.stringify(order.data));const oid=order.data.id;assert.equal(sends,1);const retried=await call('/orders',{method:'POST',cookie:m.cookie,body:request});assert.equal(retried.status,202);assert.equal(retried.data.id,oid);assert.equal(sends,1);
   let recon=await call(`/orders/${oid}/reconcile`,{method:'POST',cookie:m.cookie});assert.equal(recon.data.state,'delivered');const item=await call(`/orders/${oid}`,{cookie:m.cookie});assert.equal(JSON.parse(item.data.provider_reference).title,'The debugging field guide');
   order=await call('/orders',{method:'POST',cookie:m.cookie,body:request});assert.equal(order.status,200);assert.equal(order.data.id,oid);assert.equal(order.data.state,'delivered');assert.equal(sends,1);const programmes=await call(`/communities/${c.data.id}/programmes`,{cookie:oc});assert.equal(programmes.data[0].reserved,'0');assert.equal(programmes.data[0].task_reserved,'50000000');assert.equal(programmes.data[0].spent,'100000002');
+  // Explicit mock account fixture: this exercises payout HTTP authorization only,
+  // and is never evidence of cryptographic ownership or live receiving readiness.
+  const pool=new pg.Pool();
+  try{
+   const rewardId=memberRewards.data[0].id;
+   const challenge=await call('/member/account/challenges',{method:'POST',cookie:m.cookie,body:{publicKey:memberKey}});
+   assert.equal(challenge.status,201,JSON.stringify(challenge.data));
+   proofInvoice={...rewardInvoice,amount:'0x1',data:{timestamp:'0x'+Date.now().toString(16),payment_hash:'0x'+randomBytes(32).toString('hex'),attrs:[{expiry_time:'0x258'},{payee_public_key:memberKey},{description:challenge.data.description}]}};
+   const proof={challengeId:challenge.data.id,invoice:'simulated-account-proof'};
+   assert.equal((await call('/member/account/connect',{method:'POST',cookie:oc,body:proof})).status,400);
+   proofInvoice.data.attrs[2].description='wrong challenge';
+   assert.equal((await call('/member/account/connect',{method:'POST',cookie:m.cookie,body:proof})).status,400);
+   proofInvoice.data.attrs[2].description=challenge.data.description;
+   const connected=await call('/member/account/connect',{method:'POST',cookie:m.cookie,body:proof});
+   assert.equal(connected.status,201,JSON.stringify(connected.data));assert.equal(connected.data.receivingReady,false);
+   assert.equal((await call('/member/account/connect',{method:'POST',cookie:m.cookie,body:proof})).status,400);
+   const accountId=connected.data.id;
+   // Receiving readiness is deliberately a simulated fixture, never inferred from control proof.
+   const readiness=await call('/member/account/refresh',{method:'POST',cookie:m.cookie});assert.equal(readiness.status,200,JSON.stringify(readiness.data));assert.equal(readiness.data.state,'ready');
+   await pool.query('UPDATE member_rewards SET member_account_id=$1 WHERE id=$2',[accountId,rewardId]);
+   const payoutBody={idempotencyKey:randomUUID(),invoice:'simulated-member-reward'};
+   assert.equal((await call(`/member/rewards/${rewardId}/payout`,{method:'POST',body:payoutBody})).status,401);
+   assert.equal((await call(`/member/rewards/${rewardId}/payout`,{method:'POST',cookie:oc,body:payoutBody})).status,400);
+   const payout=await call(`/member/rewards/${rewardId}/payout`,{method:'POST',cookie:m.cookie,body:payoutBody});
+   assert.equal(payout.status,202,JSON.stringify(payout.data));assert.equal(rewardSends,1);
+   assert.equal((await call(`/member/rewards/${rewardId}/payout`,{method:'POST',cookie:oc,body:payoutBody})).status,400);
+   const replay=await call(`/member/rewards/${rewardId}/payout`,{method:'POST',cookie:m.cookie,body:payoutBody});
+   assert.equal(replay.data.attemptId,payout.data.attemptId);assert.equal(rewardSends,1);
+   const foreign=await call(`/member/reward-payouts/${payout.data.attemptId}/reconcile`,{method:'POST',cookie:oc});
+   assert.ok([400,404].includes(foreign.status),JSON.stringify(foreign));
+   assert.equal((await call(`/member/reward-payouts/${payout.data.attemptId}/reconcile`,{method:'POST',cookie:m.cookie})).data.state,'settled');
+   assert.equal((await call('/member/rewards',{cookie:m.cookie})).data[0].state,'paid');
+   const final=(await call(`/communities/${c.data.id}/programmes`,{cookie:oc})).data[0];
+   assert.equal(final.spent,'150000002');assert.equal(final.reserved,'0');assert.equal(final.task_reserved,'0');
+   assert.equal(rewardSends,1);
+   const personalBody={offeringId:s.data.id,idempotencyKey:randomUUID()};
+   assert.equal((await call('/member/purchases',{method:'POST',cookie:oc,body:personalBody})).status,400);
+   const personal=await call('/member/purchases',{method:'POST',cookie:m.cookie,body:personalBody});assert.equal(personal.status,201,JSON.stringify(personal.data));
+   assert.equal((await call('/member/purchases',{method:'POST',cookie:m.cookie,body:personalBody})).data.id,personal.data.id);
+   assert.equal(sends,1,'creating a personal purchase never dispatches from treasury');
+   assert.equal((await call('/member/purchases/'+personal.data.id+'/reconcile',{method:'POST',cookie:oc})).status,400);
+   assert.equal((await call('/member/purchases/'+personal.data.id+'/reconcile',{method:'POST',cookie:m.cookie})).data.state,'pending');
+   paid=true; // External wallet receipt simulation; no Twillby send operation.
+   const ownDelivery=await call('/member/purchases/'+personal.data.id+'/reconcile',{method:'POST',cookie:m.cookie});
+   assert.equal(ownDelivery.data.state,'delivered',JSON.stringify(ownDelivery.data));
+   assert.equal(ownDelivery.data.delivery.title,'The debugging field guide');
+   assert.equal((await call(`/communities/${c.data.id}/programmes`,{cookie:oc})).data[0].spent,'150000002','personal purchases do not debit community treasury');
+   assert.equal(sends,1);
+  }finally{await pool.end();}
+
  }finally{app.kill();provider.kill();mock.close();rmSync(temp,{recursive:true,force:true});}
 });

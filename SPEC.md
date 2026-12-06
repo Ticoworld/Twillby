@@ -10,7 +10,7 @@ Initial audience: crypto-native developer and learning communities that already 
 
 ## 2. Financial architecture and trust boundaries
 - **Sponsored access:** Organizer-controlled treasury pays approved provider Fiber invoices directly. Member passes are spending authorizations, not transferable balances or money owed to the member. Bind member, programme, provider/destination, price, asset, limit and expiry; reserve funds atomically before dispatch, reconcile ambiguous payments before releasing reservations, and revoke future spending. Unused allowance stays with the treasury. No member channel is required for this flow; providers and treasury still need real channels and liquidity. Disclose who controls treasury keys and policies.
-- **Owned earnings:** A member's independently controlled Hosted LSP signing identity receives actual Fiber funds once a channel with sufficient inbound capacity is ready. Earned funds are not clawback-enabled. Track approved but unpaid rewards separately from settled balances; never silently count them as spendable funds. Measure provisioning contributions, reserves, fees and recovery. Do not assume zero-balance member onboarding is already solved.
+- **Owned earnings:** A member's independently controlled receiving account receives actual Fiber funds once sufficient inbound capacity is verified. Support the built-in Hosted LSP signing identity and explicitly verified external Fiber accounts as distinct paths; an external native-account qualification never qualifies the browser-controlled signer. Earned funds are not clawback-enabled. Track approved but unpaid rewards separately from settled balances; never silently count them as spendable funds. Measure provisioning contributions, reserves, fees and recovery. Do not assume zero-balance member onboarding is already solved.
 - **Settlement and access:** Providers create invoices and independently verify settlement before granting purchased access. Metering uses bounded, idempotent charge units, explicit stop and recovery; stop future charges without promising cancellation of already committed payments. Hold invoices are conditional on recipient preimage release or cancellation/expiry; they do not prove human delivery or remove all disputes. Qualify those mechanics on the pinned runtime before exposing them. Never claim atomic multi-recipient settlement without proof.
 - **Safety:** Retain the original blueprint's signer persistence, nonce/rollback protection, independent claimability verification, tenant isolation, watchtower, authorization and exit requirements. RC2 is testnet/devnet only. Keep secrets out of Git; isolate operator APIs and test credentials. No production custody claims or real-money launch on an unqualified runtime.
 
@@ -45,16 +45,20 @@ This contract supersedes the original Ecoview product framing and execution orde
 - Prior results: https://talk.nervos.org/t/gone-in-60ms-fiber-network-infrastructure-hackathon-results/10671 and https://talk.nervos.org/t/claw-order-ckb-ai-agent-hackathon-results/10173
 - Internal references: Ecoview Master Product & Engineering Blueprint, `/Hackathons/HACKATHON_OPERATING_RULES(1).md`, latest Twillby project state and qualification evidence.
 
-## 7. Completion matrix — 6 December 2026, TW-WO-004 initial checkpoint
+## 7. Completion matrix — 6 December 2026, integrated checkpoint
 
 | Capability | Verified state |
 | --- | --- |
-| Sponsored access without member channel | Retained isolated-devnet qualification |
-| Funded contribution and unpaid reward | PostgreSQL integration verified |
-| Payout adapter and durable worker | Build/unit/DB verified with mock payment outcomes; live payout unqualified |
-| Owned account, receipt, earned-fund purchase | Incomplete |
-| Withdrawal and active-channel recovery | Unqualified |
+| Funded programme and sponsored access without connected personal account | Actual isolated-devnet UI journey and independent Provider A delivery |
+| Funded contribution and reward approval | Actual member submission and organizer review through the product UI |
+| Account control and readiness | Fresh signed challenge and separate native-node liquidity observation; preprovisioned external account path only |
+| Reward receipt | Actual 2 CKB treasury-to-member Fiber settlement, independently Paid |
+| Earned-fund commerce | Actual 1 CKB member-to-distinct-Provider-B settlement and useful delivery |
+| Accounting and reload | 5 CKB programme allocation / 3 spent / 0 reserved; member 2 CKB reward history / 1 CKB purchase; retained idempotency |
+| Cooperative withdrawal | Two committed/live CKB outputs to external account's own funding key; 400.99998944 CKB channel return |
+| Failure recovery | PostgreSQL/pg-boss worker process-death recovery verified with mock payment status; live interrupted dispatch remains unqualified |
+| Built-in Hosted LSP browser receiving and unilateral recovery | Unqualified; historical expired payment preserved |
 | Metering and conditional settlement | Incomplete |
-| Hosted public-testnet product | Incomplete |
+| Hosted public-testnet product and real pilot | Incomplete |
 
-Overall PARTIAL. Exact limits and next work: `docs/evidence/TW-WO-004.md`.
+**Integrated earn/spend/cooperative-withdrawal checkpoint: COMPLETE for the disclosed external native-account path on isolated devnet. Overall SPEC and TW-WO-004 remain PARTIAL.** The account was preprovisioned with bootstrap capital; this is not zero-capital browser onboarding, public-network qualification or production custody. Financial evidence, screenshots, runtime continuity and remaining defects: `docs/evidence/TW-WO-004.md` and `docs/HANDOFF_2026-12-06.md`.

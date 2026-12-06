@@ -1,1 +1,7 @@
 *.patch whitespace=-blank-at-eol
+# These additive migrations were qualified and checksummed with LF bytes.
+# Keep historical migration attributes unchanged to preserve their DB hashes.
+apps/twillby/sql/010_member_account_control.sql text eol=lf
+apps/twillby/sql/011_member_service_commerce.sql text eol=lf
+apps/twillby/sql/member_wallet_001.sql text eol=lf
+apps/twillby/sql/member_wallet_002.sql text eol=lf

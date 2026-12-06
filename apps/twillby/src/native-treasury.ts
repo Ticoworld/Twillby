@@ -14,7 +14,8 @@ async function decodeFiberInvoice(rpc:Rpc,encoded:string,network:'Fibt'|'Fibd'):
  const attrs=invoice?.data?.attrs;
  if(invoice?.currency!==network||!invoice.signature||!invoice.amount||!Array.isArray(attrs))throw new Error('Unsupported invoice');
  const find=(k:string)=>attrs.filter((a:any)=>a&&typeof a==='object'&&Object.hasOwn(a,k));
- const payee=find('payee_public_key'),expiry=find('expiry_time');
+ const payee=find('payee_public_key'),expiry=find('expiry_time'),description=find('description');
+ if(description.length>1)throw new Error('Invoice contains duplicate descriptions');
  if(payee.length!==1||expiry.length!==1||find('udt_script').length)throw new Error('Invoice needs one CKB destination and expiry');
  const destination=String(payee[0].payee_public_key);
  const hash=String(invoice.data.payment_hash);
@@ -22,7 +23,7 @@ async function decodeFiberInvoice(rpc:Rpc,encoded:string,network:'Fibt'|'Fibd'):
  const amount=BigInt(invoice.amount);
  const expires=BigInt(invoice.data.timestamp)+BigInt(expiry[0].expiry_time)*1000n;
  if(amount<=0n||expires>BigInt(Number.MAX_SAFE_INTEGER)||expires<=BigInt(Date.now()))throw new Error('Expired or invalid invoice');
- return {paymentHash:normalizeHash(hash),destination:normalizeKey(destination),asset:'CKB',amount:amount.toString(),expiresAt:new Date(Number(expires)).toISOString()};
+ return {paymentHash:normalizeHash(hash),destination:normalizeKey(destination),asset:'CKB',amount:amount.toString(),expiresAt:new Date(Number(expires)).toISOString(),createdAt:new Date(Number(BigInt(invoice.data.timestamp))).toISOString(),description:description[0]?.description};
 }
 
 /** Isolated node transport: credentials stay server-side and only loopback is accepted. */

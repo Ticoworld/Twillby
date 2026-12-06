@@ -144,7 +144,7 @@ export async function listMemberRewards(pool:Pool,memberId:string){
 export async function memberAccountSummary(pool:Pool,memberId:string){
   const result=await pool.query(`SELECT
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
-      'network',network,'state',state,
+      'network',network,'state',state,'accountKind',account_kind,'controlVerifiedAt',control_verified_at,'observedLocalShannons',verification_evidence->'independentObservation'->>'localShannons','closure',verification_evidence->'closure',
       'inboundCapacityShannons',inbound_capacity_shannons::text,
       'verifiedAt',verified_at
     ) ORDER BY network) FROM member_payment_accounts WHERE member_id=$1),'[]'::jsonb) AS accounts,

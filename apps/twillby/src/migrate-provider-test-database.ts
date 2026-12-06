@@ -6,14 +6,14 @@ import pg,{type Pool} from 'pg';
 
 export function providerTestDatabaseAllowed(env:NodeJS.ProcessEnv):boolean {
   return env.TWILLBY_TEST_DATABASE==='1'&&env.NODE_ENV!=='production'&&
-    ['twillby_provider_test','twillby_integration_provider_test'].includes(env.PGDATABASE??'')&&env.PGHOST==='127.0.0.1'&&env.PGPORT==='55433';
+    ['twillby_provider_test','twillby_integration_provider_test','twillby_economy_provider_test','twillby_economy_provider_a_test'].includes(env.PGDATABASE??'')&&env.PGHOST==='127.0.0.1'&&env.PGPORT==='55433';
 }
 
 export async function applyProviderTestMigration(pool:Pool,directory:string):Promise<{applied:boolean;sha256:string}> {
   const client=await pool.connect();let locked=false;
   try {
     const current=await client.query<{name:string}>('SELECT current_database() AS name');
-    if(!['twillby_provider_test','twillby_integration_provider_test'].includes(current.rows[0]?.name??''))throw new Error('Connected to an unexpected provider database');
+    if(!['twillby_provider_test','twillby_integration_provider_test','twillby_economy_provider_test','twillby_economy_provider_a_test'].includes(current.rows[0]?.name??''))throw new Error('Connected to an unexpected provider database');
     await client.query('SELECT pg_advisory_lock(171969992,2)');locked=true;
     await client.query(`CREATE TABLE IF NOT EXISTS twillby_provider_schema_migrations(
       name text PRIMARY KEY,sha256 char(64) NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())`);
