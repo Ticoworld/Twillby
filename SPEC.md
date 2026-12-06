@@ -45,20 +45,24 @@ This contract supersedes the original Ecoview product framing and execution orde
 - Prior results: https://talk.nervos.org/t/gone-in-60ms-fiber-network-infrastructure-hackathon-results/10671 and https://talk.nervos.org/t/claw-order-ckb-ai-agent-hackathon-results/10173
 - Internal references: Ecoview Master Product & Engineering Blueprint, `/Hackathons/HACKATHON_OPERATING_RULES(1).md`, latest Twillby project state and qualification evidence.
 
-## 7. Completion matrix — 6 December 2026, integrated checkpoint
+## 7. Completion matrix — 6 December 2026, economy and authority checkpoints
 
 | Capability | Verified state |
 | --- | --- |
 | Funded programme and sponsored access without connected personal account | Actual isolated-devnet UI journey and independent Provider A delivery |
 | Funded contribution and reward approval | Actual member submission and organizer review through the product UI |
-| Account control and readiness | Fresh signed challenge and separate native-node liquidity observation; preprovisioned external account path only |
+| Account control and readiness | Fresh signed challenge and separate native-node liquidity observation qualified the preprovisioned external account path; that account is now cooperatively closed |
 | Reward receipt | Actual 2 CKB treasury-to-member Fiber settlement, independently Paid |
 | Earned-fund commerce | Actual 1 CKB member-to-distinct-Provider-B settlement and useful delivery |
-| Accounting and reload | 5 CKB programme allocation / 3 spent / 0 reserved; member 2 CKB reward history / 1 CKB purchase; retained idempotency |
+| Accounting and reload | Accepted economy checkpoint: 5 CKB allocation / 3 spent / 0 reserved. Two new authority-path purchases bring current spending to 5 CKB / 0 reserved. Member history remains 2 CKB reward / 1 CKB own purchase |
+| Physical treasury authority | Active canonical economy ledger, operator-owned cross-database admission, original writer fenced; aggregate alias/task holds and durable exact dispatch claims verified in PostgreSQL; two concurrent new live sponsored settlements |
+| RPC capability isolation | Actual native Biscuit allow/deny on three retained identities; product tokens restricted to gateway audience and rejected by native RPC; independent database-role permissions verified. Public-host OS/network isolation remains unqualified |
 | Cooperative withdrawal | Two committed/live CKB outputs to external account's own funding key; 400.99998944 CKB channel return |
-| Failure recovery | PostgreSQL/pg-boss worker process-death recovery verified with mock payment status; live interrupted dispatch remains unqualified |
+| Failure recovery | PostgreSQL/pg-boss worker death and scoped gateway restart verified with isolated payment fixtures, including pre-contact retirement and post-claim ambiguity; live interrupted dispatch remains unqualified |
 | Built-in Hosted LSP browser receiving and unilateral recovery | Unqualified; historical expired payment preserved |
 | Metering and conditional settlement | Incomplete |
 | Hosted public-testnet product and real pilot | Incomplete |
 
 **Integrated earn/spend/cooperative-withdrawal checkpoint: COMPLETE for the disclosed external native-account path on isolated devnet. Overall SPEC and TW-WO-004 remain PARTIAL.** The account was preprovisioned with bootstrap capital; this is not zero-capital browser onboarding, public-network qualification or production custody. Financial evidence, screenshots, runtime continuity and remaining defects: `docs/evidence/TW-WO-004.md` and `docs/HANDOFF_2026-12-06.md`.
+
+**Physical treasury authority and scoped-commerce checkpoint: COMPLETE within its disclosed isolated-devnet boundary.** Two fresh concurrent 1 CKB sponsored requests settled in 1,961 ms total with zero routing fees and independent provider receipts. Clean-route liquidity is now 94 CKB treasury / 6 CKB provider; the live channel funding output is 300 CKB. No accepted earn/spend/withdraw qualification was replayed. Metered/conditional commerce and 20/50-participant workloads remain unqualified. See `docs/evidence/TW-WO-004-AUTHORITY.md`.

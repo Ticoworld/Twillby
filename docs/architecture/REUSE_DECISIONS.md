@@ -54,3 +54,24 @@ Sources: [Fiber issue #1720](https://github.com/nervosnetwork/fiber/issues/1720)
 - Reuse `NativeFiberTreasury` exact-route validation in the constrained external connector, and `ReferenceProvider` independent delivery verification for personal commerce. Reuse pg-boss and PostgreSQL rather than adding another durable scheduler or fake member balance ledger. No new npm dependency was adopted.
 - Fresh native CKB keys use installed Python cryptography primitives with the exact RC2 version-0 encrypted-key layout and pinned scrypt parameters. Actual FNN startup/decryption, funding, channel operation and cooperative signature/exit qualify compatibility for these fresh fixtures. Existing keys/passwords were not reset or exported.
 - Keep earlier Clasp, Peersyst, Fiber Test Lab and Paid HTTP compatibility/license decisions in force. The connector borrows no unlicensed SDK code and makes no interoperability claim for those projects. Revisit constrained-session and paid-HTTP reuse for generalized accounts and metering.
+
+## Physical-authority checkpoint reuse
+
+Adopt the official Eclipse Biscuit `@biscuit-auth/biscuit-wasm@0.6.0` (Apache-2.0),
+locked exactly, alongside existing CLI/native verification. Standard Node WebAssembly
+loads the unmodified official module; no signature, Datalog or token cryptography is
+reimplemented. Fixed startup warming precedes bounded caller authorization. CLI/WASM/
+RC2 compatibility and actual native scope/audience denial were qualified. Existing
+root material was reused without export or rotation. References:
+https://github.com/eclipse-biscuit/biscuit-wasm,
+https://doc.biscuitsec.org/usage/nodejs,
+https://www.fiber.world/docs/concept/security/biscuit-auth.
+
+Reuse the pinned native adapters behind the canonical-ledger gateway. PostgreSQL
+triggers/distinct roles enforce aggregate physical holds; pg-boss remains the durable
+reconciler. No new distributed lease, queue, wallet or payment SDK was introduced.
+Disposable SQL/HTTP recovery fixtures remain separate from actual native auth and
+live settlement evidence. Earlier ecosystem decisions retain their original scope;
+metered/conditional delivery is the next compatibility/reuse review described in
+NEXT_COMMERCE_CHECKPOINT.md. Public-testnet preparation records real runtime/network
+constraints rather than claiming deployment from a build.

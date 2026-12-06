@@ -1,0 +1,67 @@
+{
+  "network": "isolated-devnet",
+  "checkedAt": "2026-12-06T12:43:30.117Z",
+  "scope": "Real native RC2 authorization plus official WASM/CLI wire compatibility. No payment, invoice or channel mutation.",
+  "results": [
+    {
+      "role": "observer",
+      "method": "node_info",
+      "result": "authorized-read",
+      "rpcErrorCode": null
+    },
+    {
+      "role": "observer",
+      "method": "send_payment_with_router",
+      "result": "denied",
+      "rpcErrorCode": -32999
+    },
+    {
+      "role": "observer",
+      "method": "new_invoice",
+      "result": "denied",
+      "rpcErrorCode": -32999
+    },
+    {
+      "role": "payer",
+      "method": "node_info",
+      "result": "denied",
+      "rpcErrorCode": -32999
+    },
+    {
+      "role": "payer",
+      "method": "settle_invoice",
+      "result": "denied",
+      "rpcErrorCode": -32999
+    },
+    {
+      "role": "invoice-manager",
+      "method": "node_info",
+      "result": "authorized-read",
+      "rpcErrorCode": null
+    },
+    {
+      "role": "invoice-manager",
+      "method": "send_payment_with_router",
+      "result": "denied",
+      "rpcErrorCode": -32999
+    },
+    {
+      "role": "observer",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcErrorCode": -32999
+    },
+    {
+      "role": "payer",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcErrorCode": -32999
+    },
+    {
+      "role": "invoice-manager",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcErrorCode": -32999
+    }
+  ]
+}

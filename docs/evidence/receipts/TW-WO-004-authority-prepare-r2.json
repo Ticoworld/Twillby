@@ -1,0 +1,54 @@
+{
+  "network": "isolated-devnet",
+  "startedAt": "2026-12-06T13:01:40.562Z",
+  "state": "prepared-fenced",
+  "steps": [
+    "protected-custom-format-backup",
+    "new-separate-database-capabilities",
+    "additive-retained-ledger-migrations"
+  ],
+  "backup": {
+    "database": "twillby_economy_test",
+    "backupBytes": 256643,
+    "archiveReadable": true,
+    "existingDatabaseRecreated": false
+  },
+  "migrations": {
+    "applied": [
+      "012_physical_treasury_authority.sql",
+      "013_treasury_ledger_identity.sql",
+      "014_physical_dispatch_claims.sql",
+      "015_dispatch_authorization_expiry.sql",
+      "016_programme_treasury_identity.sql"
+    ],
+    "alreadyApplied": [
+      "001_initial.sql",
+      "002_auth.sql",
+      "003_fees.sql",
+      "004_treasury_unique.sql",
+      "005_pending_order.sql",
+      "006_better_auth.sql",
+      "007_tasks_and_member_rewards.sql",
+      "008_auth_legacy_account_ids.sql",
+      "009_reward_payout_safety.sql",
+      "010_member_account_control.sql",
+      "011_member_service_commerce.sql"
+    ]
+  },
+  "before": {
+    "held": "0",
+    "spent": "300000000"
+  },
+  "identity": {
+    "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+    "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+    "asset": "CKB"
+  },
+  "physicalId": "ae269cf1-59f0-409c-af46-bb418bb17e4a",
+  "treasuryId": "85a94067-7f9f-4e56-b527-797f974563b5",
+  "ledger": {
+    "ledgerId": "35e5e6e4-b475-4ae8-b98a-6b6d0b001c3d",
+    "databaseFingerprint": "8a932338b23fb10c1a9b5ddf7d4090255f4849d40983bad465b7f49a9fac309e"
+  },
+  "finishedAt": "2026-12-06T13:01:41.424Z"
+}

@@ -1,0 +1,66 @@
+{
+  "network": "isolated-devnet",
+  "checkedAt": "2026-12-06T13:35:03.584Z",
+  "scope": "Read-only and transaction-rolled-back verification after gateway audience attenuation and restart; no new payments.",
+  "checks": [
+    {
+      "check": "gateway-credential-rejected-by-native-rpc",
+      "role": "gateway-observer",
+      "method": "node_info",
+      "rpcCode": -32999
+    },
+    {
+      "check": "gateway-credential-rejected-by-native-rpc",
+      "role": "gateway-payer",
+      "method": "send_payment_with_router",
+      "rpcCode": -32999
+    },
+    {
+      "check": "audience-restricted-observer-accepted-by-gateway",
+      "result": "pass"
+    },
+    {
+      "check": "audience-restricted-payer-cannot-redispatch-settled-claim",
+      "result": "pass"
+    },
+    {
+      "check": "original-independent-database-writer-still-fenced",
+      "result": "pass"
+    },
+    {
+      "check": "product-role-cannot-change-physical-authority-or-claims",
+      "result": "pass"
+    },
+    {
+      "check": "product-role-cannot-connect-to-operator-registry",
+      "result": "pass"
+    },
+    {
+      "check": "product-readiness-after-service-restart",
+      "role": "member",
+      "result": "pass"
+    },
+    {
+      "check": "product-readiness-after-service-restart",
+      "role": "organizer",
+      "result": "pass"
+    }
+  ],
+  "screenshots": [
+    "../../docs/evidence/screenshots/TW-WO-004-authority-member-final-live.png",
+    "../../docs/evidence/screenshots/TW-WO-004-authority-member-account-final-live.png",
+    "../../docs/evidence/screenshots/TW-WO-004-authority-organizer-final-live.png"
+  ],
+  "capacity": {
+    "available": "9400000000",
+    "reserved": "0",
+    "observedAt": "2026-12-06T13:35:03.999Z"
+  },
+  "accounting": {
+    "reserved": "0",
+    "task_reserved": "0",
+    "spent": "500000000"
+  },
+  "result": "completed-authority-checkpoint-final-inspection",
+  "finishedAt": "2026-12-06T13:35:17.229Z"
+}

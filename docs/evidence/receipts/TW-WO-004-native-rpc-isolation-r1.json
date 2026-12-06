@@ -1,0 +1,259 @@
+{
+  "network": "isolated-devnet",
+  "checkedAt": "2026-12-06T13:14:21.683Z",
+  "scope": "Native signature/scope enforcement on three retained identities; no payment, invoice or channel mutation",
+  "results": [
+    {
+      "port": 18314,
+      "role": "unauthenticated",
+      "method": "node_info",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18314,
+      "role": "observer",
+      "method": "send_payment_with_router",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18314,
+      "role": "observer",
+      "method": "new_invoice",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18314,
+      "role": "payer",
+      "method": "node_info",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18314,
+      "role": "payer",
+      "method": "settle_invoice",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18314,
+      "role": "invoice-manager",
+      "method": "send_payment_with_router",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18314,
+      "role": "observer",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18314,
+      "role": "payer",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18314,
+      "role": "invoice-manager",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "unauthenticated",
+      "method": "node_info",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "observer",
+      "method": "send_payment_with_router",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "observer",
+      "method": "new_invoice",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "payer",
+      "method": "node_info",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "payer",
+      "method": "settle_invoice",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "invoice-manager",
+      "method": "send_payment_with_router",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "observer",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "payer",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18315,
+      "role": "invoice-manager",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "unauthenticated",
+      "method": "node_info",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "observer",
+      "method": "send_payment_with_router",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "observer",
+      "method": "new_invoice",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "payer",
+      "method": "node_info",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "payer",
+      "method": "settle_invoice",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "invoice-manager",
+      "method": "send_payment_with_router",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "observer",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "payer",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    },
+    {
+      "port": 18316,
+      "role": "invoice-manager",
+      "method": "shutdown_channel",
+      "result": "denied",
+      "rpcCode": -32999
+    }
+  ],
+  "channels": [
+    {
+      "port": 18314,
+      "channels": [
+        {
+          "channelId": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+          "state": "ChannelReady",
+          "enabled": true,
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingHashes": [
+            "0xff4b5e6740b18fb1b01e05522a256b07301bdfd6ee060e42713806f15b92154c"
+          ]
+        },
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "state": "ChannelReady",
+          "enabled": true,
+          "localShannons": "9600000000",
+          "remoteShannons": "400000000",
+          "pendingHashes": []
+        }
+      ]
+    },
+    {
+      "port": 18315,
+      "channels": [
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "state": "ChannelReady",
+          "enabled": true,
+          "localShannons": "400000000",
+          "remoteShannons": "9600000000",
+          "pendingHashes": []
+        }
+      ]
+    },
+    {
+      "port": 18316,
+      "channels": [
+        {
+          "channelId": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+          "state": "ChannelReady",
+          "enabled": true,
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingHashes": [
+            "0xff4b5e6740b18fb1b01e05522a256b07301bdfd6ee060e42713806f15b92154c"
+          ]
+        },
+        {
+          "channelId": "0x5cd6851eb817d67caeab6e67033f56cf866fd1d0acb3de9d6f27487f9b57df49",
+          "state": "ChannelReady",
+          "enabled": true,
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingHashes": [
+            "0xff4b5e6740b18fb1b01e05522a256b07301bdfd6ee060e42713806f15b92154c"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "network": "isolated-devnet",
+  "state": "processes-started-readiness-not-yet-qualified",
+  "processes": [
+    {
+      "service": "ckb",
+      "pid": 4105416,
+      "rpc": 8114
+    },
+    {
+      "service": "node-1",
+      "pid": 4106003,
+      "rpc": 18314
+    },
+    {
+      "service": "node-2",
+      "pid": 4106004,
+      "rpc": 18315
+    },
+    {
+      "service": "node-3",
+      "pid": 4106005,
+      "rpc": 18316
+    }
+  ],
+  "retainedStateReset": false,
+  "historicalPaymentsReplayed": false,
+  "nativeAuthAddedToNodes": [
+    1,
+    2
+  ],
+  "existingRootChanged": false
+}

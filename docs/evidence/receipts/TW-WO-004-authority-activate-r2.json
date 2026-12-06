@@ -1,0 +1,39 @@
+{
+  "network": "isolated-devnet",
+  "startedAt": "2026-12-06T13:14:42.420Z",
+  "state": "active",
+  "steps": [
+    "known-legacy-writer-fenced-and-capabilities-enforced"
+  ],
+  "permissions": {
+    "ledger": {
+      "app_capacity_write": false,
+      "app_claim_insert": false,
+      "app_claim_update": false,
+      "gateway_enable": false,
+      "gateway_observe": true,
+      "gateway_create_order": false,
+      "database_owner": "twillby_test_admin"
+    },
+    "registry": {
+      "observe": true,
+      "mutate": false,
+      "app_connect": false
+    }
+  },
+  "capacity": {
+    "available": "9600000000",
+    "reserved": "0",
+    "observedAt": "2026-12-06T13:14:42.763Z"
+  },
+  "physicalId": "ae269cf1-59f0-409c-af46-bb418bb17e4a",
+  "ledger": {
+    "ledgerId": "35e5e6e4-b475-4ae8-b98a-6b6d0b001c3d",
+    "databaseFingerprint": "8a932338b23fb10c1a9b5ddf7d4090255f4849d40983bad465b7f49a9fac309e"
+  },
+  "physicalAvailableShannons": "9600000000",
+  "spentBaselineShannons": "300000000",
+  "legacyWriterStillFenced": true,
+  "nativeRpcBoundary": "Native Biscuit scopes enforced on private devnet RPC; public deployment and container network isolation remain unqualified",
+  "finishedAt": "2026-12-06T13:14:42.775Z"
+}

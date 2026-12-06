@@ -23,3 +23,10 @@
 The local Pudge relay's source now allowlists `get_block_median_time` and `get_header_by_number`, both required by the current runtime paths. Only `get_block_median_time` was applied to the active relay process; live relay `get_header_by_number` still returns 403. Reproduce with `scripts/verify-pudge-watchtower-rpc.ps1`; the relay source change is not yet runtime-qualified.
 
 The workspace also contains Fiber v0.8.1 executables and node data directories from unrelated work. They were inventoried only; their data, wallets and channel state are not used by Twillby. The CKB binary above is reused as software only; its prior node data was not opened or copied.
+
+## Authority checkpoint additions
+
+| Dependency | Source | License | Version | Decision |
+| --- | --- | --- | --- | --- |
+| Capability verification | https://github.com/eclipse-biscuit/biscuit-wasm; https://doc.biscuitsec.org/usage/nodejs | Apache-2.0 | @biscuit-auth/biscuit-wasm 0.6.0, exactly pinned | Official unmodified WASM reused; CLI/WASM/native RC2 scopes and gateway audience qualified on devnet with Node 22. No cryptography reimplementation. |
+| Protected PostgreSQL backup tools | Ubuntu postgresql-client-16 package, matched server 16.15 | PostgreSQL license and package notices | 16.15-0ubuntu0.24.04.1; SHA256 4796f72e1a7270ad8c17b1ecb025cd453f692b42c10aaf89f6b476da61761eac | Privately extracted client runtime; server not replaced. Custom-format archive readable; restore rehearsal remains open. |

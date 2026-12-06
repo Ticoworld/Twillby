@@ -1,0 +1,174 @@
+{
+  "network": "isolated-devnet",
+  "startedAt": "2026-12-06T13:22:38.765Z",
+  "scope": "New authority path: two fresh concurrent sponsored requests, canonical accounting, native scopes and independent provider receipts. Not browser receiving or a repeat of earn/spend/withdraw.",
+  "stage": "completed-authority-commerce-checkpoint",
+  "requests": [
+    {
+      "passId": "2179d94e-3488-4b03-a778-b5b448b9fab1",
+      "body": {
+        "passId": "2179d94e-3488-4b03-a778-b5b448b9fab1",
+        "offeringId": "3c529714-0594-43d1-9fb5-4369a19005b8",
+        "idempotencyKey": "authority-4f5d1286-5233-4b1e-b207-cca320b6980d",
+        "confirm": true
+      },
+      "httpStatus": 202,
+      "initial": {
+        "id": "0f18ea68-3416-48bd-b67a-9b4b88e3ccb2",
+        "state": "dispatching"
+      },
+      "orderId": "0f18ea68-3416-48bd-b67a-9b4b88e3ccb2",
+      "state": "delivered",
+      "lastReconciliation": {
+        "state": "delivered"
+      },
+      "claim": {
+        "id": "f20f3026-b7aa-4115-8e6d-a5d4b3c92fc9",
+        "paymentHash": "0xa3597197f9766b3fde4c3158e39113a0c86a29f5315fd00e0519150139d2fac6",
+        "state": "settled",
+        "claimedAt": "2026-12-06T13:22:40.723Z",
+        "invoiceSha256": "eac296e1fb539cb514b562a6568601a1ad7e9872332d7cb222c031425f502ab1"
+      },
+      "sender": {
+        "payment_hash": "0xa3597197f9766b3fde4c3158e39113a0c86a29f5315fd00e0519150139d2fac6",
+        "status": "Success",
+        "created_at": "0x1a24b855c5a",
+        "last_updated_at": "0x1a24b855e2d",
+        "fee": "0x0"
+      },
+      "independentReceipt": {
+        "status": "Paid",
+        "paymentHash": "0xa3597197f9766b3fde4c3158e39113a0c86a29f5315fd00e0519150139d2fac6",
+        "amountShannons": "100000000",
+        "currency": "Fibd"
+      },
+      "duplicateGatewayResult": {
+        "state": "ambiguous",
+        "evidence": {
+          "paymentHash": "0xa3597197f9766b3fde4c3158e39113a0c86a29f5315fd00e0519150139d2fac6",
+          "dispatchClaimUnavailable": true
+        }
+      }
+    },
+    {
+      "passId": "dfde31da-4c8c-4153-9801-2714e123b9f2",
+      "body": {
+        "passId": "dfde31da-4c8c-4153-9801-2714e123b9f2",
+        "offeringId": "3c529714-0594-43d1-9fb5-4369a19005b8",
+        "idempotencyKey": "authority-6ede736e-255b-4e22-9c13-a825f256403d",
+        "confirm": true
+      },
+      "httpStatus": 202,
+      "initial": {
+        "id": "5e436ec4-6f63-4a81-a863-0c8a63e8d6d1",
+        "state": "dispatching"
+      },
+      "orderId": "5e436ec4-6f63-4a81-a863-0c8a63e8d6d1",
+      "state": "delivered",
+      "lastReconciliation": {
+        "state": "delivered"
+      },
+      "claim": {
+        "id": "21fbcf4d-bae2-4f6f-a0fc-515f63f5b319",
+        "paymentHash": "0x4faf5afd7dc38d8679b1864e9941f2258331d45a4a0b71de00be53459e06d4cb",
+        "state": "settled",
+        "claimedAt": "2026-12-06T13:22:40.721Z",
+        "invoiceSha256": "e0ef253cd4e52f75fba4e1fb4baa8e943a48ee64052dbb2b30c2da4d77356266"
+      },
+      "sender": {
+        "payment_hash": "0x4faf5afd7dc38d8679b1864e9941f2258331d45a4a0b71de00be53459e06d4cb",
+        "status": "Success",
+        "created_at": "0x1a24b855c58",
+        "last_updated_at": "0x1a24b855ea1",
+        "fee": "0x0"
+      },
+      "independentReceipt": {
+        "status": "Paid",
+        "paymentHash": "0x4faf5afd7dc38d8679b1864e9941f2258331d45a4a0b71de00be53459e06d4cb",
+        "amountShannons": "100000000",
+        "currency": "Fibd"
+      },
+      "duplicateGatewayResult": {
+        "state": "ambiguous",
+        "evidence": {
+          "paymentHash": "0x4faf5afd7dc38d8679b1864e9941f2258331d45a4a0b71de00be53459e06d4cb",
+          "dispatchClaimUnavailable": true
+        }
+      }
+    }
+  ],
+  "screenshots": [
+    "../../docs/evidence/screenshots/TW-WO-004-authority-member-live.png",
+    "../../docs/evidence/screenshots/TW-WO-004-authority-organizer-live.png"
+  ],
+  "before": {
+    "treasury": {
+      "localShannons": "9600000000",
+      "remoteShannons": "400000000",
+      "pending": 0,
+      "otherPending": 1
+    },
+    "provider": {
+      "localShannons": "400000000",
+      "remoteShannons": "9600000000",
+      "pending": 0,
+      "otherPending": 0
+    },
+    "programme": {
+      "allocation": "500000000",
+      "reserved": "0",
+      "task_reserved": "0",
+      "spent": "300000000"
+    }
+  },
+  "providerProfile": {
+    "title": "The debugging field guide",
+    "network": "Isolated devnet",
+    "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+    "priceShannons": "100000000"
+  },
+  "readinessBefore": {
+    "ready": true,
+    "treasuryReady": true,
+    "reconciliationReady": true,
+    "network": "isolated devnet",
+    "availableShannons": "9600000000",
+    "programmeCommittedShannons": "0",
+    "observedAt": "2026-12-06T13:22:40.006Z"
+  },
+  "elapsedMilliseconds": 1961,
+  "after": {
+    "treasury": {
+      "localShannons": "9400000000",
+      "remoteShannons": "600000000",
+      "pending": 0,
+      "otherPending": 1
+    },
+    "provider": {
+      "localShannons": "600000000",
+      "remoteShannons": "9400000000",
+      "pending": 0,
+      "otherPending": 0
+    },
+    "programme": {
+      "allocation": "500000000",
+      "reserved": "0",
+      "task_reserved": "0",
+      "spent": "500000000"
+    },
+    "capacity": {
+      "available": "9400000000",
+      "reserved": "0",
+      "observedAt": "2026-12-06T13:22:42.382Z"
+    }
+  },
+  "accounting": {
+    "settledRequests": 2,
+    "subsidyShannons": "200000000",
+    "routingFeeShannons": "0",
+    "canonicalPhysicalId": "ae269cf1-59f0-409c-af46-bb418bb17e4a",
+    "personalChannelsRequired": 0
+  },
+  "finishedAt": "2026-12-06T13:22:53.010Z",
+  "evidenceRedaction": "Sender fields are allowlisted; settled preimages and invoice bodies are omitted. Full raw receipt retained only in protected ignored runtime storage."
+}

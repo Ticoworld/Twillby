@@ -1,0 +1,18 @@
+{
+  "network": "isolated-devnet",
+  "checkedAt": "2026-12-06T13:50:34.850Z",
+  "readiness": {
+    "ready": true,
+    "treasuryReady": true,
+    "reconciliationReady": true,
+    "network": "isolated devnet",
+    "availableShannons": "9400000000",
+    "programmeCommittedShannons": "0",
+    "observedAt": "2026-12-06T13:50:34.816Z"
+  },
+  "memberAccountStates": [
+    "closed"
+  ],
+  "rewardPayoutEnabled": false,
+  "note": "Qualified external account remains closed; historical settled rewards are preserved, and its closed payout route is no longer advertised as enabled. No payment or account mutation."
+}

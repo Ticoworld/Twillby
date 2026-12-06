@@ -1,0 +1,62 @@
+{
+  "network": "isolated-devnet",
+  "operation": "additive financial writer fence; no payment, balance or receipt mutation",
+  "startedAt": "2026-12-06T12:33:41.143Z",
+  "databases": [
+    {
+      "database": "twillby_test",
+      "treasuryIds": [
+        "a2eb2996-fbb8-4172-9a03-3ddfb8a63d26"
+      ],
+      "before": {
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "100000000"
+      },
+      "after": {
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "100000000"
+      },
+      "orders": [
+        {
+          "state": "delivered",
+          "count": 1
+        }
+      ],
+      "financialWritesFenced": true,
+      "authenticationAndReadsPreserved": true
+    },
+    {
+      "database": "twillby_economy_test",
+      "treasuryIds": [
+        "85a94067-7f9f-4e56-b527-797f974563b5"
+      ],
+      "before": {
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "300000000"
+      },
+      "after": {
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "300000000"
+      },
+      "orders": [
+        {
+          "state": "delivered",
+          "count": 1
+        }
+      ],
+      "financialWritesFenced": true,
+      "authenticationAndReadsPreserved": true
+    }
+  ],
+  "result": "both-product-writers-fenced",
+  "physicalIdentity": {
+    "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+    "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+    "asset": "CKB"
+  },
+  "finishedAt": "2026-12-06T12:33:41.600Z"
+}

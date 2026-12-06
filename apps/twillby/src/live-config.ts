@@ -4,6 +4,8 @@ import type {Pool} from 'pg';
 import {fiberRpc,NativeFiberTreasury,NativeFiberRewardTreasury} from './native-treasury.js';
 import {ReferenceProvider} from './reference-provider.js';
 import {isDisposableTestDatabaseName} from './test-database-guard.js';
+import {RemoteTreasury} from './remote-treasury.js';
+import type {TreasuryAdapter} from './treasury.js';
 
 /** Opt-in only; the app cannot select a simulated adapter for a live checkout. */
 export function liveConfig(pool:Pool){
@@ -24,13 +26,20 @@ export function liveConfig(pool:Pool){
  const rpc=fiberRpc(url,readFileSync(tokenFile,'utf8').trim());
  const provider=new ReferenceProvider(providerUrl,readFileSync(providerKeyFile,'utf8').trim());
  const reserved=async()=>{const r=await pool.query('SELECT COALESCE(SUM(p.reserved+p.task_reserved),0)::text AS total FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE t.adapter_reference=$1',[reference]);return r.rows[0].total as string;};
- const treasury=new NativeFiberTreasury(rpc,channel,providerKey,reserved,currency);
- let memberTreasury:NativeFiberRewardTreasury|null=null;
+ const nativeTreasury=new NativeFiberTreasury(rpc,channel,providerKey,reserved,currency);
+ const gatewayUrl=process.env.TWILLBY_TREASURY_GATEWAY_URL,gatewayObserver=process.env.TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE,gatewayPayer=process.env.TWILLBY_GATEWAY_PAYER_TOKEN_FILE;
+ if([gatewayUrl,gatewayObserver,gatewayPayer].some(Boolean)&&![gatewayUrl,gatewayObserver,gatewayPayer].every(Boolean))throw Error('Incomplete treasury authority configuration');
+ const gateway=(kind:'sponsored_order'|'reward')=>new RemoteTreasury(gatewayUrl!,readFileSync(gatewayObserver!,'utf8').trim(),readFileSync(gatewayPayer!,'utf8').trim(),kind);
+ // Preserve decoding and historical reconciliation during cutover. New source
+ // cannot dispatch directly to native RPC, even if an old environment is reused.
+ const paused=(base:TreasuryAdapter):TreasuryAdapter=>({decodeInvoice:value=>base.decodeInvoice(value),reconcile:(reference,hash)=>base.reconcile(reference,hash),capacity:async()=>{throw Error('Treasury authority cutover is not complete');},payAuthorized:async()=>({state:'failed',evidence:{notDispatched:true,authorityRejected:true}})});
+ const treasury=gatewayUrl?gateway('sponsored_order'):paused(nativeTreasury);
+ let memberTreasury:TreasuryAdapter|null=null;
  const rewardRouteConfigured=Boolean(rewardChannel||rewardPeerKey||rewardEnabled);
  if(rewardRouteConfigured){
   if(rewardEnabled!=='explicit-testnet-only'||!rewardChannel||!/^0x[0-9a-f]{64}$/i.test(rewardChannel)||rewardChannel===channel||!rewardPeerKey||! /^(02|03)[0-9a-f]{64}$/i.test(rewardPeerKey))
    throw Error('Member reward route requires explicit isolated testnet configuration');
-  memberTreasury=new NativeFiberRewardTreasury(rpc,rewardChannel,rewardPeerKey,reserved,currency);
+  memberTreasury=gatewayUrl?gateway('reward'):paused(new NativeFiberRewardTreasury(rpc,rewardChannel,rewardPeerKey,reserved,currency));
  }
  const personalUrl=process.env.TWILLBY_PERSONAL_PROVIDER_URL,personalKey=process.env.TWILLBY_PERSONAL_PROVIDER_PUBKEY,personalCredential=process.env.TWILLBY_PERSONAL_PROVIDER_KEY_FILE;
  if([personalUrl,personalKey,personalCredential].some(Boolean)&&![personalUrl,personalKey,personalCredential].every(Boolean))throw Error('Incomplete personal service provider configuration');
@@ -39,8 +48,8 @@ export function liveConfig(pool:Pool){
  const observerUrl=process.env.TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC,observerTokenFile=process.env.TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE;
  if(Boolean(observerUrl)!==Boolean(observerTokenFile))throw Error('External member observer requires endpoint and protected read-only token');
  const memberObserver=observerUrl&&observerTokenFile?new ExternalFiberAccountObserver(fiberRpc(observerUrl,readFileSync(observerTokenFile,'utf8').trim()),network==='explicit-devnet-only'?'isolated-devnet':'pudge-testnet',process.env.TWILLBY_EXTERNAL_MEMBER_CKB_RPC?fiberRpc(process.env.TWILLBY_EXTERNAL_MEMBER_CKB_RPC,'independent-read-only-chain'):undefined):null;
- const readiness=async()=>{const node=await rpc('node_info',[]);if(node?.chain_hash!==chain||String(node.pubkey).toLowerCase()===providerKey.toLowerCase())throw Error('Wrong chain or provider is treasury node');return treasury.capacity();};
- const memberReadiness=async()=>{if(!memberTreasury)throw Error('Member reward route is not configured');const node=await rpc('node_info',[]);if(node?.chain_hash!==chain||String(node.pubkey).toLowerCase()===normalize(rewardPeerKey!))throw Error('Wrong chain or member route peer');return memberTreasury.capacity();};
+ const readiness=async()=>{if(!gatewayUrl)throw Error('Treasury authority cutover is not complete');return treasury.capacity();};
+ const memberReadiness=async()=>{if(!memberTreasury||!gatewayUrl)throw Error('Member reward authority is not configured');return memberTreasury.capacity();};
  return {reference,ownerId:ownerIdValid?ownerId:undefined,ownerEmail:ownerEmailValid?normalizedOwnerEmail:undefined,network:network==='explicit-devnet-only'?'isolated devnet':'Pudge testnet',networkCode:network==='explicit-devnet-only'?'isolated-devnet' as const:'pudge-testnet' as const,provider,providerUrl:providerUrl.replace(/\/$/,''),providerKey:providerKey.toLowerCase(),fee,treasury,memberTreasury,memberObserver,personalProvider,readiness,memberReadiness};
 }
 

@@ -20,6 +20,7 @@
     "qualify:sponsored:devnet": "node test/qualify-sponsored-devnet.mjs"
   },
   "dependencies": {
+    "@biscuit-auth/biscuit-wasm": "0.6.0",
     "better-auth": "1.7.29",
     "express": "^5.2.1",
     "pg": "^8.16.3",

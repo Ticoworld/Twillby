@@ -147,3 +147,77 @@ This is the preprovisioned external native-account path, with separate keys/stat
 Build and 30 unit tests pass; full PostgreSQL suites passed, including process-kill pg-boss recovery with mock status. Final targeted simulated HTTP commerce test passes. Actual financial evidence and screenshots are in [TW-WO-004](evidence/TW-WO-004.md). Original qualification databases were not migrated; the four new economy databases retain this checkpoint. New member channels are now intentionally closed. Do not replay the one-shot qualifier or reopen fixture identities to reconstruct evidence.
 
 Remaining: built-in browser receive/recovery, general account/session onboarding, production RPC/auth isolation and unified treasury accounting, capital efficiency, metering, conditional services, public hosting/testnet and pilot evidence. Current assessment: NOT WINNER-COMPETITIVE yet. Preserve/report this completed integrated checkpoint before expanding scope.
+
+## TW-WO-004 authority cutover in progress — 2026-12-06 12:33 UTC
+
+PM amendment prioritizes physical treasury integrity before new live payment flows.
+The accepted earn/spend/withdraw fallback remains `74ebb64`; its qualification was
+not replayed. Both known Windows product writers sharing treasury node 18314 now
+have operator-owned database financial fences: `twillby_test` (18882) and
+`twillby_economy_test` (18884). Both had zero sponsored/task reservations and only
+terminal orders when fenced. Existing spent totals remain 1 CKB and 3 CKB,
+respectively. Authentication, browsing and receipt reads remain available. New
+financial writes are intentionally suspended until the authoritative cutover is
+qualified. Do not remove either fence to resume an old binary.
+
+The additive operational guard is separate from historical migrations; no existing
+migration checksum, balance or receipt was changed. See
+`evidence/receipts/TW-WO-004-physical-treasury-fence-r1.json`. The WSL legacy app on
+8780 uses the separate 55432 cluster and had no enabled payment adapter or treasury
+RPC configuration at inspection. Provider writers do not hold treasury authority.
+
+Migrations 012–016 and a scoped authority gateway are under development on the
+integration database only. A real RC2 scoped-auth inspection passed on LSP 18316:
+observer cannot pay/create invoices, payer cannot observe/manage invoices, invoice
+manager cannot pay, and all are denied channel administration. This is auth
+inspection, not payment or commerce qualification. Existing root signing material,
+credentials, channels, financial state and historical pending hashes are preserved.
+The private treasury RPC 18314 still has the localhost operator trust boundary;
+public deployment requires native authorization and network isolation.
+
+## Current authority checkpoint — 2026-12-06 13:50 UTC
+
+COMPLETE for isolated-devnet sponsored commerce. This supersedes the in-progress
+cutover notes above; overall SPEC/TW-WO-004 remain PARTIAL. Full results, hashes,
+screenshots, limitations and next work: [TW-WO-004-AUTHORITY](evidence/TW-WO-004-AUTHORITY.md).
+
+The active canonical ledger is `twillby_economy_test`, additively migrated through
+016 after a verified protected backup. Database/schema and financial controls are
+operator-owned; the original `twillby_test` writer remains fenced and readable.
+Physical ID: `ae269cf1-59f0-409c-af46-bb418bb17e4a`. Native Biscuit scopes are enforced
+on 18314/18315/18316; product credentials require the gateway audience and are rejected
+by native RPC. The app cannot mutate physical authority/claims or access the registry.
+
+Two fresh concurrent 1 CKB sponsored requests settled in 1,961 ms total, fee 0,
+sender Success/provider Paid. Current clean-route liquidity is 94/6 CKB treasury/
+provider; programme allocation/spent/reserved/task-reserved is 5/5/0/0 CKB. No accepted
+earn/spend/withdraw qualification was replayed. The live funding output is 300 CKB,
+versus 100 CKB payment balances; the 200 CKB difference is not subsidy. Actual 20/50
+participant throughput remains unqualified.
+
+Build, 34 unit tests, targeted PostgreSQL suites and guarded simulated end-to-end
+commerce pass. Recovery fixtures cover gateway death before/after dispatch claiming,
+ambiguity, eight duplicate requests, fencing, independent receipt gating and exact
+finalization/release. Deliberate interruption of a real payment remains unqualified.
+Consumer refinements include exact CKB entry, programme allocation status, receipt
+access for used passes, closed-account spending prevention, expandable technical
+controls and inspected 360px mobile layouts.
+
+Original devnet CKB/FNN processes were found absent (graceful CKB shutdown at 12:48
+UTC); current persisted state was reopened, not restored from an old copy. Only absent
+services were started, and nodes1/2 received native auth using the unchanged root.
+The old browser TLC remains retained and contributes no capacity. Pudge and separate
+external signer state were preserved. The accepted external account stays closed;
+its consumed connector cap was not reset and its closed payout route is no longer
+advertised as enabled.
+
+Current Windows services: economy18884 PID27624; gateway18887 PID38624; ProviderA18886
+PID25104; original provider18883 PID36356; original fenced app18882 PID7404;
+ProviderB18885 PID33456; connector18416 PID32152. Recovered WSL CKB/FNN PIDs:
+4105416 / 4106003 / 4106004 / 4106005. Check listeners before any launch.
+
+Next: useful metered/conditional commerce on this canonical ledger; generalized
+member/provider connections; fresh disposable browser receiving; actual participant
+capital workloads and compatible hosted testnet. See
+[next commerce contract](architecture/NEXT_COMMERCE_CHECKPOINT.md) and
+[deployment preparation](operations/PUBLIC_TESTNET_READINESS.md).

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api.js';
-import { formatShannons } from './money.js';
+import { formatShannons,ckbToShannons } from './money.js';
 import './member-account.css';
 import {externalWallet,externalWalletTokenKey} from './external-wallet-client.js';
 export type CommunityTask = {
@@ -164,7 +164,7 @@ export function TaskWorkspace({ programmeId, role, paymentReady, tasks, rewards,
               await api('/programmes/' + programmeId + '/tasks', 'POST', {
                 title: values.title,
                 description: values.description,
-                rewardEach: values.rewardEach,
+                rewardEach: ckbToShannons(values.rewardEach),
                 maxAwards: Number(values.maxAwards),
                 closesAt: values.closesAt || undefined,
               });
@@ -174,7 +174,7 @@ export function TaskWorkspace({ programmeId, role, paymentReady, tasks, rewards,
           }}>
             <label>Task title<input name="title" maxLength={120} required /></label>
             <label>Contribution brief<textarea name="description" maxLength={10000} rows={4} required /></label>
-            <label>Reward per approved contribution (shannons)<input name="rewardEach" inputMode="numeric" pattern="[1-9][0-9]*" required /></label>
+            <label>Reward per approved contribution (CKB)<input name="rewardEach" inputMode="decimal" placeholder="e.g. 0.5" required /></label>
             <label>Maximum awards<input name="maxAwards" type="number" min="1" max="1000" required /></label>
             <label>Submission deadline (optional)<input name="closesAt" type="datetime-local" /></label>
             <button>Create task draft</button>
@@ -225,8 +225,7 @@ export function TaskWorkspace({ programmeId, role, paymentReady, tasks, rewards,
               ))}
             </div>
           </>}
-          <div className="divider" />
-          <h3>Connect an external receiving account</h3>
+          <details className="account-details"><summary>Connect a receiving account</summary>
           <form onSubmit={event=>{const values=formValues(event);run(async()=>{
             sessionStorage.setItem(externalWalletTokenKey,values.authorization);
             const account=await externalWallet('/account');
@@ -237,7 +236,7 @@ export function TaskWorkspace({ programmeId, role, paymentReady, tasks, rewards,
           });}}><label>External account session authorization<input name="authorization" type="password" autoComplete="off" required/></label><p>Local devnet connector · authorization stays in this browser tab and the external account connector. It permits one approved 1 CKB purchase, with zero routing fee.</p><button>Connect local external account</button></form>
           <button className="secondary" onClick={()=>run(async()=>{await externalWallet('/account');await api('/member/account/refresh','POST',{});setAccountSummary(await api('/member/account'));notify('Existing external account session restored.');})}>Check existing external session</button>
           <p>You control this account through your external Fiber wallet or node. Its operator controls signing, backup and withdrawal. Twillby does not receive its private keys. Connecting it does not qualify the built-in browser account.</p>
-          <form onSubmit={event=>{const values=formValues(event);run(async()=>setChallenge(await api('/member/account/challenges','POST',{publicKey:values.publicKey})));}}>
+          <details><summary>Connect another Fiber wallet manually</summary><form onSubmit={event=>{const values=formValues(event);run(async()=>setChallenge(await api('/member/account/challenges','POST',{publicKey:values.publicKey})));}}>
             <label>External Fiber public key<input name="publicKey" pattern="(02|03)[0-9a-fA-F]{64}" required /></label>
             <button className="secondary">Create control challenge</button>
           </form>
@@ -245,14 +244,13 @@ export function TaskWorkspace({ programmeId, role, paymentReady, tasks, rewards,
             <form onSubmit={event=>{const values=formValues(event);run(async()=>{await api('/member/account/connect','POST',{challengeId:challenge.id,invoice:values.invoice});setChallenge(null);setAccountSummary(await api('/member/account'));notify('Account control verified. Receiving readiness still needs independent verification.');});}}>
               <label>Signed proof invoice<textarea name="invoice" required maxLength={10000}/></label><button>Verify control and connect</button>
             </form>
-          </div>}
-          <div className="divider" />
-          <h3>Recover funds to your external wallet</h3>
+          </div>}</details></details>
+          <details className="account-details"><summary>Withdraw funds or close your account</summary>
           <p>Cooperative closure returns channel funds to this native account's own CKB funding key. Finish pending payments first. The external account operator retains responsibility for backup and key recovery.</p>
           <button className="secondary" onClick={()=>run(async()=>setExitChannels((await externalWallet('/channels')).channels))}>Review account closure</button>
-          {exitChannels.map(item=><div className="service" key={item.id}><b>{item.state}</b><p>{formatShannons(item.localShannons)} channel funds · {item.pendingCount} unresolved payments</p><small>{item.id}</small>{item.state==='ChannelReady'&&<button disabled={item.pendingCount>0} onClick={()=>run(async()=>{await externalWallet('/close',{channelId:item.id,confirm:true});setExitChannels((await externalWallet('/channels')).channels);})}>Confirm cooperative closure to my CKB key</button>}{item.closeTransactionHash&&<p>Close transaction: {item.closeTransactionHash}</p>}</div>)}
+          {exitChannels.map(item=><div className="service" key={item.id}><b>{item.state}</b><p>{formatShannons(item.localShannons)} channel funds · {item.pendingCount} unresolved payments</p><details><summary>Channel receipt details</summary><small>{item.id}</small></details>{item.state==='ChannelReady'&&<button disabled={item.pendingCount>0} onClick={()=>run(async()=>{await externalWallet('/close',{channelId:item.id,confirm:true});setExitChannels((await externalWallet('/channels')).channels);})}>Confirm cooperative closure to my CKB key</button>}{item.closeTransactionHash&&<details><summary>Close transaction</summary><code>{item.closeTransactionHash}</code></details>}</div>)}
           {exitChannels.length>0&&<button className="secondary" onClick={()=>run(async()=>{const receipt=await api<any>('/member/account/confirm-closure','POST',{});setExitReceipt(receipt);setAccountSummary(await api('/member/account'));setExitChannels((await externalWallet('/channels')).channels);notify('Account closure and returned outputs independently verified on CKB.');})}>Verify returned funds on CKB</button>}
-          {exitReceipt&&<p>{formatShannons(exitReceipt.returnedShannons)} returned in independently verified live CKB outputs. Account closed.</p>}
+          {exitReceipt&&<p>{formatShannons(exitReceipt.returnedShannons)} returned in independently verified live CKB outputs. Account closed.</p>}</details>
           <div className="divider" />
           <h3>Reward history</h3>
           {rewards.length === 0 ? <p>No approved task rewards yet.</p> : rewards.map((reward) => (

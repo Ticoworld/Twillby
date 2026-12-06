@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -59,7 +59,10 @@ function Write-SecretFile([string] $Name, [string] $Value) {
 
 function Economy-SecretFile([string] $Name) {
     if (-not $config.PSObject.Properties[$Name]) {
-        $value = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+        $buffer = [byte[]]::new(32)
+        $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $generator.GetBytes($buffer) } finally { $generator.Dispose() }
+        $value = [Convert]::ToBase64String($buffer)
         $encrypted = ConvertFrom-SecureString (ConvertTo-SecureString -String $value -AsPlainText -Force)
         $config | Add-Member -NotePropertyName $Name -NotePropertyValue $encrypted
         [IO.File]::WriteAllText($configPath,($config | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
@@ -241,6 +244,90 @@ switch ($Action) {
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
         Run-Npm @('run','test:auth:migration')
     }
+    'fence-live-treasuries' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        $env:TWILLBY_AUTHORITY_FENCE_RECEIPT=Join-Path $repo '.runtime/transactions/TW-WO-004-physical-treasury-fence-r1.json'
+        Push-Location $appDirectory
+        try { & node.exe 'test/fence-live-treasuries.mjs' '--fence-isolated-devnet-ledgers'; if ($LASTEXITCODE -ne 0) { throw 'Physical treasury fencing stopped; inspect the exclusive receipt.' } }
+        finally { Pop-Location }
+    }
+    'authority-prepare' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        $readerFile=Economy-SecretFile 'authorityReaderPassword'; $gatewayFile=Economy-SecretFile 'treasuryGatewayPassword'
+        $env:TWILLBY_NEW_AUTHORITY_READER_PASSWORD=[IO.File]::ReadAllText($readerFile).Trim()
+        $env:TWILLBY_NEW_GATEWAY_PASSWORD=[IO.File]::ReadAllText($gatewayFile).Trim()
+        $env:TWILLBY_AUTHORITY_PREPARE_RECEIPT=Join-Path $repo '.runtime/transactions/TW-WO-004-authority-prepare-r2.json'
+        Push-Location $appDirectory
+        try { & node.exe 'test/prepare-treasury-authority.mjs' '--prepare-isolated-devnet-authority'; if ($LASTEXITCODE -ne 0) { throw 'Authority preparation stopped; inspect its protected receipt.' } }
+        finally { Remove-Item Env:TWILLBY_NEW_AUTHORITY_READER_PASSWORD,Env:TWILLBY_NEW_GATEWAY_PASSWORD -ErrorAction SilentlyContinue; Pop-Location }
+    }
+    'authority-audience-inspect' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/inspect-gateway-audience.mjs' '--inspect-gateway-audience'; if ($LASTEXITCODE -ne 0) { throw 'Gateway audience inspection failed.' } }
+        finally { Pop-Location }
+    }
+    'authority-inspect' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/inspect-authority-checkpoint.mjs' '--inspect-authority-checkpoint'; if ($LASTEXITCODE -ne 0) { throw 'Read-only authority inspection failed.' } }
+        finally { Pop-Location }
+    }
+    'authority-regression' {
+        Set-DatabaseEnvironment 'twillby_integration_provider_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','test:provider')
+        Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','test:tasks')
+        Push-Location $appDirectory
+        try { & node.exe --test-concurrency=1 --test 'test/reward-payout.integration.mjs' 'test/payment-engine.integration.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Financial regression failed.' } }
+        finally { Pop-Location }
+        Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Run-Npm @('run','test:auth:migration')
+    }
+    'authority-qualify' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/qualify-authority-devnet.mjs' '--qualify-isolated-devnet-authority'; if ($LASTEXITCODE -ne 0) { throw 'Authority commerce qualification stopped; inspect its exclusive receipt, never replay an ambiguous payment.' } }
+        finally { Pop-Location }
+    }
+    'authority-activate' {
+        $listener=Get-NetTCPConnection -State Listen -LocalPort 18884
+        $candidate=Get-CimInstance Win32_Process -Filter "ProcessId = $($listener.OwningProcess)"
+        $entry=Join-Path $appDirectory 'build/server.js'
+        $configuration=Get-Item (Join-Path $appDirectory 'build/live-config.js')
+        if(-not $candidate -or $candidate.CommandLine -notlike "*$entry*" -or $candidate.CreationDate -lt $configuration.LastWriteTime){ throw 'New guarded economy application must be running before activation.' }
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        $env:TWILLBY_AUTHORITY_PREPARE_RECEIPT=Join-Path $repo '.runtime/transactions/TW-WO-004-authority-prepare-r2.json'
+        $env:TWILLBY_AUTHORITY_ACTIVATE_RECEIPT=Join-Path $repo '.runtime/transactions/TW-WO-004-authority-activate-r2.json'
+        Push-Location $appDirectory
+        try { & node.exe 'test/activate-treasury-authority.mjs' '--activate-isolated-devnet-authority'; if ($LASTEXITCODE -ne 0) { throw 'Authority activation stopped; inspect its protected receipt.' } }
+        finally { Pop-Location }
+    }
+    'start-treasury-gateway' {
+        $prepared=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-004-authority-prepare-r2.json') | ConvertFrom-Json
+        if ($prepared.state -ne 'prepared-fenced') { throw 'Reviewed authority preparation receipt is required.' }
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_treasury_gateway' (Unprotect-ForCurrentUser $config.treasuryGatewayPassword)
+        $env:TWILLBY_GATEWAY_NETWORK='explicit-devnet-only'; $env:TWILLBY_GATEWAY_PORT='18887'
+        $env:TWILLBY_AUTHORITY_DATABASE='twillby_treasury_authority_test'; $env:TWILLBY_AUTHORITY_READER='twillby_authority_reader'
+        $env:TWILLBY_AUTHORITY_PASSWORD_FILE=Economy-SecretFile 'authorityReaderPassword'
+        $env:TWILLBY_PHYSICAL_TREASURY_ID=$prepared.physicalId
+        $env:TWILLBY_GATEWAY_NODE_KEY=$prepared.identity.publicKey
+        $env:TWILLBY_GATEWAY_NATIVE_RPC='http://127.0.0.1:18314'
+        $scopeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\'
+        $env:TWILLBY_GATEWAY_NATIVE_OBSERVER_TOKEN_FILE=$scopeRoot+'observer.biscuit'; $env:TWILLBY_GATEWAY_NATIVE_PAYER_TOKEN_FILE=$scopeRoot+'payer.biscuit'
+        $env:TWILLBY_GATEWAY_BISCUIT_PUBLIC_KEY='17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79'
+        $env:TWILLBY_GATEWAY_SPONSOR_CHANNEL='0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e'
+        $env:TWILLBY_GATEWAY_PROVIDER_KEY='02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6'
+        Start-LocalService 'treasury-gateway' 'build/treasury-gateway-server.js' 18887
+    }
+    'authority-test' {
+        Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','migrate:test')
+        Push-Location $appDirectory
+        $env:TWILLBY_AUTHORITY_OPERATOR_PASSWORD=Unprotect-ForCurrentUser $config.databaseAdmin
+        try { & node.exe --test-concurrency=1 --test 'test/physical-treasury.integration.mjs' 'test/legacy-financial-fence.integration.mjs' 'test/treasury-gateway.integration.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Physical treasury authority tests failed.' } }
+        finally { Remove-Item Env:TWILLBY_AUTHORITY_OPERATOR_PASSWORD -ErrorAction SilentlyContinue; Pop-Location }
+    }
     'reward-test' {
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         Run-Npm @('run','migrate:test')
@@ -269,6 +356,7 @@ switch ($Action) {
         Set-DatabaseEnvironment 'twillby_economy_provider_a_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         $env:PROVIDER_NETWORK='explicit-devnet-only'; $env:PROVIDER_PORT='18886'; $env:PROVIDER_FIBER_RPC='http://127.0.0.1:18315'
         $env:PROVIDER_FIBER_TOKEN_FILE=Write-SecretFile 'provider-fiber-token.txt' (Unprotect-ForCurrentUser $config.providerRpcToken)
+        if(Test-Path -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-004-authority-prepare-r2.json')){ $env:PROVIDER_FIBER_TOKEN_FILE='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\invoice-manager.biscuit' }
         $env:PROVIDER_API_KEY_FILE=Economy-SecretFile 'economyProviderAKey'; $env:PROVIDER_RESOURCE='debugging'
         Start-LocalService 'economy-provider-a' 'build/provider.js' 18886
     }
@@ -282,11 +370,19 @@ switch ($Action) {
     'start-economy-app' {
         Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         Set-OrganizerPaymentEnvironment
+        $preparedPath=Join-Path $repo '.runtime/transactions/TW-WO-004-authority-prepare-r2.json'
+        if(Test-Path -LiteralPath $preparedPath){
+            $prepared=Get-Content -Raw -LiteralPath $preparedPath | ConvertFrom-Json
+            if($prepared.state -ne 'prepared-fenced'){ throw 'Authority preparation is incomplete; preserve the financial fence.' }
+            $scopeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\'
+            $env:TWILLBY_TREASURY_GATEWAY_URL='http://127.0.0.1:18887'
+            $env:TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE=$scopeRoot+'gateway-observer.biscuit'; $env:TWILLBY_GATEWAY_PAYER_TOKEN_FILE=$scopeRoot+'gateway-payer.biscuit'
+        }
         $env:PORT='18884'; $env:TWILLBY_ORIGIN='http://127.0.0.1:18884'; $env:BETTER_AUTH_URL=$env:TWILLBY_ORIGIN
         $env:TWILLBY_PROVIDER_URL='http://127.0.0.1:18886'; $env:TWILLBY_PROVIDER_KEY_FILE=Economy-SecretFile 'economyProviderAKey'
-        $env:TWILLBY_ENABLE_MEMBER_REWARD_PAYOUTS='explicit-testnet-only'
-        $env:TWILLBY_MEMBER_PAYOUT_CHANNEL='0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198'
-        $env:TWILLBY_MEMBER_PAYOUT_PEER_KEY='02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2'
+        # The accepted external account cooperatively closed both routes. Do not
+        # advertise a live payout route or reopen it to recreate qualification.
+        Remove-Item Env:TWILLBY_ENABLE_MEMBER_REWARD_PAYOUTS,Env:TWILLBY_MEMBER_PAYOUT_CHANNEL,Env:TWILLBY_MEMBER_PAYOUT_PEER_KEY -ErrorAction SilentlyContinue
         $env:TWILLBY_EXTERNAL_MEMBER_CKB_RPC='http://127.0.0.1:8114'; $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC='http://127.0.0.1:18414'; $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE=$env:TWILLBY_FIBER_TOKEN_FILE
         $env:TWILLBY_PERSONAL_PROVIDER_URL='http://127.0.0.1:18885'; $env:TWILLBY_PERSONAL_PROVIDER_PUBKEY='021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61'
         $env:TWILLBY_PERSONAL_PROVIDER_KEY_FILE=Economy-SecretFile 'economyProviderBKey'
@@ -308,6 +404,7 @@ switch ($Action) {
         $env:PROVIDER_PORT = '18883'
         $env:PROVIDER_FIBER_RPC = 'http://127.0.0.1:18315'
         $env:PROVIDER_FIBER_TOKEN_FILE = Write-SecretFile 'provider-fiber-token.txt' (Unprotect-ForCurrentUser $config.providerRpcToken)
+        if(Test-Path -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-004-authority-prepare-r2.json')){ $env:PROVIDER_FIBER_TOKEN_FILE='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\invoice-manager.biscuit' }
         $env:PROVIDER_API_KEY_FILE = Write-SecretFile 'provider-api-key.txt' (Unprotect-ForCurrentUser $config.providerApiKey)
         Start-LocalService 'provider' 'build/provider.js' 18883
     }

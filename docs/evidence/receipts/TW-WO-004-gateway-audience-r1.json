@@ -1,0 +1,43 @@
+{
+  "network": "isolated-devnet",
+  "checkedAt": "2026-12-06T13:39:49.357Z",
+  "scope": "Direct gateway HTTP authorization after audience restriction; settled claim is never redispatched; no new payment",
+  "results": [
+    {
+      "path": "/payment",
+      "role": "payer",
+      "httpStatus": 200,
+      "state": "ambiguous"
+    },
+    {
+      "path": "/recover-dispatch",
+      "role": "payer",
+      "httpStatus": 200,
+      "state": "settled"
+    },
+    {
+      "path": "/recover-dispatch",
+      "role": "observer",
+      "httpStatus": 403,
+      "state": null
+    },
+    {
+      "path": "/capacity",
+      "role": "payer",
+      "httpStatus": 403,
+      "state": null
+    }
+  ],
+  "before": [
+    {
+      "state": "settled",
+      "count": 2
+    }
+  ],
+  "after": [
+    {
+      "state": "settled",
+      "count": 2
+    }
+  ]
+}
