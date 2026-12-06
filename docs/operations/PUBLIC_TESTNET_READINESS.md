@@ -58,3 +58,40 @@ channel has a live 400 CKB funding output and one retained TLC; it contributes n
 authority capacity. See `../evidence/receipts/TW-WO-004-capital-observation-r1.json`.
 These are measured locked-capital and payment figures, not 20/50-participant throughput
 or a universal account-provisioning cost estimate.
+
+## Sessions/Reviews deployment preparation — 7 December 2026
+
+The integrated devnet product now adds an independently stored commercial provider,
+encrypted outcome vault and LiveKit. Deploy these as distinct Linux service identities:
+public HTTPS app/auth and media signaling; private provider API, gateway and PostgreSQL;
+separate native observe/pay/invoice capabilities and protected vault mounts. The product
+role must not connect to provider/vault storage or registry administration. No public
+endpoint may proxy arbitrary Fiber RPC. Retain native network/mainnet guards rather
+than removing them to make a hosted URL work.
+
+Pinned LiveKit 1.13.11 works locally on Windows, but explicitly reports CPU capacity
+monitoring unsupported there. This is a local qualification runtime, not hosted
+capacity evidence. Qualify the Linux build, ingress TLS, authenticated webhooks,
+RTC UDP/TCP/TURN topology, restrictive network policy, abuse/rate limits, resource
+limits and off-host recovery before public testnet. The local signaling listener is
+127.0.0.1:7880; authenticated RTC TCP7881 binds wildcard and must receive an explicit
+host/network policy for deployment. Fiber/PG remain private. No paid infrastructure
+or public publication was authorized or performed.
+
+Configure room automatic creation off, explicit RoomService creation, exact-room/
+identity 30-second grants, no create/admin/record grants, signed webhook deduplication
+and reconciliation against authoritative participants. Do not rely on participant
+removal to revoke all token versions. Live qualification rejected a prior token
+after Stop/room retirement; repeat this across hosted replicas and restart recovery.
+
+Pinned RC2 adds privacy timelock padding. Actual short review deadlines require an
+available outcome authority to cancel missed work; natural funded-TLC expiry and
+loss of the provider/vault remain unqualified. A held review currently excludes its
+entire selected channel from new allocatable capacity. Qualify known-liability/TLC
+balance accounting or separate routes before promising concurrent service capacity.
+Do not weaken reservation safety to improve apparent throughput.
+
+The new programme spent 0.008 CKB, routing fees zero. Current clean-route balances
+are 93.992/6.008 CKB; funding capital remains 300 CKB. These seven successful payments
+and four cancellations are not a 20/50-participant benchmark. Record additional media
+infrastructure costs separately from locked channel capital and actual subsidy.

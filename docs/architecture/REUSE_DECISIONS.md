@@ -75,3 +75,30 @@ live settlement evidence. Earlier ecosystem decisions retain their original scop
 metered/conditional delivery is the next compatibility/reuse review described in
 NEXT_COMMERCE_CHECKPOINT.md. Public-testnet preparation records real runtime/network
 constraints rather than claiming deployment from a build.
+
+## Sessions and Reviews checkpoint reuse — 6–7 December 2026
+
+Adopted pinned LiveKit server 1.13.11, server SDK 2.20.1, client 2.20.1, React
+components 2.9.26 and styles 1.2.0, all Apache-2.0. Native RC2 remains the payment
+implementation; no Fiber Pay SDK was introduced. LiveKit is transport/observation,
+not financial consent or billing truth. Official SDK webhook body/signature verification,
+RoomService reconciliation, exact-room short-lived grants and actual room retirement
+were used and qualified. UI components were reused; no media stack was rebuilt.
+
+Adopted react-markdown 10.1.0 and remark-gfm 4.0.1 (MIT) for useful code/document
+review output. Raw HTML is disabled, remote images do not automatically load and
+downloadable Markdown is ordinary service delivery. Native Node AES-256-GCM protects
+review preimages; no custom cryptographic primitive was implemented.
+
+Current Node is 22.14.0. The initially inspected newer LiveKit client dependency
+required a newer Node minor; compatible client 2.20.1 meets the installed component
+peer requirement and avoids changing the existing runtime solely for that dependency.
+The server binary archive was verified against its published SHA-256 before use.
+Installed/pinned APIs were inspected directly, including token grants and the fact
+that participant removal alone does not universally revoke a join token.
+
+Reuse canonical PostgreSQL reservations, distinct roles and pg-boss for every new
+commercial liability. Reuse pinned native create/inspect/settle/cancel operations and
+independent Provider A. No claim of a new independent provider from port18888 is made.
+Earlier ecosystem compatibility/license decisions remain in force; PM research was
+not restarted. See [ADR-004](ADR-004-sessions-reviews.md) for exact trust/expiry boundaries.

@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -320,6 +320,63 @@ switch ($Action) {
         $env:TWILLBY_GATEWAY_PROVIDER_KEY='02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6'
         Start-LocalService 'treasury-gateway' 'build/treasury-gateway-server.js' 18887
     }
+    'commerce-test' {
+        Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','migrate:test')
+        Push-Location $appDirectory
+        try { & node.exe --test-concurrency=1 --test 'test/commerce.integration.mjs'; if($LASTEXITCODE -ne 0){throw 'Commercial PostgreSQL qualification failed.'} }
+        finally { Pop-Location }
+    }
+    'commerce-prepare' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        $passwordFile=Economy-SecretFile 'commercialProviderDbPassword'
+        $env:TWILLBY_NEW_COMMERCE_PROVIDER_PASSWORD=[IO.File]::ReadAllText($passwordFile).Trim()
+        $env:TWILLBY_COMMERCE_PREPARE_RECEIPT=Join-Path $repo '.runtime/transactions/TW-WO-004-commerce-prepare-r1.json'
+        $providerKey=Economy-SecretFile 'commercialProviderKey'
+        Economy-SecretFile 'reviewPreimageVaultKey' | Out-Null
+        Economy-SecretFile 'livekitApiSecret' | Out-Null
+        $providers=@(@{endpoint='http://127.0.0.1:18888';destination='02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6';credentialFile=$providerKey})
+        [IO.File]::WriteAllText((Join-Path $runtimeDirectory 'commercial-providers.json'),(ConvertTo-Json -InputObject $providers),[Text.UTF8Encoding]::new($false))
+        Push-Location $appDirectory
+        try { & node.exe 'test/prepare-commerce.mjs' '--prepare-isolated-devnet-commerce'; if($LASTEXITCODE -ne 0){throw 'Commerce preparation stopped; preserve financial fence.'} }
+        finally { Remove-Item Env:TWILLBY_NEW_COMMERCE_PROVIDER_PASSWORD -ErrorAction SilentlyContinue; Pop-Location }
+    }
+    'commerce-qualify' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/qualify-commerce-devnet.mjs' '--qualify-isolated-devnet-commerce'; if($LASTEXITCODE -ne 0){throw 'Commerce qualification paused; inspect and reconcile its retained original requests.'} }
+        finally { Pop-Location }
+    }
+    'commerce-harden' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Push-Location $appDirectory
+        try { & node.exe 'test/harden-commerce-terms.mjs' '--harden-isolated-devnet-commerce'; if($LASTEXITCODE -ne 0){throw 'Terms hardening stopped; preserve authority fence.'} }
+        finally { Pop-Location }
+    }
+    'start-livekit' {
+        Assert-FreePort 7880; Assert-FreePort 7881
+        $secretFile=Economy-SecretFile 'livekitApiSecret'
+        $media=@{port=7880;bind_addresses=@('127.0.0.1');rtc=@{tcp_port=7881;node_ip='127.0.0.1';use_external_ip=$false;port_range_start=50000;port_range_end=50020};room=@{auto_create=$false};keys=@{twillby_sessions_local=[IO.File]::ReadAllText($secretFile).Trim()};webhook=@{api_key='twillby_sessions_local';urls=@('http://127.0.0.1:18888/webhooks/livekit')};logging=@{level='warn'}}
+        $mediaPath=Join-Path $runtimeDirectory 'livekit.private.json'
+        [IO.File]::WriteAllText($mediaPath,($media|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+        $binary=Join-Path $repo '.runtime/tools/livekit-1.13.11/livekit-server.exe'
+        if(-not(Test-Path -LiteralPath $binary)){throw 'Install pinned LiveKit server first.'}
+        $process=Start-Process -FilePath $binary -ArgumentList @('--config',('"'+$mediaPath+'"'),'--bind','127.0.0.1','--node-ip','127.0.0.1') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDirectory 'livekit-private.out.log') -RedirectStandardError (Join-Path $logDirectory 'livekit-private.err.log')
+        Write-Output "Private LiveKit server launched, PID $($process.Id)."
+    }
+    'start-commercial-provider' {
+        $prepared=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-004-commerce-prepare-r1.json') | ConvertFrom-Json
+        if($prepared.state -ne 'prepared'){throw 'Completed additive commerce preparation required.'}
+        Set-DatabaseEnvironment 'twillby_commerce_provider_test' 'twillby_commerce_provider' (Unprotect-ForCurrentUser $config.commercialProviderDbPassword)
+        $env:TWILLBY_COMMERCIAL_NETWORK='explicit-devnet-only';$env:TWILLBY_COMMERCE_PROVIDER_PORT='18888'
+        $env:TWILLBY_COMMERCE_PROVIDER_KEY_FILE=Economy-SecretFile 'commercialProviderKey'
+        $env:TWILLBY_REVIEW_VAULT_KEY_FILE=Economy-SecretFile 'reviewPreimageVaultKey'
+        $env:TWILLBY_COMMERCE_PROVIDER_RPC='http://127.0.0.1:18315'
+        $scopeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\'
+        $env:TWILLBY_COMMERCE_PROVIDER_OBSERVER_FILE=$scopeRoot+'observer.biscuit';$env:TWILLBY_COMMERCE_PROVIDER_INVOICE_FILE=$scopeRoot+'invoice-manager.biscuit'
+        $env:LIVEKIT_URL='ws://127.0.0.1:7880';$env:LIVEKIT_API_KEY='twillby_sessions_local';$env:LIVEKIT_API_SECRET_FILE=Economy-SecretFile 'livekitApiSecret'
+        Start-LocalService 'commercial-provider' 'build/commercial-provider-server.js' 18888
+    }
     'authority-test' {
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         Run-Npm @('run','migrate:test')
@@ -376,6 +433,7 @@ switch ($Action) {
             if($prepared.state -ne 'prepared-fenced'){ throw 'Authority preparation is incomplete; preserve the financial fence.' }
             $scopeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\'
             $env:TWILLBY_TREASURY_GATEWAY_URL='http://127.0.0.1:18887'
+            $env:TWILLBY_FIBER_TOKEN_FILE=$scopeRoot+'observer.biscuit'
             $env:TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE=$scopeRoot+'gateway-observer.biscuit'; $env:TWILLBY_GATEWAY_PAYER_TOKEN_FILE=$scopeRoot+'gateway-payer.biscuit'
         }
         $env:PORT='18884'; $env:TWILLBY_ORIGIN='http://127.0.0.1:18884'; $env:BETTER_AUTH_URL=$env:TWILLBY_ORIGIN
@@ -386,6 +444,13 @@ switch ($Action) {
         $env:TWILLBY_EXTERNAL_MEMBER_CKB_RPC='http://127.0.0.1:8114'; $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC='http://127.0.0.1:18414'; $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE=$env:TWILLBY_FIBER_TOKEN_FILE
         $env:TWILLBY_PERSONAL_PROVIDER_URL='http://127.0.0.1:18885'; $env:TWILLBY_PERSONAL_PROVIDER_PUBKEY='021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61'
         $env:TWILLBY_PERSONAL_PROVIDER_KEY_FILE=Economy-SecretFile 'economyProviderBKey'
+        $commerceReceipt=Join-Path $repo '.runtime/transactions/TW-WO-004-commerce-prepare-r1.json'
+        if(Test-Path -LiteralPath $commerceReceipt){
+            $commerce=Get-Content -Raw -LiteralPath $commerceReceipt | ConvertFrom-Json
+            if($commerce.state -ne 'prepared'){throw 'Commerce preparation is incomplete; preserve the financial fence.'}
+            $env:TWILLBY_ENABLE_COMMERCIAL_SERVICES='explicit-devnet-only'
+            $env:TWILLBY_COMMERCIAL_PROVIDERS_FILE=Join-Path $runtimeDirectory 'commercial-providers.json'
+        }
         Start-LocalService 'economy-app' 'build/server.js' 18884
     }
     'start-economy-wallet' {

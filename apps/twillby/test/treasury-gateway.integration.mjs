@@ -70,9 +70,11 @@ test('scoped gateway consumes one SQL claim, survives interrupted dispatch, reco
   const fencedDuplicate=await adapter.payAuthorized(input);assert.equal(fencedDuplicate.state,'ambiguous');assert.notEqual(fencedDuplicate.evidence?.notDispatched,true,'fencing an already-claimed payment never releases its funds');
   await assert.rejects(adapter.capacity());
   assert.equal((await adapter.reconcile(order.id,hash)).state,'pending','status recovery remains available while fenced');
+  await pool.query('UPDATE physical_treasury_accounts SET observed_available=0 WHERE id=$1',[physical]);
   await pool.query("UPDATE treasury_gateway_fixture_dispatches SET status='settled' WHERE physical_id=$1",[physical]);
   let paid=false;const verifier={verify:async()=>paid?{state:'paid',receipt:{fixture:true,hash},delivery:'fixture://resource'}:{state:'unpaid'}};
   assert.equal((await reconcileOrder(pool,adapter,verifier,order.id)).state,'awaiting_provider');
+  assert.equal((await pool.query('SELECT observed_available FROM physical_treasury_accounts WHERE id=$1',[physical])).rows[0].observed_available,'1000','terminal recovery refreshes liquidity excluded while a payment was held');
   assert.equal((await pool.query('SELECT reserved FROM programmes WHERE id=$1',[programme])).rows[0].reserved,'65');
   paid=true;
   await Promise.all([reconcileOrder(pool,adapter,verifier,order.id),reconcileOrder(pool,adapter,verifier,order.id)]);

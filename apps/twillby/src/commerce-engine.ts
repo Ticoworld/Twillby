@@ -1,0 +1,165 @@
+import {randomUUID} from 'node:crypto';
+import type {Pool,PoolClient} from 'pg';
+import type {TreasuryAdapter,AuthorizedPayment} from './treasury.js';
+
+export interface CommerceQueue {enqueueCommerce(client:PoolClient,agreementId:string):Promise<void>}
+export type UsageProof={id:string;observedAt:string;activeMilliseconds:number;connected:boolean;room?:string;evidence:unknown};
+export type CommercialReceipt={paymentHash:string;amount:string;destination:string;currency:'Fibd'|'Fibt';state:'Open'|'Received'|'Paid'|'Cancelled'|'Expired';delivery?:unknown;evidence:any};
+export interface CommerceProvider {
+ prepare(agreement:any,unit:any,offer:any):Promise<{invoice:string;paymentHash:string}>;
+ inspect(unitId:string):Promise<CommercialReceipt>;
+ usage(agreement:any,offer:any):Promise<UsageProof>;
+ decide(unitId:string,decision:'settle'|'cancel',authority:string):Promise<void>;
+ stop(agreementId:string):Promise<void>;
+}
+
+async function transaction<T>(pool:Pool,run:(client:PoolClient)=>Promise<T>):Promise<T>{
+ const client=await pool.connect();try{await client.query('BEGIN');const result=await run(client);await client.query('COMMIT');return result;}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}
+const positive=(value:string)=>{if(!/^[1-9]\d{0,18}$/.test(value)||BigInt(value)>9223372036854775807n)throw Error('Invalid commercial amount');return BigInt(value);};
+async function organizer(client:Pick<Pool,'query'>,user:string,programme:string){const row=await client.query("SELECT 1 FROM programmes p JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND m.role='organizer'",[programme,user]);if(!row.rowCount)throw Error('Organizer access required');}
+
+export async function listCommerceOffers(pool:Pool,user:string,programme:string){
+ return (await pool.query(`SELECT o.*,u.display_name AS host,pr.destination,pr.network FROM commerce_offers o JOIN users u ON u.id=o.host_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN programmes p ON p.id=o.programme_id JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND (o.state='published' OR o.host_id=$2 OR m.role='organizer') ORDER BY o.created_at DESC`,[programme,user])).rows;
+}
+export async function publishCommerceOffer(pool:Pool,user:string,id:string){
+ return transaction(pool,async client=>{
+  const row=(await client.query('SELECT * FROM commerce_offers WHERE id=$1 FOR UPDATE',[id])).rows[0];if(!row)throw Error('Commercial offer not found');await organizer(client,user,row.programme_id);
+  const proof=await client.query(`SELECT 1 FROM commerce_provider_profiles p JOIN member_payment_accounts a ON a.fiber_public_key=p.destination AND a.network=p.network WHERE p.id=$1 AND p.enabled AND a.id=$2 AND a.member_id=$3 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[row.profile_id,row.host_account_id,row.host_id]);
+  if(!proof.rowCount)throw Error('Provider control is not verified');
+  return (await client.query("UPDATE commerce_offers SET state='published' WHERE id=$1 RETURNING *",[id])).rows[0];
+ });
+}
+export async function createCommerceOffer(pool:Pool,user:string,input:{programmeId:string;profileId:string;hostAccountId:string;kind:'session'|'review';title:string;brief:string;rate:string;unitSeconds:number;maxUnits:number;reviewSeconds:number;authority:'requester'|'organizer'|'provider_checker';requirements:string[]}){
+ positive(input.rate);
+ if(!['requester','organizer'].includes(input.authority)||!['session','review'].includes(input.kind)||input.title.trim().length<3||input.title.length>120||input.brief.trim().length<20||input.brief.length>12000||!Array.isArray(input.requirements)||input.requirements.length>12||input.requirements.some(x=>typeof x!=='string'||x.length<3||x.length>500))throw Error('Invalid commercial offer');
+ const allowed=await pool.query(`SELECT 1 FROM programmes p JOIN memberships m ON m.community_id=p.community_id JOIN commerce_provider_profiles pr ON pr.id=$3 JOIN member_payment_accounts a ON a.id=$4 AND a.member_id=$2 AND a.network=pr.network AND a.fiber_public_key=pr.destination WHERE p.id=$1 AND m.user_id=$2 AND a.control_verified_at IS NOT NULL AND a.state<>'closed' AND pr.enabled`,[input.programmeId,user,input.profileId,input.hostAccountId]);
+ if(!allowed.rowCount)throw Error('Verified provider membership required');
+ return (await pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,[randomUUID(),input.programmeId,input.profileId,user,input.hostAccountId,input.kind,input.title.trim(),input.brief.trim(),input.rate,input.unitSeconds,input.kind==='review'?1:input.maxUnits,input.reviewSeconds,input.authority,JSON.stringify(input.requirements)])).rows[0];
+}
+
+export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:string;funding:'sponsored'|'personal';cap:string;maxFee:string;key:string},capacity?:{available:string;reserved:string;observedAt:string},queue?:CommerceQueue){
+ const cap=positive(input.cap),fee=BigInt(input.maxFee);
+ if(!['sponsored','personal'].includes(input.funding)||fee<0n||fee>9223372036854775807n||!input.key||input.key.length>128)throw Error('Invalid commercial authorization');
+ return transaction(pool,async client=>{
+  // Lock the member first so concurrent idempotent requests return one agreement.
+  await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user]);
+  const old=(await client.query('SELECT * FROM commerce_agreements WHERE member_id=$1 AND idempotency_key=$2',[user,input.key])).rows[0];
+  if(old){if(old.offer_id!==input.offerId||old.funding!==input.funding||old.cap_shannons!==cap.toString()||old.max_fee_shannons!==fee.toString())throw Error('Commercial authorization key reused');return old;}
+  const row=(await client.query(`SELECT o.*,p.status,p.allocation,p.reserved,p.spent,p.task_reserved,t.physical_account_id,pr.network FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id JOIN treasury_accounts t ON t.id=p.treasury_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN memberships m ON m.community_id=p.community_id WHERE o.id=$1 AND m.user_id=$2 AND o.state='published' AND pr.enabled FOR UPDATE OF p,t,o`,[input.offerId,user])).rows[0];
+  if(!row||row.status!=='published')throw Error('Commercial offer unavailable');
+  if(row.host_id===user)throw Error('Choose a service hosted by another member');
+  const budget=BigInt(row.rate_shannons)+fee,maxUnits=Number(cap/budget<BigInt(row.max_units)?cap/budget:BigInt(row.max_units));if(maxUnits<1)throw Error('Spending cap is below one service unit');
+  let accountId:string|null=null,sponsorshipId:string|null=null;
+  if(input.funding==='sponsored'){
+   if(!row.physical_account_id||!capacity||Date.now()-Date.parse(capacity.observedAt)>15000||Date.parse(capacity.observedAt)>Date.now()+2000)throw Error('Verified treasury capacity required');
+   if(BigInt(row.reserved)+BigInt(row.task_reserved)+BigInt(row.spent)+cap>BigInt(row.allocation))throw Error('Programme allocation exceeded');
+   const sponsorship=(await client.query('SELECT * FROM commerce_sponsorships WHERE offer_id=$1 AND member_id=$2 AND revoked_at IS NULL AND expires_at>now() AND spending_limit-reserved-spent >= $3 ORDER BY expires_at FOR UPDATE LIMIT 1',[row.id,user,cap.toString()])).rows[0];
+   if(!sponsorship)throw Error('Sponsored service authorization required');sponsorshipId=sponsorship.id;
+   await client.query('UPDATE commerce_sponsorships SET reserved=reserved+$2 WHERE id=$1',[sponsorshipId,cap.toString()]);
+   // The physical trigger is the authoritative aggregate bound, including aliases.
+   await client.query('UPDATE programmes SET reserved=reserved+$1 WHERE id=$2',[cap.toString(),row.programme_id]);
+  }else{
+   const account=(await client.query("SELECT id FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND state='ready' AND control_verified_at IS NOT NULL AND verified_at>now()-interval '15 seconds' FOR UPDATE",[user,row.network])).rows[0];
+   if(!account)throw Error('Verified personal account required');accountId=account.id;
+  }
+  const result=(await client.query(`INSERT INTO commerce_agreements(id,offer_id,programme_id,member_id,funding,member_account_id,physical_account_id,idempotency_key,cap_shannons,max_fee_shannons,rate_shannons,unit_seconds,max_units,reserved_shannons,sponsorship_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$9,$14) RETURNING *`,[randomUUID(),row.id,row.programme_id,user,input.funding,accountId,input.funding==='sponsored'?row.physical_account_id:null,input.key,cap.toString(),fee.toString(),row.rate_shannons,row.unit_seconds,maxUnits,sponsorshipId])).rows[0];
+  if(queue)await queue.enqueueCommerce(client,result.id);return result;
+ });
+}
+
+export async function getCommerceAgreement(pool:Pool,user:string,id:string){
+ const agreement=(await pool.query(`SELECT a.*,o.title,o.brief,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,p.community_id,pr.destination,pr.endpoint,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN programmes p ON p.id=a.programme_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1 AND (a.member_id=$2 OR o.host_id=$2 OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=p.community_id AND m.user_id=$2 AND m.role='organizer'))`,[id,user])).rows[0];
+ if(!agreement)throw Error('Commercial agreement not found');
+ const units=(await pool.query('SELECT id,sequence,input,amount_shannons,max_fee_shannons,state,payment_hash,received_at,outcome_deadline,decision,delivery,provider_receipt,actual_fee_shannons,created_at,finalized_at FROM commerce_units WHERE agreement_id=$1 ORDER BY sequence',[id])).rows;
+ return {...agreement,units};
+}
+export async function consentCommerce(pool:Pool,user:string,id:string){
+ return transaction(pool,async client=>{
+  const agreement=(await client.query('SELECT * FROM commerce_agreements WHERE id=$1 AND member_id=$2 FOR UPDATE',[id,user])).rows[0];
+  if(!agreement||!['authorized','active'].includes(agreement.state))throw Error('Session authorization has stopped');
+  return (await client.query("UPDATE commerce_agreements SET state='active',lease_until=now()+interval '5 seconds' WHERE id=$1 RETURNING *",[id])).rows[0];
+ });
+}
+async function stopLocked(client:PoolClient,agreement:any,reason:string){
+ const held=BigInt((await client.query("SELECT COALESCE(SUM(amount_shannons+max_fee_shannons),0)::text AS held FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed')",[agreement.id])).rows[0].held);
+ const release=BigInt(agreement.reserved_shannons)-held;if(release<0n)throw Error('Commercial reservation ledger mismatch');
+ if(agreement.funding==='sponsored'&&release>0n)await client.query('UPDATE programmes SET reserved=reserved-$1 WHERE id=$2',[release.toString(),agreement.programme_id]);
+ if(agreement.sponsorship_id&&release>0n)await client.query('UPDATE commerce_sponsorships SET reserved=reserved-$2 WHERE id=$1',[agreement.sponsorship_id,release.toString()]);
+ return (await client.query("UPDATE commerce_agreements SET state=$2,reserved_shannons=$3,stopped_at=COALESCE(stopped_at,now()),lease_until=NULL,stop_reason=COALESCE(stop_reason,$4) WHERE id=$1 RETURNING *",[agreement.id,held===0n?'finished':'stopping',held.toString(),reason])).rows[0];
+}
+export async function stopCommerce(pool:Pool,user:string,id:string,reason='Member stopped the session'){
+ return transaction(pool,async client=>{
+  const agreement=(await client.query(`SELECT a.* FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id WHERE a.id=$1 AND (a.member_id=$2 OR o.host_id=$2) FOR UPDATE OF a`,[id,user])).rows[0];
+  if(!agreement)throw Error('Commercial agreement not found');return stopLocked(client,agreement,reason);
+ });
+}
+
+export async function commitCommerceUnit(pool:Pool,id:string,proof:UsageProof,input:unknown,queue:CommerceQueue){
+ return transaction(pool,async client=>{
+  const agreement=(await client.query('SELECT a.*,o.kind FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id WHERE a.id=$1 FOR UPDATE OF a',[id])).rows[0];
+  if(!agreement||agreement.state!=='active'||new Date(agreement.lease_until).getTime()<=Date.now())throw Error('Session authorization has stopped');
+  const old=(await client.query('SELECT * FROM commerce_units WHERE agreement_id=$1 AND usage_id=$2',[id,proof.id])).rows[0];if(old)return old;
+  if((await client.query("SELECT 1 FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed')",[id])).rowCount)throw Error('Previous charge requires reconciliation');
+  const sequence=agreement.authorized_units+1;if(sequence>agreement.max_units)throw Error('Session spending cap reached');
+  if(agreement.kind==='session'&&(!proof.connected||!Number.isSafeInteger(proof.activeMilliseconds)||proof.activeMilliseconds<sequence*agreement.unit_seconds*1000||!Number.isFinite(Date.parse(proof.observedAt))||Date.now()-Date.parse(proof.observedAt)>3000||Date.parse(proof.observedAt)>Date.now()+1000))throw Error('Independent consumption is not verified');
+  const budget=BigInt(agreement.rate_shannons)+BigInt(agreement.max_fee_shannons);if(BigInt(agreement.reserved_shannons)<budget)throw Error('Session spending cap reached');
+  const unit=(await client.query(`INSERT INTO commerce_units(id,agreement_id,sequence,usage_id,usage_evidence,input,amount_shannons,max_fee_shannons,dispatch_before) VALUES($1,$2,$3,$4,$5,$6,$7,$8,now()+interval '60 seconds') RETURNING *`,[randomUUID(),id,sequence,proof.id,JSON.stringify(proof),JSON.stringify(input??{}),agreement.rate_shannons,agreement.max_fee_shannons])).rows[0];
+  await client.query('UPDATE commerce_agreements SET authorized_units=$2 WHERE id=$1',[id,sequence]);await queue.enqueueCommerce(client,id);return unit;
+ });
+}
+
+export async function bindCommerceInvoice(pool:Pool,treasury:TreasuryAdapter,unitId:string,invoice:string,hash:string){
+ const decoded=await treasury.decodeInvoice(invoice);
+ return transaction(pool,async client=>{
+  const unit=(await client.query(`SELECT u.*,pr.destination,pr.network FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE u.id=$1 FOR UPDATE OF u`,[unitId])).rows[0];
+  if(!unit)throw Error('Commercial unit not found');if(unit.state!=='creating'){if(unit.invoice!==invoice||unit.payment_hash!==hash)throw Error('Commercial invoice already bound');return unit;}
+  if(decoded.paymentHash!==hash||decoded.destination!==unit.destination||decoded.asset!=='CKB'||decoded.amount!==unit.amount_shannons||Date.parse(decoded.expiresAt)<Date.now()+60000)throw Error('Commercial invoice violates authorization');
+  return (await client.query("UPDATE commerce_units SET invoice=$2,payment_hash=$3,invoice_expires_at=$4,state='bound' WHERE id=$1 RETURNING *",[unitId,invoice,hash,decoded.expiresAt])).rows[0];
+ });
+}
+export async function dispatchCommerceUnit(pool:Pool,treasury:TreasuryAdapter,unitId:string,queue:CommerceQueue){
+ const input=await transaction(pool,async client=>{
+  const unit=(await client.query(`SELECT u.*,a.funding,pr.destination FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE u.id=$1 FOR UPDATE OF u`,[unitId])).rows[0];
+  if(!unit||unit.state!=='bound'||unit.funding!=='sponsored')throw Error('Commercial unit is not dispatchable');
+  await client.query("UPDATE commerce_units SET state='dispatching' WHERE id=$1",[unitId]);await queue.enqueueCommerce(client,unit.agreement_id);
+  return {invoice:unit.invoice,paymentHash:unit.payment_hash,reference:unit.id,destination:unit.destination,asset:'CKB',amount:unit.amount_shannons,maxFee:unit.max_fee_shannons,expiresAt:new Date(unit.invoice_expires_at).toISOString()} satisfies AuthorizedPayment;
+ });
+ let result;try{result=await treasury.payAuthorized(input);}catch{result={state:'ambiguous' as const};}
+ if(result.state==='failed'&&(result.evidence as {notDispatched?:boolean})?.notDispatched)await finalizeCommerceUnit(pool,unitId,{state:'failed'});
+ else if(result.state==='ambiguous')await pool.query("UPDATE commerce_units SET state='ambiguous' WHERE id=$1 AND state='dispatching'",[unitId]);
+ return result;
+}
+
+export async function finalizeCommerceUnit(pool:Pool,id:string,result:{state:'settled'|'failed';fee?:string;receipt?:CommercialReceipt}){
+ return transaction(pool,async client=>{
+  const selected=(await client.query('SELECT agreement_id FROM commerce_units WHERE id=$1',[id])).rows[0];if(!selected)throw Error('Commercial unit not found');
+  const agreement=(await client.query('SELECT * FROM commerce_agreements WHERE id=$1 FOR UPDATE',[selected.agreement_id])).rows[0];
+  const unit=(await client.query('SELECT * FROM commerce_units WHERE id=$1 FOR UPDATE',[id])).rows[0];if(['settled','failed'].includes(unit.state))return unit;
+  const fee=BigInt(result.fee??'0');if(fee<0n||fee>BigInt(unit.max_fee_shannons))throw Error('Commercial fee needs review');
+  if(result.state==='settled'&&(result.receipt?.state!=='Paid'||result.receipt.paymentHash!==unit.payment_hash||result.receipt.amount!==unit.amount_shannons||!result.receipt.delivery))throw Error('Independent provider fulfillment required');
+  const budget=BigInt(unit.amount_shannons)+BigInt(unit.max_fee_shannons),spent=result.state==='settled'?BigInt(unit.amount_shannons)+fee:0n;
+  if(agreement.funding==='sponsored')await client.query('UPDATE programmes SET reserved=reserved-$1,spent=spent+$2 WHERE id=$3',[budget.toString(),spent.toString(),agreement.programme_id]);
+  if(agreement.sponsorship_id)await client.query('UPDATE commerce_sponsorships SET reserved=reserved-$2,spent=spent+$3 WHERE id=$1',[agreement.sponsorship_id,budget.toString(),spent.toString()]);
+  await client.query('UPDATE commerce_agreements SET reserved_shannons=reserved_shannons-$2,spent_shannons=spent_shannons+$3 WHERE id=$1',[agreement.id,budget.toString(),spent.toString()]);
+  const finalized=(await client.query('UPDATE commerce_units SET state=$2,actual_fee_shannons=$3,delivery=$4,provider_receipt=$5,finalized_at=now() WHERE id=$1 RETURNING *',[id,result.state,fee.toString(),JSON.stringify(result.receipt?.delivery??null),JSON.stringify(result.receipt??null)])).rows[0];
+  const updated=(await client.query('SELECT * FROM commerce_agreements WHERE id=$1',[agreement.id])).rows[0];
+  if(result.state==='failed'||updated.state==='stopping'||updated.authorized_units>=updated.max_units)await stopLocked(client,updated,result.state==='failed'?'Payment not completed':'Spending cap reached');
+  return finalized;
+ });
+}
+
+export async function decideReview(pool:Pool,user:string,unitId:string,decision:'settle'|'cancel',queue:CommerceQueue){
+ if(!['settle','cancel'].includes(decision))throw Error('Invalid review decision');
+ return transaction(pool,async client=>{
+  const unit=(await client.query(`SELECT u.*,a.member_id,a.programme_id,o.host_id,o.outcome_authority,o.kind FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id JOIN commerce_offers o ON o.id=a.offer_id WHERE u.id=$1 FOR UPDATE OF u`,[unitId])).rows[0];
+  if(!unit||unit.kind!=='review')throw Error('Review not found');
+  if(decision==='cancel'){if(user!==unit.member_id)await organizer(client,user,unit.programme_id);}
+  else if(unit.outcome_authority==='organizer')await organizer(client,user,unit.programme_id);
+  else if(unit.outcome_authority==='requester'){if(user!==unit.member_id)throw Error('Outcome authority required');}
+  else throw Error('Provider checker must verify this outcome');
+  if(unit.decision){if(unit.decision!==decision)throw Error('Review outcome already decided');return unit;}
+  if(decision==='settle'&&(unit.state!=='held'||!unit.delivery||Date.now()>=Date.parse(unit.outcome_deadline)))throw Error('Review delivery is not eligible for acceptance');
+  const result=(await client.query('UPDATE commerce_units SET decision=$2,decision_by=$3,decision_at=now() WHERE id=$1 RETURNING *',[unitId,decision,user])).rows[0];await queue.enqueueCommerce(client,unit.agreement_id);return result;
+ });
+}

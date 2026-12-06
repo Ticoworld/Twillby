@@ -45,7 +45,7 @@ This contract supersedes the original Ecoview product framing and execution orde
 - Prior results: https://talk.nervos.org/t/gone-in-60ms-fiber-network-infrastructure-hackathon-results/10671 and https://talk.nervos.org/t/claw-order-ckb-ai-agent-hackathon-results/10173
 - Internal references: Ecoview Master Product & Engineering Blueprint, `/Hackathons/HACKATHON_OPERATING_RULES(1).md`, latest Twillby project state and qualification evidence.
 
-## 7. Completion matrix — 6 December 2026, economy and authority checkpoints
+## 7. Completion matrix — 6–7 December 2026, economy, authority and commerce checkpoints
 
 | Capability | Verified state |
 | --- | --- |
@@ -54,15 +54,30 @@ This contract supersedes the original Ecoview product framing and execution orde
 | Account control and readiness | Fresh signed challenge and separate native-node liquidity observation qualified the preprovisioned external account path; that account is now cooperatively closed |
 | Reward receipt | Actual 2 CKB treasury-to-member Fiber settlement, independently Paid |
 | Earned-fund commerce | Actual 1 CKB member-to-distinct-Provider-B settlement and useful delivery |
-| Accounting and reload | Accepted economy checkpoint: 5 CKB allocation / 3 spent / 0 reserved. Two new authority-path purchases bring current spending to 5 CKB / 0 reserved. Member history remains 2 CKB reward / 1 CKB own purchase |
+| Accounting and reload | Accepted economy checkpoint: 5 CKB allocation / 3 spent / 0 reserved. Two authority-path purchases brought spending to 5 CKB; Sessions/Reviews bring current spending to 5.008 CKB / 0 reserved. Member history remains 2 CKB reward / 1 CKB own purchase |
 | Physical treasury authority | Active canonical economy ledger, operator-owned cross-database admission, original writer fenced; aggregate alias/task holds and durable exact dispatch claims verified in PostgreSQL; two concurrent new live sponsored settlements |
 | RPC capability isolation | Actual native Biscuit allow/deny on three retained identities; product tokens restricted to gateway audience and rejected by native RPC; independent database-role permissions verified. Public-host OS/network isolation remains unqualified |
 | Cooperative withdrawal | Two committed/live CKB outputs to external account's own funding key; 400.99998944 CKB channel return |
-| Failure recovery | PostgreSQL/pg-boss worker death and scoped gateway restart verified with isolated payment fixtures, including pre-contact retirement and post-claim ambiguity; live interrupted dispatch remains unqualified |
+| Failure recovery | PostgreSQL/pg-boss worker death and scoped gateway restart verified with isolated payment fixtures, including pre-contact retirement and post-claim ambiguity; live Inflight held-review worker restart is now verified; lost dispatch acknowledgement remains unqualified |
 | Built-in Hosted LSP browser receiving and unilateral recovery | Unqualified; historical expired payment preserved |
-| Metering and conditional settlement | Incomplete |
+| Metering and conditional settlement | Sponsored Sessions and Reviews qualified on isolated devnet: six actual metered payments, one accepted hold review, four cancellations, hard cap, Stop/disconnect/reload, live Inflight worker restart, independent receipts and canonical accounting. Personal funding, natural funded-TLC expiry and public deployment remain incomplete |
 | Hosted public-testnet product and real pilot | Incomplete |
 
 **Integrated earn/spend/cooperative-withdrawal checkpoint: COMPLETE for the disclosed external native-account path on isolated devnet. Overall SPEC and TW-WO-004 remain PARTIAL.** The account was preprovisioned with bootstrap capital; this is not zero-capital browser onboarding, public-network qualification or production custody. Financial evidence, screenshots, runtime continuity and remaining defects: `docs/evidence/TW-WO-004.md` and `docs/HANDOFF_2026-12-06.md`.
 
 **Physical treasury authority and scoped-commerce checkpoint: COMPLETE within its disclosed isolated-devnet boundary.** Two fresh concurrent 1 CKB sponsored requests settled in 1,961 ms total with zero routing fees and independent provider receipts. Clean-route liquidity is now 94 CKB treasury / 6 CKB provider; the live channel funding output is 300 CKB. No accepted earn/spend/withdraw qualification was replayed. Metered/conditional commerce and 20/50-participant workloads remain unqualified. See `docs/evidence/TW-WO-004-AUTHORITY.md`.
+
+**Sponsored Sessions and Reviews checkpoint: COMPLETE on isolated devnet, 7 December
+2026 (Africa/Lagos).** Six metered 0.001 CKB payments and one accepted 0.002 CKB review
+settled with zero routing fees. Four held reviews cancelled without spending. A new
+1 CKB programme spent 0.008 CKB and retains zero reservations; native treasury/provider
+balances are 93.992 / 6.008 CKB. Prior authority figures above describe their historical
+checkpoint. Current total programme spending is 5.008 CKB. Actual host publishing,
+organizer sponsorship, media, structured review, Stop, disconnect, reload, in-flight
+worker restart and independent receipt checks passed. A separate unfunded invoice
+expired; natural expiry of funded TLCs remains unqualified. Personal funding for these
+new services is explicitly disabled pending owner-authorized sending and independent
+sender verification. Browser receiving/recovery, general account/provider connectivity,
+public testnet, participant-scale capital workloads and a real pilot remain incomplete.
+See `docs/evidence/TW-WO-004-COMMERCE.md`. This completes a meaningful integrated
+checkpoint, not the complete SPEC or TW-WO-004.

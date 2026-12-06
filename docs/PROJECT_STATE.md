@@ -221,3 +221,59 @@ member/provider connections; fresh disposable browser receiving; actual particip
 capital workloads and compatible hosted testnet. See
 [next commerce contract](architecture/NEXT_COMMERCE_CHECKPOINT.md) and
 [deployment preparation](operations/PUBLIC_TESTNET_READINESS.md).
+
+## Sponsored Sessions and Reviews — 7 December 2026 local checkpoint
+
+Completed the next integrated checkpoint on isolated devnet, extending the canonical
+authority baseline `63cd82d`. See [full qualification](evidence/TW-WO-004-COMMERCE.md)
+and [financial receipt](evidence/receipts/TW-WO-004-commerce-devnet-r1.json).
+
+Programme-integrated host publishing, organizer approval/sponsorship, member consent
+and caps, LiveKit audio/video/chat, provider notes, structured reviews and downloadable
+receipts are implemented. Native settlement: six metered payments (0.006 CKB total)
+and one accepted hold review (0.002 CKB), all Success/Paid, routing fees zero. Four
+actual held reviews cancelled with zero expense. Stop, disconnect, reload, hard cap,
+live Inflight worker restart and role/database isolation passed. Unfunded Open-to-Expired
+was inspected separately; this is not natural funded-TLC expiry qualification.
+
+New programme `2418fa38-dd31-4097-a42f-e4fc2134bd4c`: allocation 1 CKB, spent 0.008,
+reserved/task-reserved 0/0. Native clean-route balances: 93.992 CKB treasury / 6.008
+provider; zero active offered/received TLC value. One retained acknowledged removal
+is not an active hold under the pinned commitment implementation. The unrelated old
+browser TLC remains unresolved and excluded. Existing Pudge, accepted closed member
+account, consumed connector allowance and retained qualification databases were preserved.
+
+Canonical economy ledger now has migrations 001–020. Operator-owned controls remain;
+the separate commerce provider/vault database is `twillby_commerce_provider_test`,
+with its own restricted role. DPAPI protected new service/vault credentials; no existing
+credential was replaced. Backups before migration: economy 316,098 bytes; before terms
+hardening: economy 405,832 bytes and provider 31,569 bytes, all verified custom-format
+archives under the existing protected Linux backup root.
+
+Native payment/observer/invoice capabilities remain separated. Product launch now
+uses native observation-only credentials plus attenuated gateway capabilities.
+Financial claims cover commercial units; full caps/fees reserve atomically through
+the canonical physical account. Terminal gateway reconciliation refreshes liquidity
+after held funds resolve. Published terms cannot revert to draft; authorization/input
+identity and published provider bindings cannot change beneath a customer.
+
+Build/typecheck, 39 unit tests, six PostgreSQL commerce tests and four authority/gateway
+tests pass; existing financial/authentication regressions passed. No live qualifier
+should be replayed to reconstruct output. Qualification used synthetic Chrome media,
+not a real community pilot. Personal funding in new commerce is API/UI guarded off;
+generic budget scaffolding is not personal sending authority. Browser receiving and
+unilateral recovery remain unqualified. Current commerce route is Provider A, not a
+claim of additional provider independence from a new port.
+
+Current Windows listeners at checkpoint: app18884 PID15020, gateway18887 PID29496,
+commercial provider18888 PID25484, LiveKit7880/RTC7881 PID30648. Check live listeners
+before use. Native18314/18315/18316 and CKB were not restarted. LiveKit's Windows
+build lacks CPU capacity monitoring; use separately qualified Linux infrastructure
+for public service. No deployment, purchase, public RPC exposure or mainnet use occurred.
+
+Next engineering: owner-authorized personal service broker and generalized member/
+provider routes; browser receiving with fresh disposable identity and matching peer
+source; independently isolated public-testnet/Linux media deployment; natural funded-
+TLC/authority-outage recovery and true lost-dispatch-ack interruption; 20/50-participant
+capital measurements and reduced whole-channel exclusion during known held payments.
+Continue without reopening or resetting the accepted closed external account.

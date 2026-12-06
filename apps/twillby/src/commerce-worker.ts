@@ -1,0 +1,80 @@
+import {PgBoss} from 'pg-boss';
+import type {Pool,PoolClient} from 'pg';
+import type {TreasuryAdapter,PaymentResult} from './treasury.js';
+import {bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
+
+export type CommerceDependencies={treasury:TreasuryAdapter;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
+const QUEUE='twillby-commercial-reconciliation';
+const database=(connection:Pick<Pool,'query'>)=>({executeSql:async(text:string,values:any[]=[])=>({rows:(await connection.query(text,values)).rows})});
+
+export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDependencies,queue:CommerceQueue){
+ let agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
+ if(!agreement)return 'finished';
+ const provider=dependencies.provider(agreement);
+ if(['finished','failed'].includes(agreement.state)){await provider.stop(id);return 'finished';}
+ if(agreement.state==='authorized'){
+  if(Date.now()-new Date(agreement.created_at).getTime()>120000){await stopCommerce(pool,agreement.member_id,id,'Session was not started');await provider.stop(id);return 'finished';}
+  return 'waiting';
+ }
+ if(agreement.kind==='session'&&agreement.state==='active'&&new Date(agreement.lease_until).getTime()<=Date.now()){
+  await stopCommerce(pool,agreement.member_id,id,'Session disconnected');await provider.stop(id);agreement={...agreement,state:'stopping'};
+ }
+ const units=(await pool.query("SELECT * FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed') ORDER BY sequence",[id])).rows;
+ for(let unit of units){
+  if(agreement.kind==='review'&&(unit.decision==='cancel'||agreement.state==='stopping')&&['creating','bound'].includes(unit.state)){
+   try{await provider.decide(unit.id,'cancel','requester:'+agreement.member_id);}catch{}
+   // The application has not committed a dispatch or created its physical
+   // claim, so stopping this unit cannot leave an unobserved payment.
+   await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;
+  }
+  if(unit.state==='creating'){
+   if(Date.now()>new Date(unit.dispatch_before).getTime()){
+    // No invoice binding and no dispatch transaction means no payment was sent.
+    await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;
+   }
+   const invoice=await provider.prepare(agreement,unit,agreement);unit=await bindCommerceInvoice(pool,dependencies.treasury,unit.id,invoice.invoice,invoice.paymentHash);
+  }
+  if(unit.state==='bound'&&agreement.funding==='sponsored'){
+   if(Date.now()>=new Date(unit.dispatch_before).getTime()){await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;}
+   await dispatchCommerceUnit(pool,dependencies.treasury,unit.id,queue);
+   unit=(await pool.query('SELECT * FROM commerce_units WHERE id=$1',[unit.id])).rows[0];
+   if(unit.state==='failed')continue;
+  }
+  const receipt=await provider.inspect(unit.id);
+  if(receipt.paymentHash!==unit.payment_hash||receipt.amount!==unit.amount_shannons||receipt.destination!==agreement.destination||receipt.currency!==(agreement.network==='isolated-devnet'?'Fibd':'Fibt'))throw Error('Independent commercial receipt mismatch');
+  if(agreement.kind==='review'&&receipt.state==='Received'&&receipt.evidence.receivedAt&&receipt.evidence.outcomeDeadline){
+   await pool.query("UPDATE commerce_units SET state='held',received_at=COALESCE(received_at,$2),outcome_deadline=COALESCE(outcome_deadline,$3),delivery=COALESCE($4::jsonb,delivery),provider_receipt=$5 WHERE id=$1 AND state NOT IN ('settled','failed')",[unit.id,receipt.evidence.receivedAt,receipt.evidence.outcomeDeadline,JSON.stringify(receipt.delivery??null),JSON.stringify(receipt)]);
+   unit=(await pool.query('SELECT * FROM commerce_units WHERE id=$1',[unit.id])).rows[0];
+   if(!unit.decision&&(agreement.state==='stopping'||Date.now()>=new Date(unit.outcome_deadline).getTime())){
+    await pool.query("UPDATE commerce_units SET decision='cancel',decision_at=now() WHERE id=$1 AND decision IS NULL",[unit.id]);unit.decision='cancel';
+   }
+   if(unit.decision)await provider.decide(unit.id,unit.decision,agreement.outcome_authority+':'+(unit.decision_by??'deadline'));
+  }
+  const sender=agreement.funding==='sponsored'?await dependencies.treasury.reconcile(unit.id,unit.payment_hash):await dependencies.personalStatus?.(agreement,unit)??{state:'ambiguous' as const};
+  if(sender.state==='settled'&&receipt.state==='Paid'&&receipt.delivery)await finalizeCommerceUnit(pool,unit.id,{state:'settled',fee:sender.fee,receipt});
+  else if(sender.state==='failed'&&receipt.state!=='Paid'&&receipt.evidence.pendingCount===0)await finalizeCommerceUnit(pool,unit.id,{state:'failed',receipt});
+ }
+ agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
+ if(agreement.state==='active'&&agreement.kind==='session'&&!(await pool.query("SELECT 1 FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed')",[id])).rowCount){
+  const proof=await provider.usage(agreement,agreement);
+  if(!proof.connected&&agreement.authorized_units>0){await stopCommerce(pool,agreement.member_id,id,'Host or participant disconnected');await provider.stop(id);}
+  else if(proof.connected&&proof.activeMilliseconds>=(agreement.authorized_units+1)*agreement.unit_seconds*1000){
+   try{await commitCommerceUnit(pool,id,proof,{},queue);}catch(error){if((error as Error).message!=='Session authorization has stopped')throw error;}
+  }
+ }
+ if(['finished','failed','stopping'].includes(agreement.state))await provider.stop(id);
+ return ['finished','failed'].includes(agreement.state)?'finished':'pending';
+}
+
+export async function startCommerceWorker(pool:Pool,dependencies:CommerceDependencies){
+ const boss=new PgBoss({db:database(pool),schema:'twillby_jobs',application_name:'twillby-commercial-reconciliation'});
+ boss.on('error',(error)=>console.error('Commercial reconciliation needs attention',JSON.stringify({code:(error as {code?:string}).code??'unclassified'})));
+ await boss.start();await boss.createQueue(QUEUE,{policy:'key_strict_fifo',retryLimit:2147483647,retryDelay:1,retryBackoff:false,expireInSeconds:60,heartbeatSeconds:10});
+ const queue:CommerceQueue={enqueueCommerce:async(client:PoolClient,id:string)=>{await boss.send(QUEUE,{agreementId:id},{db:database(client),singletonKey:id,startAfter:1});}};
+ await boss.work<{agreementId:string}>(QUEUE,{batchSize:1,localConcurrency:20,pollingIntervalSeconds:1},async jobs=>{
+  for(const job of jobs)if(await tickCommerce(pool,job.data.agreementId,dependencies,queue)!=='finished')throw Error('Commercial session remains active or pending');
+ });
+ const pending=(await pool.query("SELECT id FROM commerce_agreements WHERE state IN ('authorized','active','stopping')")).rows;
+ for(const row of pending)await boss.send(QUEUE,{agreementId:row.id},{singletonKey:row.id,startAfter:1});
+ return {...queue,stop:()=>boss.stop()};
+}

@@ -20,6 +20,7 @@ export class AuthorizedTreasury implements TreasuryAdapter {
   }
   const claim=await this.ledger.query(`UPDATE treasury_dispatch_claims SET state='claimed',dispatch_claimed_at=now()
    WHERE ${exact}
+     AND (dispatch_before IS NULL OR dispatch_before>now())
      AND EXISTS(SELECT 1 FROM physical_treasury_accounts WHERE id=$1 AND enabled AND network_genesis=$9 AND node_public_key=$10 AND asset=$11)
      RETURNING id`,[
    ...values,

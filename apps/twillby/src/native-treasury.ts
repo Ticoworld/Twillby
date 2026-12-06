@@ -1,7 +1,8 @@
 import type {TreasuryAdapter,InvoiceDetails,AuthorizedPayment,PaymentResult} from './treasury.js';
+import {isUnresolvedFiberTlc} from './fiber-tlc-state.js';
 
 type Rpc=(method:string,params:unknown[])=>Promise<any>;
-type Channel={channel_id:string;channel_outpoint:string;pubkey:string;state?:{state_name?:string};enabled?:boolean;local_balance:string;pending_tlcs?:Array<{payment_hash?:string}>};
+type Channel={channel_id:string;channel_outpoint:string;pubkey:string;state?:{state_name?:string};enabled?:boolean;local_balance:string;pending_tlcs?:Array<{payment_hash?:string;status?:unknown}>};
 
 const decimal=(value:unknown)=>{if(typeof value!=='string'||!/^(?:0|[1-9]\d*)$/.test(value))throw new Error('Invalid shannon amount');return BigInt(value);};
 const hex=(n:bigint)=>'0x'+n.toString(16);
@@ -23,7 +24,8 @@ async function decodeFiberInvoice(rpc:Rpc,encoded:string,network:'Fibt'|'Fibd'):
  const amount=BigInt(invoice.amount);
  const expires=BigInt(invoice.data.timestamp)+BigInt(expiry[0].expiry_time)*1000n;
  if(amount<=0n||expires>BigInt(Number.MAX_SAFE_INTEGER)||expires<=BigInt(Date.now()))throw new Error('Expired or invalid invoice');
- return {paymentHash:normalizeHash(hash),destination:normalizeKey(destination),asset:'CKB',amount:amount.toString(),expiresAt:new Date(Number(expires)).toISOString(),createdAt:new Date(Number(BigInt(invoice.data.timestamp))).toISOString(),description:description[0]?.description};
+ const finalExpiry=find('final_htlc_minimum_expiry_delta');if(finalExpiry.length>1)throw Error('Duplicate final expiry');
+ return {paymentHash:normalizeHash(hash),destination:normalizeKey(destination),asset:'CKB',amount:amount.toString(),expiresAt:new Date(Number(expires)).toISOString(),createdAt:new Date(Number(BigInt(invoice.data.timestamp))).toISOString(),description:description[0]?.description,finalTlcExpiryDeltaMs:finalExpiry.length?BigInt(finalExpiry[0].final_htlc_minimum_expiry_delta).toString():undefined};
 }
 
 /** Isolated node transport: credentials stay server-side and only loopback is accepted. */
@@ -42,7 +44,7 @@ export function fiberRpc(url:string,token:string):Rpc {
 /**
  * A product treasury is confined to one configured ready channel and peer. Payments
  * use Fiber's explicit router API, bound to that channel's funding outpoint. A pending
- * TLC on another channel does not consume this route's capacity. Any TLC for the actual
+ * TLC on another channel does not consume this route's capacity. Any unresolved TLC for the actual
  * payment hash, on any channel, still keeps reconciliation pending.
  */
 export class NativeFiberTreasury implements TreasuryAdapter {
@@ -59,7 +61,7 @@ export class NativeFiberTreasury implements TreasuryAdapter {
   if(!c||c.state?.state_name!=='ChannelReady'||!c.enabled)throw new Error('Treasury channel is not ready');
   if(normalizeKey(String(c.pubkey||''))!==normalizeKey(this.providerKey))throw new Error('Treasury channel is not connected to the approved provider');
   if(!/^0x[0-9a-f]{64}00000000$/i.test(c.channel_outpoint))throw new Error('Treasury channel outpoint is invalid');
-  if((c.pending_tlcs||[]).length)throw new Error('Treasury route has an unresolved TLC');
+  if((c.pending_tlcs||[]).some(isUnresolvedFiberTlc))throw new Error('Treasury route has an unresolved TLC');
   return c;
  }
 
@@ -81,7 +83,10 @@ export class NativeFiberTreasury implements TreasuryAdapter {
    const fee=decimal(input.maxFee),amount=decimal(input.amount),authorizationExpiry=new Date(input.expiresAt).getTime();
    if(!Number.isFinite(authorizationExpiry)||!input.reference||input.reference.length>128||invoice.paymentHash!==normalizeHash(input.paymentHash)||normalizeKey(invoice.destination)!==normalizeKey(input.destination)||normalizeKey(invoice.destination)!==normalizeKey(this.providerKey)||invoice.asset!==input.asset||BigInt(invoice.amount)!==amount||authorizationExpiry<=Date.now()||new Date(invoice.expiresAt).getTime()>authorizationExpiry)throw new Error('Invoice violates authorization');
    channel=await this.readyChannel();
-   const route=await this.rpc('build_router',[{amount:hex(amount),hops_info:[{pubkey:this.providerKey,channel_outpoint:channel.channel_outpoint}],udt_type_script:null,final_tlc_expiry_delta:null}]);
+   // The invoice gives a minimum, not a safe exact arrival delta. Allow a
+   // minute for route construction, network transit and receiver validation.
+   const finalDelta=invoice.finalTlcExpiryDeltaMs?BigInt(invoice.finalTlcExpiryDeltaMs)+60_000n:null;
+   const route=await this.rpc('build_router',[{amount:hex(amount),hops_info:[{pubkey:this.providerKey,channel_outpoint:channel.channel_outpoint}],udt_type_script:null,final_tlc_expiry_delta:finalDelta?hex(finalDelta):null}]);
    router=route?.router_hops;
    if(!Array.isArray(router)||router.length!==1)throw new Error('Fiber did not build the authorized direct route');
    const hop=router[0],routedAmount=BigInt(hop.amount_received);
@@ -107,7 +112,7 @@ export class NativeFiberTreasury implements TreasuryAdapter {
    const r=await this.rpc('get_payment',[{payment_hash:paymentHash}]);
    if(normalizeHash(String(r?.payment_hash||''))!==normalizeHash(paymentHash))return {state:'ambiguous'};
    const channels=await this.channels();
-   if(channels.some(c=>(c.pending_tlcs||[]).some(t=>normalizeHash(String(t.payment_hash||''))===normalizeHash(paymentHash))))return {state:'pending',evidence:{paymentHash}};
+   if(channels.some(c=>(c.pending_tlcs||[]).some(t=>isUnresolvedFiberTlc(t)&&normalizeHash(String(t.payment_hash||''))===normalizeHash(paymentHash))))return {state:'pending',evidence:{paymentHash}};
    return this.result(r);
   } catch {return {state:'ambiguous'};}
  }
@@ -146,7 +151,7 @@ export class NativeFiberRewardTreasury implements TreasuryAdapter {
   if(!channel||channel.state?.state_name!=='ChannelReady'||!channel.enabled)throw new Error('Member payout channel is not ready');
   if(normalizeKey(String(channel.pubkey||''))!==normalizeKey(this.routePeerKey))throw new Error('Member payout channel peer is invalid');
   if(!/^0x[0-9a-f]{64}00000000$/i.test(channel.channel_outpoint))throw new Error('Member payout channel outpoint is invalid');
-  if((channel.pending_tlcs||[]).length)throw new Error('Member payout route has an unresolved TLC');
+  if((channel.pending_tlcs||[]).some(isUnresolvedFiberTlc))throw new Error('Member payout route has an unresolved TLC');
   return channel;
  }
 
@@ -203,7 +208,7 @@ export class NativeFiberRewardTreasury implements TreasuryAdapter {
    const result=await this.rpc('get_payment',[{payment_hash:paymentHash}]);
    if(normalizeHash(String(result?.payment_hash||''))!==normalizeHash(paymentHash))return {state:'ambiguous'};
    const channels=await this.channels();
-   if(channels.some(channel=>(channel.pending_tlcs||[]).some(tlc=>normalizeHash(String(tlc.payment_hash||''))===normalizeHash(paymentHash))))
+   if(channels.some(channel=>(channel.pending_tlcs||[]).some(tlc=>isUnresolvedFiberTlc(tlc)&&normalizeHash(String(tlc.payment_hash||''))===normalizeHash(paymentHash))))
     return {state:'pending',evidence:{paymentHash}};
    const status=String(result?.status||'').toLowerCase();
    if(status==='success'||status==='succeeded')return {state:'settled',fee:BigInt(result.fee||'0x0').toString(),evidence:{paymentHash:result.payment_hash}};

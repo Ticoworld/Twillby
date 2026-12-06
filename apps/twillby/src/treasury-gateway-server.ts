@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import pg from 'pg';
 import {fiberRpc,NativeFiberTreasury,NativeFiberRewardTreasury} from './native-treasury.js';
 import {treasuryGateway} from './treasury-gateway.js';
+import {isUnresolvedFiberTlc} from './fiber-tlc-state.js';
 
 // RC2 remains test-network-only. This private gateway is never a public admin RPC.
 if(process.env.TWILLBY_GATEWAY_NETWORK!=='explicit-devnet-only'||process.env.NODE_ENV==='production')throw Error('Isolated devnet gateway opt-in required');
@@ -24,7 +25,7 @@ const observe=async()=>{
  if(!Array.isArray(response?.channels))throw Error('Channel observation unavailable');
  // Exclude every channel containing an unresolved TLC; never infer that old
  // failed/expired payments have released funds merely from their elapsed time.
- const available=response.channels.filter((c:any)=>c.state?.state_name==='ChannelReady'&&c.enabled&&!(c.pending_tlcs||[]).length&&!c.udt_type_script)
+ const available=response.channels.filter((c:any)=>c.state?.state_name==='ChannelReady'&&c.enabled&&!(c.pending_tlcs||[]).some(isUnresolvedFiberTlc)&&!c.udt_type_script&&!c.funding_udt_type_script)
   .reduce((sum:bigint,c:any)=>sum+BigInt(c.local_balance),0n);
  return {availableShannons:available.toString(),observedAt:new Date().toISOString()};
 };

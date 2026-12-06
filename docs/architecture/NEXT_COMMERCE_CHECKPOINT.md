@@ -1,5 +1,19 @@
 # Next integrated commerce checkpoint
 
+**Status: sponsored Sessions/Reviews completed on 7 December 2026 local.** See
+[actual evidence](../evidence/TW-WO-004-COMMERCE.md) and
+[ADR-004](ADR-004-sessions-reviews.md). The historical implementation contract below
+is retained. Do not repeat its completed payment qualification.
+
+The next integrated target is personally owned service spending through a verified,
+owner-operated bounded authorization mechanism, generalized approved provider routes,
+and independently measured public-testnet readiness. Preserve the closed external-account
+fallback and canonical treasury; no fake personal balance credits. Browser receiving/
+recovery advances independently using fresh identities and exact pinned source.
+Qualify outcome-vault outages, genuine lost-dispatch acknowledgements, natural funded-
+TLC expiry and 20/50-member capital workloads. Reduce whole-channel exclusion only
+after native TLC/liquidity accounting is independently established.
+
 Start from the active canonical treasury and preserve the completed external-account
 and authority evidence. Do not rerun either one-shot qualifier. The remaining work
 is implementation and fresh qualification, not another product selection exercise.

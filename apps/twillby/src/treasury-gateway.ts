@@ -17,9 +17,19 @@ type Options={ledger:Pool;registry:Pick<Pool,'query'>;identity:PhysicalTreasuryI
 export function treasuryGateway(options:Options){
  const app=express();app.disable('x-powered-by');app.use(express.json({limit:'24kb',strict:true}));
  const adapter=(kind:string)=>{
-  const base=kind==='sponsored_order'?options.sponsored:kind==='reward'?options.reward:undefined;
+  const base=['sponsored_order','commerce_unit'].includes(kind)?options.sponsored:kind==='reward'?options.reward:undefined;
   if(!base)throw Error('Unsupported treasury route');
   return new AuthorizedTreasury(base,options.ledger,options.registry,options.identity,options.physicalId);
+ };
+ const reconcile=async(kind:string,reference:string,paymentHash:string)=>{
+  const result=await adapter(kind).reconcile(reference,paymentHash);
+  // An in-flight hold excludes its channel from allocatable liquidity. Refresh
+  // that conservative snapshot after native terminal status, before the product
+  // converts its reservation to expense or releases it. Recovery needs no send.
+  if(['settled','failed'].includes(result.state)){
+   try{await refreshPhysicalTreasuryObservation(options.ledger,options.physicalId,options.observe,options.identity);}catch{/* Status remains observable while authority is suspended. */}
+  }
+  return result;
  };
  const endpoint=(path:string,capability:RpcCapability,method:string,handler:(body:any)=>Promise<unknown>)=>{
   app.post(path,async(req,res)=>{
@@ -59,7 +69,7 @@ export function treasuryGateway(options:Options){
   if(claim.rows[0].state==='failed')return {state:'failed',evidence:{paymentHash:body.paymentHash}};
   if(claim.rows[0].state==='prepared'&&!claim.rows[0].dispatch_claimed_at)return {state:'ambiguous',evidence:{paymentHash:body.paymentHash,unclaimedDispatch:true}};
   // A fenced admission must not block read-only recovery of an in-flight payment.
-  return adapter(claim.rows[0].source_kind).reconcile(body.reference,body.paymentHash);
+  return reconcile(claim.rows[0].source_kind,body.reference,body.paymentHash);
  });
  endpoint('/recover-dispatch','payment','send_payment_with_router',async body=>{
   if(typeof body?.reference!=='string'||!/^0x[0-9a-f]{64}$/.test(body?.paymentHash))throw Error('Invalid recovery reference');
@@ -73,7 +83,7 @@ export function treasuryGateway(options:Options){
   const claim=await options.ledger.query('SELECT source_kind,state FROM treasury_dispatch_claims WHERE physical_account_id=$1 AND reference=$2 AND payment_hash=$3',[options.physicalId,body.reference,body.paymentHash]);
   if(!claim.rowCount)return {state:'ambiguous'};
   if(claim.rows[0].state==='failed')return {state:'failed',evidence:{paymentHash:body.paymentHash}};
-  return adapter(claim.rows[0].source_kind).reconcile(body.reference,body.paymentHash);
+  return reconcile(claim.rows[0].source_kind,body.reference,body.paymentHash);
  });
  app.use((_req,res)=>res.status(404).json({error:'Operation unavailable'}));
  app.use((_error:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>res.status(400).json({error:'Invalid request'}));

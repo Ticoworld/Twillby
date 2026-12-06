@@ -1,0 +1,121 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
+import {AccessToken} from 'livekit-server-sdk';
+import {commerceFixture} from './commerce-fixture.mjs';
+import {authorizeCommerce,consentCommerce,commitCommerceUnit,bindCommerceInvoice,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,decideReview} from '../build/commerce-engine.js';
+import {tickCommerce} from '../build/commerce-worker.js';
+import {LiveSessionMedia} from '../build/live-session-media.js';
+const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&process.env.PGDATABASE==='twillby_integration_test';
+// Await the proof before crossing the engine boundary, like the HTTP caller.
+async function authorize(f,key=randomUUID(),cap='315'){return authorizeCommerce(f.pool,f.member,{offerId:f.offer,funding:'sponsored',cap,maxFee:'5',key},await f.treasury.capacity(),f.queue);}
+const deps=f=>({treasury:f.treasury,provider:()=>f.provider});
+async function prepared(f,a){const u=await commitCommerceUnit(f.pool,a.id,f.proof(),{title:'Useful review brief',body:'An independently inspectable reproduction with clear expected behavior and a concrete verification method.'},f.queue);const invoice=await f.provider.prepare(a,u,{});return bindCommerceInvoice(f.pool,f.treasury,u.id,invoice.invoice,invoice.paymentHash);}
+
+test('commercial cap, shared physical reservation, exact claims and repeated independently fulfilled units',{skip:!eligible},async()=>{
+ const f=await commerceFixture();try{
+  const key=randomUUID(),pair=await Promise.all([authorize(f,key),authorize(f,key)]);assert.equal(pair[0].id,pair[1].id);const a=pair[0];
+  assert.equal((await f.pool.query('SELECT reserved FROM programmes WHERE id=$1',[f.programme])).rows[0].reserved,'315');
+  await assert.rejects(f.pool.query("UPDATE commerce_offers SET state='draft' WHERE id=$1",[f.offer]),/immutable/);
+  await assert.rejects(f.pool.query("UPDATE commerce_offers SET rate_shannons=1 WHERE id=$1",[f.offer]),/immutable/);
+  await assert.rejects(f.pool.query("UPDATE commerce_agreements SET idempotency_key='replacement' WHERE id=$1",[a.id]),/immutable/);
+  await assert.rejects(authorize(f,randomUUID(),'800'),/allocation|capacity|limit/i);
+  await assert.rejects(authorizeCommerce(f.pool,f.host,{offerId:f.offer,funding:'sponsored',cap:'315',maxFee:'5',key:randomUUID()},await f.treasury.capacity(),f.queue),/another member/);
+  await consentCommerce(f.pool,f.member,a.id);
+  for(let index=0;index<3;index++){
+   const unit=await prepared(f,a);
+   await assert.rejects(f.pool.query("UPDATE commerce_units SET input='{}' WHERE id=$1",[unit.id]),/immutable/);
+   await assert.rejects(f.pool.query('UPDATE programmes SET reserved=0 WHERE id=$1',[f.programme]),/do not cover/);
+   await f.providerDb.query('UPDATE provider_commerce_agreements SET notes=$2 WHERE id=$1',[a.id,'Reproduced the reported behavior, compared expected and observed output, and recorded an independent verification checklist.']);
+   await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);
+   assert.equal((await f.pool.query('SELECT state FROM treasury_dispatch_claims WHERE source_id=$1',[unit.id])).rows[0].state,'claimed');
+   await tickCommerce(f.pool,a.id,deps(f),f.queue);
+   await finalizeCommerceUnit(f.pool,unit.id,{state:'failed'}); // terminal replay cannot reverse settlement
+   await assert.rejects(dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue),/not dispatchable/);
+  }
+  assert.deepEqual((await f.pool.query('SELECT state,reserved_shannons,spent_shannons,authorized_units FROM commerce_agreements WHERE id=$1',[a.id])).rows[0],{state:'finished',reserved_shannons:'0',spent_shannons:'306',authorized_units:3});
+  assert.deepEqual((await f.pool.query('SELECT reserved,spent FROM programmes WHERE id=$1',[f.programme])).rows[0],{reserved:'0',spent:'306'});
+  await assert.rejects(commitCommerceUnit(f.pool,a.id,f.proof(),{},f.queue),/stopped|cap/);
+  assert.equal(f.metrics().sends,3);assert.equal((await f.pool.query("SELECT count(*) FROM commerce_units WHERE agreement_id=$1 AND state='settled'",[a.id])).rows[0].count,'3');
+ }finally{await f.cleanup();}
+});
+
+test('Stop serializes against new units and retains only already committed payments',{skip:!eligible},async()=>{
+ const f=await commerceFixture();try{
+  const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);const unit=await prepared(f,a);
+  const stopped=await stopCommerce(f.pool,f.member,a.id);assert.equal(stopped.reserved_shannons,'105');assert.equal(stopped.state,'stopping');
+  await assert.rejects(consentCommerce(f.pool,f.member,a.id),/stopped/);await assert.rejects(commitCommerceUnit(f.pool,a.id,f.proof(),{},f.queue),/stopped/);
+  await tickCommerce(f.pool,a.id,deps(f),f.queue);await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  assert.equal(f.metrics().sends,1);assert.equal((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'settled');
+  assert.deepEqual((await f.pool.query('SELECT reserved,spent FROM programmes WHERE id=$1',[f.programme])).rows[0],{reserved:'0',spent:'102'});
+ }finally{await f.cleanup();}
+});
+
+test('review requires independent Received, useful delivery and its named outcome authority; release is once',{skip:!eligible},async()=>{
+ const f=await commerceFixture('review');try{
+  const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);const unit=await prepared(f,a);
+  const delivery={summary:'The core problem is missing boundary validation; reject malformed requests before starting the asynchronous operation.',strengths:'The reproduction is small and separates expected behavior from observed behavior.',actions:'Add a boundary test, cover the negative input case, and rerun the exact reproduction independently.',criteria:[{requirement:'Actionable steps',met:true,note:'Concrete boundary test and input-validation change provided.'},{requirement:'Verification plan',met:true,note:'Repeat both the original case and a negative-path check.'}]};
+  await assert.rejects(f.service.deliver(unit.id,f.host,delivery),/not held/);
+  await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  assert.equal((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'held');
+  await assert.rejects(f.service.decide(unit.id,undefined,'requester:'+f.member),/Invalid provider outcome/);
+  await assert.rejects(f.service.decide(unit.id,'approve','requester:'+f.member),/Invalid provider outcome/);
+  assert.equal(f.metrics().settlements,0);
+  await assert.rejects(decideReview(f.pool,f.host,unit.id,'settle',f.queue),/authority/);
+  await assert.rejects(decideReview(f.pool,f.member,unit.id,'settle',f.queue),/not eligible/);
+  await f.service.deliver(unit.id,f.host,delivery);await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  await Promise.all([decideReview(f.pool,f.member,unit.id,'settle',f.queue),decideReview(f.pool,f.member,unit.id,'settle',f.queue)]);
+  await assert.rejects(decideReview(f.pool,f.member,unit.id,'cancel',f.queue),/already decided/);
+  await tickCommerce(f.pool,a.id,deps(f),f.queue);await tickCommerce(f.pool,a.id,deps(f),f.queue);await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  assert.equal(f.metrics().settlements,1);assert.equal(f.metrics().cancellations,0);assert.equal(f.metrics().sends,1);
+  assert.equal((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'settled');
+ }finally{await f.cleanup();}
+});
+
+test('failed or expired review outcome cancels without preimage release and restores its reservation',{skip:!eligible},async()=>{
+ const f=await commerceFixture('review');try{
+  const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);const unit=await prepared(f,a);await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  await f.providerDb.query("UPDATE provider_commerce_units SET outcome_deadline=now()-interval '1 second' WHERE id=$1",[unit.id]);
+  await f.service.expireReviews();await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  assert.equal(f.metrics().settlements,0);assert.equal(f.metrics().cancellations,1);
+  assert.equal((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'failed');
+  assert.equal((await f.pool.query('SELECT provider_receipt FROM commerce_units WHERE id=$1',[unit.id])).rows[0].provider_receipt.state,'Cancelled');
+  assert.deepEqual((await f.pool.query('SELECT reserved,spent FROM programmes WHERE id=$1',[f.programme])).rows[0],{reserved:'0',spent:'0'});
+ }finally{await f.cleanup();}
+});
+
+test('authenticated webhooks deduplicate, reject altered bodies, and never replace authoritative media measurement',{skip:!eligible},async()=>{
+ const f=await commerceFixture();let eventId;
+ try{
+  const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);await prepared(f,a);
+  const key='fixture-api-key',secret=randomBytes(32).toString('base64url'),media=new LiveSessionMedia(f.providerDb,'ws://127.0.0.1:19999',key,secret);
+  await f.providerDb.query('UPDATE provider_commerce_agreements SET active_milliseconds=0 WHERE id=$1',[a.id]);eventId=randomUUID();const raw=JSON.stringify({id:eventId,event:'participant_left',createdAt:String(Math.floor(Date.now()/1000)),room:{sid:'RM_fixture',name:'twillby-'+a.id},participant:{sid:'PA_fixture',identity:f.member}});
+  const token=new AccessToken(key,secret,{ttl:30});token.sha256=createHash('sha256').update(raw).digest('base64');const encoded=await token.toJwt();
+  assert.deepEqual(await media.webhook(raw,encoded),{duplicate:false});assert.deepEqual(await media.webhook(raw,encoded),{duplicate:true});
+  await assert.rejects(media.webhook(raw.replace('participant_left','participant_joined'),encoded));await assert.rejects(media.webhook(raw,'invalid'));
+  assert.equal((await f.providerDb.query('SELECT active_milliseconds FROM provider_commerce_agreements WHERE id=$1',[a.id])).rows[0].active_milliseconds,'0');
+  const first=await f.service.usage(a.id);assert.equal(first.activeMilliseconds,0);
+  await f.providerDb.query("UPDATE provider_commerce_agreements SET last_observed_at=now()-interval '1 second',last_connected=true WHERE id=$1",[a.id]);
+  const second=await f.service.usage(a.id);assert.ok(second.activeMilliseconds>=900&&second.activeMilliseconds<3000);
+  await f.providerDb.query("UPDATE provider_commerce_agreements SET last_observed_at=now()-interval '10 seconds' WHERE id=$1",[a.id]);
+  const gap=await f.service.usage(a.id);assert.equal(gap.activeMilliseconds,second.activeMilliseconds,'missed snapshot intervals cannot fabricate service consumption');
+  f.media.participants=async()=>[];const disconnected=await f.service.usage(a.id);assert.equal(disconnected.connected,false);
+ }finally{if(eventId)await f.providerDb.query('DELETE FROM provider_media_events WHERE id=$1',[eventId]);await f.cleanup();}
+});
+
+test('lost cancellation acknowledgement preserves one outcome and retries only cancellation for the same hash',{skip:!eligible},async()=>{
+ const f=await commerceFixture('review');try{
+  const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);const unit=await prepared(f,a);await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  const original=f.service.rpc;let first=true;
+  f.service.rpc=async(method,params)=>{if(method==='cancel_invoice'&&first){first=false;throw Error('Connection lost before cancellation');}return original(method,params);};
+  await assert.rejects(f.service.decide(unit.id,'cancel','requester:'+f.member),/Connection lost/);
+  assert.equal((await f.providerDb.query('SELECT decision FROM provider_commerce_units WHERE id=$1',[unit.id])).rows[0].decision,'cancel');
+  await assert.rejects(f.service.decide(unit.id,'settle','requester:'+f.member),/already decided/);
+  await f.service.decide(unit.id,'cancel','requester:'+f.member);await f.service.decide(unit.id,'cancel','requester:'+f.member);
+  assert.equal(f.metrics().cancellations,1);assert.equal(f.metrics().settlements,0);
+  const inspect=f.provider.inspect;f.provider.inspect=async id=>{const actual=await inspect(id);return {...actual,evidence:{...actual.evidence,pendingCount:1}};};
+  await tickCommerce(f.pool,a.id,deps(f),f.queue);assert.equal((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'held','receiver pending state prevents premature release even when payer is Failed');
+  assert.equal((await f.pool.query('SELECT reserved FROM programmes WHERE id=$1',[f.programme])).rows[0].reserved,'315');f.provider.inspect=inspect;
+  await tickCommerce(f.pool,a.id,deps(f),f.queue);assert.equal((await f.pool.query('SELECT reserved FROM programmes WHERE id=$1',[f.programme])).rows[0].reserved,'0');
+ }finally{await f.cleanup();}
+});

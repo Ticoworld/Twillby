@@ -13,11 +13,17 @@ import {startReconciliationWorker,type ReconciliationWorker} from './reconciliat
 import {isDisposableTestDatabaseName,testDatabaseFingerprint} from './test-database-guard.js';
 import {createAccountChallenge,connectExternalAccount,refreshExternalAccount,confirmExternalClosure} from './member-account-engine.js';
 import {prepareRewardPayout,dispatchRewardPayout,reconcileRewardPayout} from './reward-payout-engine.js';
+import {readFileSync} from 'node:fs';
+import {commerceRoutes} from './commerce-routes.js';
+import {CommercialProviderClient} from './commerce-provider-client.js';
+import {startCommerceWorker} from './commerce-worker.js';
+import type {CommerceQueue} from './commerce-engine.js';
 
 const {Pool}=pg;
 const pool=new Pool();
 const live=liveConfig(pool);
 let reconciliationQueue:ReconciliationWorker|undefined;
+let commercialQueue:(CommerceQueue&{stop:()=>Promise<void>})|undefined;
 const app=express();
 app.disable('x-powered-by');
 const auth=createAuth(pool);
@@ -34,6 +40,21 @@ app.use((req,res,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(req.method)
 app.all('/api/auth/*splat',toNodeHandler(auth));
 app.use(express.json({limit:'32kb'}));
 const route=(fn:(req:AuthRequest,res:Response)=>Promise<unknown>)=>(req:AuthRequest,res:Response,next:NextFunction)=>{fn(req,res).catch(next);};
+const commercialEnabled=process.env.TWILLBY_ENABLE_COMMERCIAL_SERVICES;
+app.get('/api/commerce-status',requireAuth,(_req,res)=>res.json({enabled:Boolean(commercialEnabled),recoveryReady:Boolean(commercialQueue),personalFundingReady:false,maxFeeShannons:live?.fee??'0'}));
+let ensureCommercialWorker:()=>Promise<void>=async()=>{};
+if(commercialEnabled){
+ if(commercialEnabled!=='explicit-devnet-only'||live?.networkCode!=='isolated-devnet')throw Error('Commercial services require explicit isolated-devnet payment configuration');
+ const configured=JSON.parse(readFileSync(process.env.TWILLBY_COMMERCIAL_PROVIDERS_FILE!,'utf8')) as Array<{endpoint:string;destination:string;credentialFile:string}>;
+ const clients=new Map(configured.map(item=>[item.endpoint,{destination:item.destination,client:new CommercialProviderClient(item.endpoint,readFileSync(item.credentialFile,'utf8').trim())}]));
+ const provider=(row:{endpoint:string;destination:string;network:string})=>{const selected=clients.get(row.endpoint);if(!selected||selected.destination!==row.destination||row.network!=='isolated-devnet')throw Error('Commercial provider route not approved');return selected.client;};
+ app.use('/api/commerce',requireAuth,commerceRoutes(pool,{queue:()=>commercialQueue,capacity:live.readiness,fee:live.fee,provider}));
+ ensureCommercialWorker=async()=>{
+  if(commercialQueue)return;
+  try{commercialQueue=await startCommerceWorker(pool,{treasury:live.treasury,provider});console.info('Commercial reconciliation ready');}
+  catch{console.error('Commercial reconciliation unavailable');const retry=setTimeout(()=>void ensureCommercialWorker(),5000);retry.unref();}
+ };
+}
 // A loopback qualification harness may proceed only when this server itself is connected to a named test database.
 app.get('/api/qualification/test-database',route(async(_req,res)=>{
  if(process.env.NODE_ENV==='production'||process.env.TWILLBY_TEST_DATABASE!=='1')return res.status(404).json({eligible:false});
@@ -48,7 +69,7 @@ app.get('/api/communities',requireAuth,route(async(req,res)=>{const r=await pool
 app.post('/api/communities',requireAuth,route(async(req,res)=>{const name=clean(req.body.name), id=randomUUID(), client=await pool.connect(); try{await client.query('BEGIN'); await client.query('INSERT INTO communities VALUES($1,$2,$3)',[id,name,req.userId]); await client.query("INSERT INTO memberships VALUES($1,$2,'organizer')",[id,req.userId]); await client.query('COMMIT');}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();} res.status(201).json({id,name});}));
 async function organizer(user:string,community:string){const r=await pool.query("SELECT 1 FROM memberships WHERE user_id=$1 AND community_id=$2 AND role='organizer'",[user,community]); if(!r.rowCount) throw new Error('Organizer access required');}
 app.get('/api/communities/:id/programmes',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT p.id,p.name,p.status,p.allocation,p.reserved,p.spent,p.task_reserved,t.custody_description FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id JOIN memberships m ON m.community_id=p.community_id WHERE p.community_id=$1 AND m.user_id=$2 ORDER BY p.name',[req.params.id,req.userId]); res.json(r.rows);}));
-app.post('/api/communities/:id/programmes',requireAuth,route(async(req,res)=>{const community=String(req.params.id); await organizer(req.userId!,community); const name=clean(req.body.name), allocation=amount(req.body.allocation), custody=clean(req.body.custody,500), tid=randomUUID(), id=randomUUID(), client=await pool.connect(); try {await client.query('BEGIN'); let treasuryId=tid; if(await isConfiguredTreasuryOwner(req.userId!)){const existing=await client.query('SELECT id,community_id FROM treasury_accounts WHERE adapter_reference=$1 FOR UPDATE',[live!.reference]);if(existing.rowCount){if(existing.rows[0].community_id!==community)throw new Error('Treasury already assigned');treasuryId=existing.rows[0].id;}else await client.query('INSERT INTO treasury_accounts VALUES($1,$2,$3,$4)',[tid,community,custody,live!.reference]);}else await client.query('INSERT INTO treasury_accounts VALUES($1,$2,$3,$4)',[tid,community,custody,'unconfigured']); await client.query("INSERT INTO programmes(id,community_id,treasury_id,name,status,allocation) VALUES($1,$2,$3,$4,'draft',$5)",[id,community,treasuryId,name,allocation]); await client.query('COMMIT');}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();} res.status(201).json({id,name,status:'draft',allocation,readiness:'unverified'});}));
+app.post('/api/communities/:id/programmes',requireAuth,route(async(req,res)=>{const community=String(req.params.id); await organizer(req.userId!,community); if(await isConfiguredTreasuryOwner(req.userId!))await live!.readiness(); const name=clean(req.body.name), allocation=amount(req.body.allocation), custody=clean(req.body.custody,500), tid=randomUUID(), id=randomUUID(), client=await pool.connect(); try {await client.query('BEGIN'); let treasuryId=tid; if(await isConfiguredTreasuryOwner(req.userId!)){const existing=await client.query('SELECT id,community_id FROM treasury_accounts WHERE adapter_reference=$1 FOR UPDATE',[live!.reference]);if(existing.rowCount){if(existing.rows[0].community_id!==community)throw new Error('Treasury already assigned');treasuryId=existing.rows[0].id;}else await client.query('INSERT INTO treasury_accounts VALUES($1,$2,$3,$4)',[tid,community,custody,live!.reference]);}else await client.query('INSERT INTO treasury_accounts VALUES($1,$2,$3,$4)',[tid,community,custody,'unconfigured']); await client.query("INSERT INTO programmes(id,community_id,treasury_id,name,status,allocation) VALUES($1,$2,$3,$4,'draft',$5)",[id,community,treasuryId,name,allocation]); await client.query('COMMIT');}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();} res.status(201).json({id,name,status:'draft',allocation,readiness:'unverified'});}));
 app.post('/api/programmes/:id/publish',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT community_id FROM programmes WHERE id=$1',[req.params.id]); if(!r.rowCount) return res.status(404).json({error:'Programme not found'}); await organizer(req.userId!,r.rows[0].community_id); await pool.query("UPDATE programmes SET status='published' WHERE id=$1 AND status='draft'",[req.params.id]); return res.json({status:'published',paymentReadiness:'unverified'});}));
 app.get('/api/programmes/:id/tasks',requireAuth,route(async(req,res)=>res.json(await listTasks(pool,req.userId!,String(req.params.id)))));
 app.post('/api/programmes/:id/tasks',requireAuth,route(async(req,res)=>{const programme=await pool.query('SELECT community_id FROM programmes WHERE id=$1',[req.params.id]);if(!programme.rowCount)return res.status(404).json({error:'Programme not found'});await organizer(req.userId!,programme.rows[0].community_id);const maxAwards=req.body.maxAwards;if(!Number.isSafeInteger(maxAwards))throw new Error('Invalid award count');const task=await createTask(pool,req.userId!,String(req.params.id),{title:clean(req.body.title),description:clean(req.body.description,10000),rewardEach:amount(req.body.rewardEach),maxAwards,closesAt:typeof req.body.closesAt==='string'?req.body.closesAt:undefined});return res.status(201).json(task);}));
@@ -128,4 +149,5 @@ async function ensureReconciliationWorker():Promise<void>{
  }
 }
 void ensureReconciliationWorker();
+void ensureCommercialWorker();
 const port=Number(process.env.PORT||8780); app.listen(port,'127.0.0.1',()=>console.log(`Twillby local application listening on ${port}`));

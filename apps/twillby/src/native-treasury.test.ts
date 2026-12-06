@@ -14,6 +14,17 @@ const channels=(selectedPending:any[]=[],otherPending:any[]=[{payment_hash:other
 ]});
 const terms={invoice:'invoice',paymentHash:hash,reference:'order',destination,asset:'CKB' as const,amount:'100',maxFee:'2',expiresAt:new Date(now+4_000_000).toISOString()};
 
+test('pinned native invoice expiry attribute is honored with transit safety margin',async()=>{
+ let expiry:unknown;
+ const adapter=new NativeFiberTreasury(async(method,params)=>{
+  if(method==='parse_invoice')return {invoice:{...invoice,data:{...invoice.data,attrs:[...invoice.data.attrs,{final_htlc_minimum_expiry_delta:'0x927c0'}]}}};
+  if(method==='list_channels')return channels();
+  if(method==='build_router'){expiry=(params[0] as any).final_tlc_expiry_delta;return {router_hops:[hop]};}
+  if(method==='send_payment_with_router')return {payment_hash:hash};throw Error('Unexpected expiry fixture call');
+ },channelId,destination,async()=> '0','Fibt');
+ assert.equal((await adapter.payAuthorized(terms)).state,'pending');assert.equal(expiry,'0xa1220');
+});
+
 test('adapter pins dispatch to the approved provider channel and keeps ambiguous sends for reconciliation',async()=>{
  let sends=0,routerChannel='';
  const rpc=async(method:string,params:any[])=>{
@@ -44,6 +55,19 @@ test('an unrelated channel TLC does not block the clean pinned treasury route',a
 test('adapter refuses capacity when the selected treasury channel retains a TLC',async()=>{
  const a=new NativeFiberTreasury(async()=>channels([{payment_hash:otherHash}]),channelId,destination,async()=> '0','Fibt');
  await assert.rejects(a.capacity(),/unresolved TLC/);
+});
+
+test('confirmed removals require independent terminal payment status; intermediate and unknown records still block',async()=>{
+ let status:any={Outbound:'RemoveAckConfirmed'},payment='Failed';
+ const adapter=new NativeFiberTreasury(async(method)=>{
+  if(method==='list_channels')return channels([{payment_hash:hash,status}]);
+  if(method==='get_payment')return {payment_hash:hash,status:payment,fee:'0x0'};throw Error('Unexpected terminal-state test RPC');
+ },channelId,destination,async()=> '0','Fibt');
+ assert.equal((await adapter.capacity()).available,'1000');assert.equal((await adapter.reconcile('original',hash)).state,'failed');
+ payment='Inflight';assert.equal((await adapter.reconcile('original',hash)).state,'pending');
+ for(status of [{Outbound:'RemoveWaitAck'},undefined,{Unknown:'RemoveAckConfirmed'}]){
+  await assert.rejects(adapter.capacity(),/unresolved/);payment='Failed';assert.equal((await adapter.reconcile('original',hash)).state,'pending');
+ }
 });
 
 test('adapter does not reconcile Success while the same hash remains on another channel',async()=>{
