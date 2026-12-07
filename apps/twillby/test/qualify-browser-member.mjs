@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 if(!process.argv.includes('--qualify-fresh-browser'))throw Error('Explicit fresh browser qualification required');
 const round=process.argv.find(a=>a.startsWith('--round='))?.split('=')[1]??'r1';assert.match(round,/^r[1-9][0-9]{0,2}$/);
 const phase=process.argv.find(a=>a.startsWith('--phase='))?.split('=')[1]??'opening';
-assert.ok(['opening','retire','funding','receive','spend','continuity','inspect'].includes(phase));
+assert.ok(['opening','retire','funding','receive','spend','close','exit','continuity','inspect'].includes(phase));
 const root='../../.runtime/',privateRoot=root+'local/twillby-test-20261206/',recordPath=root+'transactions/TW-WO-006A-browser-devnet-'+round+'.json',profile=root+'state/wo006a-browser-devnet-'+round,unlockPath=privateRoot+'wo006a-browser-devnet-'+round+'-unlock.txt';
 const record=existsSync(recordPath)?JSON.parse(readFileSync(recordPath)):{network:'isolated-devnet',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),createdAt:new Date().toISOString(),events:[],historicalStateOpened:false};
 const save=()=>writeFileSync(recordPath,JSON.stringify(record,null,2)+'\n');
@@ -15,7 +15,8 @@ if(!existsSync(unlockPath)){assert.equal(existsSync(profile),false);writeFileSyn
 const browser=await chromium.launchPersistentContext(profile,{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'}),page=await browser.newPage();
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function approve(){const button=page.getByRole('button',{name:'Approve and submit this signature',exact:true});if(await button.count()){
- const text=await page.locator('#approval pre').textContent(),review=JSON.parse(text);assert.ok(['CommitmentTransaction','Revocation'].includes(review.intent));
+ const text=await page.locator('#approval pre').textContent(),review=JSON.parse(text);assert.ok(['CommitmentTransaction','Revocation',...(phase==='close'?['CooperativeCloseTransaction']:[])].includes(review.intent));
+ if(review.intent==='CooperativeCloseTransaction'){const close=review.cooperative_close;assert.ok(close);assert.ok(BigInt(close.transaction_fee_shannons)<=1000000n);const owned=close.outputs.filter(o=>o.consumer_destination);assert.equal(owned.length,1);assert.deepEqual(owned[0].destination_script,record.memberExitLock);record.closeReview=close;save();}
  record.events.push({stage:'sdk_verified_manual_review',intent:review.intent,requestId:review.request_id,commitment:review.commitment});save();await button.click();await delay(150);
 }}
 async function tenantRpc(method,params){return page.evaluate(async({method,params})=>{
@@ -95,6 +96,20 @@ try{
    const saved=JSON.parse(new TextDecoder().decode(plaintext));new Uint8Array(plaintext).fill(0);const {BrowserSigner}=await import('/pkg/twillby_fiber_browser.js');let signer;try{signer=await BrowserSigner.reopen('wo006a-empty-recovery-'+crypto.randomUUID(),saved.root_backup_hex);signer.close();return {rejected:false};}catch(error){return {rejected:true,reason:String(error).replace(/(?:0x)?[0-9a-f]{32,}/gi,'[identifier]')};}finally{saved.root_backup_hex='';}
   })};assert.equal(record.continuity.rootBackupAlone.rejected,true);save();
   await page.close();await second.waitForFunction(key=>document.querySelector('#account').textContent.includes(key),record.identityPublicKey);record.continuity.sameIdentityAfterExclusiveLockHandoff=true;record.continuity.observedAt=new Date().toISOString();save();await second.close();
+ }
+ if(phase==='close'){
+  assert.equal(record.spend.completed,true);assert.equal(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),'','Committed close qualifier required');
+  record.close??={sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()};const item=record.close;save();
+  if(!item.requested){const channel=(await tenantRpc('list_channels',[{include_closed:true}])).channels.find(c=>c.channel_id===record.opening.channelId);assert.equal(channel.state.state_name,'ChannelReady');assert.equal(channel.pending_tlcs.length,0);item.before=channel;item.requested=true;save();await page.locator('#close').click();}
+  let channel;const end=Date.now()+60000;while(Date.now()<end){await approve();channel=(await tenantRpc('list_channels',[{include_closed:true}])).channels.find(c=>c.channel_id===record.opening.channelId);if(channel?.shutdown_transaction_hash)break;await delay(350);}assert.match(channel?.shutdown_transaction_hash,/^0x[0-9a-f]{64}$/);item.transactionHash=channel.shutdown_transaction_hash;item.native=channel;save();
+ }
+ if(phase==='exit'){
+  assert.match(record.close?.transactionHash,/^0x[0-9a-f]{64}$/);
+  const chain=async(method,params=[])=>{const response=await fetch('http://127.0.0.1:8114',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(15000)}),b=await response.json();assert.equal(b.error,undefined);return b.result;};assert.equal(await chain('get_block_hash',['0x0']),'0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19');
+  if(process.argv.includes('--confirm-devnet-close')&&!record.close.confirmation){record.close.confirmation={blocks:[],clockChanged:false};save();for(let n=0;n<12;n++){record.close.confirmation.blocks.push(await chain('generate_block'));save();await delay(400);}}
+  const tx=await chain('get_transaction',[record.close.transactionHash,'0x2']);assert.equal(tx.tx_status.status,'committed');assert.equal(tx.transaction.inputs.length,1);assert.equal(tx.transaction.inputs[0].previous_output.tx_hash,record.fundingTxHash);assert.equal(BigInt(tx.transaction.inputs[0].previous_output.index),0n);assert.equal(tx.transaction.outputs.length,2);assert.ok(tx.transaction.outputs.every(o=>!o.type));assert.ok(tx.transaction.outputs_data.every(d=>d==='0x'));
+  const owned=tx.transaction.outputs.map((o,index)=>({output:o,index})).filter(o=>JSON.stringify(o.output.lock)===JSON.stringify(record.memberExitLock));assert.equal(owned.length,1);const fee=30000000000n-tx.transaction.outputs.reduce((a,o)=>a+BigInt(o.capacity),0n);assert.equal(fee,BigInt(record.closeReview.transaction_fee_shannons));assert.equal(BigInt(owned[0].output.capacity),10000000000n+BigInt(record.spend.channelAfter.local_balance)-fee);
+  const live=await chain('get_live_cell',[{tx_hash:record.close.transactionHash,index:'0x'+owned[0].index.toString(16)},true]);assert.equal(live.status,'live');assert.deepEqual(live.cell.output.lock,record.memberExitLock);record.exit={completed:true,observedAt:new Date().toISOString(),transaction:tx,ownedOutputIndex:owned[0].index,ownedLiveCell:live,returnedCapacityShannons:BigInt(owned[0].output.capacity).toString(),closeFeeShannons:fee.toString(),memberReserveRecoveredShannons:'10000000000',remainingEarnedTransferShannons:BigInt(record.spend.channelAfter.local_balance).toString()};save();
  }
  if(phase==='inspect'){await delay(2500);record.inspection=await page.evaluate(async()=>{
   const vault=JSON.parse(localStorage.getItem('twillby.browser.qualification.v1'));
