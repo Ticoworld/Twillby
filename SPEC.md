@@ -152,3 +152,8 @@ Fresh public runtime provisioning awaits an operator step after automatic approv
 review rejected it. LiveKit Cloud and persistent ingress owner accounts are absent.
 Overall 005B is incomplete. The focused B1/B2/B3 order supersedes the former broad
 005B queue; preserved subsequent objectives remain active before the hackathon.
+
+Final B1 confirmation also passed at clean published source
+`f796c70bcc26c6cbc06af856517bd0476a5c03c5`, including native peer balance snapshots,
+real fee-inclusive reward accounting and a fresh independently approved purchase.
+See the source-pinned r3 receipt linked from the 005B evidence. B2/B3 remain incomplete.

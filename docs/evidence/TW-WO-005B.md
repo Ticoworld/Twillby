@@ -7,6 +7,28 @@ public-unqualified. The checkpoint below supersedes the historical progress note
 
 ## B1 financial checkpoint
 
+Final clean-source confirmation: **`f796c70bcc26c6cbc06af856517bd0476a5c03c5`**.
+The qualifier required a clean Git tree. Application/gateway/provider services were
+reloaded after checking zero application and owner-ledger liabilities; no native node
+was restarted. A fresh contribution/review/reward/purchase passed: member balance
+90000 -> 290000 -> 90000. Its 200000-shannon purchase was rejected before reward.
+[Final source-pinned evidence/audit](receipts/TW-WO-005B-earned-devnet-r3.json) includes
+signed owner approval/receipt, actual resource delivery, independent native outcomes
+and all three peers' before/after balances.
+
+- Reward `0x05431627176c9479a850f186bdf72877837f736f3f6e41c2f17f80f260130ea9`:
+  200000 shannons, actual fee 200, native status latency 353 ms.
+- Purchase `0x9fdd600e3caaf15f740fdfbaf5150e1ac791b8ef54aa7e673a611d37ed982670`:
+  200000 shannons, actual fee 0, native status latency 140 ms.
+
+Both senders Success / receivers Paid. Native deltas match the table below and both
+community budgets remain unchanged by purchase. Final spends are now 710600 and
+170000; reserved/task_reserved remain zero, including 600 total reward forwarding
+fees across all three rewards. Historical unrelated native holds remain unchanged.
+This run qualifies the corrected reward path at the exact published source; it does
+not qualify legacy checkout or public ingress live. Earlier runs below retain the
+prior financial-engine commit and initial zero-balance provenance.
+
 Exact financial source `a9fbd0ae47ac5c35ded1f4f7a42501ef4997ade1`; retained isolated
 CKB devnet and official Fiber v0.11.0-rc2. A fresh member joined both independently
 enrolled communities, submitted a verification guide and received organizer approval.
