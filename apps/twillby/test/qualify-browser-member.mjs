@@ -55,9 +55,14 @@ try{
   const signed=JSON.parse(readFileSync(point+'browser-signed.json'));assert.equal(signed.channel_id,record.opening.channelId);assert.deepEqual(signed.signed_funding_tx.outputs,record.opening.transaction.outputs);
   await page.locator('#recovery').click();assert.equal(await page.locator('#fund').isEnabled(),!record.fundingRequested);
   if(!record.fundingRequested){record.fundingRequested=true;record.fundingSourceCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();save();await page.locator('#fund').click();}
+  if(process.argv.includes('--confirm-devnet-funding')&&!record.developmentConfirmation){
+   await page.waitForFunction(()=>Boolean(localStorage.getItem('twillby.browser.funding-tx.v1')));record.fundingTxHash=await page.evaluate(()=>localStorage.getItem('twillby.browser.funding-tx.v1'));save();
+   const chain=async(method,params=[])=>{const response=await fetch('http://127.0.0.1:8114',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(15000)}),b=await response.json();assert.equal(b.error,undefined);return b.result;};
+   assert.equal(await chain('get_block_hash',['0x0']),'0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19');record.developmentConfirmation={beforeTip:await chain('get_tip_block_number'),blocks:[],clockChanged:false};save();for(let n=0;n<12;n++){record.developmentConfirmation.blocks.push(await chain('generate_block'));save();await delay(400);}record.developmentConfirmation.transactionStatus=(await chain('get_transaction',[record.fundingTxHash,'0x2'])).tx_status;save();assert.equal(record.developmentConfirmation.transactionStatus.status,'committed');
+  }
   let channel;const end=Date.now()+60000;while(Date.now()<end){await approve();const result=await tenantRpc('list_channels',[{include_closed:true}]);channel=result.channels.find(c=>c.channel_id===record.opening.channelId);if(channel?.state?.state_name==='ChannelReady')break;await delay(500);}
   assert.equal(channel?.state?.state_name,'ChannelReady');assert.equal(BigInt(channel.local_balance),0n);assert.equal(BigInt(channel.offered_tlc_balance),0n);assert.equal(BigInt(channel.received_tlc_balance),0n);
-  record.initialReadyChannel=channel;record.initialOffchainShannons='0';record.fundingTxHash=await page.evaluate(()=>localStorage.getItem('twillby.browser.funding-tx.v1'));save();
+  record.initialReadyChannel=channel;record.initialOffchainShannons='0';record.readyObservedAt=new Date().toISOString();record.fundingTxHash=await page.evaluate(()=>localStorage.getItem('twillby.browser.funding-tx.v1'));save();
  }
  if(phase==='receive'){
   assert.equal(record.initialOffchainShannons,'0');assert.equal(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),'','Committed receiving qualifier required');
