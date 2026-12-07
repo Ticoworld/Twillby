@@ -1,7 +1,7 @@
 // Actual HTTPS product + separate browser-held signer; fresh phases only.
 import {chromium} from 'playwright-core';import assert from 'node:assert/strict';import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';import {randomBytes} from 'node:crypto';import {execFileSync} from 'node:child_process';
 if(!process.argv.includes('--qualify-fresh-remote-member'))throw Error('Explicit fresh remote member qualification required');
-const phase=process.argv.find(a=>a.startsWith('--phase='))?.slice(8)??'onboard';assert.ok(['onboard','opening','funding','opening-and-funding','earn'].includes(phase));
+const phase=process.argv.find(a=>a.startsWith('--phase='))?.slice(8)??'onboard';assert.ok(['onboard','opening','funding','opening-and-funding','earn','spending-setup'].includes(phase));
 const round=process.argv.find(a=>a.startsWith('--round='))?.slice(8)??'r1';assert.match(round,/^r[1-9][0-9]*$/);
 assert.equal(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),'','Committed source required');
 const privateRoot='../../.runtime/local/twillby-test-20261206/',recordPath='../../.runtime/transactions/TW-WO-006A-remote-member-'+round+'.json',credentialsPath=privateRoot+'wo006a-remote-member-'+round+'.private.json',profile='../../.runtime/state/wo006a-remote-member-'+round;
@@ -57,6 +57,14 @@ try{const page=await context.newPage(),navigation=await page.goto(origin);assert
   assert.ok(ready,'Original member funding remains unresolved; do not resubmit');assert.equal(BigInt(ready.local_balance),0n);assert.equal(BigInt(ready.remote_balance),10000000000n);assert.equal(ready.pending_tlcs.length,0);assert.equal(ready.channel_outpoint,hash+'00000000');
   const response=await fetch('http://172.23.32.1:18116/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'get_transaction',params:[hash,'0x2']}),signal:AbortSignal.timeout(20000)}),tx=await response.json();assert.equal(tx.error,undefined);assert.equal(tx.result.tx_status.status,'committed');record.funding.chain=tx.result;record.funding.completed=true;record.funding.confirmedAt=new Date().toISOString();record.funding.latencyMilliseconds=Date.now()-Date.parse(record.funding.requestedAt);save();console.log(JSON.stringify({phase:'funding',publicPudgeMemberChannel:true,channelId:record.opening.channelId,fundingHash:hash,initialSpendingShannons:'0',inboundShannons:'10000000000',openingFeeShannons:record.funding.approval.openingFeeShannons,externalDeviceTested:false}));
  }
+
+ if(phase==='spending-setup'&&!record.spendingSetup?.completed){
+  assert.equal(record.earning.completed,true);await call(context,'/member/account/refresh',{});record.spendingSetup??={sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()};save();
+  await wallet.locator('#connectSpending').click();await wallet.locator('#status').filter({hasText:'Personal spending identity connected.'}).waitFor({timeout:45000});
+  const connections=await call(context,'/commerce/owner-connections'),connection=connections.find(c=>c.account_id===account.id);assert.ok(connection);assert.equal(connection.wallet_origin,walletOrigin);assert.equal(connection.public_endpoint,walletOrigin+'/service');assert.equal(connection.fiber_public_key,record.nativeRegistration.invoicePublicKey.replace(/^0x/,''));
+  const channels=await wallet.evaluate(async()=>JSON.parse(await window.twillbyRpc('fiber','list_channels','[{"include_closed":true}]','')));assert.equal(channels.error,undefined);const native=channels.result.channels.find(c=>c.channel_id===record.opening.channelId);assert.equal(BigInt(native.local_balance),2000000n);assert.equal(native.pending_tlcs.length,0);record.spendingSetup.connection=connection;record.spendingSetup.memberBalanceShannons='2000000';record.spendingSetup.completed=true;save();console.log(JSON.stringify({phase,identityPreserved:true,memberSpendingShannons:'2000000',remoteWalletApprovalConfigured:true,financialDispatch:false}));
+ }
+
  if(phase==='earn'&&!record.earning?.completed){
   assert.equal(record.funding.completed,true);await call(context,'/member/account/refresh',{});
   const native=async(port,method,params=[],registration=false)=>{const root=port===18614?'tw-wo006a-pudge':'tw-wo005b-pudge',token=readFileSync('//wsl.localhost/Ubuntu/home/timot/twillby-work/'+root+'/secrets/'+(registration?'registration':'observer')+'.biscuit','utf8').trim(),response=await fetch('http://127.0.0.1:'+port,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(20000)}),b=await response.json();assert.equal(b.error,undefined);return b.result;};
