@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -338,6 +338,12 @@ switch ($Action) {
         Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         Push-Location $appDirectory
         try { & node.exe 'test/audit-personal-commerce.mjs'; if($LASTEXITCODE -ne 0){throw 'Owner commerce audit incomplete; original evidence retained.'} }
+        finally { Pop-Location }
+    }
+    'generalize-prepare' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Push-Location $appDirectory
+        try { & node.exe 'test/prepare-generalized-economy.mjs' '--prepare-005a-isolated-devnet'; if($LASTEXITCODE -ne 0){throw '005A migration stopped; preserve its exact receipt and financial fences.'} }
         finally { Pop-Location }
     }
     'owner-harden' {
