@@ -17,7 +17,7 @@ try{const page=await context.newPage(),navigation=await page.goto(origin);assert
  record.memberId=(await call(context,'/me')).id;save();
  if(!(await call(context,'/communities')).some(c=>c.id===prior.community.id)){
   if(!credentials.invitation){credentials.invitation=(await call(organizer,'/programmes/'+prior.programme.id+'/invitations',{},'http://127.0.0.1:18904')).token;writeFileSync(credentialsPath,JSON.stringify(credentials));}
-  await page.getByLabel('Invitation code',{exact:true}).fill(credentials.invitation);await page.getByRole('button',{name:'Join community',exact:true}).click();await page.getByText('You joined the community.',{exact:true}).waitFor();
+  await page.getByLabel('Invitation code',{exact:true}).fill(credentials.invitation);await page.getByRole('button',{name:'Join community',exact:true}).click();await page.getByRole('button',{name:prior.community.name,exact:false}).waitFor();
  }
  record.joinedCommunity=prior.community.id;save();await page.getByRole('button',{name:prior.community.name,exact:false}).click();await page.getByRole('button',{name:prior.programme.name,exact:false}).click();await page.getByRole('button',{name:'Sessions & reviews',exact:true}).click();
  const popupPromise=page.waitForEvent('popup');await page.getByRole('button',{name:'Open my independent account',exact:true}).click();const wallet=await popupPromise;await wallet.waitForURL(walletOrigin+'/account');const walletNavigation=await wallet.reload();record.walletTls=await walletNavigation.securityDetails();await wallet.locator('#network').filter({hasText:'Pudge testnet'}).waitFor();
