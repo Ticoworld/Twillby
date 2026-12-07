@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {AccessToken} from 'livekit-server-sdk';
 import {commerceFixture} from './commerce-fixture.mjs';
-import {authorizeCommerce,consentCommerce,commitCommerceUnit,bindCommerceInvoice,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,decideReview} from '../build/commerce-engine.js';
+import {revokeCommerceSponsorship,expireCommerceSponsorship,authorizeCommerce,consentCommerce,commitCommerceUnit,bindCommerceInvoice,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,decideReview} from '../build/commerce-engine.js';
 import {tickCommerce} from '../build/commerce-worker.js';
 import {LiveSessionMedia} from '../build/live-session-media.js';
 const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&process.env.PGDATABASE==='twillby_integration_test';
@@ -118,4 +118,48 @@ test('lost cancellation acknowledgement preserves one outcome and retries only c
   assert.equal((await f.pool.query('SELECT reserved FROM programmes WHERE id=$1',[f.programme])).rows[0].reserved,'315');f.provider.inspect=inspect;
   await tickCommerce(f.pool,a.id,deps(f),f.queue);assert.equal((await f.pool.query('SELECT reserved FROM programmes WHERE id=$1',[f.programme])).rows[0].reserved,'0');
  }finally{await f.cleanup();}
+});
+
+for(const mode of ['expired','revoked'])test(`sponsorship ${mode} rejects consent, commitment and unclaimed dispatch`,{skip:!eligible},async()=>{
+ const f=await commerceFixture();try{
+  const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);const unit=await prepared(f,a);
+  if(mode==='expired')await f.pool.query("UPDATE commerce_sponsorships SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[f.grant]);
+  else {
+   await assert.rejects(revokeCommerceSponsorship(f.pool,f.member,f.grant,f.queue),/Organizer/);
+   await revokeCommerceSponsorship(f.pool,f.organizer,f.grant,f.queue);
+  }
+  await assert.rejects(consentCommerce(f.pool,f.member,a.id),/Sponsored service authorization/);
+  await assert.rejects(commitCommerceUnit(f.pool,a.id,f.proof(),{},f.queue),/Sponsored service authorization/);
+  const result=await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);assert.equal(result.state,'failed');
+  assert.equal(f.metrics().sends,0);
+  assert.equal((await f.pool.query('SELECT count(*) FROM treasury_dispatch_claims WHERE source_id=$1',[unit.id])).rows[0].count,'0');
+  assert.deepEqual((await f.pool.query('SELECT reserved,spent FROM programmes WHERE id=$1',[f.programme])).rows[0],{reserved:'0',spent:'0'});
+ }finally{await f.cleanup();}
+});
+
+test('revocation retains ambiguous committed liabilities and reconciles without redispatch',{skip:!eligible},async()=>{
+ const f=await commerceFixture('review');try{
+  const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);const unit=await prepared(f,a);
+  await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);
+  await revokeCommerceSponsorship(f.pool,f.organizer,f.grant,f.queue);
+  assert.equal(await expireCommerceSponsorship(f.pool,a.id),true);
+  assert.equal((await f.pool.query('SELECT reserved_shannons FROM commerce_agreements WHERE id=$1',[a.id])).rows[0].reserved_shannons,'105');
+  assert.equal((await f.pool.query('SELECT reserved FROM commerce_sponsorships WHERE id=$1',[f.grant])).rows[0].reserved,'105');
+  await tickCommerce(f.pool,a.id,deps(f),f.queue);await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  assert.equal(f.metrics().sends,1);
+  assert.deepEqual((await f.pool.query('SELECT reserved,spent FROM programmes WHERE id=$1',[f.programme])).rows[0],{reserved:'0',spent:'0'});
+ }finally{await f.cleanup();}
+});
+
+test('revocation row lock fences concurrent unit creation and dispatch',{skip:!eligible},async()=>{
+ const f=await commerceFixture();let blocker;try{
+  const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);const unit=await prepared(f,a);
+  blocker=await f.pool.connect();await blocker.query('BEGIN');
+  await blocker.query('UPDATE commerce_sponsorships SET revoked_at=clock_timestamp() WHERE id=$1',[f.grant]);
+  const dispatch=dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);
+  const commitment=assert.rejects(commitCommerceUnit(f.pool,a.id,f.proof(),{},f.queue),/Sponsored service authorization/);
+  await blocker.query('COMMIT');
+  assert.equal((await dispatch).state,'failed');await commitment;
+  assert.equal(f.metrics().sends,0);
+ }finally{if(blocker){await blocker.query('ROLLBACK');blocker.release();}await f.cleanup();}
 });

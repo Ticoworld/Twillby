@@ -1,7 +1,7 @@
 import {PgBoss} from 'pg-boss';
 import type {Pool,PoolClient} from 'pg';
 import type {TreasuryAdapter,PaymentResult} from './treasury.js';
-import {bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
+import {expireCommerceSponsorship,bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
 
 export type CommerceDependencies={treasury:TreasuryAdapter;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
 const QUEUE='twillby-commercial-reconciliation';
@@ -10,6 +10,7 @@ const database=(connection:Pick<Pool,'query'>)=>({executeSql:async(text:string,v
 export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDependencies,queue:CommerceQueue){
  let agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
  if(!agreement)return 'finished';
+ if(await expireCommerceSponsorship(pool,id))agreement=(await pool.query('SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1',[id])).rows[0];
  const provider=dependencies.provider(agreement);
  if(['finished','failed'].includes(agreement.state)){if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);return 'finished';}
  if(agreement.state==='authorized'){

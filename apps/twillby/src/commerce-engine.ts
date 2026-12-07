@@ -55,7 +55,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
    if(!row.physical_account_id||!capacity||Date.now()-Date.parse(capacity.observedAt)>15000||Date.parse(capacity.observedAt)>Date.now()+2000)throw Error('Verified treasury capacity required');
    if(BigInt(row.reserved)+BigInt(row.task_reserved)+BigInt(row.spent)+cap>BigInt(row.allocation))throw Error('Programme allocation exceeded');
    const sponsorship=(await client.query('SELECT * FROM commerce_sponsorships WHERE offer_id=$1 AND member_id=$2 AND revoked_at IS NULL AND expires_at>now() AND spending_limit-reserved-spent >= $3 ORDER BY expires_at FOR UPDATE LIMIT 1',[row.id,user,cap.toString()])).rows[0];
-   if(!sponsorship)throw Error('Sponsored service authorization required');sponsorshipId=sponsorship.id;
+   if(!sponsorship||sponsorship.revoked_at||new Date(sponsorship.expires_at).getTime()<=Date.now())throw Error('Sponsored service authorization required');sponsorshipId=sponsorship.id;
    await client.query('UPDATE commerce_sponsorships SET reserved=reserved+$2 WHERE id=$1',[sponsorshipId,cap.toString()]);
    // The physical trigger is the authoritative aggregate bound, including aliases.
    await client.query('UPDATE programmes SET reserved=reserved+$1 WHERE id=$2',[cap.toString(),row.programme_id]);
@@ -75,10 +75,36 @@ export async function getCommerceAgreement(pool:Pool,user:string,id:string){
  const units=(await pool.query('SELECT id,sequence,input,amount_shannons,max_fee_shannons,state,payment_hash,received_at,outcome_deadline,decision,delivery,provider_receipt,actual_fee_shannons,created_at,finalized_at FROM commerce_units WHERE agreement_id=$1 ORDER BY sequence',[id])).rows;
  return {...agreement,units};
 }
+// Row locks serialize revocation with consent, commitment and dispatch claims.
+// Expiry never finalizes a payment that might already have left the application.
+async function sponsorshipActive(client:PoolClient,agreement:any){
+ if(agreement.funding!=='sponsored')return true;
+ const row=(await client.query('SELECT revoked_at,expires_at FROM commerce_sponsorships WHERE id=$1 FOR UPDATE',[agreement.sponsorship_id])).rows[0];
+ return Boolean(row&&!row.revoked_at&&new Date(row.expires_at).getTime()>Date.now());
+}
+export async function revokeCommerceSponsorship(pool:Pool,user:string,id:string,queue:CommerceQueue){
+ return transaction(pool,async client=>{
+  const row=(await client.query('SELECT s.*,o.programme_id FROM commerce_sponsorships s JOIN commerce_offers o ON o.id=s.offer_id WHERE s.id=$1 FOR UPDATE OF s',[id])).rows[0];
+  if(!row)throw Error('Sponsored service authorization required');
+  await organizer(client,user,row.programme_id);
+  const revoked=(await client.query('UPDATE commerce_sponsorships SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE id=$1 RETURNING *',[id])).rows[0];
+  const agreements=await client.query("SELECT id FROM commerce_agreements WHERE sponsorship_id=$1 AND state NOT IN ('finished','failed')",[id]);
+  for(const agreement of agreements.rows)await queue.enqueueCommerce(client,agreement.id);
+  return revoked;
+ });
+}
+export async function expireCommerceSponsorship(pool:Pool,id:string){
+ return transaction(pool,async client=>{
+  const agreement=(await client.query('SELECT * FROM commerce_agreements WHERE id=$1 FOR UPDATE',[id])).rows[0];
+  if(!agreement||['finished','failed','stopping'].includes(agreement.state)||await sponsorshipActive(client,agreement))return false;
+  await stopLocked(client,agreement,'Sponsorship expired or revoked');return true;
+ });
+}
 export async function consentCommerce(pool:Pool,user:string,id:string){
  return transaction(pool,async client=>{
   const agreement=(await client.query('SELECT * FROM commerce_agreements WHERE id=$1 AND member_id=$2 FOR UPDATE',[id,user])).rows[0];
   if(!agreement||!['authorized','active'].includes(agreement.state))throw Error('Session authorization has stopped');
+  if(!await sponsorshipActive(client,agreement))throw Error('Sponsored service authorization required');
   return (await client.query("UPDATE commerce_agreements SET state='active',lease_until=now()+interval '5 seconds' WHERE id=$1 RETURNING *",[id])).rows[0];
  });
 }
@@ -100,6 +126,7 @@ export async function commitCommerceUnit(pool:Pool,id:string,proof:UsageProof,in
  return transaction(pool,async client=>{
   const agreement=(await client.query('SELECT a.*,o.kind FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id WHERE a.id=$1 FOR UPDATE OF a',[id])).rows[0];
   if(!agreement||agreement.state!=='active'||new Date(agreement.lease_until).getTime()<=Date.now())throw Error('Session authorization has stopped');
+  if(!await sponsorshipActive(client,agreement))throw Error('Sponsored service authorization required');
   const old=(await client.query('SELECT * FROM commerce_units WHERE agreement_id=$1 AND usage_id=$2',[id,proof.id])).rows[0];if(old)return old;
   if((await client.query("SELECT 1 FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed')",[id])).rowCount)throw Error('Previous charge requires reconciliation');
   const sequence=agreement.authorized_units+1;if(sequence>agreement.max_units)throw Error('Session spending cap reached');
@@ -121,11 +148,13 @@ export async function bindCommerceInvoice(pool:Pool,treasury:TreasuryAdapter,uni
 }
 export async function dispatchCommerceUnit(pool:Pool,treasury:TreasuryAdapter,unitId:string,queue:CommerceQueue,funding:'sponsored'|'personal'='sponsored'){
  const input=await transaction(pool,async client=>{
-  const unit=(await client.query(`SELECT u.*,a.funding,pr.destination FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE u.id=$1 FOR UPDATE OF u`,[unitId])).rows[0];
+  const unit=(await client.query(`SELECT u.*,a.funding,a.sponsorship_id,pr.destination FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE u.id=$1 FOR UPDATE OF u`,[unitId])).rows[0];
   if(!unit||unit.state!=='bound'||unit.funding!==funding)throw Error('Commercial unit is not dispatchable');
+  if(!await sponsorshipActive(client,unit))return null;
   await client.query("UPDATE commerce_units SET state='dispatching' WHERE id=$1",[unitId]);await queue.enqueueCommerce(client,unit.agreement_id);
   return {invoice:unit.invoice,paymentHash:unit.payment_hash,reference:unit.id,destination:unit.destination,asset:'CKB',amount:unit.amount_shannons,maxFee:unit.max_fee_shannons,expiresAt:new Date(unit.invoice_expires_at).toISOString()} satisfies AuthorizedPayment;
  });
+ if(!input){await finalizeCommerceUnit(pool,unitId,{state:'failed'});return {state:'failed' as const,evidence:{notDispatched:true,reason:'Sponsorship expired or revoked'}};}
  let result;try{result=await treasury.payAuthorized(input);}catch{result={state:'ambiguous' as const};}
  if(result.state==='failed'&&(result.evidence as {notDispatched?:boolean})?.notDispatched)await finalizeCommerceUnit(pool,unitId,{state:'failed'});
  else if(result.state==='ambiguous')await pool.query("UPDATE commerce_units SET state='ambiguous' WHERE id=$1 AND state='dispatching'",[unitId]);

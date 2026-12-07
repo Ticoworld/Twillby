@@ -1,7 +1,7 @@
 import {Router,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
-import {authorizeCommerce,commitCommerceUnit,consentCommerce,createCommerceOffer,decideReview,getCommerceAgreement,listCommerceOffers,publishCommerceOffer,stopCommerce,type CommerceQueue} from './commerce-engine.js';
+import {revokeCommerceSponsorship,authorizeCommerce,commitCommerceUnit,consentCommerce,createCommerceOffer,decideReview,getCommerceAgreement,listCommerceOffers,publishCommerceOffer,stopCommerce,type CommerceQueue} from './commerce-engine.js';
 import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
@@ -43,6 +43,12 @@ export function commerceRoutes(pool:Pool,config:Configuration){
   return res.status(201).json((await pool.query('INSERT INTO commerce_sponsorships(id,offer_id,member_id,spending_limit,expires_at) VALUES($1,$2,$3,$4,$5) RETURNING *',[randomUUID(),offer.id,req.body.memberId,money(req.body.limit),expires])).rows[0]);
  }));
  router.get('/programmes/:id/activity',route(async(req,res,user)=>res.json((await pool.query(`SELECT a.*,o.title,o.kind,o.host_id FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN programmes p ON p.id=a.programme_id JOIN memberships m ON m.community_id=p.community_id WHERE a.programme_id=$1 AND m.user_id=$2 AND (a.member_id=$2 OR o.host_id=$2 OR m.role='organizer') ORDER BY a.created_at DESC LIMIT 100`,[req.params.id,user])).rows)));
+ router.post('/sponsorships/:id/revoke',route(async(req,res,user)=>res.json(await revokeCommerceSponsorship(pool,user,String(req.params.id),queue()))));
+ router.get('/programmes/:id/sponsorships',route(async(req,res,user)=>{
+  const allowed=await pool.query("SELECT 1 FROM programmes p JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND m.role='organizer'",[req.params.id,user]);
+  if(!allowed.rowCount)throw Error('Organizer access required');
+  return res.json((await pool.query('SELECT s.*,o.title,u.display_name FROM commerce_sponsorships s JOIN commerce_offers o ON o.id=s.offer_id JOIN users u ON u.id=s.member_id WHERE o.programme_id=$1 ORDER BY s.expires_at DESC',[req.params.id])).rows);
+ }));
  router.get('/sponsorships',route(async(_req,res,user)=>res.json((await pool.query('SELECT * FROM commerce_sponsorships WHERE member_id=$1 AND revoked_at IS NULL AND expires_at>now()',[user])).rows)));
  router.post('/agreements',route(async(req,res,user)=>{
   if(req.body.confirm!==true)throw Error('Invalid commercial input');
