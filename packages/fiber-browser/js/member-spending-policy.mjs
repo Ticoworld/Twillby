@@ -42,3 +42,13 @@ export function approvedOwnerMessage(state,kind,data,context,now=Date.now()){
  if(kind!=='receipt'||!unit||!observed||observed.paymentHash!==unit.paymentHash||observed.pendingTlcs!==0||!['settled','failed'].includes(observed.state)||data.state!==observed.state||data.paymentHash!==unit.paymentHash||data.sequence!==unit.sequence||data.destination!==state.terms.providerKey||data.amount!==unit.amountShannons||data.maxFee!==unit.maxFeeShannons||data.fee!==observed.feeShannons||money(data.fee)>money(unit.maxFeeShannons))throw Error('Receipt lacks matching independent settlement evidence');
  return true;
 }
+
+export function unresolvedChannelTlcs(tlcs){
+ if(!Array.isArray(tlcs))throw Error('Channel transfer state unavailable');
+ return tlcs.filter(tlc=>{
+  const status=tlc?.status;
+  if(!status||typeof status!=='object'||Array.isArray(status))return true;
+  const entries=Object.entries(status);
+  return !(entries.length===1&&['Inbound','Outbound'].includes(entries[0][0])&&entries[0][1]==='RemoveAckConfirmed');
+ });
+}

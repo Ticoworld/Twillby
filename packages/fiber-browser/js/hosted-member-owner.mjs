@@ -1,4 +1,4 @@
-import {approveMemberGrant,reserveMemberUnit,approvedOwnerMessage,approvedNoSendOwnerMessage,stopMemberGrant} from './member-spending-policy.mjs';
+import {approveMemberGrant,reserveMemberUnit,approvedOwnerMessage,approvedNoSendOwnerMessage,stopMemberGrant,unresolvedChannelTlcs} from './member-spending-policy.mjs';
 const text=new TextDecoder(),decode=value=>JSON.parse(text.decode(Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))));
 // This policy and all execution state live in the independently unlocked wallet.
 // The product receives only exact-grant capabilities and member-signed receipts.
@@ -15,11 +15,11 @@ export function hostedMemberOwner(options){
    if(message.kind==='receipt'){
     if(message.data?.state==='failed'&&message.data.evidence?.notDispatched===true&&message.data.evidence?.ownerStopped===true){
      const hash=message.data.paymentHash;if(vault().payments?.[hash])continue;const absence=await options.paymentAbsent(hash),channels=(await options.rpc('list_channels',[{include_closed:true}])).channels,channel=channels.find(c=>c.channel_id===vault().opening?.channel_id);if(!channel)continue;
-     try{approvedNoSendOwnerMessage(state,message.data,{...context(),locallyUnattempted:true,paymentAbsent:absence,pendingTlcs:channel.pending_tlcs?.length});}catch{continue;}
+     try{approvedNoSendOwnerMessage(state,message.data,{...context(),locallyUnattempted:true,paymentAbsent:absence,pendingTlcs:unresolvedChannelTlcs(channel.pending_tlcs).length});}catch{continue;}
      vault().grants[id]=stopMemberGrant(state);vault().noSendHashes??={};vault().noSendHashes[hash]={authorizationId:id,unitId:message.data.unitId,verifiedAt:new Date().toISOString()};await options.save();options.onChange();await options.owner('signature',{id:request.id,signature:await options.signPayload(request.payload)});continue;
     }
     const unit=state.units[message.data.unitId],payment=unit&&vault().payments?.[unit.paymentHash];if(!payment||!['Success','Failed'].includes(payment.state))continue;
-    const channels=(await options.rpc('list_channels',[{include_closed:true}])).channels,channel=channels.find(c=>c.channel_id===payment.channelId);if(!channel||channel.pending_tlcs?.length)continue;
+    const channels=(await options.rpc('list_channels',[{include_closed:true}])).channels,channel=channels.find(c=>c.channel_id===payment.channelId);if(!channel||unresolvedChannelTlcs(channel.pending_tlcs).length)continue;
     observed={paymentHash:unit.paymentHash,state:payment.state==='Success'?'settled':'failed',feeShannons:payment.feeShannons,pendingTlcs:0};
    }
    try{approvedOwnerMessage(state,message.kind,message.data,{...context(),observed});}catch{continue;}
@@ -29,7 +29,7 @@ export function hostedMemberOwner(options){
  async function approve(terms){
   const approved=approveMemberGrant(terms,context(),true),old=vault().grants?.[terms.id];if(old&&(old.stopped||JSON.stringify(old.terms)!==JSON.stringify(approved.terms)))throw Error('Retain the original approved grant; stopped grants cannot restart');
   const native=(await options.rpc('list_channels',[{include_closed:true}])).channels.find(c=>c.channel_id===vault().opening?.channel_id);
-  if(!native||native.state?.state_name!=='ChannelReady'||native.pending_tlcs.length||BigInt(native.local_balance)<BigInt(terms.cap))throw Error('Actually received funds do not cover this fee-inclusive cap');
+  if(!native||native.state?.state_name!=='ChannelReady'||unresolvedChannelTlcs(native.pending_tlcs).length||BigInt(native.local_balance)<BigInt(terms.cap))throw Error('Actually received funds do not cover this fee-inclusive cap');
   vault().grants??={};vault().grants[terms.id]??=approved;await options.save();options.onChange();
   // The HTTP authorize operation waits for a signature request. Process that
   // request here without letting it deadlock the wallet's exclusive action queue.

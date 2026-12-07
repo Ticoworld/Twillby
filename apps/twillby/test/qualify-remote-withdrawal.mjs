@@ -1,3 +1,4 @@
+import {unresolvedChannelTlcs} from '../../../packages/fiber-browser/js/member-spending-policy.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 
@@ -21,7 +22,7 @@ export async function qualifyRemoteWithdrawal({record,wallet,credentials,save}) 
     const observed=await wallet.evaluate(async()=>JSON.parse(await window.twillbyRpc('fiber','list_channels','[{"include_closed":true}]','')));
     assert.equal(observed.error,undefined);
     item.before=observed.result.channels.find(channel=>channel.channel_id===record.opening.channelId);
-    assert.equal(item.before.state.state_name,'ChannelReady');assert.equal(item.before.pending_tlcs.length,0);
+    assert.equal(item.before.state.state_name,'ChannelReady');assert.equal(unresolvedChannelTlcs(item.before.pending_tlcs).length,0);
     assert.equal(await rpc('get_block_hash',['0x0']),'0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606');
     item.beforeFunding=await rpc('get_live_cell',[local.fundingAnchor,true]);assert.equal(item.beforeFunding.status,'live');save();
   }

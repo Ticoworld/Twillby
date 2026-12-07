@@ -1,3 +1,4 @@
+import {unresolvedChannelTlcs} from '../../../packages/fiber-browser/js/member-spending-policy.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -33,7 +34,7 @@ export async function qualifyRemoteService({phase,record,prior,privateRoot,origi
     assert.equal(body.error,undefined);return body.result;
   };
   const snapshot=async()=>({at:new Date().toISOString(),member:(await own('list_channels',[{include_closed:true}])).channels.find(c=>c.channel_id===record.opening.channelId),treasury:await rawNative(18514,'list_channels',[{include_closed:true}]),provider:await rawNative(18515,'list_channels',[{include_closed:true}]),budget:await call(context,'/commerce/programmes/'+prior.programme.id+'/budget')});
-  if(!item.before){item.before=await snapshot();assert.equal(item.before.member.pending_tlcs.length,0);save();}
+  if(!item.before){item.before=await snapshot();assert.equal(unresolvedChannelTlcs(item.before.member.pending_tlcs).length,0);save();}
   if(!item.id){
     item.id=(await call(context,'/commerce/agreements',{offerId:offer.id,funding:'personal',key:item.key,cap,confirm:true})).id;
     save();
@@ -65,7 +66,7 @@ export async function qualifyRemoteService({phase,record,prior,privateRoot,origi
         return {noSend:data.noSendHashes?.[hash],attempted:Boolean(data.payments?.[hash])};
       },hash);
       assert.ok(proof.noSend);assert.equal(proof.attempted,false);
-      const after=await snapshot();assert.equal(after.member.local_balance,item.before.member.local_balance);assert.equal(after.member.pending_tlcs.length,0);
+      const after=await snapshot();assert.equal(after.member.local_balance,item.before.member.local_balance);assert.equal(unresolvedChannelTlcs(after.member.pending_tlcs).length,0);
       item.agreement=agreement;item.confirmedNoSend=proof.noSend;item.after=after;save();
       console.log(JSON.stringify({phase,hash,independentlyVerifiedNotSent:true}));return;
     }
@@ -142,7 +143,7 @@ export async function qualifyRemoteService({phase,record,prior,privateRoot,origi
       if(!session&&!cancel)assert.ok(unit.delivery);
       item.payments.push({unit,sender,receiver});
     }
-    item.after=await snapshot();assert.equal(item.after.member.pending_tlcs.length,0);
+    item.after=await snapshot();assert.equal(unresolvedChannelTlcs(item.after.member.pending_tlcs).length,0);
     const debit=cancel?0n:item.payments.reduce((sum,p)=>sum+BigInt(p.unit.amount_shannons)+BigInt(p.sender.fee),0n);
     assert.equal(BigInt(item.before.member.local_balance)-BigInt(item.after.member.local_balance),debit);
     assert.equal(BigInt(agreement.spent_shannons),debit);assert.ok(debit<=BigInt(cap));

@@ -1,6 +1,7 @@
 // Product integration of the existing pinned SDK opening, claimability and exact
 // payment flows. Private state stays in the caller's exclusive encrypted actor.
 import {ckbTransactionHash,decodeSignedInvoice} from '/pkg/twillby_fiber_browser.js';
+import {unresolvedChannelTlcs} from './member-spending-policy.mjs';
 import {exactOutgoingAuthorization} from './payment-authorization.mjs';
 const hex=n=>'0x'+BigInt(n).toString(16),time=()=>BigInt(Date.now()),bytesHex=b=>'0x'+Array.from(b,n=>n.toString(16).padStart(2,'0')).join('');
 export function hostedMemberChannel(options){
@@ -12,7 +13,7 @@ export function hostedMemberChannel(options){
  async function requestWithdrawal(){
   if(vault().withdrawal)throw Error('A withdrawal was already requested. Keep this wallet open to check the original transaction.');
   const current=await channel();
-  if(current?.state?.state_name!=='ChannelReady'||current.pending_tlcs.length||!vault().fundingAnchor||!vault().exitScript)throw Error('Withdrawal requires a ready channel with no pending transfers.');
+  if(current?.state?.state_name!=='ChannelReady'||unresolvedChannelTlcs(current.pending_tlcs).length||!vault().fundingAnchor||!vault().exitScript)throw Error('Withdrawal requires a ready channel with no pending transfers.');
   if(Object.values(vault().payments??{}).some(payment=>!['Success','Failed'].includes(payment.state)))throw Error('Wait for the original payments to finish before withdrawing.');
   if(Object.values(vault().grants??{}).some(grant=>!grant.stopped&&Date.parse(grant.terms.expiresAt)>Date.now()))throw Error('Stop active service approvals before withdrawing.');
   vault().withdrawal={requestedAt:new Date().toISOString(),channelId:channelId()};await options.save();
@@ -104,7 +105,7 @@ export function hostedMemberChannel(options){
   if(item.sdkAuthorized&&!item.cancellationAuthorized&&outcome.status==='Failed'){await signer().authorizeCancellation(item.channelId,hash);item.cancellationAuthorized=true;await options.save();}
   if(outcome.payment_hash!==hash||!['Success','Failed'].includes(outcome.status))continue;
   const c=await channel();
-  if(!Array.isArray(c?.pending_tlcs)||c.pending_tlcs.some(t=>t.payment_hash===hash))continue;
+  if(!Array.isArray(c?.pending_tlcs)||unresolvedChannelTlcs(c.pending_tlcs).some(t=>t.payment_hash===hash))continue;
   // RC2 retains the route quote on failed attempts. An atomic failed payment
   // whose original TLC is removed does not pay that quoted fee.
   const fee=outcome.status==='Failed'?'0':outcome.fee;
@@ -140,7 +141,7 @@ export function hostedMemberChannel(options){
  async function poll(){if(!channelId())return;await outgoing();
   await observeWithdrawal();
   if(!pendingReview&&!vault().withdrawal?.confirmedAt){const response=await rpc('get_channel_signing_status',[{channel_id:channelId()}]);const withdrawal=await reviewWithdrawal(response.status);let review;try{review=JSON.parse(await signer().processChannelSigningStatus(channelId(),JSON.stringify(response.status),time()));}catch(error){const hash=String(error).includes('TLC removed without a locally authorized resolution')?await reviewCancellation(response.status):undefined;if(!hash)throw error;options.onCancellation(hash);return;}options.onCancellation(undefined);if(review.result==='confirmation_required'){pendingReview=review;options.onReview({...review,withdrawal});}}
-  await incoming();const c=await channel();const exitReady=await openingExit();state({channelId:channelId(),channelState:c?.state?.state_name,localShannons:c?BigInt(c.local_balance).toString():undefined,inboundShannons:c?BigInt(c.remote_balance).toString():undefined,pendingTlcs:c?.pending_tlcs?.length,openingExitVerified:exitReady});
+  await incoming();const c=await channel();const exitReady=await openingExit();state({channelId:channelId(),channelState:c?.state?.state_name,localShannons:c?BigInt(c.local_balance).toString():undefined,inboundShannons:c?BigInt(c.remote_balance).toString():undefined,pendingTlcs:c?unresolvedChannelTlcs(c.pending_tlcs).length:undefined,openingExitVerified:exitReady});
  }
  async function approve(){if(!pendingReview)throw Error('No SDK-verified signature is pending');const review=pendingReview;const submission=JSON.parse(await signer().confirmSigningRequest(review.request_id,time()));if(submission.method!=='submit_channel_signature')throw Error('Unexpected SDK submission method');pendingReview=undefined;options.onReview(undefined);await rpc(submission.method,[submission.params]);await poll();}
  return {open,fund,poll,approve,approveCancellation,createInvoice,pay,requestWithdrawal,hasReview:()=>Boolean(pendingReview)};
