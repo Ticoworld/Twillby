@@ -1,3 +1,7 @@
+import {testNetwork} from './test-network.js';
+import {ExternalFiberAccountObserver} from './member-account-observer.js';
+import {receiverConfirmedRewards,type ReceiverRoute} from './reward-receiver.js';
+import {fiberRpc} from './native-treasury.js';
 import {createMemberPurchase,reconcileMemberPurchase} from './member-commerce.js';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import pg from 'pg';
@@ -26,6 +30,25 @@ const pool=new Pool();
 const live=liveConfig(pool);
 const enrolledTreasuries=new CommunityTreasuries(pool,process.env.TWILLBY_ENROLLED_TREASURIES_FILE?JSON.parse(readFileSync(process.env.TWILLBY_ENROLLED_TREASURIES_FILE,'utf8')) as EnrolledRoute[]:[]);
 const programmeTreasury=async(id:string)=>{const enrolled=await enrolledTreasuries.resolve(id);if(enrolled)return enrolled;if(!live)throw Error('Treasury unavailable');const row=(await pool.query('SELECT t.adapter_reference FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE p.id=$1',[id])).rows[0];if(row?.adapter_reference!==live.reference)throw Error('Treasury unavailable');return live.treasury;};
+const receiverRoutes:ReceiverRoute[]=process.env.TWILLBY_REWARD_RECEIVERS_FILE?JSON.parse(readFileSync(process.env.TWILLBY_REWARD_RECEIVERS_FILE,'utf8')).map((r:any)=>({destination:r.destination,genesis:r.genesis,currency:r.currency,rpc:fiberRpc(r.endpoint,readFileSync(r.observerFile,'utf8').trim())})):[];
+async function memberObserverFor(memberId:string){
+ const account=(await pool.query("SELECT fiber_public_key FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND superseded_at IS NULL AND control_verified_at IS NOT NULL AND state<>'closed'",[memberId,live?.networkCode])).rows[0];
+ const route=receiverRoutes.find(r=>r.destination===account?.fiber_public_key);
+ if(route&&live)return new ExternalFiberAccountObserver(route.rpc,live.networkCode);
+ if(!live?.memberObserver)throw Error('Independent member observer unavailable');return live.memberObserver;
+}
+async function programmeRewardTreasury(programmeId:string){
+ const enrolled=await enrolledTreasuries.resolve(programmeId,'reward');
+ if(enrolled)return receiverConfirmedRewards(pool,enrolled,receiverRoutes);
+ const row=(await pool.query('SELECT t.adapter_reference FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE p.id=$1',[programmeId])).rows[0];
+ if(!live?.memberTreasury||row?.adapter_reference!==live.reference)throw Error('Programme reward treasury unavailable');
+ return receiverConfirmedRewards(pool,live.memberTreasury,receiverRoutes);
+}
+async function rewardContext(id:string,kind:'reward'|'attempt',member?:string){
+ const row=(await pool.query(`SELECT t.programme_id,ta.adapter_reference FROM member_rewards r JOIN tasks t ON t.id=r.task_id JOIN programmes p ON p.id=t.programme_id JOIN treasury_accounts ta ON ta.id=p.treasury_id ${kind==='attempt'?'JOIN reward_payout_attempts a ON a.reward_id=r.id':''} WHERE ${kind==='attempt'?'a.id':'r.id'}=$1 AND ($2::uuid IS NULL OR r.member_id=$2)`,[id,member??null])).rows[0];
+ if(!row)throw Error('Reward payout not found');return {...row,treasury:await programmeRewardTreasury(row.programme_id)};
+}
+async function orderTreasury(id:string){const row=(await pool.query('SELECT p.programme_id FROM orders o JOIN passes p ON p.id=o.pass_id WHERE o.id=$1',[id])).rows[0];if(!row)throw Error('Order not found');return programmeTreasury(row.programme_id);}
 let reconciliationQueue:ReconciliationWorker|undefined;
 let commercialQueue:(CommerceQueue&{stop:()=>Promise<void>})|undefined;
 const app=express();
@@ -50,14 +73,14 @@ if(!Array.isArray(ownerEndpoints)||ownerEndpoints.some(value=>typeof value!=='st
 app.get('/api/commerce-status',requireAuth,(_req,res)=>res.json({enabled:Boolean(commercialEnabled),recoveryReady:Boolean(commercialQueue),personalFundingReady:Boolean(ownerEndpoints.length),maxFeeShannons:live?.fee??'0'}));
 let ensureCommercialWorker:()=>Promise<void>=async()=>{};
 if(commercialEnabled){
- if(commercialEnabled!=='explicit-devnet-only'||live?.networkCode!=='isolated-devnet')throw Error('Commercial services require explicit isolated-devnet payment configuration');
+ const commercialNetwork=testNetwork(commercialEnabled);if(commercialNetwork.code!==live?.networkCode)throw Error('Commercial payment network mismatch');
  const configured=JSON.parse(readFileSync(process.env.TWILLBY_COMMERCIAL_PROVIDERS_FILE!,'utf8')) as Array<{endpoint:string;destination:string;credentialFile:string;id?:string}>;
  const clients=new Map(configured.map(item=>[item.endpoint,{destination:item.destination,client:new CommercialProviderClient(item.endpoint,readFileSync(item.credentialFile,'utf8').trim())}]));
- const provider=(row:{endpoint:string;destination:string;network:string})=>{const selected=clients.get(row.endpoint);if(!selected||selected.destination!==row.destination||row.network!=='isolated-devnet')throw Error('Commercial provider route not approved');return selected.client;};
- const ownerOrigin=process.env.TWILLBY_ORIGIN!,ownerGenesis='0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19';
+ const provider=(row:{endpoint:string;destination:string;network:string})=>{const selected=clients.get(row.endpoint);if(!selected||selected.destination!==row.destination||row.network!==commercialNetwork.code)throw Error('Commercial provider route not approved');return selected.client;};
+ const ownerOrigin=process.env.TWILLBY_ORIGIN!,ownerGenesis=commercialNetwork.genesis;
  const personalStop=async(agreement:any)=>{if(!(await pool.query('SELECT 1 FROM commerce_owner_grants WHERE agreement_id=$1',[agreement.id])).rowCount)return;const owner=await ownerFundingContext(pool,agreement.id,ownerOrigin,ownerGenesis);await owner.client.stop(agreement.id,owner.observationToken);};
  const personalTreasury=ownerEndpoints.length?async(agreement:any,unit:any)=>{const owner=await ownerFundingContext(pool,agreement.id,ownerOrigin,ownerGenesis);return owner.client.adapter(agreement.id,owner.dispatchToken,owner.observationToken,unit,live.treasury);}:undefined;
- app.use('/api/commerce',requireAuth,commerceRoutes(pool,{transports:configured.map((item,index)=>({id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:'isolated-devnet',client:clients.get(item.endpoint)!.client})),queue:()=>commercialQueue,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT programme_id FROM commerce_offers WHERE id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity();},fee:live.fee,provider,ownerEndpoints,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop}));
+ app.use('/api/commerce',requireAuth,commerceRoutes(pool,{transports:configured.map((item,index)=>({id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:commercialNetwork.code,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT programme_id FROM commerce_offers WHERE id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity();},fee:live.fee,provider,ownerEndpoints,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop}));
  ensureCommercialWorker=async()=>{
   if(commercialQueue)return;
   try{commercialQueue=await startCommerceWorker(pool,{treasury:live.treasury,treasuryFor:programmeTreasury,provider,personalTreasury,personalStop});console.info('Commercial reconciliation ready');}
@@ -90,7 +113,7 @@ app.post('/api/tasks/:id/submissions',requireAuth,route(async(req,res)=>res.stat
 app.post('/api/task-submissions/:id/review',requireAuth,route(async(req,res)=>{const decision=req.body.decision;if(decision!=='approve'&&decision!=='reject')throw new Error('Invalid review decision');return res.json(await reviewSubmission(pool,req.userId!,String(req.params.id),decision));}));
 app.post('/api/tasks/:id/close',requireAuth,route(async(req,res)=>res.json(await closeTask(pool,req.userId!,String(req.params.id)))));
 app.get('/api/member/rewards',requireAuth,route(async(req,res)=>res.json(await listMemberRewards(pool,req.userId!))));
-app.get('/api/member/account',requireAuth,route(async(req,res)=>res.json({...await memberAccountSummary(pool,req.userId!),rewardPayoutEnabled:Boolean(live?.memberTreasury&&reconciliationQueue)})));
+app.get('/api/member/account',requireAuth,route(async(req,res)=>res.json({...await memberAccountSummary(pool,req.userId!),rewardPayoutEnabled:Boolean(live&&reconciliationQueue&&receiverRoutes.length)})));
 app.post('/api/member/purchases',requireAuth,route(async(req,res)=>{
  if(!live?.personalProvider)return res.status(503).json({error:'Personal service commerce is not configured'});
  return res.status(201).json(await createMemberPurchase(pool,live.treasury,live.personalProvider,req.userId!,clean(req.body.offeringId,36),clean(req.body.idempotencyKey,128),live.networkCode));
@@ -105,8 +128,8 @@ app.post('/api/member/account/confirm-closure',requireAuth,route(async(req,res)=
  try{return res.json(await confirmExternalClosure(pool,live.memberObserver,req.userId!,live.networkCode));}catch{return res.status(409).json({error:'Account closure is not independently confirmed yet'});}
 }));
 app.post('/api/member/account/refresh',requireAuth,route(async(req,res)=>{
- if(!live?.memberObserver)return res.status(503).json({error:'Independent account observation is not configured'});
- return res.json(await refreshExternalAccount(pool,live.memberObserver,req.userId!,live.networkCode));
+ if(!live)return res.status(503).json({error:'Account network unavailable'});
+ return res.json(await refreshExternalAccount(pool,await memberObserverFor(req.userId!),req.userId!,live.networkCode));
 }));
 app.post('/api/member/account/challenges',requireAuth,route(async(req,res)=>{
  if(!live)return res.status(503).json({error:'Account verification is not configured'});
@@ -117,16 +140,17 @@ app.post('/api/member/account/connect',requireAuth,route(async(req,res)=>{
  return res.status(201).json(await connectExternalAccount(pool,live.treasury,req.userId!,clean(req.body.challengeId,36),clean(req.body.invoice,10000),live.networkCode));
 }));
 app.post('/api/member/rewards/:id/payout',requireAuth,route(async(req,res)=>{
- if(!live?.memberTreasury)return res.status(503).json({error:'Verified member payout route is not configured'});
+ if(!live)return res.status(503).json({error:'Payment network unavailable'});
+ const funding=await rewardContext(String(req.params.id),'reward',req.userId!);
  if(!reconciliationQueue)return res.status(503).json({error:'Payment reconciliation is unavailable'});
- let capacity;try{capacity=await live.memberReadiness();}catch{return res.status(503).json({error:'Member payout capacity is not verified'});}
- const attempt=await prepareRewardPayout(pool,live.memberTreasury,req.userId!,String(req.params.id),clean(req.body.idempotencyKey,128),clean(req.body.invoice,10000),live.fee,live.networkCode,capacity,live.reference);
- const result=await dispatchRewardPayout(pool,live.memberTreasury,attempt.id,reconciliationQueue);
+ let capacity;try{capacity=await funding.treasury.capacity();}catch{return res.status(503).json({error:'Member payout capacity is not verified'});}
+ const attempt=await prepareRewardPayout(pool,funding.treasury,req.userId!,String(req.params.id),clean(req.body.idempotencyKey,128),clean(req.body.invoice,10000),live.fee,live.networkCode,capacity,funding.adapter_reference);
+ const result=await dispatchRewardPayout(pool,funding.treasury,attempt.id,reconciliationQueue);
  return res.status(202).json({attemptId:attempt.id,state:result.state});
 }));
 app.post('/api/member/reward-payouts/:id/reconcile',requireAuth,route(async(req,res)=>{
- if(!live?.memberTreasury)return res.status(503).json({error:'Verified member payout route is not configured'});
- return res.json(await reconcileRewardPayout(pool,live.memberTreasury,String(req.params.id),req.userId!));
+ const funding=await rewardContext(String(req.params.id),'attempt',req.userId!);
+ return res.json(await reconcileRewardPayout(pool,funding.treasury,String(req.params.id),req.userId!));
 }));
 app.post('/api/programmes/:id/invitations',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT community_id FROM programmes WHERE id=$1',[req.params.id]); if(!r.rowCount)return res.status(404).json({error:'Programme not found'}); await organizer(req.userId!,r.rows[0].community_id); const token=randomBytes(32).toString('base64url'); await pool.query("INSERT INTO invitations(id,programme_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[randomUUID(),req.params.id,hash(token)]); return res.status(201).json({token,expiresIn:'7 days'});}));
 app.post('/api/invitations/:token/join',requireAuth,route(async(req,res)=>{const client=await pool.connect(); try{await client.query('BEGIN'); const r=await client.query("SELECT i.id,i.used_by,p.community_id,p.id AS programme_id FROM invitations i JOIN programmes p ON p.id=i.programme_id WHERE i.token_hash=$1 AND i.expires_at>now() AND p.status='published' FOR UPDATE OF i",[hash(String(req.params.token))]); if(!r.rowCount || (r.rows[0].used_by && r.rows[0].used_by!==req.userId))throw new Error('Invitation invalid or used'); const i=r.rows[0]; await client.query("INSERT INTO memberships VALUES($1,$2,'member') ON CONFLICT DO NOTHING",[i.community_id,req.userId]); await client.query('UPDATE invitations SET used_by=$1 WHERE id=$2',[req.userId,i.id]); await client.query('COMMIT'); return res.json({communityId:i.community_id,programmeId:i.programme_id});}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}}));
@@ -151,7 +175,7 @@ app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{const msg=e
 async function ensureReconciliationWorker():Promise<void>{
  if(!live||reconciliationQueue)return;
  try{
-  reconciliationQueue=await startReconciliationWorker(pool,live.treasury,live.provider,{onError:()=>console.error('Payment reconciliation worker reported an error'),rewardTreasury:live.memberTreasury??undefined});
+  reconciliationQueue=await startReconciliationWorker(pool,live.treasury,live.provider,{onError:()=>console.error('Payment reconciliation worker reported an error'),orderTreasuryFor:orderTreasury,rewardTreasuryFor:async id=>(await rewardContext(id,'attempt')).treasury});
   console.info('Payment reconciliation worker ready');
  }catch{
   console.error('Payment reconciliation worker unavailable; sponsored checkout remains disabled');

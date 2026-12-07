@@ -1,3 +1,4 @@
+import {testNetwork,allowTestDeployment} from './test-network.js';
 import {ExternalFiberAccountObserver} from './member-account-observer.js';
 import {readFileSync} from 'node:fs';
 import type {Pool} from 'pg';
@@ -11,7 +12,7 @@ import type {TreasuryAdapter} from './treasury.js';
 export function liveConfig(pool:Pool){
  const network=process.env.TWILLBY_ENABLE_TESTNET_PAYMENTS;
  if(!network)return null;
- if(process.env.NODE_ENV==='production')throw Error('Testnet payment configuration is unavailable in production');
+ const selectedNetwork=testNetwork(network);allowTestDeployment(selectedNetwork,process.env);
  if(!['explicit-pudge-only','explicit-devnet-only'].includes(network))throw Error('Explicit supported test network required');
  const currency=network==='explicit-devnet-only'?'Fibd':'Fibt';
  const chain=network==='explicit-devnet-only'?'0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19':'0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606';

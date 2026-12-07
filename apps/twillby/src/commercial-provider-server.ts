@@ -1,3 +1,4 @@
+import {testNetwork,allowTestDeployment} from './test-network.js';
 import express from 'express';
 import pg from 'pg';
 import {readFileSync} from 'node:fs';
@@ -7,7 +8,7 @@ import {CommercialProviderService} from './commercial-provider-service.js';
 import {LiveSessionMedia} from './live-session-media.js';
 import {PreimageVault} from './preimage-vault.js';
 
-if(process.env.TWILLBY_COMMERCIAL_NETWORK!=='explicit-devnet-only'||process.env.NODE_ENV==='production')throw Error('Commercial provider requires explicit isolated-devnet configuration');
+const network=testNetwork(process.env.TWILLBY_COMMERCIAL_NETWORK);allowTestDeployment(network,process.env);
 const required=(name:string)=>{const value=process.env[name];if(!value)throw Error('Commercial provider configuration incomplete');return value;};
 const credential=readFileSync(required('TWILLBY_COMMERCE_PROVIDER_KEY_FILE'),'utf8').trim();
 const observer=fiberRpc(required('TWILLBY_COMMERCE_PROVIDER_RPC'),readFileSync(required('TWILLBY_COMMERCE_PROVIDER_OBSERVER_FILE'),'utf8').trim());
@@ -15,8 +16,8 @@ const invoices=fiberRpc(required('TWILLBY_COMMERCE_PROVIDER_RPC'),readFileSync(r
 const pool=new pg.Pool();
 const media=new LiveSessionMedia(pool,required('LIVEKIT_URL'),required('LIVEKIT_API_KEY'),readFileSync(required('LIVEKIT_API_SECRET_FILE'),'utf8').trim());
 const vault=new PreimageVault(Buffer.from(readFileSync(required('TWILLBY_REVIEW_VAULT_KEY_FILE'),'utf8').trim(),'base64'));
-const node=await observer('node_info',[]);if(node.chain_hash!=='0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19')throw Error('Wrong commercial provider network');
-const service=new CommercialProviderService(pool,(method,params)=>['new_invoice','settle_invoice','cancel_invoice'].includes(method)?invoices(method,params):observer(method,params),vault,media,String(node.pubkey).replace(/^0x/,''),'Fibd');
+const node=await observer('node_info',[]);if(node.chain_hash!==network.genesis)throw Error('Wrong commercial provider network');
+const service=new CommercialProviderService(pool,(method,params)=>['new_invoice','settle_invoice','cancel_invoice'].includes(method)?invoices(method,params):observer(method,params),vault,media,String(node.pubkey).replace(/^0x/,''),network.currency);
 const app=express();app.disable('x-powered-by');
 app.post('/webhooks/livekit',express.text({type:['application/webhook+json','application/json'],limit:'128kb'}),async(req,res)=>{
  try{if(typeof req.body!=='string')return res.sendStatus(400);return res.json(await media.webhook(req.body,req.get('authorization')));}catch{return res.status(403).json({error:'Media event rejected'});}
@@ -24,10 +25,10 @@ app.post('/webhooks/livekit',express.text({type:['application/webhook+json','app
 app.use((req,res,next)=>{const provided=Buffer.from(req.get('authorization')?.replace(/^Bearer /,'')??''),expected=Buffer.from(credential);if(provided.length!==expected.length||!timingSafeEqual(provided,expected))return res.status(401).json({error:'Provider authorization required'});res.set('Cache-Control','no-store');next();});
 app.use(express.json({limit:'48kb'}));
 const route=(run:(req:express.Request)=>Promise<unknown>)=>async(req:express.Request,res:express.Response)=>{try{return res.json(await run(req));}catch{return res.status(503).json({error:'Provider operation unavailable; reconcile the original request'});}};
-app.get('/profile',route(async()=>({destination:String(node.pubkey).replace(/^0x/,''),network:'isolated-devnet',service:'Twillby Sessions and Reviews',custody:'Independent team-operated provider; human outcome decisions are not cryptographic proof of quality'})));
+app.get('/profile',route(async()=>({destination:String(node.pubkey).replace(/^0x/,''),network:network.code,service:'Twillby Sessions and Reviews',custody:'Independent team-operated provider; human outcome decisions are not cryptographic proof of quality'})));
 app.post('/enrollment-proof',route(async req=>{
  const description=String(req.body.description);if(!/^Twillby provider enrollment [0-9a-f-]{36} [0-9a-f-]{36}$/.test(description))throw Error('Invalid enrollment challenge');
- const invoice=await invoices('new_invoice',[{amount:'0x1',description,currency:'Fibd',expiry:'0x258',hash_algorithm:'sha256',allow_mpp:false}]);return {invoice:invoice.invoice_address};
+ const invoice=await invoices('new_invoice',[{amount:'0x1',description,currency:network.currency,expiry:'0x258',hash_algorithm:'sha256',allow_mpp:false}]);return {invoice:invoice.invoice_address};
 }));
 app.post('/resources',route(req=>service.publishResource(String(req.body.host),req.body.title,req.body.markdown)));
 app.post('/agreements',route(req=>service.agreement(req.body)));

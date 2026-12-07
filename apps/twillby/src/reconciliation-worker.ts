@@ -52,7 +52,7 @@ export async function processReconciliationRewardPayout(
 }
 
 /** Uses pg-boss for durable leases, retries, backoff and multi-process queue safety. */
-export async function startReconciliationWorker(pool:Pool,treasury:TreasuryAdapter,provider:ProviderVerifier,options:{onError?:(error:unknown)=>void;rewardTreasury?:TreasuryAdapter}={}):Promise<ReconciliationWorker>{
+export async function startReconciliationWorker(pool:Pool,treasury:TreasuryAdapter,provider:ProviderVerifier,options:{onError?:(error:unknown)=>void;rewardTreasury?:TreasuryAdapter;rewardTreasuryFor?:(attemptId:string)=>Promise<TreasuryAdapter>;orderTreasuryFor?:(orderId:string)=>Promise<TreasuryAdapter>}={}):Promise<ReconciliationWorker>{
   const boss=new PgBoss({db:poolDb(pool),schema:'twillby_jobs',application_name:'twillby-payment-reconciliation'});
   boss.on('error',error=>options.onError?.(error));
   try{
@@ -60,7 +60,7 @@ export async function startReconciliationWorker(pool:Pool,treasury:TreasuryAdapt
     await boss.createQueue(QUEUE,{policy:'key_strict_fifo',retryLimit:2147483647,retryDelay:5,retryBackoff:true,retryDelayMax:300,expireInSeconds:120,heartbeatSeconds:30});
     await boss.work<Payload>(QUEUE,{batchSize:1,localConcurrency:2,pollingIntervalSeconds:1},async jobs=>{
       for(const job of jobs){
-        if(job.data.orderId)await processReconciliationOrder(pool,job.data.orderId,id=>reconcileOrder(pool,treasury,provider,id));
+        if(job.data.orderId)await processReconciliationOrder(pool,job.data.orderId,async id=>reconcileOrder(pool,options.orderTreasuryFor?await options.orderTreasuryFor(id):treasury,provider,id));
       }
     });
 
@@ -69,13 +69,13 @@ export async function startReconciliationWorker(pool:Pool,treasury:TreasuryAdapt
     };
 
     let enqueueReward:RewardPayoutEnqueuer['enqueueReward'];
-    if(options.rewardTreasury){
+    if(options.rewardTreasury||options.rewardTreasuryFor){
       const rewardTreasury=options.rewardTreasury;
       await boss.createQueue(REWARD_QUEUE,{policy:'key_strict_fifo',retryLimit:2147483647,retryDelay:5,retryBackoff:true,retryDelayMax:300,expireInSeconds:120,heartbeatSeconds:30});
       await boss.work<Payload>(REWARD_QUEUE,{batchSize:1,localConcurrency:2,pollingIntervalSeconds:1},async jobs=>{
         for(const job of jobs){
           if(job.data.rewardPayoutAttemptId)await processReconciliationRewardPayout(
-            pool,job.data.rewardPayoutAttemptId,id=>reconcileRewardPayout(pool,rewardTreasury,id),
+            pool,job.data.rewardPayoutAttemptId,async id=>reconcileRewardPayout(pool,options.rewardTreasuryFor?await options.rewardTreasuryFor(id):rewardTreasury!,id),
           );
         }
       });

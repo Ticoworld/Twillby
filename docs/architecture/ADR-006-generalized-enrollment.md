@@ -44,3 +44,15 @@ signer. Owner origin integrity and OS/file controls remain trusted. Public HTTPS
 remote provider transport, browser receiving/recovery, lost dispatch acknowledgement,
 funded-TLC natural expiry, conditional-review fairness/disputes, concurrency/capital
 improvements and shared/one-way routing remain in TW-WO-005B.
+
+
+## 005B reward and public-network extension (candidate)
+
+Reward payout and durable reconciliation resolve the immutable programme treasury,
+including enrolled reward capabilities. Receiver Paid confirmation supplements sender
+Success before reward finalization. Configured read-only receivers are identified by
+native destination and genesis; browser input cannot select RPC endpoints. Unknown
+receivers retain liabilities. Explicit Pudge configuration extends existing native
+adapters and services without changing the accepted devnet fallback. Public ingress
+must preserve a separately controlled owner approval surface; remote localhost is
+not an account connection. Qualification is tracked in `../evidence/TW-WO-005B.md`.

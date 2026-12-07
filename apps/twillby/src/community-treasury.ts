@@ -5,11 +5,13 @@ import {RemoteTreasury} from './remote-treasury.js';
 import type {TreasuryAdapter} from './treasury.js';
 export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;custody:string;sharedWithEmails?:string[]};
 export class CommunityTreasuries{
+ private rewards=new Map<string,TreasuryAdapter>();
  private adapters=new Map<string,TreasuryAdapter>();
  constructor(private pool:Pool,private routes:EnrolledRoute[]){
   if(new Set(routes.map(r=>r.id)).size!==routes.length)throw Error('Duplicate treasury route');
   for(const r of routes){
    if(!/^[a-z0-9-]{3,80}$/.test(r.id)||!/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(r.gateway)||!/^[a-f0-9]{64}$/.test(r.enrollmentHash)||!r.ownerEmail||!r.custody||!r.physicalId||!/^(02|03)[a-f0-9]{64}$/.test(r.publicKey))throw Error('Invalid admitted treasury route');
+   this.rewards.set(r.id,new RemoteTreasury(r.gateway,readFileSync(r.observerFile,'utf8').trim(),readFileSync(r.payerFile,'utf8').trim(),'reward'));
    this.adapters.set(r.id,new RemoteTreasury(r.gateway,readFileSync(r.observerFile,'utf8').trim(),readFileSync(r.payerFile,'utf8').trim(),'sponsored_order'));
   }
  }
@@ -38,12 +40,12 @@ export class CommunityTreasuries{
    await client.query('COMMIT');return row;
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
- async resolve(programmeId:string){
+ async resolve(programmeId:string,kind:'sponsored'|'reward'='sponsored'){
   const row=(await this.pool.query('SELECT e.*,t.physical_account_id AS bound_physical,a.network_genesis,a.node_public_key,a.asset FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id JOIN treasury_enrollments e ON e.treasury_id=t.id JOIN physical_treasury_accounts a ON a.id=t.physical_account_id WHERE p.id=$1',[programmeId])).rows[0];
   if(!row)return null;
   const route=this.routes.find(r=>r.id===row.route_id);
   if(!route||route.physicalId!==row.physical_account_id||row.bound_physical!==route.physicalId||row.network_genesis!==route.genesis||row.node_public_key!==route.publicKey||row.asset!=='CKB')throw Error('Treasury enrollment binding mismatch');
-  return this.adapters.get(route.id)!;
+  return (kind==='reward'?this.rewards:this.adapters).get(route.id)!;
  }
  async createProgramme(user:string,community:string,treasury:string,name:string,allocation:string){
   const client=await this.pool.connect();try{await client.query('BEGIN');
