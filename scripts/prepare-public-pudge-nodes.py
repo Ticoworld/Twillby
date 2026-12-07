@@ -16,6 +16,13 @@ BINARY = pathlib.Path('/mnt/c/Users/timot/Desktop/2026/CKB/Twillby/.runtime/tool
 GENESIS = '0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606'
 SHA256 = '1e2258c2738b496866e1978adec6b2acec46f7dda48e94c160a27a53e60f47fb'
 
+def official_scripts():
+    template=(BINARY.parent/'config/testnet/config.yml').read_text()
+    block='  scripts:'+template.split('  scripts:',1)[1].split('\nrpc:',1)[0]
+    if 'name: FundingLock' not in block or 'name: CommitmentLock' not in block:
+        raise RuntimeError('Pinned official testnet contracts missing')
+    return block
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--create-fresh-public-pudge-nodes', action='store_true')
@@ -26,6 +33,7 @@ def main():
         raise RuntimeError('Existing qualification root must be inspected, never regenerated')
     if hashlib.sha256(BINARY.read_bytes()).hexdigest() != SHA256:
         raise RuntimeError('Pinned official RC2 binary hash differs')
+    scripts = official_scripts()
     relay = os.environ.get('TWILLBY_PUDGE_CHAIN_RELAY')
     if relay != 'http://172.23.32.1:18116/':
         raise RuntimeError('Explicit retained private chain relay required')
@@ -62,6 +70,7 @@ def main():
   store_sync_writes: true
   auto_accept_channel_ckb_funding_amount: 20000000000
   watchtower_check_interval_seconds: 2
+{scripts}
 rpc:
   biscuit_public_key: ed25519/17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79
   listening_addr: 127.0.0.1:{rpc}

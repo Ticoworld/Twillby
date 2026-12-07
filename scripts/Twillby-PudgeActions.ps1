@@ -1,0 +1,71 @@
+# Loaded only by the protected local launcher. Does not provision native nodes.
+$pudgeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo005b-pudge'
+$pudgeReady=Get-Content -LiteralPath (Join-Path $pudgeRoot 'readiness-r1.json') -Raw | ConvertFrom-Json
+$pudgeLedger=Get-Content -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005B-pudge-ledgers-r1.json') -Raw | ConvertFrom-Json
+if($pudgeLedger.state -ne 'admitted' -or $pudgeReady.genesis -ne $pudgeLedger.genesis){throw 'Verified Pudge admission required.'}
+$pudgeTreasury=$pudgeReady.nodes | Where-Object name -eq 'treasury'
+$pudgeProvider=$pudgeReady.nodes | Where-Object name -eq 'provider'
+$pudgeMember=$pudgeReady.nodes | Where-Object name -eq 'member'
+$pudgeScope=Join-Path $pudgeRoot 'secrets'
+function Pudge-Database([string]$Database,[string]$Role){Set-DatabaseEnvironment $Database ('twillby_pudge_'+$Role) (Unprotect-ForCurrentUser $config.('pudge'+$Role+'DbPassword'))}
+function Pudge-Registry {
+ $env:TWILLBY_AUTHORITY_DATABASE='twillby_treasury_authority_test';$env:TWILLBY_AUTHORITY_READER='twillby_authority_reader';$env:TWILLBY_AUTHORITY_PASSWORD_FILE=Economy-SecretFile 'authorityReaderPassword'
+}
+switch($Action){
+ 'pudge-configure' {
+  $credential=Economy-SecretFile 'pudgeProviderKey';$code=Economy-SecretFile 'pudgeTreasuryEnrollment'
+  $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText($code).Trim()))).ToLowerInvariant()
+  $configs=@{
+   'pudge-treasuries.json'=@(@{id='pudge-organizer';physicalId=$pudgeLedger.treasuryId;genesis=$pudgeLedger.genesis;publicKey=$pudgeTreasury.info.pubkey;gateway='http://127.0.0.1:18907';observerFile=(Join-Path $pudgeScope 'gateway-observer.biscuit');payerFile=(Join-Path $pudgeScope 'gateway-payer.biscuit');enrollmentHash=$hash;ownerEmail='organizer@pudge.test.invalid';custody='Organizer-operated native Pudge account. Programmes share this physical treasury and its aggregate liability limit.'})
+   'pudge-providers.json'=@(@{id='pudge-provider';endpoint='http://127.0.0.1:18906';destination=$pudgeProvider.info.pubkey;credentialFile=$credential})
+   'pudge-receivers.json'=@(@{destination=$pudgeMember.info.pubkey;genesis=$pudgeLedger.genesis;currency='Fibt';endpoint='http://127.0.0.1:18516';observerFile=(Join-Path $pudgeScope 'observer.biscuit')})
+   'pudge-owner-endpoints.json'=@('http://127.0.0.1:18908')
+  }
+  foreach($name in $configs.Keys){[IO.File]::WriteAllText((Join-Path $runtimeDirectory $name),(ConvertTo-Json -InputObject $configs[$name] -Depth 8),[Text.UTF8Encoding]::new($false))}
+  foreach($name in @('pudgeAuthSecret','pudgeOwnerMaster','pudgeOwnerReceiptSeed','pudgeReviewVaultKey','pudgeLivekitSecret')){Economy-SecretFile $name | Out-Null}
+  Write-Output 'Private Pudge application configuration prepared; no financial dispatch.'
+ }
+ 'start-pudge-gateway' {
+  $channel=Get-Content -LiteralPath (Join-Path $pudgeRoot 'treasury-public-ready-r1.json') -Raw | ConvertFrom-Json
+  Pudge-Database 'twillby_pudge_test' 'gateway';Pudge-Registry
+  $env:TWILLBY_GATEWAY_NETWORK='explicit-pudge-only';$env:TWILLBY_GATEWAY_PORT='18907';$env:TWILLBY_PHYSICAL_TREASURY_ID=$pudgeLedger.treasuryId
+  $env:TWILLBY_GATEWAY_NODE_KEY=$pudgeTreasury.info.pubkey;$env:TWILLBY_GATEWAY_NATIVE_RPC='http://127.0.0.1:18514'
+  $env:TWILLBY_GATEWAY_NATIVE_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';$env:TWILLBY_GATEWAY_NATIVE_PAYER_TOKEN_FILE=Join-Path $pudgeScope 'payer.biscuit'
+  $env:TWILLBY_GATEWAY_BISCUIT_PUBLIC_KEY='17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79'
+  $env:TWILLBY_GATEWAY_SPONSOR_CHANNEL=$channel.sender[0].channel_id;$env:TWILLBY_GATEWAY_PROVIDER_KEY=$pudgeProvider.info.pubkey
+  Start-LocalService 'pudge-gateway' 'build/treasury-gateway-server.js' 18907
+ }
+ 'start-pudge-owner' {
+  Pudge-Database 'twillby_pudge_owner_test' 'owner';Pudge-Registry
+  $env:TWILLBY_OWNER_NETWORK='explicit-pudge-only';$env:TWILLBY_OWNER_PORT='18908';$env:TWILLBY_OWNER_NATIVE_RPC='http://127.0.0.1:18516';$env:TWILLBY_OWNER_NODE_KEY=$pudgeMember.info.pubkey;$env:TWILLBY_OWNER_PHYSICAL_ID=$pudgeLedger.ownerId;$env:TWILLBY_OWNER_ORIGIN='http://127.0.0.1:18904'
+  $env:TWILLBY_OWNER_MASTER_FILE=Economy-SecretFile 'pudgeOwnerMaster';$env:TWILLBY_OWNER_RECEIPT_SEED_FILE=Economy-SecretFile 'pudgeOwnerReceiptSeed'
+  $env:TWILLBY_OWNER_OBSERVER_FILE=Join-Path $pudgeScope 'observer.biscuit';$env:TWILLBY_OWNER_PAYER_FILE=Join-Path $pudgeScope 'payer.biscuit';$env:TWILLBY_OWNER_INVOICE_FILE=Join-Path $pudgeScope 'invoice-manager.biscuit'
+  Start-LocalService 'pudge-owner' 'build/owner-wallet-server.js' 18908
+ }
+ 'start-pudge-provider' {
+  Pudge-Database 'twillby_pudge_provider_test' 'provider'
+  $env:TWILLBY_COMMERCIAL_NETWORK='explicit-pudge-only';$env:TWILLBY_COMMERCE_PROVIDER_PORT='18906';$env:TWILLBY_COMMERCE_PROVIDER_RPC='http://127.0.0.1:18515'
+  $env:TWILLBY_COMMERCE_PROVIDER_KEY_FILE=Economy-SecretFile 'pudgeProviderKey';$env:TWILLBY_REVIEW_VAULT_KEY_FILE=Economy-SecretFile 'pudgeReviewVaultKey'
+  $env:TWILLBY_COMMERCE_PROVIDER_OBSERVER_FILE=Join-Path $pudgeScope 'observer.biscuit';$env:TWILLBY_COMMERCE_PROVIDER_INVOICE_FILE=Join-Path $pudgeScope 'invoice-manager.biscuit'
+  $env:LIVEKIT_URL='ws://127.0.0.1:7890';$env:LIVEKIT_API_KEY='twillby_pudge_local';$env:LIVEKIT_API_SECRET_FILE=Economy-SecretFile 'pudgeLivekitSecret'
+  Start-LocalService 'pudge-provider' 'build/commercial-provider-server.js' 18906
+ }
+ 'start-pudge-media' {
+  Assert-FreePort 7890;Assert-FreePort 7891
+  $media=@{port=7890;bind_addresses=@('127.0.0.1');rtc=@{tcp_port=7891;node_ip='127.0.0.1';use_external_ip=$false;port_range_start=50030;port_range_end=50050};room=@{auto_create=$false};keys=@{twillby_pudge_local=[IO.File]::ReadAllText((Economy-SecretFile 'pudgeLivekitSecret')).Trim()};webhook=@{api_key='twillby_pudge_local';urls=@('http://127.0.0.1:18906/webhooks/livekit')};logging=@{level='warn'}}
+  $path=Join-Path $runtimeDirectory 'pudge-livekit.private.json';[IO.File]::WriteAllText($path,($media|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+  $process=Start-Process -FilePath (Join-Path $repo '.runtime/tools/livekit-1.13.11/livekit-server.exe') -ArgumentList @('--config',('"'+$path+'"'),'--bind','127.0.0.1','--node-ip','127.0.0.1') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDirectory 'pudge-livekit.out.log') -RedirectStandardError (Join-Path $logDirectory 'pudge-livekit.err.log')
+  Write-Output "Private Pudge qualification media launched, PID $($process.Id)."
+ }
+ 'start-pudge-app' {
+  $channel=Get-Content -LiteralPath (Join-Path $pudgeRoot 'treasury-public-ready-r1.json') -Raw | ConvertFrom-Json
+  Pudge-Database 'twillby_pudge_test' 'app'
+  $env:PORT='18904';$env:TWILLBY_ORIGIN='http://127.0.0.1:18904';$env:BETTER_AUTH_URL=$env:TWILLBY_ORIGIN;$env:BETTER_AUTH_SECRET=[IO.File]::ReadAllText((Economy-SecretFile 'pudgeAuthSecret')).Trim()
+  $env:TWILLBY_ENABLE_TESTNET_PAYMENTS='explicit-pudge-only';$env:TWILLBY_FIBER_RPC='http://127.0.0.1:18514';$env:TWILLBY_FIBER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';$env:TWILLBY_TREASURY_CHANNEL=$channel.sender[0].channel_id;$env:TWILLBY_TREASURY_REF='pudge-enrolled-treasury';$env:TWILLBY_TREASURY_OWNER_EMAIL='organizer@pudge.test.invalid'
+  $env:TWILLBY_PROVIDER_URL='http://127.0.0.1:18905';$env:TWILLBY_PROVIDER_KEY_FILE=Economy-SecretFile 'pudgeProviderKey';$env:TWILLBY_PROVIDER_PUBKEY=$pudgeProvider.info.pubkey;$env:TWILLBY_MAX_FEE_SHANNONS='1000'
+  $env:TWILLBY_TREASURY_GATEWAY_URL='http://127.0.0.1:18907';$env:TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'gateway-observer.biscuit';$env:TWILLBY_GATEWAY_PAYER_TOKEN_FILE=Join-Path $pudgeScope 'gateway-payer.biscuit'
+  $env:TWILLBY_ENABLE_COMMERCIAL_SERVICES='explicit-pudge-only';$env:TWILLBY_COMMERCIAL_PROVIDERS_FILE=Join-Path $runtimeDirectory 'pudge-providers.json';$env:TWILLBY_ENROLLED_TREASURIES_FILE=Join-Path $runtimeDirectory 'pudge-treasuries.json';$env:TWILLBY_REWARD_RECEIVERS_FILE=Join-Path $runtimeDirectory 'pudge-receivers.json';$env:TWILLBY_OWNER_ENDPOINTS_FILE=Join-Path $runtimeDirectory 'pudge-owner-endpoints.json'
+  $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC='http://127.0.0.1:18516';$env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';Remove-Item Env:TWILLBY_EXTERNAL_MEMBER_CKB_RPC -ErrorAction SilentlyContinue
+  Start-LocalService 'pudge-app' 'build/server.js' 18904
+ }
+}

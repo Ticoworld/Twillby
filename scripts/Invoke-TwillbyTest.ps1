@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('earned-audit-pinned','earned-audit-followup','earned-audit','earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('pudge-queue-bootstrap','pudge-configure','start-pudge-gateway','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app','pudge-prepare','earned-audit-pinned','earned-audit-followup','earned-audit','earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -155,6 +155,20 @@ switch ($Action) {
         $env:TWILLBY_TEST_APP_PASSWORD = Unprotect-ForCurrentUser $config.databaseApp
         Push-Location $appDirectory
         try { & node.exe 'test/provision-test-databases.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Disposable database bootstrap failed.' } }
+        finally { Pop-Location }
+    }
+    {$_ -in @('pudge-configure','start-pudge-gateway','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app')} { . (Join-Path $PSScriptRoot 'Twillby-PudgeActions.ps1') }
+    'pudge-queue-bootstrap' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Push-Location $appDirectory
+        try { & node.exe 'test/bootstrap-pudge-queues.mjs' '--bootstrap-new-pudge-queues'; if($LASTEXITCODE -ne 0){throw 'New Pudge queue bootstrap stopped; preserve state.'} }
+        finally { Pop-Location }
+    }
+    'pudge-prepare' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        foreach($role in @('app','gateway','owner','provider')){ [Environment]::SetEnvironmentVariable(('TWILLBY_PUDGE_'+$role.ToUpper()+'_PASSWORD_FILE'),(Economy-SecretFile ('pudge'+$role+'DbPassword')),'Process') }
+        Push-Location $appDirectory
+        try { & node.exe 'test/prepare-public-pudge-ledgers.mjs' '--prepare-public-pudge-ledgers'; if($LASTEXITCODE -ne 0){throw 'Pudge infrastructure preparation stopped; preserve state.'} }
         finally { Pop-Location }
     }
     'earned-audit-pinned' {

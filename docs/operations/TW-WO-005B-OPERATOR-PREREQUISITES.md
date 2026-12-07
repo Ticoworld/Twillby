@@ -1,5 +1,11 @@
 # 005B operator prerequisites
 
+**Progress update:** The owner completed both native provisioning steps. Do not run
+them again. All three addresses have since received committed faucet claims, and two
+public Pudge channels are ready. The missing official contract entries were corrected
+only on these fresh nodes without replacing keys or retained infrastructure. Use the
+005B evidence for current state; the original instructions below remain historical.
+
 7 December 2026. These are preparation instructions, not successful runtime evidence.
 Automatic approval review rejected the combined private Pudge relay startup and fresh
 native-node provisioning action with only `blocked by policy`. Engineering did not

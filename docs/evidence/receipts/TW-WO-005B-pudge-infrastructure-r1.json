@@ -1,0 +1,845 @@
+{
+  "network": "pudge-testnet",
+  "qualification": "infrastructure-only-no-consumer-payment-yet",
+  "nativeReadiness": {
+    "network": "pudge-testnet",
+    "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+    "observedAt": "2026-12-07T11:00:23.369085+00:00",
+    "binarySHA256": "1e2258c2738b496866e1978adec6b2acec46f7dda48e94c160a27a53e60f47fb",
+    "nodes": [
+      {
+        "name": "treasury",
+        "rpc": 18514,
+        "pid": 82685,
+        "info": {
+          "version": "0.11.0-rc2",
+          "commit_hash": "b6f722f 2026-12-02",
+          "pubkey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+          "features": [
+            "GOSSIP_QUERIES_REQUIRED",
+            "BASIC_MPP_REQUIRED",
+            "TRAMPOLINE_ROUTING_REQUIRED",
+            "CHANNEL_V2_REQUIRED"
+          ],
+          "node_name": null,
+          "addresses": [
+            "/ip4/127.0.0.1/tcp/18544/p2p/QmUaNh64BxT7F34HhvzKTdEMCNSGuN2DMRRmRZV9zh4qKS"
+          ],
+          "chain_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+          "open_channel_auto_accept_min_ckb_funding_amount": "0x2540be400",
+          "auto_accept_channel_ckb_funding_amount": "0x4a817c800",
+          "default_funding_lock_script": {
+            "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+            "hash_type": "type",
+            "args": "0xee6160ce6af3e496975956a0fc30bce6e0907679"
+          },
+          "tlc_expiry_delta": "0xdbba00",
+          "tlc_min_value": "0x0",
+          "tlc_fee_proportional_millionths": "0x3e8",
+          "channel_count": "0x0",
+          "pending_channel_count": "0x0",
+          "peers_count": "0x0",
+          "synced_to_graph": false,
+          "udt_cfg_infos": []
+        },
+        "channels": {
+          "channels": []
+        },
+        "faucetAddress": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsq0wv9svu6hnujtfwk2k5r7rp08xuzg8v7gdn0js9",
+        "addressIndependentlyDecoded": {
+          "extra": {
+            "address-type": "Full",
+            "data-encoding": "bech32m",
+            "old-format(deprecated)": "ckt1qyqwuctqee408eykjav4dg8uxz7wdcysweuskvshwp"
+          },
+          "lock_script": {
+            "args": "0xee6160ce6af3e496975956a0fc30bce6e0907679",
+            "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+            "hash_type": "type"
+          },
+          "network": "ckb_testnet"
+        }
+      },
+      {
+        "name": "provider",
+        "rpc": 18515,
+        "pid": 82735,
+        "info": {
+          "version": "0.11.0-rc2",
+          "commit_hash": "b6f722f 2026-12-02",
+          "pubkey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+          "features": [
+            "GOSSIP_QUERIES_REQUIRED",
+            "BASIC_MPP_REQUIRED",
+            "TRAMPOLINE_ROUTING_REQUIRED",
+            "CHANNEL_V2_REQUIRED"
+          ],
+          "node_name": null,
+          "addresses": [
+            "/ip4/127.0.0.1/tcp/18545/p2p/QmSWD3KpEC3iq9cKw71eJKaoFfZ6VQGT4m7ANvznRjCP3Z"
+          ],
+          "chain_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+          "open_channel_auto_accept_min_ckb_funding_amount": "0x2540be400",
+          "auto_accept_channel_ckb_funding_amount": "0x4a817c800",
+          "default_funding_lock_script": {
+            "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+            "hash_type": "type",
+            "args": "0xc7e4d00959b95d205dd9f8598623496ce67b2f59"
+          },
+          "tlc_expiry_delta": "0xdbba00",
+          "tlc_min_value": "0x0",
+          "tlc_fee_proportional_millionths": "0x3e8",
+          "channel_count": "0x0",
+          "pending_channel_count": "0x0",
+          "peers_count": "0x0",
+          "synced_to_graph": false,
+          "udt_cfg_infos": []
+        },
+        "channels": {
+          "channels": []
+        },
+        "faucetAddress": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqw8ungqjkdet5s9mk0ctxrzxjtvueaj7kgfxm6c5",
+        "addressIndependentlyDecoded": {
+          "extra": {
+            "address-type": "Full",
+            "data-encoding": "bech32m",
+            "old-format(deprecated)": "ckt1qyqv0exsp9vmjhfqthvlskvxydykeenm9avsdn6a3c"
+          },
+          "lock_script": {
+            "args": "0xc7e4d00959b95d205dd9f8598623496ce67b2f59",
+            "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+            "hash_type": "type"
+          },
+          "network": "ckb_testnet"
+        }
+      },
+      {
+        "name": "member",
+        "rpc": 18516,
+        "pid": 82786,
+        "info": {
+          "version": "0.11.0-rc2",
+          "commit_hash": "b6f722f 2026-12-02",
+          "pubkey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+          "features": [
+            "GOSSIP_QUERIES_REQUIRED",
+            "BASIC_MPP_REQUIRED",
+            "TRAMPOLINE_ROUTING_REQUIRED",
+            "CHANNEL_V2_REQUIRED"
+          ],
+          "node_name": null,
+          "addresses": [
+            "/ip4/127.0.0.1/tcp/18546/p2p/QmTfuUwajBA8oe182QLmxbdZhddTQRAfDTes2Cmm3szJh3"
+          ],
+          "chain_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+          "open_channel_auto_accept_min_ckb_funding_amount": "0x2540be400",
+          "auto_accept_channel_ckb_funding_amount": "0x4a817c800",
+          "default_funding_lock_script": {
+            "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+            "hash_type": "type",
+            "args": "0x68da9dd3bc3a4f30ed811f98d1bf6fc5a61ee3fd"
+          },
+          "tlc_expiry_delta": "0xdbba00",
+          "tlc_min_value": "0x0",
+          "tlc_fee_proportional_millionths": "0x3e8",
+          "channel_count": "0x0",
+          "pending_channel_count": "0x0",
+          "peers_count": "0x0",
+          "synced_to_graph": false,
+          "udt_cfg_infos": []
+        },
+        "channels": {
+          "channels": []
+        },
+        "faucetAddress": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtgm2wa80p6fucwmqglnrgm7m795c0w8lgfccyvu",
+        "addressIndependentlyDecoded": {
+          "extra": {
+            "address-type": "Full",
+            "data-encoding": "bech32m",
+            "old-format(deprecated)": "ckt1qyqx3k5a6w7r5nesakq3lxx3hahutfs7u07sssqaee"
+          },
+          "lock_script": {
+            "args": "0x68da9dd3bc3a4f30ed811f98d1bf6fc5a61ee3fd",
+            "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+            "hash_type": "type"
+          },
+          "network": "ckb_testnet"
+        }
+      }
+    ],
+    "probes": [
+      {
+        "node": "treasury",
+        "role": "none",
+        "method": "node_info",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "treasury",
+        "role": "observer",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "treasury",
+        "role": "observer",
+        "method": "new_invoice",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "treasury",
+        "role": "payer",
+        "method": "node_info",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "treasury",
+        "role": "payer",
+        "method": "settle_invoice",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "treasury",
+        "role": "invoice-manager",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "treasury",
+        "role": "invoice-manager",
+        "method": "shutdown_channel",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "treasury",
+        "role": "channel-operator",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "provider",
+        "role": "none",
+        "method": "node_info",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "provider",
+        "role": "observer",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "provider",
+        "role": "observer",
+        "method": "new_invoice",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "provider",
+        "role": "payer",
+        "method": "node_info",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "provider",
+        "role": "payer",
+        "method": "settle_invoice",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "provider",
+        "role": "invoice-manager",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "provider",
+        "role": "invoice-manager",
+        "method": "shutdown_channel",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "provider",
+        "role": "channel-operator",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "member",
+        "role": "none",
+        "method": "node_info",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "member",
+        "role": "observer",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "member",
+        "role": "observer",
+        "method": "new_invoice",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "member",
+        "role": "payer",
+        "method": "node_info",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "member",
+        "role": "payer",
+        "method": "settle_invoice",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "member",
+        "role": "invoice-manager",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "member",
+        "role": "invoice-manager",
+        "method": "shutdown_channel",
+        "result": "denied",
+        "code": -32999
+      },
+      {
+        "node": "member",
+        "role": "channel-operator",
+        "method": "send_payment_with_router",
+        "result": "denied",
+        "code": -32999
+      }
+    ],
+    "financialMutation": false
+  },
+  "scopesGranted": {
+    "network": "pudge-testnet",
+    "issuedAt": "2026-12-07T11:00:22.694923+00:00",
+    "ttlHours": 12,
+    "rootChanged": false,
+    "existingCredentialsChanged": false,
+    "roles": [
+      {
+        "name": "observer",
+        "policy": "read(\"node\"); read(\"channels\"); read(\"payments\"); read(\"invoices\"); read(\"graph\");"
+      },
+      {
+        "name": "payer",
+        "policy": "write(\"payments\");"
+      },
+      {
+        "name": "invoice-manager",
+        "policy": "read(\"node\"); read(\"invoices\"); write(\"invoices\");"
+      },
+      {
+        "name": "channel-operator",
+        "policy": "read(\"node\"); read(\"channels\"); read(\"peers\"); write(\"channels\"); write(\"peers\");"
+      }
+    ]
+  },
+  "gatewayScopes": {
+    "network": "pudge-testnet",
+    "scope": "gateway-audience-only",
+    "rootChanged": false
+  },
+  "faucetClaims": {
+    "network": "pudge-testnet",
+    "observedAt": "2026-12-07T11:05:46.844620+00:00",
+    "claims": [
+      {
+        "name": "treasury",
+        "address": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsq0wv9svu6hnujtfwk2k5r7rp08xuzg8v7gdn0js9",
+        "transactionHash": "0xa0c2a58a8b1f60c31979812469afb3568a0be3be61864c01bbff1eb0980a3a30",
+        "status": "committed",
+        "matchingOutputs": [
+          {
+            "index": 0,
+            "capacity": "1000000000000",
+            "lock": {
+              "args": "0xee6160ce6af3e496975956a0fc30bce6e0907679",
+              "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+              "hash_type": "type"
+            }
+          }
+        ],
+        "indexedCapacity": {
+          "block_hash": "0x1197133826cd6cbe8e7713d9f030a314ecf2343aa4905836b7b013ce24a47269",
+          "block_number": "0x163a7ce",
+          "capacity": "0xe8d4a51000"
+        },
+        "tx": {
+          "cycles": "0x1925a4",
+          "fee": null,
+          "min_replace_fee": null,
+          "time_added_to_pool": null,
+          "transaction": {
+            "cell_deps": [
+              {
+                "dep_type": "dep_group",
+                "out_point": {
+                  "index": "0x0",
+                  "tx_hash": "0xf8de3bb47d055cdf460d93a2a6e1b05f7432f9777c8c474abf4eec1d4aee5d37"
+                }
+              }
+            ],
+            "hash": "0xa0c2a58a8b1f60c31979812469afb3568a0be3be61864c01bbff1eb0980a3a30",
+            "header_deps": [],
+            "inputs": [
+              {
+                "previous_output": {
+                  "index": "0x1",
+                  "tx_hash": "0x0ac8cdd7e6d19845251a38152e520da410a19028fac88ba29477749016286d14"
+                },
+                "since": "0x0"
+              }
+            ],
+            "outputs": [
+              {
+                "capacity": "0xe8d4a51000",
+                "lock": {
+                  "args": "0xee6160ce6af3e496975956a0fc30bce6e0907679",
+                  "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+                  "hash_type": "type"
+                },
+                "type": null
+              },
+              {
+                "capacity": "0x3205af7650b5",
+                "lock": {
+                  "args": "0x3f1573b44218d4c12a91919a58a863be415a2bc3",
+                  "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+                  "hash_type": "type"
+                },
+                "type": null
+              }
+            ],
+            "outputs_data": [
+              "0x",
+              "0x"
+            ],
+            "version": "0x0",
+            "witnesses": [
+              "0x55000000100000005500000055000000410000008d98ec6d5a8dd52f1715a7262346b04e137b5718384ae99d7e816f76afd5b13f65b4966a534806299342af83324669ec11a38f75a707b435ceb0dedd45150be501"
+            ]
+          },
+          "tx_status": {
+            "block_hash": "0xc7f1630b97a88f770bf4d0b8f6e6951a0617b5e28b561a7fd91be164cd377736",
+            "block_number": "0x163a7c5",
+            "reason": null,
+            "status": "committed",
+            "tx_index": "0x9"
+          }
+        }
+      },
+      {
+        "name": "provider",
+        "address": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqw8ungqjkdet5s9mk0ctxrzxjtvueaj7kgfxm6c5",
+        "transactionHash": "0xa63637717353b6885732c74daf1850bf13722f64e8705c0d367fca36e5dadebe",
+        "status": "committed",
+        "matchingOutputs": [
+          {
+            "index": 0,
+            "capacity": "1000000000000",
+            "lock": {
+              "args": "0xc7e4d00959b95d205dd9f8598623496ce67b2f59",
+              "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+              "hash_type": "type"
+            }
+          }
+        ],
+        "indexedCapacity": {
+          "block_hash": "0x91badd35ddc4070562906b571a860dea7ad45245acb3021cc7efe193f836ff53",
+          "block_number": "0x163a7cf",
+          "capacity": "0xe8d4a51000"
+        },
+        "tx": {
+          "cycles": "0x193a99",
+          "fee": null,
+          "min_replace_fee": null,
+          "time_added_to_pool": null,
+          "transaction": {
+            "cell_deps": [
+              {
+                "dep_type": "dep_group",
+                "out_point": {
+                  "index": "0x0",
+                  "tx_hash": "0xf8de3bb47d055cdf460d93a2a6e1b05f7432f9777c8c474abf4eec1d4aee5d37"
+                }
+              }
+            ],
+            "hash": "0xa63637717353b6885732c74daf1850bf13722f64e8705c0d367fca36e5dadebe",
+            "header_deps": [],
+            "inputs": [
+              {
+                "previous_output": {
+                  "index": "0x1",
+                  "tx_hash": "0x1e84c8c741b0950505d6b53812247bced367b27dacb699384e9f26996f3804a1"
+                },
+                "since": "0x0"
+              }
+            ],
+            "outputs": [
+              {
+                "capacity": "0xe8d4a51000",
+                "lock": {
+                  "args": "0xc7e4d00959b95d205dd9f8598623496ce67b2f59",
+                  "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+                  "hash_type": "type"
+                },
+                "type": null
+              },
+              {
+                "capacity": "0x11393af5db6c5",
+                "lock": {
+                  "args": "0x3f1573b44218d4c12a91919a58a863be415a2bc3",
+                  "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+                  "hash_type": "type"
+                },
+                "type": null
+              }
+            ],
+            "outputs_data": [
+              "0x",
+              "0x"
+            ],
+            "version": "0x0",
+            "witnesses": [
+              "0x550000001000000055000000550000004100000084f285fd8ef1001bd0ab85a1c00bd4b637ed267e55c74f539c31bd03452f82b6095df13f58b889eaa2a887b20e3abe0d809f71d0080f593bbf948ab91e1ab82701"
+            ]
+          },
+          "tx_status": {
+            "block_hash": "0xa29a8a97baac4f4f12d1227535528e00c309b79abadd26f20367dc1977b28b67",
+            "block_number": "0x163a7ca",
+            "reason": null,
+            "status": "committed",
+            "tx_index": "0x6"
+          }
+        }
+      },
+      {
+        "name": "member",
+        "address": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtgm2wa80p6fucwmqglnrgm7m795c0w8lgfccyvu",
+        "transactionHash": "0x1e831233286e92e92e184a274bab1d3f441bc6416e96120c65c6c16b86237c8c",
+        "status": "committed",
+        "matchingOutputs": [
+          {
+            "index": 0,
+            "capacity": "1000000000000",
+            "lock": {
+              "args": "0x68da9dd3bc3a4f30ed811f98d1bf6fc5a61ee3fd",
+              "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+              "hash_type": "type"
+            }
+          }
+        ],
+        "indexedCapacity": {
+          "block_hash": "0x91badd35ddc4070562906b571a860dea7ad45245acb3021cc7efe193f836ff53",
+          "block_number": "0x163a7cf",
+          "capacity": "0xe8d4a51000"
+        },
+        "tx": {
+          "cycles": "0x18f1e3",
+          "fee": null,
+          "min_replace_fee": null,
+          "time_added_to_pool": null,
+          "transaction": {
+            "cell_deps": [
+              {
+                "dep_type": "dep_group",
+                "out_point": {
+                  "index": "0x0",
+                  "tx_hash": "0xf8de3bb47d055cdf460d93a2a6e1b05f7432f9777c8c474abf4eec1d4aee5d37"
+                }
+              }
+            ],
+            "hash": "0x1e831233286e92e92e184a274bab1d3f441bc6416e96120c65c6c16b86237c8c",
+            "header_deps": [],
+            "inputs": [
+              {
+                "previous_output": {
+                  "index": "0x1",
+                  "tx_hash": "0xcaed97d4369c6930401223cda33d9a0aaeb2c228b126cfe4a2287a0e0dbe99b4"
+                },
+                "since": "0x0"
+              }
+            ],
+            "outputs": [
+              {
+                "capacity": "0xe8d4a51000",
+                "lock": {
+                  "args": "0x68da9dd3bc3a4f30ed811f98d1bf6fc5a61ee3fd",
+                  "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+                  "hash_type": "type"
+                },
+                "type": null
+              },
+              {
+                "capacity": "0xfcd6eb3f2c39",
+                "lock": {
+                  "args": "0x3f1573b44218d4c12a91919a58a863be415a2bc3",
+                  "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+                  "hash_type": "type"
+                },
+                "type": null
+              }
+            ],
+            "outputs_data": [
+              "0x",
+              "0x"
+            ],
+            "version": "0x0",
+            "witnesses": [
+              "0x5500000010000000550000005500000041000000b96ac52500378c878ab9b1f7a0d827499df0eb8b684f873c01d645d031e388da631ba7124be2dd283ec8bac27ee8f686abcfe77286256be844884e05e5c3d7a600"
+            ]
+          },
+          "tx_status": {
+            "block_hash": "0x1197133826cd6cbe8e7713d9f030a314ecf2343aa4905836b7b013ce24a47269",
+            "block_number": "0x163a7ce",
+            "reason": null,
+            "status": "committed",
+            "tx_index": "0xd"
+          }
+        }
+      }
+    ]
+  },
+  "contractCells": [
+    {
+      "name": "FundingLock",
+      "result": {
+        "last_cursor": "0x6000000000000000000000000000000000000000000000000000545950455f4944013cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97c3cca569f10f6000000000125bae10000000200000001",
+        "objects": [
+          {
+            "block_number": "0x125bae1",
+            "out_point": {
+              "index": "0x1",
+              "tx_hash": "0x12c569a258dd9c5bd99f632bb8314b1263b90921ba31496467580d6b79dd14a7"
+            },
+            "output": {
+              "capacity": "0x4c3fc6aee00",
+              "lock": {
+                "args": "0x64257f00b6b63e987609fa9be2d0c86d351020fb",
+                "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+                "hash_type": "type"
+              },
+              "type": {
+                "args": "0x3cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97c3cca569f10f6",
+                "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+                "hash_type": "type"
+              }
+            },
+            "output_data": null,
+            "tx_index": "0x2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CommitmentLock",
+      "result": {
+        "last_cursor": "0x6000000000000000000000000000000000000000000000000000545950455f494401f7e458887495cf70dd30d1543cad47dc1dfe9d874177bf19291e4db478d5751b00000000015c0dbf0000000100000000",
+        "objects": [
+          {
+            "block_number": "0x15c0dbf",
+            "out_point": {
+              "index": "0x0",
+              "tx_hash": "0x764260c9cdd1f154b3942143a0aae01e4221287f94fca8c6f8945967c115331d"
+            },
+            "output": {
+              "capacity": "0x75f5f2be600",
+              "lock": {
+                "args": "0x64257f00b6b63e987609fa9be2d0c86d351020fb",
+                "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+                "hash_type": "type"
+              },
+              "type": {
+                "args": "0xf7e458887495cf70dd30d1543cad47dc1dfe9d874177bf19291e4db478d5751b",
+                "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+                "hash_type": "type"
+              }
+            },
+            "output_data": null,
+            "tx_index": "0x1"
+          }
+        ]
+      }
+    }
+  ],
+  "fundedChannels": {
+    "network": "pudge-testnet",
+    "observedAt": "2026-12-07T11:24:33.596267+00:00",
+    "channels": [
+      {
+        "name": "treasury",
+        "channelId": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+        "fundingTransactionHash": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced",
+        "fundingOutputIndex": 0,
+        "status": "committed",
+        "fundingOutputLive": true,
+        "fundingOutput": {
+          "capacity": "0x1bf08eb000",
+          "lock": {
+            "args": "0x20b45bf1b70d9de1af419d542ae8d0ac87d9e307",
+            "code_hash": "0x6c67887fe201ee0c7853f1682c0b77c0e6214044c156c7558269390a8afa6d7c",
+            "hash_type": "type"
+          },
+          "type": null
+        },
+        "transactionInputCapacityShannons": "2000000000000",
+        "transactionOutputCapacityShannons": "1999999999290",
+        "actualOnchainFeeShannons": "710",
+        "senderBalanceShannons": "90000000000",
+        "providerBalanceShannons": "10000000000"
+      },
+      {
+        "name": "member",
+        "channelId": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+        "fundingTransactionHash": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee",
+        "fundingOutputIndex": 0,
+        "status": "committed",
+        "fundingOutputLive": true,
+        "fundingOutput": {
+          "capacity": "0x6fc23ac00",
+          "lock": {
+            "args": "0xf9c913107f7b5275f8b8eeedb6b39b13b1e798c2",
+            "code_hash": "0x6c67887fe201ee0c7853f1682c0b77c0e6214044c156c7558269390a8afa6d7c",
+            "hash_type": "type"
+          },
+          "type": null
+        },
+        "transactionInputCapacityShannons": "1979999999754",
+        "transactionOutputCapacityShannons": "1979999999044",
+        "actualOnchainFeeShannons": "710",
+        "senderBalanceShannons": "0",
+        "providerBalanceShannons": "10000000000"
+      }
+    ]
+  },
+  "contractCorrection": {
+    "state": "fresh-config-corrected-readiness-pending",
+    "source": "official v0.11.0-rc2 config/testnet/config.yml",
+    "keysChanged": false,
+    "retainedRuntimesChanged": false,
+    "nodes": [
+      {
+        "name": "treasury",
+        "oldPid": 82685,
+        "newPid": 44913,
+        "keysUnchanged": true
+      },
+      {
+        "name": "provider",
+        "oldPid": 82735,
+        "newPid": 44940,
+        "keysUnchanged": true
+      },
+      {
+        "name": "member",
+        "oldPid": 82786,
+        "newPid": 44968,
+        "keysUnchanged": true
+      }
+    ]
+  },
+  "failedOpeningAttempts": [
+    {
+      "network": "pudge-testnet",
+      "state": "ambiguous",
+      "createdAt": "2026-12-07T11:07:23.153353+00:00",
+      "senderKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+      "providerKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+      "fundingShannons": "100000000000",
+      "public": true,
+      "error": "{'code': -32000, 'message': \"Invalid parameter: Peer Pubkey(03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7)'s feature not found, waiting for peer to send Init message\"}"
+    },
+    {
+      "network": "pudge-testnet",
+      "state": "ambiguous",
+      "createdAt": "2026-12-07T11:08:15.455967+00:00",
+      "senderKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+      "providerKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+      "fundingShannons": "100000000000",
+      "public": true,
+      "error": "{'code': -32000, 'message': \"Failed to spawn actor: Actor panicked during startup 'Contract CommitmentLock should exist'\"}"
+    },
+    {
+      "network": "pudge-testnet",
+      "state": "ambiguous",
+      "createdAt": "2026-12-07T11:07:23.385814+00:00",
+      "senderKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+      "providerKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+      "fundingShannons": "10000000000",
+      "public": true,
+      "error": "{'code': -32000, 'message': \"Invalid parameter: Peer Pubkey(03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7)'s feature not found, waiting for peer to send Init message\"}"
+    },
+    {
+      "network": "pudge-testnet",
+      "state": "ambiguous",
+      "createdAt": "2026-12-07T11:08:15.690775+00:00",
+      "senderKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+      "providerKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+      "fundingShannons": "10000000000",
+      "public": true,
+      "error": "{'code': -32000, 'message': \"Failed to spawn actor: Actor panicked during startup 'Contract CommitmentLock should exist'\"}"
+    }
+  ],
+  "ledgers": {
+    "network": "pudge-testnet",
+    "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+    "state": "admitted",
+    "treasuryId": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+    "ownerId": "909e7429-7ab4-4b01-ad9c-caa96df2b0bb",
+    "databases": [
+      "twillby_pudge_test",
+      "twillby_pudge_owner_test",
+      "twillby_pudge_provider_test"
+    ],
+    "admissions": [
+      {
+        "name": "treasury",
+        "id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+        "publicKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+        "ledger": {
+          "ledgerId": "7178db48-5cea-491f-afe8-29999d99b57b",
+          "databaseFingerprint": "b9b99aa3db616140f9452aeee6e8da717f8aa1786e1fa67b0606b79e07c7e3df"
+        }
+      },
+      {
+        "name": "member",
+        "id": "909e7429-7ab4-4b01-ad9c-caa96df2b0bb",
+        "publicKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+        "ledger": {
+          "ledgerId": "52779ab1-f9db-4a67-bc41-3e96a6366fd9",
+          "databaseFingerprint": "42d7aa397a4869c2bb3b5eeacb0cd266e5262549381e8e0e495607c1e7500461"
+        }
+      }
+    ]
+  }
+}

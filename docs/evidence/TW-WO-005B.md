@@ -5,6 +5,48 @@ This focused work order supersedes the old broader 005B queue; overall status is
 INCOMPLETE. B1 is now implemented and isolated-devnet qualified. B2/B3 remain
 public-unqualified. The checkpoint below supersedes the historical progress notes.
 
+## Public Pudge infrastructure progression - 7 December
+
+The owner completed the previously blocked relay/native provisioning steps. Engineering
+did not repeat provisioning or bypass the rejection. Read-only checks verified three
+distinct official RC2 native identities on actual Pudge genesis. Four new resource-scoped
+12-hour native roles and gateway-audience attenuations were issued without replacing
+retained credentials; 24 native probes rejected missing/out-of-scope authority.
+Funding addresses were independently decoded with ckb-cli before use.
+
+Engineering then claimed 10000 testnet CKB once per node through the official faucet's
+browser UI. Independent chain queries verified all three transactions committed and
+their exact receiving locks. No real-money funds were spent. Two public qualification
+channels now report ChannelReady on both peers, and their committed funding outputs
+are independently live on Pudge. Actual on-chain fees are 710 shannons per channel.
+Treasury/provider opening contributions are 1000/200 CKB (900/100 spendable); member/
+provider contributions are 100/200 CKB (0/100 spendable). Reserves/on-chain balances
+must not be represented as member purchase capacity.
+
+Preserved failures: initial open requests raced peer Init and were rejected before
+channel creation. Subsequent opens exposed an engineering omission: the provisioning
+config lacked official RC2 FundingLock/CommitmentLock entries. Only the three fresh,
+zero-channel processes were gracefully reloaded with the pinned official contract block;
+encrypted keys were hash-checked unchanged and native identities reverified. Original
+configs/errors remain retained. Actual public contract cells were checked before new
+opening attempts; no ambiguous channel or payment was blindly redispatched.
+
+Three new databases and four restricted roles isolate Pudge product/provider/owner
+state. Only new exact ledger admissions were inserted into the existing canonical
+registry; retained financial ledgers were not migrated/reset. The product cannot connect
+to the owner database or update physical authority. Initial queue creation failed closed
+because runtime lacked database CREATE; the operator bootstrapped pg-boss in its existing
+dedicated schema without granting database CREATE or weakening canonical boundaries.
+An optional non-loopback closure observer also failed the existing transport guard;
+it was removed from local configuration. Public Pudge closure remains unqualified.
+
+Fresh product identities have enrolled the treasury/provider and published resource,
+Session and Review offers through normal workflows. Consumer financial journeys are
+next; infrastructure readiness alone is not a public-payment PASS.
+[Exact infrastructure evidence](receipts/TW-WO-005B-pudge-infrastructure-r1.json).
+The older policy/faucet blockers below describe the preceding checkpoint, not current
+Pudge availability. LiveKit Cloud/persistent ingress account prerequisites remain absent.
+
 ## B1 financial checkpoint
 
 Final clean-source confirmation: **`f796c70bcc26c6cbc06af856517bd0476a5c03c5`**.
