@@ -101,6 +101,12 @@ export async function qualifyRemoteService({phase,record,prior,privateRoot,origi
     const end=Date.now()+220000;
     while(Date.now()<end){
       agreement=await call(context,agreementPath);item.agreement=agreement;save();
+      if(cancel&&await wallet.locator('#reviewCancellation').isVisible()){
+        const unit=agreement.units[0];assert.equal(unit.decision,'cancel');
+        assert.equal(await wallet.locator('#cancellationHash').textContent(),unit.payment_hash);
+        const receiver=await rawNative(18515,'get_invoice',[{payment_hash:unit.payment_hash}]);assert.equal(receiver.status,'Cancelled');
+        await wallet.locator('#approveCancellation').click();
+      }
       if(await wallet.locator('#review').isVisible()){
         const review=JSON.parse(await wallet.locator('#signatureReview').textContent());
         assert.ok(['CommitmentTransaction','Revocation'].includes(review.intent));

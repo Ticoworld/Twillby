@@ -112,6 +112,20 @@ export function hostedMemberChannel(options){
   if(item.state===outcome.status&&item.feeShannons===BigInt(fee).toString())continue;
   item.state=outcome.status;item.feeShannons=BigInt(fee).toString();await options.save();state({paymentHash:hash,paymentState:item.state,feeShannons:item.feeShannons});
  }}
+ async function reviewCancellation(status){
+  if(status?.type!=='SignatureRequired'||status.transition!=='CompleteReceivedCommitment')return;
+  const current=await channel();
+  return current?.pending_tlcs?.find(tlc=>{
+   const hash=tlc.payment_hash,payment=vault().payments?.[hash];
+   return tlc.status?.Outbound==='RemoteRemoved'&&payment?.sdkAuthorized&&!payment.cancellationAuthorized&&!payment.fulfillmentAuthorized&&Object.values(vault().grants??{}).some(grant=>grant.terms.kind==='review'&&Object.values(grant.units).some(unit=>unit.paymentHash===hash));
+  })?.payment_hash;
+ }
+ async function approveCancellation(hash){
+  const response=await rpc('get_channel_signing_status',[{channel_id:channelId()}]);
+  if(hash!==await reviewCancellation(response.status))throw Error('The review return request is no longer current.');
+  await signer().authorizeCancellation(channelId(),hash);
+  vault().payments[hash].cancellationAuthorized=true;await options.save();await poll();
+ }
  async function incoming(){for(const [hash,item]of Object.entries(vault().invoices||{})){
   if(['Paid','Cancelled','Expired'].includes(item.state))continue;
   const result=await rpc('get_invoice',[{payment_hash:hash}]),c=await channel();
@@ -125,9 +139,9 @@ export function hostedMemberChannel(options){
  }}
  async function poll(){if(!channelId())return;await outgoing();
   await observeWithdrawal();
-  if(!pendingReview&&!vault().withdrawal?.confirmedAt){const response=await rpc('get_channel_signing_status',[{channel_id:channelId()}]);const withdrawal=await reviewWithdrawal(response.status);const review=JSON.parse(await signer().processChannelSigningStatus(channelId(),JSON.stringify(response.status),time()));if(review.result==='confirmation_required'){pendingReview=review;options.onReview({...review,withdrawal});}}
+  if(!pendingReview&&!vault().withdrawal?.confirmedAt){const response=await rpc('get_channel_signing_status',[{channel_id:channelId()}]);const withdrawal=await reviewWithdrawal(response.status);let review;try{review=JSON.parse(await signer().processChannelSigningStatus(channelId(),JSON.stringify(response.status),time()));}catch(error){const hash=String(error).includes('TLC removed without a locally authorized resolution')?await reviewCancellation(response.status):undefined;if(!hash)throw error;options.onCancellation(hash);return;}options.onCancellation(undefined);if(review.result==='confirmation_required'){pendingReview=review;options.onReview({...review,withdrawal});}}
   await incoming();const c=await channel();const exitReady=await openingExit();state({channelId:channelId(),channelState:c?.state?.state_name,localShannons:c?BigInt(c.local_balance).toString():undefined,inboundShannons:c?BigInt(c.remote_balance).toString():undefined,pendingTlcs:c?.pending_tlcs?.length,openingExitVerified:exitReady});
  }
  async function approve(){if(!pendingReview)throw Error('No SDK-verified signature is pending');const review=pendingReview;const submission=JSON.parse(await signer().confirmSigningRequest(review.request_id,time()));if(submission.method!=='submit_channel_signature')throw Error('Unexpected SDK submission method');pendingReview=undefined;options.onReview(undefined);await rpc(submission.method,[submission.params]);await poll();}
- return {open,fund,poll,approve,createInvoice,pay,requestWithdrawal,hasReview:()=>Boolean(pendingReview)};
+ return {open,fund,poll,approve,approveCancellation,createInvoice,pay,requestWithdrawal,hasReview:()=>Boolean(pendingReview)};
 }
