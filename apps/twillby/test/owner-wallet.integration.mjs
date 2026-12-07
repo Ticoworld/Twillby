@@ -5,6 +5,7 @@ import {commerceFixture} from './commerce-fixture.mjs';
 import {OwnerReceiptSigner,verifyOwnerMessage} from '../build/owner-wallet-protocol.js';
 import {OwnerWalletAuthority} from '../build/owner-wallet-authority.js';
 import {refreshPhysicalTreasuryObservation} from '../build/physical-treasury.js';
+import {BrowserOwnerSigner} from '../build/browser-owner-signer.js';
 const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&process.env.PGDATABASE==='twillby_integration_test';
 async function fixture(capacity='1000',kind='session',remoteSigning=false){
  const f=await commerceFixture(kind),id=randomUUID(),signer=new OwnerReceiptSigner(randomBytes(32));
@@ -25,6 +26,22 @@ test('asynchronous independent signing preserves the existing grant, consent, di
   const consent=await f.authority.scopedConsent(f.id,grant.consentToken);assert.equal(verifyOwnerMessage(f.signer.publicKey,consent,'status').authorizationId,f.id);
   const unit=await f.unit(1),receipt=await f.authority.pay(f.id,grant.dispatchToken,unit);assert.equal(f.read(receipt).state,'settled');assert.equal(f.metrics().sends,1);await f.authority.stop(f.id,grant.observationToken);
  }finally{await f.cleanup();}
+});
+
+test('durable browser approval has no signing key; rejects substitution and preserves receipts after revocation',{skip:!eligible},async()=>{
+ const f=await fixture();try{
+  const physical=(await f.pool.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[f.physical])).rows[0];
+  await f.pool.query('INSERT INTO browser_owner_identities(physical_account_id,member_id,network_genesis,tenant_id,root_public_key,receipt_key) VALUES($1,$2,$3,$4,$5,$6)',[f.physical,f.member,physical.network_genesis,randomBytes(32).toString('hex'),'02'+randomBytes(32).toString('hex'),f.signer.publicKey]);
+  const remote=new BrowserOwnerSigner(f.pool,f.physical,f.signer.publicKey,randomBytes(32)),authority=new OwnerWalletAuthority(f.pool,f.physical,physical.node_public_key,physical.network_genesis,remote,()=>f.treasury,f.refresh);
+  const sign=async run=>{const result=run();result.catch(()=>{});let requests=[];const end=Date.now()+5000;while(Date.now()<end){requests=await remote.pending();if(requests.length)break;await new Promise(r=>setTimeout(r,10));}assert.equal(requests.length,1);const request=requests[0],decoded=JSON.parse(Buffer.from(request.payload,'base64url').toString());
+   const wrong=new OwnerReceiptSigner(randomBytes(32)).message(decoded.kind,decoded.data);await assert.rejects(remote.submit(request.id,wrong.signature),/signature/);const approved=f.signer.message(decoded.kind,decoded.data);assert.equal(approved.payload,request.payload);await remote.submit(request.id,approved.signature);return result;};
+  const grant=await sign(()=>authority.authorize(f.terms,true));assert.equal(verifyOwnerMessage(f.signer.publicKey,grant.grant,'grant').id,f.id);
+  await assert.rejects(authority.authorize({...f.terms,id:randomUUID(),memberId:randomUUID()},true),/browser owner/);
+  await assert.rejects(remote.message('receipt',{authorizationId:f.id,ownerKey:physical.node_public_key,genesis:physical.network_genesis,evidence:{payment_preimage:'forbidden'}}),/Secret material/);
+  await sign(()=>authority.scopedConsent(f.id,grant.consentToken));const unit=await f.unit(1);const receipt=await sign(()=>authority.pay(f.id,grant.dispatchToken,unit));assert.equal(f.read(receipt).state,'settled');assert.equal(f.metrics().sends,1);
+  await f.pool.query('UPDATE browser_owner_identities SET enabled=false WHERE physical_account_id=$1',[f.physical]);await assert.rejects(authority.scopedConsent(f.id,grant.consentToken),/identity unavailable/);
+  const next=await f.unit(2);await assert.rejects(authority.pay(f.id,grant.dispatchToken,next),/revoked future/);const after=await sign(()=>authority.receipt(f.id,unit.id,grant.observationToken));assert.equal(f.read(after).state,'settled');assert.equal(f.metrics().sends,1);await authority.stop(f.id,grant.observationToken);
+ }finally{await f.pool.query('DELETE FROM browser_owner_messages WHERE physical_account_id=$1',[f.physical]);await f.pool.query('DELETE FROM browser_owner_identities WHERE physical_account_id=$1',[f.physical]);await f.cleanup();}
 });
 test('owner caps share physical reservations with programmes; explicit consent and distinct capabilities constrain dispatch',{skip:!eligible},async()=>{
  const f=await fixture();try{

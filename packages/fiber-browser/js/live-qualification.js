@@ -1,5 +1,6 @@
 import init, { BrowserSigner, memberExitLock } from "../pkg/twillby_fiber_browser.js";
 import {exactOutgoingAuthorization} from './payment-authorization.mjs';
+import {signerActor} from './signer-actor.mjs';
 
 const VAULT_KEY = "twillby.browser.qualification.v1";
 const CHANNEL_KEY = "twillby.browser.channel.v1";
@@ -20,6 +21,8 @@ let currentOpening;
 let pendingReview;
 let pollBusy = false;
 let recoveryVerified = false;
+let walletActionTail=Promise.resolve(),walletActionCount=0;
+function walletAction(action){walletActionCount++;const result=walletActionTail.then(action);walletActionTail=result.then(()=>undefined,()=>undefined);return result.finally(()=>{walletActionCount--;});}
 const closeReviewSummaries = new Map();
 let fundingSubmissionStarted = localStorage.getItem(FUNDING_ATTEMPT_KEY) === "yes";
 let fundingTxHash = localStorage.getItem("twillby.browser.funding-tx.v1") || "";
@@ -179,8 +182,8 @@ async function createAccount() {
   if (localStorage.getItem(VAULT_KEY)) throw new Error("a saved account exists; unlock it or use a separate browser profile");
   await init();
   databaseName = `twillby-browser-${crypto.randomUUID()}`;
-  signer = await BrowserSigner.createFresh(databaseName);
-  const backup = signer.takeRootKeyBackupHex();
+  signer = signerActor(await BrowserSigner.createFresh(databaseName));
+  const backup = await signer.takeRootKeyBackupHex();
   vault = { root_backup_hex: backup, pending_invoices: {}, pending_payments: {} };
   if (config.member_owned_exit) {
     vault.member_exit_secret = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
@@ -199,8 +202,8 @@ async function unlockAccount() {
   databaseName = opened.database;
   vault = opened.value;
   restoreMemberExit();
-  signer?.close();
-  signer = await BrowserSigner.reopen(databaseName, vault.root_backup_hex);
+  await signer?.close();
+  signer = signerActor(await BrowserSigner.reopen(databaseName, vault.root_backup_hex));
   showAccount();
   await reconcile();
 }
@@ -208,7 +211,7 @@ async function unlockAccount() {
 async function registerTenant() {
   if (!signer) throw new Error("create or unlock an account first");
   const requestId = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
-  const proof = JSON.parse(signer.registrationProof(config.lsp_node_id, requestId, wasmTimeMs()));
+  const proof = JSON.parse(await signer.registrationProof(config.lsp_node_id, requestId, wasmTimeMs()));
   const response = await apiPost("/api/register", proof);
   if (response.error) throw new Error(`Hosted LSP registration failed (${response.error.code}): ${response.error.message}`);
   if (!response.result?.access_token) throw new Error("Hosted LSP returned no tenant token");
@@ -223,7 +226,7 @@ async function allocateChannel() {
 
 async function retireRejectedSetup() {
   if (!config.member_owned_exit || currentChannelId || fundingSubmissionStarted || Object.keys(vault.pending_payments||{}).length || Object.keys(vault.pending_invoices||{}).length) throw Error('Only an unbound, unfunded setup may be retired');
-  const proof=JSON.parse(signer.registrationProof(config.lsp_node_id,bytesToHex(crypto.getRandomValues(new Uint8Array(32))),wasmTimeMs()));
+  const proof=JSON.parse(await signer.registrationProof(config.lsp_node_id,bytesToHex(crypto.getRandomValues(new Uint8Array(32))),wasmTimeMs()));
   const result=await apiPost('/api/rejected-opening',{proof});
   await signer.finishRegistration(JSON.stringify(result.registration));
   await signer.retireRejectedOpening(JSON.stringify(result.rejected));
@@ -493,7 +496,7 @@ function renderReview() {
   note.textContent = "Confirm only after checking the displayed request hash, intent, balance transition, close fee, and destinations. This action signs the exact SDK-verified request.";
   const approve = document.createElement("button");
   approve.textContent = "Approve and submit this signature";
-  approve.addEventListener("click", approveSignature, { once: true });
+  approve.addEventListener("click", ()=>{void walletAction(approveSignature).catch(error=>output('runtime','Signature stopped safely: '+(error instanceof Error?error.message:typeof error==='string'?error:'signer error').replace(/(?:0x)?[0-9a-f]{64,}/gi,'[identifier]').slice(0,500)));}, { once: true });
   box.append(heading, details, note, approve);
   host.append(box);
 }
@@ -570,7 +573,7 @@ async function createInvoice() {
   if (amount < 1n || amount > 10_000_000_000n) throw new Error("invoice amount must be between 1 shannon and 100 CKB");
   const preimageBytes = crypto.getRandomValues(new Uint8Array(32));
   const preimage = bytesToHex(preimageBytes);
-  const hash = signer.hashPreimageCkb(preimage);
+  const hash = await signer.hashPreimageCkb(preimage);
   const invoiceResult = await directRpc("new_invoice", [{
     amount: toHex(amount),
     description: "Twillby browser qualification hold invoice",
@@ -795,7 +798,7 @@ function bind(id, fn) {
   $(id).addEventListener("click", async (event) => {
     const button = event.currentTarget;
     button.disabled = true;
-    try { await fn(); }
+    try { await walletAction(fn); }
     catch (error) {
       const message = (error instanceof Error ? error.message : typeof error === "string" ? error : "unknown error").replace(/(?:0x)?[0-9a-f]{32,}/gi, "[redacted]").slice(0, 500);
       if (id === "create") output("account", `Account not created: ${message}`);
@@ -828,4 +831,4 @@ $("passphrase").addEventListener("input", refreshCreateButton);
 refreshCreateButton();
 
 loadConfig().catch((error) => output("runtime", error.message));
-setInterval(poll, 1500);
+setInterval(()=>{if(!pollBusy&&walletActionCount===0)void walletAction(poll);}, 1500);
