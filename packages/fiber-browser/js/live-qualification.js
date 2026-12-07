@@ -677,7 +677,7 @@ async function pollIncomingInvoices() {
         delete vault.pending_invoices[hash];
         await saveVault();
       }
-      output("invoiceStatus", `Invoice ${status}.\nPayment hash: ${hash}\nUnresolved channel state remains encrypted until the client reconciles it.`);
+      output("invoiceStatus", `Invoice ${status}.\nPayment hash: ${hash}\nChannel state remains in this browser until reconciliation. This legacy qualification store requires operating-system/profile protection; its encrypted unlock vault does not encrypt the entire IndexedDB store.`);
     } else if (status === "Received") {
       output("invoiceStatus", invoice.settlement_attempted
         ? `Payment remains Received after one settlement attempt.\nReconcile this original invoice and its TLC before any further action.\nPayment hash: ${hash}`

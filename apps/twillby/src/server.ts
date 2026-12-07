@@ -24,6 +24,7 @@ import {startCommerceWorker} from './commerce-worker.js';
 import type {CommerceQueue} from './commerce-engine.js';
 import {CommunityTreasuries,type EnrolledRoute} from './community-treasury.js';
 import {ownerFundingContext} from './member-wallet-connection.js';
+import {browserWalletProduct,type BrowserWalletConfig} from './browser-wallet-product.js';
 
 const {Pool}=pg;
 const pool=new Pool();
@@ -72,6 +73,11 @@ app.use((req,res,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(req.method)
 app.all('/api/auth/*splat',toNodeHandler(auth));
 app.use(express.json({limit:'32kb'}));
 const route=(fn:(req:AuthRequest,res:Response)=>Promise<unknown>)=>(req:AuthRequest,res:Response,next:NextFunction)=>{fn(req,res).catch(next);};
+if(process.env.TWILLBY_BROWSER_WALLET_CONFIG_FILE){
+ if(!live)throw Error('Explicit browser account network required');
+ const walletConfig=JSON.parse(readFileSync(process.env.TWILLBY_BROWSER_WALLET_CONFIG_FILE,'utf8')) as BrowserWalletConfig;
+ app.use('/api/member/browser-wallet',requireAuth,browserWalletProduct(pool,walletConfig,process.env.TWILLBY_ORIGIN!,live.networkCode));
+}else app.get('/api/member/browser-wallet/settings',requireAuth,(_req,res)=>res.json({enabled:false}));
 const commercialEnabled=process.env.TWILLBY_ENABLE_COMMERCIAL_SERVICES;
 const configuredOwnerEndpoints:string[]=process.env.TWILLBY_OWNER_ENDPOINTS_FILE?JSON.parse(readFileSync(process.env.TWILLBY_OWNER_ENDPOINTS_FILE,'utf8')):[];
 if(!Array.isArray(configuredOwnerEndpoints)||configuredOwnerEndpoints.some(value=>typeof value!=='string'||!/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(value)))throw Error('Approved local owner authority endpoints required');

@@ -1,0 +1,24 @@
+// Disposable PostgreSQL; native registration is explicitly simulated.
+import {test} from 'node:test';import assert from 'node:assert/strict';import pg from 'pg';import {randomBytes,randomUUID,createECDH,generateKeyPairSync} from 'node:crypto';
+import {WalletAdmissionIssuer} from '../build/hosted-wallet-admission.js';import {HostedWalletEnrollment,WalletEnrollmentSigner,connectBrowserWallet} from '../build/hosted-wallet-enrollment.js';import {testNetwork} from '../build/test-network.js';
+const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&process.env.PGDATABASE==='twillby_integration_test';
+const key=()=>{const x=createECDH('secp256k1');x.generateKeys();return x.getPublicKey('hex','compressed');};
+test('durable native enrollment dispatch, encrypted transport storage and immutable product identity',{skip:!eligible},async()=>{
+ const pool=new pg.Pool(),member=randomUUID(),issuer=new WalletAdmissionIssuer(randomBytes(32),'https://product.example','https://wallet.example','isolated-devnet'),signer=new WalletEnrollmentSigner(randomBytes(32)),lsp=key(),tenant=randomBytes(32).toString('hex'),invoiceKey=key(),cap='explicit-simulated-transport-capability-'+randomBytes(16).toString('hex');
+ try{await pool.query('INSERT INTO users(id,display_name,email) VALUES($1,$2,$3)',[member,'Browser enrollment test',member+'@test.invalid']);
+ const proposal={rootPublicKey:key(),requestId:'0x'+randomBytes(32).toString('hex'),receiptKey:generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64url'),exitScript:{code_hash:'0x'+'1'.repeat(64),hash_type:'type',args:'0x'+'2'.repeat(40)}},issued=issuer.issue(member,proposal),proof={root_signer_pubkey:proposal.rootPublicKey,request_id:proposal.requestId,signed_at:Date.now(),signature:'1'.repeat(128)};let nativeCalls=0;
+ const broker=new HostedWalletEnrollment(pool,issuer,signer,randomBytes(32),lsp,testNetwork('explicit-devnet-only').genesis,async()=>{nativeCalls++;await new Promise(r=>setTimeout(r,50));return {tenant:{tenant_id:tenant,root_signer_pubkey:proposal.rootPublicKey,invoice_pubkey:invoiceKey},access_token:cap};});
+ const calls=await Promise.allSettled([broker.enroll(issued.ticket,proof),broker.enroll(issued.ticket,proof)]);assert.equal(nativeCalls,1);assert.equal(calls.filter(x=>x.status==='rejected').length,1);const result=calls.find(x=>x.status==='fulfilled').value;
+ assert.equal(await broker.tenantCredential(tenant),cap);const stored=(await pool.query('SELECT * FROM browser_wallet_enrollments WHERE id=$1',[issued.admission.id])).rows[0];assert.ok(!JSON.stringify(stored).includes(cap));
+ const connection=await connectBrowserWallet(pool,issuer,signer.publicKey,lsp,member,result.receipt);assert.equal(connection.accountKind,'hosted_browser');assert.equal(connection.receivingReady,false);
+ const account=(await pool.query('SELECT * FROM member_payment_accounts WHERE id=$1',[connection.id])).rows[0];assert.equal(account.fiber_public_key,invoiceKey);assert.equal(account.inbound_capacity_shannons,'0');assert.equal(account.state,'provisioning');assert.ok(!JSON.stringify(account).includes(cap));
+ assert.equal((await connectBrowserWallet(pool,issuer,signer.publicKey,lsp,member,result.receipt)).id,connection.id);
+ await assert.rejects(pool.query('UPDATE browser_member_connections SET root_public_key=$2 WHERE account_id=$1',[connection.id,key()]),/immutable/);
+ await assert.rejects(pool.query('UPDATE browser_wallet_enrollments SET invoice_key=$2 WHERE id=$1',[issued.admission.id,key()]),/immutable/);
+ await assert.rejects(connectBrowserWallet(pool,issuer,signer.publicKey,lsp,randomUUID(),result.receipt));
+ }finally{await pool.end();}
+});
+test('ambiguous registration retains its reservation and never automatically repeats native dispatch',{skip:!eligible},async()=>{
+ const pool=new pg.Pool(),issuer=new WalletAdmissionIssuer(randomBytes(32),'https://product.example','https://wallet.example','isolated-devnet'),member=randomUUID(),root=key(),proposal={rootPublicKey:root,requestId:'0x'+randomBytes(32).toString('hex'),receiptKey:generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64url'),exitScript:{code_hash:'0x'+'1'.repeat(64),hash_type:'type',args:'0x'+'2'.repeat(40)}},issued=issuer.issue(member,proposal),proof={root_signer_pubkey:root,request_id:proposal.requestId,signed_at:Date.now(),signature:'1'.repeat(128)};let calls=0;
+ try{const broker=new HostedWalletEnrollment(pool,issuer,new WalletEnrollmentSigner(randomBytes(32)),randomBytes(32),key(),testNetwork('explicit-devnet-only').genesis,async()=>{calls++;throw Error('Simulated lost reply');});await assert.rejects(broker.enroll(issued.ticket,proof),/ambiguous/);await assert.rejects(broker.enroll(issued.ticket,proof));assert.equal(calls,1);assert.equal((await pool.query('SELECT state FROM browser_wallet_enrollments WHERE id=$1',[issued.admission.id])).rows[0].state,'registering');}finally{await pool.end();}
+});

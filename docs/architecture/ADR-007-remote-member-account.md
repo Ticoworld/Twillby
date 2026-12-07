@@ -66,3 +66,19 @@ Fresh r3 receive/spend/cooperative exit are isolated-devnet SDK qualifications o
 Its historical profile lacks the new persisted funding anchor; qualification-side
 exit observation does not establish self-service remote recovery. Private signing
 material remains outside the product backend, including receipt-signing requests.
+
+The product admission issuer and native-registration broker use different keys.
+Only the broker's Ed25519 registration receipt connects `hosted_browser` identity;
+the product receives no tenant execution credential. Registration reservations are
+durable and unique per member/network/root. An ambiguous native reply is not retried
+automatically. Explicit fresh-proof recovery is still to be implemented. Product
+connection starts provisioning with zero independently verified inbound capacity.
+
+New `twillby-wallet-v2-*` stores encrypt every signer value with AES-GCM and a local
+PBKDF2 unlock key. Metadata is separate from the SDK key namespace; exact ciphertext
+CAS inside strict IDB transactions preserves concurrency checks. Reload requires
+unlock. Existing funded qualification stores are not converted or overwritten;
+their encrypted root vault did not encrypt all channel-state bytes. At-rest
+encryption is not rollback protection, cross-device recovery or live-origin trust.
+The new enrollment routes are disabled unless an explicit wallet configuration is
+provided. No public remote onboarding PASS is implied by database/unit tests.
