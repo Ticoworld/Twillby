@@ -40,7 +40,7 @@ export function hostedWalletRequest(value:any,lspPublicKey?:string):JsonRpc{
  // authorizes the explicit settle_invoice disclosure operation.
  if(value.method==='new_invoice'&&(!/^0x[0-9a-f]{64}$/.test(p?.payment_hash)||Object.hasOwn(p,'payment_preimage')))throw Error('Client-owned hold invoice required');
  if(value.method==='shutdown_channel'&&p?.force!==false)throw Error('Unqualified forced close unavailable');
- if(value.method==='send_payment'&&(typeof p?.invoice!=='string'||p.invoice.length>12000||!/^0x[0-9a-f]{1,16}$/.test(p.max_fee_amount)||Object.keys(p).some(k=>!['invoice','max_fee_amount','timeout','keysend','allow_self_payment','trampoline_hops'].includes(k))||p.keysend===true||p.allow_self_payment===true||p.trampoline_hops!==undefined&&(!lspPublicKey||!Array.isArray(p.trampoline_hops)||p.trampoline_hops.length!==1||p.trampoline_hops[0]!==lspPublicKey)))throw Error('Fixed invoice, enrolled LSP and explicit fee cap required');
+ if(value.method==='send_payment'&&(typeof p?.invoice!=='string'||p.invoice.length>12000||!/^0x[0-9a-f]{1,16}$/.test(p.max_fee_amount)||!/^0x[0-9a-f]{1,8}$/.test(p.tlc_expiry_limit)||BigInt(p.tlc_expiry_limit)>86400000n||BigInt(p.tlc_expiry_limit)<60000n||Object.keys(p).some(k=>!['invoice','max_fee_amount','timeout','keysend','allow_self_payment','trampoline_hops','tlc_expiry_limit'].includes(k))||p.keysend===true||p.allow_self_payment===true||p.trampoline_hops!==undefined&&(!lspPublicKey||!Array.isArray(p.trampoline_hops)||p.trampoline_hops.length!==1||p.trampoline_hops[0]!==lspPublicKey)))throw Error('Fixed invoice, enrolled LSP and explicit fee/TLC caps required');
  return value;
 }
 

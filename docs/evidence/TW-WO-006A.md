@@ -84,3 +84,25 @@ personal Sessions/Reviews, scoped signed receipts, safe withdrawal, public Pudge
 external-device acceptance remain unqualified. Root backup alone, active-channel
 rollback/cross-profile recovery, unilateral exit and watchtower guarantees are not
 advertised. Existing subsequent objectives remain active before the hackathon.
+
+The next isolated fixture received into zero spending balance at `aa1032b`, but its
+outbound TLC expiry was 2026-12-16 22:31:58.258 UTC (about 9.3 days). The unchanged
+SDK rejected that as outside the locally approved seven-day bound. Pinned RC2's
+`MAX_PAYMENT_TLC_EXPIRY_LIMIT` is fourteen days and its route planner honors an explicit
+`tlc_expiry_limit`. The corrected request now sends a 24-hour limit and the wallet
+checks the same ceiling; it does not increase authorization to match an unsafe quote.
+The second fixture's hash/state remain preserved without resending. No outbound PASS.
+
+A fresh official RC2 Hosted LSP is now running privately on Pudge RPC 18614/P2P 18644,
+using the same verified official contract manifest as 005B. Existing Pudge services,
+LiveKit, native identities and databases were not restarted. Native LSP identity is
+`030e75698408ab65f7c8746d82f7e36be470ab1a46110afcfae76ee425783a51a8`.
+Registration/observer/channel roles are private and expire after twelve hours; tenant
+signing keys are still created only by browsers. The official faucet supplied 10000
+Pudge CKB once to
+`ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqvlvl9ch8nksgv4t627md83v702t02kl2ckadjs4`.
+Transaction `0xc55d58f4cd7608fba8b8fd959a1c387242769fc8155810a1b2e5826049ff7bdd`
+is independently committed with the exact owned live output. This is LSP on-chain
+bootstrap capital, not a funded member balance or a public account journey. No real
+money was spent and no new Pudge channel has yet been funded. The old prefix-fallback
+runtime is retained; no experimental fork was integrated.

@@ -8,6 +8,7 @@ const CLOSE_ATTEMPT_PREFIX = "twillby.browser.close-attempt.v1:";
 const qualificationRun=new URL(location.href).searchParams.get('run');
 const runHeaders=qualificationRun?{'X-Twillby-Qualification-Run':qualificationRun}:{};
 const FEE_BUDGET_SHANNONS = 1_000_000n;
+const MAX_OUTGOING_TLC_MS = 86_400_000;
 const $ = (id) => document.getElementById(id);
 const output = (id, value) => { $(id).textContent = value; };
 let config;
@@ -688,7 +689,7 @@ async function payInvoice() {
     fee_budget_shannons: FEE_BUDGET_SHANNONS.toString(),
     hash_algorithm:fields.hash_algorithm,
     expires_at_ms:now+3_000_000,
-    max_tlc_expiry_ms:now+604_800_000,
+    max_tlc_expiry_ms:now+MAX_OUTGOING_TLC_MS,
     sdk_authorized:false,
     submitted: false,
   };
@@ -698,6 +699,7 @@ async function payInvoice() {
       invoice: encoded,
       max_fee_amount: toHex(FEE_BUDGET_SHANNONS),
       timeout: "0x258",
+      tlc_expiry_limit:toHex(MAX_OUTGOING_TLC_MS),
       ...(config.member_owned_exit ? {trampoline_hops:[config.lsp_node_id]} : {}),
     }]);
     vault.pending_payments[paymentHash].submitted = true;

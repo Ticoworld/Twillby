@@ -24,8 +24,9 @@ test('public hosted transport rejects raw key custody, arbitrary routing and for
  assert.throws(()=>hostedWalletRequest({...base,method:'new_invoice',params:[{payment_hash:'0x'+'a'.repeat(64),payment_preimage:'private'}]}));
  assert.throws(()=>hostedWalletRequest({...base,method:'shutdown_channel',params:[{force:true}]}));
  assert.throws(()=>hostedWalletRequest({...base,method:'send_payment',params:[{invoice:'fibt',max_fee_amount:'0x1',router:[]}]}));
- const payment={...base,method:'send_payment',params:[{invoice:'fibt',max_fee_amount:'0x1',trampoline_hops:['enrolled-lsp']}]};
+ const payment={...base,method:'send_payment',params:[{invoice:'fibt',max_fee_amount:'0x1',trampoline_hops:['enrolled-lsp'],tlc_expiry_limit:'0x5265c00'}]};
  assert.throws(()=>hostedWalletRequest(payment));assert.throws(()=>hostedWalletRequest(payment,'substituted-lsp'));assert.equal(hostedWalletRequest(payment,'enrolled-lsp').method,'send_payment');
+ assert.throws(()=>hostedWalletRequest({...payment,params:[{...payment.params[0],tlc_expiry_limit:'0x5265c01'}]},'enrolled-lsp'));
  let forwarded=0;const app=hostedWalletTransport({origin:'https://wallet.example',rootPublicKey:'unused',rpc:async()=>{forwarded++;}}),server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));
  try{
   const address=server.address();assert.ok(address&&typeof address==='object');const url='http://127.0.0.1:'+address.port+'/tenant/'+'a'.repeat(64)+'/rpc';
