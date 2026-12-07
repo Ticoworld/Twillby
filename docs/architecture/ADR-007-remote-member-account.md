@@ -112,7 +112,7 @@ admission or substituted native destination cannot replace this approval. The
 separate wallet gateway serves only wallet assets, tenant-verified RPC and bounded
 chain reads; its native administrative endpoint is never exposed. Local consumer
 UI creation/reload tests use the real WASM signer and encrypted store, but simulated
-configuration and no native calls. Public Pudge onboarding remains pending.
+configuration and no native calls. Public Pudge onboarding was qualified in the later r3 run below.
 
 The actual public HTTPS connection stage now passes for one fresh member/root,
 with zero channels and spending balance and a stable encrypted identity after
@@ -121,6 +121,35 @@ The channel setup candidate confines external funding to the enrolled LSP, nativ
 CKB, exact sponsor lock/contribution and member-approved exit lock. Durable claims
 prevent duplicate opening/funding dispatch; ambiguous attempts remain reserved.
 Before operator signing, the member signs an endorsement of the SDK-verified
-initial exit state. The gateway has no CKB signer. Provisioning and payment through
-this public path are still unqualified. The existing sponsor signing helper now has
+initial exit state. The gateway has no CKB signer. Provisioning and payment through this path were subsequently qualified in r3. The existing sponsor signing helper now has
 a standalone build pinned to clean official RC2; no native daemon/fork is replaced.
+
+## Public Pudge qualification
+
+The r3 wallet took a member from zero off-chain spending to a verified 0.02 CKB
+contribution reward, then paid for cross-community content, Sessions and Reviews.
+Shared workers use the origin verified from the immutable member grant for
+wallet service calls. Interactive consent still requires the current application
+origin. Browser status signatures run independently of channel reconciliation.
+The service retains short leases, exact dispatch and independently verified receipts.
+
+Cancellation of a funded Review can require the browser to approve the exact
+transfer return before RC2 reports sender failure. The pinned SDK validates the
+refund commitment. The ledger waits for terminal sender, provider and browser
+evidence. An acknowledged removal record can remain visible in RC2 after the
+liability is resolved.
+
+Cooperative withdrawal checks the original funding outpoint, destination and
+fee before signing. It verifies a committed, live CKB output through chain RPC.
+The member can download its distinct on-chain key after confirmation. That key
+only recovers the on-chain destination. Retain the current encrypted signer
+store for an active channel. Root-only restore, stale snapshot restore,
+cross-profile active-channel restore, unilateral exit and watchtower operations
+have no qualified procedure.
+
+Onboarding required zero member funding in r3. The sponsor funded a 100 CKB
+member reserve and 464 shannons in opening fees. The LSP supplied 200 CKB,
+including its reserve and 100 CKB of inbound capacity, and paid the remaining
+246 shannons. Confirmation took 66,736 ms after submission. Separately, the
+shared LSP to provider route locked 700 CKB. The cooperative close returned the
+member reserve and remaining earnings less the 528-shannon close fee.

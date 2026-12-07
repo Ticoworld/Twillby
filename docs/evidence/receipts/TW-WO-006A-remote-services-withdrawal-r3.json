@@ -1,0 +1,281 @@
+{
+  "network": "pudge-testnet",
+  "pinnedFiberSource": "b6f722f5a5459f56bc253547a713de69e4443b02",
+  "publicAppSource": "67bc4c8d335877d44e45ebdc54c8a89fc2cfa2e1",
+  "walletBrokerSource": "c9e6fc71d42ff0f012e2e7c632cb0f83bf621ed9",
+  "publicHttps": true,
+  "externalDeviceTested": false,
+  "liveKitCloudSyntheticBrowserAudio": true,
+  "services": {
+    "session-cap": {
+      "id": "e976c404-48bc-4a07-a7b3-390001317eb3",
+      "sourceCommit": "67bc4c8d335877d44e45ebdc54c8a89fc2cfa2e1",
+      "cap": "330000",
+      "spent": "301500",
+      "reserved": "0",
+      "stopReason": "Member stopped the session",
+      "before": {
+        "memberLocal": "1869350",
+        "memberInbound": "9998130650",
+        "memberPending": 0,
+        "providerLocal": "9998122010",
+        "treasuryLocal": "89996569800",
+        "programme": {
+          "spent": "3430200",
+          "reserved": "0",
+          "taskReserved": "0"
+        }
+      },
+      "after": {
+        "memberLocal": "1567850",
+        "memberInbound": "9998432150",
+        "memberPending": 0,
+        "providerLocal": "9998422010",
+        "treasuryLocal": "89996569800",
+        "programme": {
+          "spent": "3430200",
+          "reserved": "0",
+          "taskReserved": "0"
+        }
+      },
+      "payments": [
+        {
+          "hash": "0x8fdbb4efab8286fcb948887c0403f548489c631eeab92aca21d2088c346322d1",
+          "amount": "100000",
+          "actualFee": "500",
+          "sender": "Success",
+          "receiver": "Paid",
+          "observedDurationMilliseconds": 21695,
+          "deliveryVerified": true,
+          "decision": null,
+          "heldAt": null,
+          "finalizedAt": "2026-12-07T21:48:13.466Z",
+          "usage": {
+            "source": "LiveKit RoomService.listParticipants",
+            "activeMilliseconds": 5343,
+            "creditedMilliseconds": 1658
+          },
+          "providerReceiptVerified": true
+        },
+        {
+          "hash": "0x537061e0c5a358f0216f20583e4445d6a57866ca5d2c55178e3257a764d22e91",
+          "amount": "100000",
+          "actualFee": "500",
+          "sender": "Success",
+          "receiver": "Paid",
+          "observedDurationMilliseconds": 23308,
+          "deliveryVerified": true,
+          "decision": null,
+          "heldAt": null,
+          "finalizedAt": "2026-12-07T21:49:28.483Z",
+          "usage": {
+            "source": "LiveKit RoomService.listParticipants",
+            "activeMilliseconds": 11195,
+            "creditedMilliseconds": 1439
+          },
+          "providerReceiptVerified": true
+        },
+        {
+          "hash": "0x36c7352b0b0ba39ca1652080b6a9c8c85a659d26da455d2d5654fe56f1a29f61",
+          "amount": "100000",
+          "actualFee": "500",
+          "sender": "Success",
+          "receiver": "Paid",
+          "observedDurationMilliseconds": 29031,
+          "deliveryVerified": true,
+          "decision": null,
+          "heldAt": null,
+          "finalizedAt": "2026-12-07T21:51:33.984Z",
+          "usage": {
+            "source": "LiveKit RoomService.listParticipants",
+            "activeMilliseconds": 15370,
+            "creditedMilliseconds": 1459
+          },
+          "providerReceiptVerified": true
+        }
+      ],
+      "confirmedAt": "2026-12-07T21:51:37.441Z"
+    },
+    "session-stop": {
+      "id": "c6e05e7d-f638-462b-8723-2b14fd444f30",
+      "sourceCommit": "67bc4c8d335877d44e45ebdc54c8a89fc2cfa2e1",
+      "cap": "330000",
+      "spent": "100500",
+      "reserved": "0",
+      "stopReason": "Member stopped the session",
+      "stoppedAt": "2026-12-07T21:54:15.846Z",
+      "before": {
+        "memberLocal": "1567850",
+        "memberInbound": "9998432150",
+        "memberPending": 0,
+        "providerLocal": "9998422010",
+        "treasuryLocal": "89996569800",
+        "programme": {
+          "spent": "3430200",
+          "reserved": "0",
+          "taskReserved": "0"
+        }
+      },
+      "after": {
+        "memberLocal": "1467350",
+        "memberInbound": "9998532650",
+        "memberPending": 0,
+        "providerLocal": "9998522010",
+        "treasuryLocal": "89996569800",
+        "programme": {
+          "spent": "3430200",
+          "reserved": "0",
+          "taskReserved": "0"
+        }
+      },
+      "payments": [
+        {
+          "hash": "0xd45aa392062f10c21c532c8796c048c6f396a5624bc82d405c441d980eaf9120",
+          "amount": "100000",
+          "actualFee": "500",
+          "sender": "Success",
+          "receiver": "Paid",
+          "observedDurationMilliseconds": 32489,
+          "deliveryVerified": true,
+          "decision": null,
+          "heldAt": null,
+          "finalizedAt": "2026-12-07T21:54:15.471Z",
+          "usage": {
+            "source": "LiveKit RoomService.listParticipants",
+            "activeMilliseconds": 5519,
+            "creditedMilliseconds": 2522
+          },
+          "providerReceiptVerified": true
+        }
+      ],
+      "confirmedAt": "2026-12-07T21:54:18.403Z"
+    },
+    "review-accept": {
+      "id": "c5e9ec40-2b33-4bb0-a7d0-1415fd0bebb3",
+      "sourceCommit": "67bc4c8d335877d44e45ebdc54c8a89fc2cfa2e1",
+      "cap": "210000",
+      "spent": "201000",
+      "reserved": "0",
+      "stopReason": "Spending cap reached",
+      "before": {
+        "memberLocal": "1467350",
+        "memberInbound": "9998532650",
+        "memberPending": 0,
+        "providerLocal": "9998522010",
+        "treasuryLocal": "89996569800",
+        "programme": {
+          "spent": "3430200",
+          "reserved": "0",
+          "taskReserved": "0"
+        }
+      },
+      "after": {
+        "memberLocal": "1266350",
+        "memberInbound": "9998733650",
+        "memberPending": 0,
+        "providerLocal": "9998722010",
+        "treasuryLocal": "89996569800",
+        "programme": {
+          "spent": "3430200",
+          "reserved": "0",
+          "taskReserved": "0"
+        }
+      },
+      "payments": [
+        {
+          "hash": "0x5deb395c9f77439700fba30126615cc6a41babecc805f7d2fdac107b6ab26b64",
+          "amount": "200000",
+          "actualFee": "1000",
+          "sender": "Success",
+          "receiver": "Paid",
+          "observedDurationMilliseconds": 42991,
+          "deliveryVerified": true,
+          "decision": "settle",
+          "heldAt": "2026-12-07T21:55:53.929Z",
+          "finalizedAt": "2026-12-07T21:56:48.692Z",
+          "usage": {
+            "source": "Explicit funded review request",
+            "activeMilliseconds": 0
+          },
+          "providerReceiptVerified": true
+        }
+      ],
+      "confirmedAt": "2026-12-07T21:56:51.474Z"
+    },
+    "review-cancel": {
+      "id": "577de953-593e-4b71-b87b-0d7ad1e0e9e2",
+      "qualifierCommits": {
+        "opened": "661053db41bcb5485aab253f52fc331b126982af",
+        "reconciled": "6abc4cd"
+      },
+      "confirmedAt": "2026-12-07T22:19:46.617Z",
+      "cap": "210000",
+      "spent": "0",
+      "reserved": "0",
+      "payments": [
+        {
+          "hash": "0x7dd0125d58f2f8f7fac6bef3694db74610379467558a24c0366d11a373e2844e",
+          "amount": "200000",
+          "actualFee": "0",
+          "heldAt": "2026-12-07T21:58:43.646Z",
+          "finalizedAt": "2026-12-07T22:19:43.954Z",
+          "sender": "Failed",
+          "receiver": "Cancelled"
+        }
+      ],
+      "memberLocalBefore": "1266350",
+      "memberLocalAfter": "1266350",
+      "communityBudgetBefore": {
+        "spent": "3430200",
+        "reserved": "0"
+      },
+      "communityBudgetAfter": {
+        "spent": "3430200",
+        "reserved": "0"
+      },
+      "fundedHoldVerified": true,
+      "channelReturnVerified": true
+    }
+  },
+  "withdrawal": {
+    "sourceCommit": "6abc4cdcbace4e4feb191deeb8a872b8a72f79a5",
+    "channelId": "0x685d49bef2ad7b5f90de0263efc93f6081afb047cf77917489cdd672299bb23f",
+    "fundingAnchor": {
+      "tx_hash": "0x81050ea43863a8986cbbc4dec3b9fb0b4b3123605f72129d80dcb1da89aed561",
+      "index": "0x0"
+    },
+    "memberOffChainBefore": "1266350",
+    "memberReserve": "10000000000",
+    "priorFundingCellCapacity": "30000000000",
+    "transactionHash": "0x3c3a9ba56a0c8584272321ad139bcf3c542b84e02da4f4af351dddf368847790",
+    "feeShannons": "528",
+    "destination": {
+      "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+      "hash_type": "type",
+      "args": "0x4d97f62d4c06b046d497d04894aedb25d2190465"
+    },
+    "memberOutputIndex": 1,
+    "memberOutputAmount": "10001265822",
+    "lspOutputAmount": "19998733650",
+    "chainStatus": "committed",
+    "blockHash": "0xcf46f1253b37867e1f7ff26f65b90a6b839eadfbf528f6a3a8b483cf7d660c5a",
+    "memberOutputStatus": "live",
+    "memberKeyDerivedLockVerified": true,
+    "reopened": true,
+    "confirmedAt": "2026-12-07T22:20:57.185Z"
+  },
+  "walletAssetsWithdrawalCommit": "6abc4cdcbace4e4feb191deeb8a872b8a72f79a5",
+  "recovery": {
+    "sameProfileUnlock": true,
+    "interruptedSessionFinalCharge": {
+      "hash": "0x36c7352b0b0ba39ca1652080b6a9c8c85a659d26da455d2d5654fe56f1a29f61",
+      "reconciledAfterReopen": true
+    },
+    "crossDeviceActiveChannelRestoreQualified": false,
+    "unilateralRecoveryQualified": false,
+    "watchtowerQualified": false,
+    "exclusiveTabHandoff": true,
+    "localKeyExportMatchesCommittedOutput": true,
+    "sourceCommit": "2bdd318246277d9706960f8ec5fcf43cbd445d05"
+  }
+}

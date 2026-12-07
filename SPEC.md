@@ -181,10 +181,13 @@ unavailable; the independent local native-account fallback is preserved and accu
 labelled. Temporary Quick Tunnel access is qualified; stable ingress is unqualified.
 Retained devnet state and all subsequent objectives remain active and preserved.
 
-**TW-WO-006A in progress:** remote member-owned account work reuses the exact RC2
-Hosted LSP signer. A separate HTTPS wallet origin now qualifies account establishment,
-funding and an actual contribution reward on public Pudge, starting with zero spending
-funds. Personal commerce, bounded service approval and public exit remain incomplete.
+**TW-WO-006A public Pudge checkpoint.** The separate HTTPS browser wallet qualified
+account establishment, sponsored channel funding, contribution earnings from zero
+starting spending balance, cross-community purchase, capped Sessions with direct
+Stop, Review acceptance and cancellation, and cooperative CKB withdrawal. The
+retained profile supports reload and exclusive tab handoff. The confirmed CKB
+output key can be exported locally. Cross-device active-channel restore, rollback
+protection, unilateral exit and watchtower coverage remain unqualified.
 See `docs/architecture/ADR-007-remote-member-account.md`.
 The accepted 005B public Pudge/Cloud runtime remains the working fallback.
 
@@ -193,8 +196,7 @@ zero initial off-chain balance, independently protected hold receipt, 2000000 sh
 received, actual fees and retained identity across reload/exclusive tab handoff.
 This is a native qualification transfer, not a product contribution reward. Outbound
 testing exposed an immutable authorization/fee-quote mismatch; the corrected adapter
-retains SDK safety checks and preserves that unresolved fixture. Remote product,
-personal commerce, withdrawal and public Pudge acceptance remain incomplete.
+retains SDK safety checks and preserves that unresolved fixture.
 Exact results and failures: `docs/evidence/TW-WO-006A.md`.
 
 The fresh r3 browser SDK candidate now qualifies isolated-devnet receiving, spending
@@ -203,12 +205,12 @@ to the browser-derived CKB exit lock. Opening/closing fees were 710/528 shannons
 receive/spend route fees were 10000/5000. These native invoice fixtures establish no
 product contribution, independent fulfillment, remote onboarding or public Pudge
 account PASS. A local WASM decoder verifies signed invoices without trusting the
-transport's invoice parser. Active-channel backup/rollback, unilateral recovery,
-watchtower behavior and the integrated remote member journey remain unqualified.
+transport's invoice parser. Active-channel backup restoration, rollback protection, unilateral recovery
+and watchtower behavior remain unqualified.
 
 The remote account connection stage now passes through the actual HTTPS product
 and a separate HTTPS wallet origin: fresh signup/community join, browser-generated
 root and receipt keys, native-verified registration, member-approved immutable
 account binding, encrypted state and identity continuity after reload. Initial
 channel count and spending balance are zero. This uses local Chrome through public
-ingress; external-device testing and the funded earn/spend/exit journey are pending.
+ingress. Independent external-device testing remains open.

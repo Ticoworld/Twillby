@@ -178,9 +178,8 @@ was reverified. Only the failed new wallet gateway and the idle Express app were
 reloaded. Existing native nodes, identities, funded channels, LiveKit and historical
 liabilities were retained. The wallet gateway rejects administrative/secret paths;
 its service ledger and ingress are separate. This stage used local Chrome over
-external HTTPS, not an independent external device. Channel provisioning, earnings,
-cross-community purchases, personal grants and exit through this public account
-remain pending; 006A is not complete.
+external HTTPS, not an independent external device. At this stage channel provisioning, earnings, personal commerce and exit had yet
+to be tested. The r3 results follow.
 
 The public Pudge browser funded a cross-community resource from its contribution
 earnings. The member channel went from 2,000,000 to 1,869,350 shannons. The
@@ -190,3 +189,23 @@ provider reported Paid and delivered the published resource. The original
 purchase expired before dispatch. The browser signed a receipt only after
 checking the original hash against its local state and native tenant RPC.
 See [the purchase receipt](receipts/TW-WO-006A-remote-personal-purchase-r3.json).
+
+The same public Pudge wallet paid three capped Session units for 301,500 shannons
+and stopped a separate Session after one 100,500-shannon charge. LiveKit Cloud
+independently observed both participants and the host's published synthetic audio.
+The final capped charge reconciled after reopening the same wallet profile.
+The accepted Review debited 201,000 shannons. The cancelled Review had a funded
+hold and restored the payer's capacity with zero fee. RC2 requested a signed
+refund commitment before reporting terminal sender failure. The wallet required
+explicit approval for the exact return and retained the liability until both
+native sides and the member receipt confirmed it.
+
+The member then cooperatively withdrew 10,001,265,822 shannons to the CKB lock
+derived from its local key. The opening reserve contributed 10,000,000,000
+shannons to that output and the close fee was 528 shannons. An independent Pudge
+RPC confirmed the committed spend of the original funding cell and the live
+member output. Reload, exclusive same-profile tab handoff and local export of
+the matching on-chain key passed. A root key alone cannot restore a funded
+channel. Active-channel backup restoration, rollback protection, unilateral
+exit, watchtower coverage and independent external-device testing remain open.
+See [service and withdrawal receipts](receipts/TW-WO-006A-remote-services-withdrawal-r3.json).
