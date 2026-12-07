@@ -16,6 +16,7 @@ test('bounded member opening, signed exit readiness and exact funding claim are 
  const signed={fixture:'explicit-simulated-public-transaction'};await pool.query("UPDATE browser_wallet_provisionings SET state='funding_approved',signed_funding_tx=$2,funding_tx_hash=$3 WHERE enrollment_id=$1",[account.id,JSON.stringify(signed),fundingHash]);
  await assert.rejects(service.submit(account.tenant,{channel_id:channelId,signed_funding_tx:{fixture:'substituted'}},'fixture'));
  const submitted=await Promise.allSettled([service.submit(account.tenant,{channel_id:channelId,signed_funding_tx:signed},'fixture'),service.submit(account.tenant,{channel_id:channelId,signed_funding_tx:signed},'fixture')]);assert.equal(submitted.filter(r=>r.status==='fulfilled').length,1);assert.equal(nativeCalls,2);
+ assert.equal((await service.ready(account.tenant,message)).recorded,true);assert.equal(nativeCalls,2);
  await assert.rejects(pool.query("UPDATE browser_wallet_provisionings SET state='funding_approved',funding_claimed_at=NULL WHERE enrollment_id=$1",[account.id]),/regress|immutable/);
  }finally{await pool.end();}
 });

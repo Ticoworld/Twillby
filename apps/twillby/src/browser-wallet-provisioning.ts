@@ -26,9 +26,10 @@ export class BrowserWalletProvisioning{
  async status(tenant:string){const row=(await this.pool.query('SELECT state,channel_id,signed_funding_tx,funding_tx_hash FROM browser_wallet_provisionings WHERE tenant_id=$1',[tenant])).rows[0];return row??{state:'not-requested'};}
  async ready(tenant:string,message:any){
   if(!message||typeof message.payload!=='string'||message.payload.length>8000||!/^[A-Za-z0-9_-]{86}$/.test(message.signature))throw Error('Signed member opening-exit verification required');
-  const row=(await this.pool.query('SELECT p.channel_id,e.admission FROM browser_wallet_provisionings p JOIN browser_wallet_enrollments e ON e.id=p.enrollment_id WHERE p.tenant_id=$1',[tenant])).rows[0];
+  const row=(await this.pool.query('SELECT p.channel_id,p.member_exit_ready,e.admission FROM browser_wallet_provisionings p JOIN browser_wallet_enrollments e ON e.id=p.enrollment_id WHERE p.tenant_id=$1',[tenant])).rows[0];
   if(!row||!verify(null,Buffer.from(message.payload),createPublicKey({key:Buffer.from(row.admission.receiptKey,'base64url'),format:'der',type:'spki'}),Buffer.from(message.signature,'base64url')))throw Error('Opening-exit member signature rejected');
   const data=JSON.parse(Buffer.from(message.payload,'base64url').toString());if(data.domain!=='twillby-member-opening-exit-v1'||data.tenantId!==tenant||data.channelId!==row.channel_id||!hash.test(data.fundingTxHash)||data.localExitVerified!==true||data.localVersion!==1||Object.keys(data).sort().join(',')!=='channelId,domain,fundingTxHash,localExitVerified,localVersion,tenantId')throw Error('Member opening-exit verification differs');
+  if(row.member_exit_ready?.payload===message.payload&&row.member_exit_ready?.signature===message.signature)return {recorded:true};
   const saved=await this.pool.query("UPDATE browser_wallet_provisionings SET member_exit_ready=$2 WHERE tenant_id=$1 AND state='acknowledged' AND (member_exit_ready IS NULL OR member_exit_ready=$2::jsonb) RETURNING channel_id",[tenant,JSON.stringify(message)]);if(!saved.rowCount)throw Error('Opening exit verification already bound or funding progressed');return {recorded:true};
  }
  async submit(tenant:string,input:any,credential:string){
