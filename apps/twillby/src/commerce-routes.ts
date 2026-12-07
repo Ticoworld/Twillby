@@ -1,3 +1,4 @@
+import {enrollCommerceProvider,type ApprovedProviderTransport} from './provider-enrollment.js';
 import {Router,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
@@ -6,7 +7,7 @@ import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
 type UserRequest=Request&{userId?:string};
-type Configuration={queue:()=>CommerceQueue|undefined;capacity:()=>Promise<{available:string;reserved:string;observedAt:string}>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
+type Configuration={transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>Promise<{available:string;reserved:string;observedAt:string}>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
 const text=(value:unknown,max:number)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid commercial input');return value.trim();};
 const money=(value:unknown)=>{const result=text(value,19);if(!/^[1-9]\d*$/.test(result)||BigInt(result)>9223372036854775807n)throw Error('Invalid commercial amount');return result;};
 export function commerceRoutes(pool:Pool,config:Configuration){
@@ -32,9 +33,19 @@ export function commerceRoutes(pool:Pool,config:Configuration){
  router.post('/owner-challenges',route(async(req,res,user)=>{if(!ownerEnabled())throw Error('Personal service payments are not qualified');return res.status(201).json(await walletConnectionChallenge(pool,user,'isolated-devnet',config.origin!,req.body,config.ownerEndpoints!));}));
  router.post('/owner-connect',route(async(req,res,user)=>{if(!ownerEnabled())throw Error('Personal service payments are not qualified');return res.status(201).json(await connectOwnerWallet(pool,config.decoder!,user,text(req.body.challengeId,36),text(req.body.invoice,10000)));}));
  router.post('/agreements/:id/owner-grant',route(async(req,res,user)=>{if(!ownerEnabled())throw Error('Personal service payments are not qualified');return res.json(await attachOwnerGrant(pool,user,String(req.params.id),req.body,config.origin!,config.genesis!));}));
+ router.get('/provider-accounts',route(async(_req,res,user)=>res.json((await pool.query("SELECT id,fiber_public_key,network FROM member_payment_accounts WHERE member_id=$1 AND control_verified_at IS NOT NULL AND state<>'closed' AND superseded_at IS NULL",[user])).rows)));
+ router.get('/provider-transports',route(async(_req,res)=>res.json((config.transports??[]).map(t=>({id:t.id,destination:t.destination,network:t.network})))));
+ router.post('/provider-enrollments',route(async(req,res,user)=>{
+  const transport=config.transports?.find(t=>t.id===req.body.transportId);if(!transport||!config.decoder)throw Error('Verified provider membership required');
+  return res.status(201).json(await enrollCommerceProvider(pool,user,transport,text(req.body.accountId,36),text(req.body.name,120),config.decoder));
+ }));
+ router.post('/resources',route(async(req,res,user)=>{
+  const profile=(await pool.query('SELECT p.* FROM commerce_provider_profiles p JOIN commerce_provider_enrollments e ON e.profile_id=p.id WHERE p.id=$1 AND e.owner_id=$2 AND p.enabled',[req.body.profileId,user])).rows[0];if(!profile)throw Error('Responsible provider required');
+  return res.status(201).json(await config.provider(profile).request('/resources',{host:user,title:text(req.body.title,120),markdown:text(req.body.markdown,48000)}));
+ }));
  router.get('/profiles',route(async(_req,res,user)=>res.json((await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows)));
  router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await listCommerceOffers(pool,user,String(req.params.id)))));
- router.post('/offers',route(async(req,res,user)=>res.status(201).json(await createCommerceOffer(pool,user,{programmeId:text(req.body.programmeId,36),profileId:text(req.body.profileId,36),hostAccountId:text(req.body.hostAccountId,36),kind:req.body.kind,title:text(req.body.title,120),brief:text(req.body.brief,12000),rate:money(req.body.rate),unitSeconds:req.body.unitSeconds,maxUnits:req.body.maxUnits,reviewSeconds:req.body.reviewSeconds,authority:req.body.authority,requirements:req.body.requirements}))));
+ router.post('/offers',route(async(req,res,user)=>res.status(201).json(await createCommerceOffer(pool,user,{programmeId:text(req.body.programmeId,36),profileId:text(req.body.profileId,36),hostAccountId:text(req.body.hostAccountId,36),kind:req.body.kind,resourceId:req.body.resourceId,title:text(req.body.title,120),brief:text(req.body.brief,12000),rate:money(req.body.rate),unitSeconds:req.body.unitSeconds,maxUnits:req.body.maxUnits,reviewSeconds:req.body.reviewSeconds,authority:req.body.authority,requirements:req.body.requirements}))));
  router.post('/offers/:id/publish',route(async(req,res,user)=>res.json(await publishCommerceOffer(pool,user,String(req.params.id)))));
  router.post('/offers/:id/sponsorships',route(async(req,res,user)=>{
   const offer=(await pool.query(`SELECT o.id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id JOIN memberships m ON m.community_id=p.community_id JOIN memberships target ON target.community_id=p.community_id AND target.user_id=$3 WHERE o.id=$1 AND m.user_id=$2 AND m.role='organizer' AND o.state='published'`,[req.params.id,user,text(req.body.memberId,36)])).rows[0];
@@ -54,16 +65,16 @@ export function commerceRoutes(pool:Pool,config:Configuration){
   if(req.body.confirm!==true)throw Error('Invalid commercial input');
   const funding=req.body.funding;if(!['sponsored','personal'].includes(funding))throw Error('Invalid commercial input');
   if(funding==='personal'&&!ownerEnabled())throw Error('Personal service payments are not qualified');
-  return res.status(201).json(await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:money(req.body.cap),maxFee:config.fee,key:text(req.body.key,128)},funding==='sponsored'?await config.capacity():undefined,queue()));
+  return res.status(201).json(await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:money(req.body.cap),maxFee:config.fee,key:text(req.body.key,128)},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue()));
  }));
  router.get('/agreements/:id',route(async(req,res,user)=>res.json(await getCommerceAgreement(pool,user,String(req.params.id)))));
  router.post('/agreements/:id/start',route(async(req,res,user)=>{
   let agreement=await getCommerceAgreement(pool,user,String(req.params.id));if(agreement.member_id!==user)throw Error('Invalid commercial input');
   await ownerConsent(agreement,req.body.ownerConsent);
   await consentCommerce(pool,user,agreement.id);
-  if(agreement.kind==='review'){
-   const input={title:text(req.body.title,200),kind:text(req.body.kind,30),body:text(req.body.body,12000),question:text(req.body.question,2000)};
-   if(!['code','design','document','learning'].includes(input.kind)||input.body.length<40)throw Error('Invalid commercial input');
+  if(agreement.kind==='review'||agreement.kind==='resource'){
+   const input=agreement.kind==='resource'?{}:{title:text(req.body.title,200),kind:text(req.body.kind,30),body:text(req.body.body,12000),question:text(req.body.question,2000)};
+   if(agreement.kind==='review'&&(!['code','design','document','learning'].includes(input.kind!)||input.body!.length<40))throw Error('Invalid commercial input');
    await commitCommerceUnit(pool,agreement.id,{id:'review:'+agreement.id,observedAt:new Date().toISOString(),activeMilliseconds:0,connected:true,evidence:{source:'Explicit funded review request'}},input,queue());
   }
   agreement=await getCommerceAgreement(pool,user,agreement.id);return res.json(agreement);

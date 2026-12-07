@@ -1,30 +1,44 @@
 import {api} from './api.js';
-const key=(endpoint:string)=>'twillby:owner-permission:'+endpoint;
 let approvedEndpoints:string[]|undefined;
-export function rememberOwnerPermission(endpoint:string,permission:string){sessionStorage.setItem(key(endpoint),permission);}
-export async function ownerRequest(endpoint:string,path:string,body:unknown){
- const approved=approvedEndpoints??=await api<string[]>('/commerce/owner-endpoints');if(!approved.includes(endpoint))throw Error('Choose an approved account connection.');
- const permission=sessionStorage.getItem(key(endpoint));if(!permission)throw Error('Unlock your owner account connection before continuing.');
- const response=await fetch(endpoint+path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+permission},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw Error('Your account could not authorize this action. Check the original service receipt before retrying.');return response.json();
+for(const storageKey of Object.keys(sessionStorage))if(storageKey.startsWith('twillby:owner-permission:'))sessionStorage.removeItem(storageKey);
+// Master permission is entered only at the independently served owner origin.
+export async function ownerRequest(endpoint:string,path:string,body:unknown):Promise<any>{
+ const approved=approvedEndpoints??=await api<string[]>('/commerce/owner-endpoints');for(const value of approved)sessionStorage.removeItem('twillby:owner-permission:'+value);if(!approved.includes(endpoint))throw Error('Choose an approved account connection.');
+ if(!['/account','/invoice','/authorize'].includes(path))throw Error('Owner approval operation rejected');
+ const popup=window.open(endpoint+'/wallet','twillby-owner-approval','popup,width=620,height=760');
+ if(!popup)throw Error('Allow the owner approval window to continue.');
+ return new Promise((resolve,reject)=>{
+  const nonce=crypto.randomUUID();let sent=false;
+  const cleanup=()=>{window.removeEventListener('message',receive);clearInterval(closed);clearTimeout(timeout);};
+  const receive=(event:MessageEvent)=>{
+   if(event.origin!==new URL(endpoint).origin||event.source!==popup)return;
+   if(event.data?.type==='owner-ready'&&!sent){sent=true;popup.postMessage({type:'owner-request',nonce,path,body},event.origin);}
+   if(event.data?.type==='owner-result'&&event.data.nonce===nonce){cleanup();if(event.data.error)reject(Error('Owner approval declined or unavailable.'));else resolve(event.data.result);}
+  };
+  window.addEventListener('message',receive);
+  const closed=setInterval(()=>{if(popup.closed){cleanup();reject(Error('Owner approval window closed.'));}},500);
+  const timeout=setTimeout(()=>{cleanup();reject(Error('Owner approval timed out; check the original authorization before retrying.'));},300000);
+ });
 }
 const connections=new Map<string,any>();
 async function connection(agreement:any){if(connections.has(agreement.member_account_id))return connections.get(agreement.member_account_id);const list=await api<any[]>('/commerce/owner-connections'),found=list.find(c=>c.account_id===agreement.member_account_id);if(!found)throw Error('Reconnect your owner account to continue. Existing payment receipts remain protected.');connections.set(agreement.member_account_id,found);return found;}
+const scopeKey=(id:string)=>'twillby:owner-service-scopes:'+id;
 export async function prepareOwnerService(agreement:any){
  if(agreement.funding!=='personal')return;
  const c=await connection(agreement);
- if(agreement.owner_grant_bound)return;
+ if(agreement.owner_grant_bound&&sessionStorage.getItem(scopeKey(agreement.id)))return;
  const saved='twillby:owner-expiry:'+agreement.id;
  let expiresAt=localStorage.getItem(saved);if(!expiresAt){expiresAt=new Date(Date.now()+3600000).toISOString();localStorage.setItem(saved,expiresAt);}
  const terms={id:agreement.id,origin:location.origin,memberId:agreement.member_id,providerKey:agreement.destination,kind:agreement.kind,rate:agreement.rate_shannons,maxFee:agreement.max_fee_shannons,cap:agreement.cap_shannons,maxUnits:agreement.max_units,unitSeconds:agreement.unit_seconds,expiresAt};
- const grant=await ownerRequest(c.endpoint,'/authorize',{terms,confirm:true});await api('/commerce/agreements/'+agreement.id+'/owner-grant','POST',grant);
+ const grant=await ownerRequest(c.endpoint,'/authorize',{terms,confirm:true});
+ if(!agreement.owner_grant_bound)await api('/commerce/agreements/'+agreement.id+'/owner-grant','POST',grant);
+ sessionStorage.setItem(scopeKey(agreement.id),JSON.stringify({consentToken:grant.consentToken,observationToken:grant.observationToken}));
 }
-export async function ownerServiceConsent(agreement:any){
- if(agreement.funding!=='personal')return {};
- await prepareOwnerService(agreement);const c=await connection(agreement);
- return {ownerConsent:await ownerRequest(c.endpoint,'/consent',{authorizationId:agreement.id})};
+async function scopedRequest(agreement:any,path:string,scope:'consentToken'|'observationToken'){
+ const c=await connection(agreement),scopes=JSON.parse(sessionStorage.getItem(scopeKey(agreement.id))||'null');
+ if(!scopes?.[scope])throw Error('Approve this service in your owner account window first.');
+ const response=await fetch(c.endpoint+path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+scopes[scope]},body:JSON.stringify({authorizationId:agreement.id}),redirect:'error',signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error('Owner service authorization has stopped.');return response.json();
 }
-export async function stopOwnerService(agreement:any){
- if(agreement?.funding!=='personal')return;
- const c=await connection(agreement);await ownerRequest(c.endpoint,'/owner-stop',{authorizationId:agreement.id});
-}
+export async function ownerServiceConsent(agreement:any){if(agreement.funding!=='personal')return {};await prepareOwnerService(agreement);return {ownerConsent:await scopedRequest(agreement,'/scoped-consent','consentToken')};}
+export async function stopOwnerService(agreement:any){if(agreement?.funding!=='personal')return;await scopedRequest(agreement,'/stop','observationToken');}

@@ -22,7 +22,8 @@ test('owner caps share physical reservations with programmes; explicit consent a
   await f.pool.query('UPDATE programmes SET reserved=700 WHERE id=$1',[f.programme]);await assert.rejects(f.authority.authorize(f.terms,true),/limit/);await f.pool.query('UPDATE programmes SET reserved=0 WHERE id=$1',[f.programme]);
   const grant=await f.authority.authorize(f.terms,true);const u=await f.unit(1);
   await assert.rejects(f.authority.pay(f.id,grant.dispatchToken,u),/active authorization/);
-  await assert.rejects(f.authority.pay(f.id,grant.observationToken,u),/capability/);await f.authority.consent(f.id);
+  await assert.rejects(f.authority.pay(f.id,grant.observationToken,u),/capability/);await assert.rejects(f.authority.scopedConsent(f.id,grant.observationToken),/capability/);await assert.rejects(f.authority.scopedConsent(randomUUID(),grant.consentToken),/capability/);await f.authority.scopedConsent(f.id,grant.consentToken);
+  await assert.rejects(f.authority.pay(f.id,grant.consentToken,u),/capability/);
   const replies=await Promise.all([f.authority.pay(f.id,grant.dispatchToken,u),f.authority.pay(f.id,grant.dispatchToken,u)]);assert.ok(replies.every(r=>f.read(r).paymentHash));assert.equal(f.metrics().sends,1);
   await f.authority.stop(f.id,grant.observationToken);await assert.rejects(f.authority.consent(f.id),/stopped/);
   const second=await f.unit(2);await assert.rejects(f.authority.pay(f.id,grant.dispatchToken,second),/active authorization/);assert.equal(f.metrics().sends,1);

@@ -12,6 +12,12 @@ export async function migrateCommerceProvider(pool:Pool){
   const previous=(await client.query("SELECT sha256 FROM commerce_provider_migrations WHERE name='commerce_provider_001.sql'")).rows[0];
   if(previous){if(previous.sha256!==checksum)throw Error('Applied provider schema checksum changed');}
   else{await client.query(source);await client.query("INSERT INTO commerce_provider_migrations(name,sha256) VALUES('commerce_provider_001.sql',$1)",[checksum]);}
+  for(const name of ['commerce_provider_002.sql','commerce_provider_003.sql']){
+   const additional=await readFile(new URL('../sql/'+name,import.meta.url),'utf8'),extraHash=createHash('sha256').update(additional).digest('hex');
+   const extra=(await client.query('SELECT sha256 FROM commerce_provider_migrations WHERE name=$1',[name])).rows[0];
+   if(extra){if(extra.sha256!==extraHash)throw Error('Applied provider schema checksum changed');}
+   else{await client.query(additional);await client.query('INSERT INTO commerce_provider_migrations(name,sha256) VALUES($1,$2)',[name,extraHash]);}
+  }
   await client.query('COMMIT');return {applied:!previous,checksum};
  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
 }

@@ -25,6 +25,11 @@ app.use((req,res,next)=>{const provided=Buffer.from(req.get('authorization')?.re
 app.use(express.json({limit:'48kb'}));
 const route=(run:(req:express.Request)=>Promise<unknown>)=>async(req:express.Request,res:express.Response)=>{try{return res.json(await run(req));}catch{return res.status(503).json({error:'Provider operation unavailable; reconcile the original request'});}};
 app.get('/profile',route(async()=>({destination:String(node.pubkey).replace(/^0x/,''),network:'isolated-devnet',service:'Twillby Sessions and Reviews',custody:'Independent team-operated provider; human outcome decisions are not cryptographic proof of quality'})));
+app.post('/enrollment-proof',route(async req=>{
+ const description=String(req.body.description);if(!/^Twillby provider enrollment [0-9a-f-]{36} [0-9a-f-]{36}$/.test(description))throw Error('Invalid enrollment challenge');
+ const invoice=await invoices('new_invoice',[{amount:'0x1',description,currency:'Fibd',expiry:'0x258',hash_algorithm:'sha256',allow_mpp:false}]);return {invoice:invoice.invoice_address};
+}));
+app.post('/resources',route(req=>service.publishResource(String(req.body.host),req.body.title,req.body.markdown)));
 app.post('/agreements',route(req=>service.agreement(req.body)));
 app.post('/agreements/:id/usage',route(req=>service.usage(String(req.params.id))));
 app.post('/agreements/:id/stop',route(req=>service.stop(String(req.params.id))));

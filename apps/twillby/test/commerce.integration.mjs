@@ -157,9 +157,61 @@ test('revocation row lock fences concurrent unit creation and dispatch',{skip:!e
   blocker=await f.pool.connect();await blocker.query('BEGIN');
   await blocker.query('UPDATE commerce_sponsorships SET revoked_at=clock_timestamp() WHERE id=$1',[f.grant]);
   const dispatch=dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);
-  const commitment=assert.rejects(commitCommerceUnit(f.pool,a.id,f.proof(),{},f.queue),/Sponsored service authorization/);
+  const commitment=assert.rejects(commitCommerceUnit(f.pool,a.id,f.proof(),{},f.queue),/Sponsored service authorization|Session authorization has stopped/);
   await blocker.query('COMMIT');
   assert.equal((await dispatch).state,'failed');await commitment;
   assert.equal(f.metrics().sends,0);
  }finally{if(blocker){await blocker.query('ROLLBACK');blocker.release();}await f.cleanup();}
+});
+
+test('enrollment binds a fresh programme to the admitted treasury and rejects substitution',{skip:!eligible},async()=>{
+ const {CommunityTreasuries}=await import('../build/community-treasury.js');
+ const {mkdtemp,writeFile,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {join}=await import('node:path');const {createServer}=await import('node:http');
+ const f=await commerceFixture(),directory=await mkdtemp(join(tmpdir(),'twillby-enrollment-'));
+ const physicalIdentity=(await f.pool.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[f.physical])).rows[0];
+ const server=createServer((_req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify({available:'1000',reserved:'0',observedAt:new Date().toISOString(),physicalId:f.physical,identity:{genesis:physicalIdentity.network_genesis,publicKey:physicalIdentity.node_public_key,asset:'CKB'}}));});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let enrolled,programme;
+ try{
+  const code=randomBytes(32).toString('hex'),credential=join(directory,'scoped');await writeFile(credential,randomBytes(32).toString('hex'));
+  const physical=(await f.pool.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[f.physical])).rows[0];
+  const route={id:'fresh-route',physicalId:f.physical,genesis:physical.network_genesis,publicKey:physical.node_public_key,gateway:'http://127.0.0.1:'+server.address().port,observerFile:credential,payerFile:credential,enrollmentHash:createHash('sha256').update(code).digest('hex'),ownerEmail:f.organizer+'@test.invalid',custody:'Owner-run native account; no browser custody'};
+  const treasuries=new CommunityTreasuries(f.pool,[route]);
+  await assert.rejects(treasuries.enroll(f.organizer,f.community,route.id,'wrong'),/rejected/);
+  await assert.rejects(treasuries.enroll(f.member,f.community,route.id,code),/owner/);
+  enrolled=await treasuries.enroll(f.organizer,f.community,route.id,code);
+  assert.equal((await treasuries.enroll(f.organizer,f.community,route.id,code)).id,enrolled.id);
+  programme=await treasuries.createProgramme(f.organizer,f.community,enrolled.treasury_id,'New funded programme','100');
+  assert.ok(await treasuries.resolve(programme.id));
+  await assert.rejects(treasuries.createProgramme(f.member,f.community,enrolled.treasury_id,'Unauthorized','100'),/required/);
+  await assert.rejects(new CommunityTreasuries(f.pool,[{...route,physicalId:randomUUID()}]).resolve(programme.id),/binding/);
+  await assert.rejects(f.pool.query('UPDATE programmes SET treasury_id=$2 WHERE id=$1',[programme.id,(await f.pool.query('SELECT treasury_id FROM programmes WHERE id=$1',[f.programme])).rows[0].treasury_id]),/immutable/);
+ }finally{
+  if(programme)await f.pool.query('DELETE FROM programmes WHERE id=$1',[programme.id]);
+  if(enrolled){await f.pool.query('DELETE FROM treasury_enrollments WHERE id=$1',[enrolled.id]);await f.pool.query('DELETE FROM treasury_accounts WHERE id=$1',[enrolled.treasury_id]);}
+  server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(directory,{recursive:true});await f.cleanup();
+ }
+});
+
+test('provider enrollment verifies transport and account, then freezes identity',{skip:!eligible},async()=>{
+ const {enrollCommerceProvider}=await import('../build/provider-enrollment.js');const f=await commerceFixture();
+ try{
+  const transport={id:'fresh-provider',endpoint:'http://127.0.0.1:19999/'+f.profile,destination:f.destination,network:'isolated-devnet',client:{request:async(path,body)=>path==='/profile'?{destination:f.destination,network:'isolated-devnet'}:{invoice:body.description}}};
+  const decoder={decodeInvoice:async invoice=>({destination:f.destination,amount:'1',asset:'CKB',description:invoice,createdAt:new Date().toISOString()})};
+  await assert.rejects(enrollCommerceProvider(f.pool,f.member,transport,f.account,'Provider',decoder),/account/);
+  await assert.rejects(enrollCommerceProvider(f.pool,f.host,{...transport,destination:'03'+'aa'.repeat(32)},f.account,'Provider',decoder),/identity/);
+  const profile=await enrollCommerceProvider(f.pool,f.host,transport,f.account,'Provider',decoder);assert.equal(profile.id,f.profile);
+  await assert.rejects(f.pool.query('UPDATE commerce_provider_profiles SET destination=$2 WHERE id=$1',[f.profile,'03'+'aa'.repeat(32)]),/immutable/);
+  await assert.rejects(f.pool.query('UPDATE commerce_provider_profiles SET endpoint=$2 WHERE id=$1',[f.profile,'http://127.0.0.1:12345']),/immutable/);
+ }finally{await f.pool.query('DELETE FROM commerce_provider_enrollments WHERE profile_id=$1',[f.profile]);await f.cleanup();}
+});
+
+test('provider-published resources deliver only after independent payment and reuse exact commerce claims',{skip:!eligible},async()=>{
+ const f=await commerceFixture('resource');try{
+  const a=await authorize(f,randomUUID(),'105');await consentCommerce(f.pool,f.member,a.id);const unit=await prepared(f,a);
+  assert.equal((await f.provider.inspect(unit.id)).delivery,undefined);
+  await assert.rejects(f.service.agreement({id:randomUUID(),kind:'resource',hostIdentity:f.member,memberIdentity:f.host,rate:'100',unitSeconds:5,maxUnits:1,reviewSeconds:90,authority:'requester',requirements:[],resourceId:f.resource}),/resource unavailable/);
+  await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);await tickCommerce(f.pool,a.id,deps(f),f.queue);
+  const receipt=await f.provider.inspect(unit.id);assert.equal(receipt.state,'Paid');assert.equal(receipt.delivery.resourceId,f.resource);assert.match(receipt.delivery.markdown,/debugging checklist/);
+  assert.equal(f.metrics().sends,1);assert.equal((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'settled');
+ }finally{await f.cleanup();}
 });

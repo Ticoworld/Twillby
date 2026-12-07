@@ -1,7 +1,7 @@
 import {createPrivateKey,createPublicKey,sign,verify,createHmac,hkdfSync} from 'node:crypto';
 
 export type SignedOwnerMessage={payload:string;signature:string};
-export type OwnerTerms={id:string;origin:string;memberId:string;providerKey:string;kind:'session'|'review';rate:string;maxFee:string;cap:string;maxUnits:number;unitSeconds:number;expiresAt:string};
+export type OwnerTerms={id:string;origin:string;memberId:string;providerKey:string;kind:'session'|'review'|'resource';rate:string;maxFee:string;cap:string;maxUnits:number;unitSeconds:number;expiresAt:string};
 export const OWNER_MESSAGE_DOMAIN='twillby-owner-authority-v1';
 export class OwnerReceiptSigner{
  private key;private capabilityKey:Buffer;readonly publicKey:string;
@@ -12,7 +12,7 @@ export class OwnerReceiptSigner{
   this.publicKey=createPublicKey(this.key).export({format:'der',type:'spki'}).toString('base64url');
   this.capabilityKey=Buffer.from(hkdfSync('sha256',seed,'Twillby owner authority','bounded capability v1',32));
  }
- token(id:string,scope:'dispatch'|'observe'){return createHmac('sha256',this.capabilityKey).update(scope+'\0'+id).digest('base64url');}
+ token(id:string,scope:'dispatch'|'observe'|'consent'){return createHmac('sha256',this.capabilityKey).update(scope+'\0'+id).digest('base64url');}
  message(kind:'grant'|'receipt'|'status',data:unknown):SignedOwnerMessage{
   const payload=Buffer.from(JSON.stringify({domain:OWNER_MESSAGE_DOMAIN,kind,data})).toString('base64url');
   return {payload,signature:sign(null,Buffer.from(payload),this.key).toString('base64url')};
@@ -27,7 +27,7 @@ export function verifyOwnerMessage<T>(publicKey:string,message:SignedOwnerMessag
 }
 export function ownerTerms(input:any):OwnerTerms{
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,money=/^(0|[1-9]\d{0,18})$/;
- if(!input||!uuid.test(input.id)||!uuid.test(input.memberId)||!['session','review'].includes(input.kind)||!/^(02|03)[0-9a-f]{64}$/.test(input.providerKey)||![input.rate,input.maxFee,input.cap].every(v=>typeof v==='string'&&money.test(v)&&BigInt(v)<=9223372036854775807n)||BigInt(input.rate)<=0n||BigInt(input.cap)<BigInt(input.rate)+BigInt(input.maxFee)||!Number.isInteger(input.maxUnits)||input.maxUnits<1||input.maxUnits>240||!Number.isInteger(input.unitSeconds)||input.unitSeconds<5||input.unitSeconds>300||input.kind==='review'&&input.maxUnits!==1)throw Error('Invalid owner authorization');
+ if(!input||!uuid.test(input.id)||!uuid.test(input.memberId)||!['session','review','resource'].includes(input.kind)||!/^(02|03)[0-9a-f]{64}$/.test(input.providerKey)||![input.rate,input.maxFee,input.cap].every(v=>typeof v==='string'&&money.test(v)&&BigInt(v)<=9223372036854775807n)||BigInt(input.rate)<=0n||BigInt(input.cap)<BigInt(input.rate)+BigInt(input.maxFee)||!Number.isInteger(input.maxUnits)||input.maxUnits<1||input.maxUnits>240||!Number.isInteger(input.unitSeconds)||input.unitSeconds<5||input.unitSeconds>300||input.kind!=='session'&&input.maxUnits!==1)throw Error('Invalid owner authorization');
  const origin=new URL(input.origin);if(origin.origin!==input.origin||!['http:','https:'].includes(origin.protocol))throw Error('Invalid owner origin');
  const expires=Date.parse(input.expiresAt);if(!Number.isFinite(expires)||expires<Date.now()+10000||expires>Date.now()+86400000)throw Error('Invalid owner authorization expiry');
  return {id:input.id,origin:input.origin,memberId:input.memberId,providerKey:input.providerKey,kind:input.kind,rate:input.rate,maxFee:input.maxFee,cap:input.cap,maxUnits:input.maxUnits,unitSeconds:input.unitSeconds,expiresAt:new Date(expires).toISOString()};

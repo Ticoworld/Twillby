@@ -6,7 +6,7 @@ import {OwnerReceiptSigner,ownerTerms,type OwnerTerms,type SignedOwnerMessage} f
 export class OwnerWalletAuthority{
  constructor(private pool:Pool,private physicalId:string,private nodeKey:string,private genesis:string,private signer:OwnerReceiptSigner,private adapter:(destination:string)=>TreasuryAdapter,private refresh:()=>Promise<unknown>){}
  get publicKey(){return this.signer.publicKey;}
- private authorized(id:string,scope:'dispatch'|'observe',token:string){const supplied=Buffer.from(typeof token==='string'?token:''),expected=Buffer.from(this.signer.token(id,scope));if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))throw Error('Owner capability rejected');}
+ private authorized(id:string,scope:'dispatch'|'observe'|'consent',token:string){const supplied=Buffer.from(typeof token==='string'?token:''),expected=Buffer.from(this.signer.token(id,scope));if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))throw Error('Owner capability rejected');}
  async authorize(input:OwnerTerms,confirm:boolean){
   if(confirm!==true)throw Error('Explicit owner authorization required');const terms=ownerTerms(input);if(terms.providerKey===this.nodeKey)throw Error('Choose an independent service provider');
   await this.adapter(terms.providerKey).capacity();await this.refresh();
@@ -16,10 +16,11 @@ export class OwnerWalletAuthority{
    if(old){const original=this.terms(old);if(JSON.stringify(original)!==JSON.stringify(terms))throw Error('Owner authorization identifier reused');}
    else await client.query(`INSERT INTO owner_wallet_authorizations(id,physical_account_id,origin,member_id,provider_key,kind,rate_shannons,max_fee_shannons,cap_shannons,max_units,unit_seconds,expires_at,lease_until,reserved_shannons) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now()+interval '5 seconds',$9)`,[terms.id,this.physicalId,terms.origin,terms.memberId,terms.providerKey,terms.kind,terms.rate,terms.maxFee,terms.cap,terms.maxUnits,terms.unitSeconds,terms.expiresAt]);
    await client.query('COMMIT');
-   return {grant:this.signer.message('grant',{...terms,ownerKey:this.nodeKey,genesis:this.genesis,receiptKey:this.publicKey}),dispatchToken:this.signer.token(terms.id,'dispatch'),observationToken:this.signer.token(terms.id,'observe')};
+   return {grant:this.signer.message('grant',{...terms,ownerKey:this.nodeKey,genesis:this.genesis,receiptKey:this.publicKey}),consentToken:this.signer.token(terms.id,'consent'),dispatchToken:this.signer.token(terms.id,'dispatch'),observationToken:this.signer.token(terms.id,'observe')};
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
  private terms(row:any):OwnerTerms{return {id:row.id,origin:row.origin,memberId:row.member_id,providerKey:row.provider_key,kind:row.kind,rate:row.rate_shannons,maxFee:row.max_fee_shannons,cap:row.cap_shannons,maxUnits:row.max_units,unitSeconds:row.unit_seconds,expiresAt:new Date(row.expires_at).toISOString()};}
+ async scopedConsent(id:string,token:string){this.authorized(id,'consent',token);return this.consent(id);}
  async consent(id:string){const row=(await this.pool.query("UPDATE owner_wallet_authorizations SET state='active',lease_until=LEAST(expires_at,now()+interval '5 seconds') WHERE id=$1 AND state IN ('authorized','active') AND expires_at>now() RETURNING id,lease_until",[id])).rows[0];if(!row)throw Error('Owner authorization has stopped');return this.signer.message('status',{authorizationId:id,ownerKey:this.nodeKey,genesis:this.genesis,state:'active',leaseUntil:new Date(row.lease_until).toISOString()});}
  async pay(id:string,token:string,input:{id:string;sequence:number;invoice:string}){
   this.authorized(id,'dispatch',token);

@@ -3,15 +3,16 @@ import type {Pool,PoolClient} from 'pg';
 import type {TreasuryAdapter,PaymentResult} from './treasury.js';
 import {expireCommerceSponsorship,bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
 
-export type CommerceDependencies={treasury:TreasuryAdapter;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
+export type CommerceDependencies={treasury:TreasuryAdapter;treasuryFor?:(programmeId:string)=>Promise<TreasuryAdapter>;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
 const QUEUE='twillby-commercial-reconciliation';
 const database=(connection:Pick<Pool,'query'>)=>({executeSql:async(text:string,values:any[]=[])=>({rows:(await connection.query(text,values)).rows})});
 
 export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDependencies,queue:CommerceQueue){
- let agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
+ let agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
  if(!agreement)return 'finished';
- if(await expireCommerceSponsorship(pool,id))agreement=(await pool.query('SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1',[id])).rows[0];
+ if(await expireCommerceSponsorship(pool,id))agreement=(await pool.query('SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1',[id])).rows[0];
  const provider=dependencies.provider(agreement);
+ const sponsoredTreasury=agreement.funding==='sponsored'&&dependencies.treasuryFor?await dependencies.treasuryFor(agreement.programme_id):dependencies.treasury;
  if(['finished','failed'].includes(agreement.state)){if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);return 'finished';}
  if(agreement.state==='authorized'){
   if(Date.now()-new Date(agreement.created_at).getTime()>120000){await stopCommerce(pool,agreement.member_id,id,'Session was not started');if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);return 'finished';}
@@ -33,9 +34,9 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
     // No invoice binding and no dispatch transaction means no payment was sent.
     await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;
    }
-   const invoice=await provider.prepare(agreement,unit,agreement);unit=await bindCommerceInvoice(pool,dependencies.treasury,unit.id,invoice.invoice,invoice.paymentHash);
+   const invoice=await provider.prepare(agreement,unit,agreement);unit=await bindCommerceInvoice(pool,sponsoredTreasury,unit.id,invoice.invoice,invoice.paymentHash);
   }
-  const payer=agreement.funding==='sponsored'?dependencies.treasury:await dependencies.personalTreasury?.(agreement,{...unit,destination:agreement.destination});
+  const payer=agreement.funding==='sponsored'?sponsoredTreasury:await dependencies.personalTreasury?.(agreement,{...unit,destination:agreement.destination});
   if(unit.state==='bound'&&payer){
    if(Date.now()>=new Date(unit.dispatch_before).getTime()){await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;}
    await dispatchCommerceUnit(pool,payer,unit.id,queue,agreement.funding);
@@ -56,7 +57,7 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
   if(sender.state==='settled'&&receipt.state==='Paid'&&receipt.delivery)await finalizeCommerceUnit(pool,unit.id,{state:'settled',fee:sender.fee,receipt});
   else if(sender.state==='failed'&&receipt.state!=='Paid'&&receipt.evidence.pendingCount===0)await finalizeCommerceUnit(pool,unit.id,{state:'failed',receipt});
  }
- agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
+ agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
  if(agreement.state==='active'&&agreement.kind==='session'&&!(await pool.query("SELECT 1 FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed')",[id])).rowCount){
   const proof=await provider.usage(agreement,agreement);
   if(!proof.connected&&agreement.authorized_units>0){await stopCommerce(pool,agreement.member_id,id,'Host or participant disconnected');await provider.stop(id);}

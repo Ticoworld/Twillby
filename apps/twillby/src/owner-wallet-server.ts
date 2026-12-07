@@ -1,8 +1,9 @@
 /** Owner-operated, bounded external native wallet authority. No arbitrary RPC proxy. */
 import express from 'express';
+import {ownerApprovalPage,ownerApprovalScript} from './owner-approval-page.js';
 import pg from 'pg';
 import {readFileSync} from 'node:fs';
-import {timingSafeEqual} from 'node:crypto';
+import {ownerRootBoundary} from './owner-http-boundary.js';
 import {fiberRpc,NativeFiberTreasury} from './native-treasury.js';
 import {AuthorizedTreasury} from './authorized-treasury.js';
 import {refreshPhysicalTreasuryObservation} from './physical-treasury.js';
@@ -37,18 +38,25 @@ const native=(destination:string):TreasuryAdapter=>({
 });
 const observe=async()=>{const info=await observer('node_info',[]);if(info.chain_hash!==genesis||String(info.pubkey).replace(/^0x/,'')!==nodeKey)throw Error('Owner identity changed');const {channels}=await observer('list_channels',[{only_pending:false}]);return {availableShannons:channels.filter((c:any)=>c.state?.state_name==='ChannelReady'&&c.enabled&&!c.funding_udt_type_script&&!(c.pending_tlcs||[]).some(isUnresolvedFiberTlc)).reduce((sum:bigint,c:any)=>sum+BigInt(c.local_balance),0n).toString(),observedAt:new Date().toISOString()};};
 const authority=new OwnerWalletAuthority(ledger,physicalId,nodeKey,genesis,signer,key=>new AuthorizedTreasury(native(key),ledger,registry,identity,physicalId),()=>refreshPhysicalTreasuryObservation(ledger,physicalId,observe,identity));
+const port=Number(required('TWILLBY_OWNER_PORT'));if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid owner port');
+const approvalOrigin='http://127.0.0.1:'+port;
 const app=express();app.disable('x-powered-by');
-app.use((req,res,next)=>{if(req.get('origin')!==origin)return res.status(403).json({error:'Owner origin rejected'});res.set({'Access-Control-Allow-Origin':origin,Vary:'Origin','Cache-Control':'no-store'});if(req.method==='OPTIONS'){res.set({'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'authorization,content-type'});return res.sendStatus(204);}next();});
+app.use((req,res,next)=>{if(req.get('host')!==new URL(approvalOrigin).host)return res.sendStatus(403);res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"});next();});
+app.get('/wallet',(_req,res)=>res.type('html').send(ownerApprovalPage));
+app.get('/wallet.js',(_req,res)=>res.type('application/javascript').send(ownerApprovalScript(origin)));
+
+app.use((req,res,next)=>{if(![origin,approvalOrigin].includes(req.get('origin')??''))return res.status(403).json({error:'Owner origin rejected'});res.set({'Access-Control-Allow-Origin':req.get('origin')!,Vary:'Origin','Cache-Control':'no-store'});if(req.method==='OPTIONS'){res.set({'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'authorization,content-type'});return res.sendStatus(204);}next();});
 app.use(express.json({limit:'24kb'}));const token=(req:express.Request)=>req.get('authorization')?.replace(/^Bearer /,'')??'';
-const root=(req:express.Request,res:express.Response,next:express.NextFunction)=>{const provided=Buffer.from(token(req)),expected=Buffer.from(master);if(provided.length!==expected.length||!timingSafeEqual(provided,expected))return res.status(403).json({error:'Owner permission required'});next();};
+const root=ownerRootBoundary(approvalOrigin,master);
 const route=(run:(req:express.Request)=>Promise<unknown>)=>async(req:express.Request,res:express.Response)=>{try{return res.json(await run(req));}catch{return res.status(409).json({error:'Owner operation unavailable; reconcile the original authorization'});}};
 app.post('/account',root,route(async()=>({publicKey:nodeKey,receiptKey:signer.publicKey,genesis,origin,custody:'Owner-operated native signer and local authority. Twillby has only explicit per-service spending grants; this is not a browser-held signer.'})));
 app.post('/invoice',root,route(async req=>{const amount=String(req.body.amountShannons),description=String(req.body.description);if(!/^[1-9]\d{0,18}$/.test(amount)||BigInt(amount)>9223372036854775807n||!description.startsWith('Twillby ')||description.length>639)throw Error('Invoice outside owner policy');const invoice=await invoices('new_invoice',[{amount:'0x'+BigInt(amount).toString(16),description,currency:'Fibd',expiry:'0x258',hash_algorithm:'sha256',allow_mpp:false}]);return {invoice:invoice.invoice_address,paymentHash:invoice.invoice.data.payment_hash};}));
 app.post('/authorize',root,route(req=>{if(req.body.terms?.origin!==origin)throw Error('Grant origin rejected');return authority.authorize(req.body.terms,req.body.confirm);}));
+app.post('/scoped-consent',route(req=>authority.scopedConsent(String(req.body.authorizationId),token(req))));
 app.post('/consent',root,route(req=>authority.consent(String(req.body.authorizationId))));
 app.post('/owner-stop',root,route(req=>authority.stop(String(req.body.authorizationId),signer.token(String(req.body.authorizationId),'observe'))));
 app.post('/payment',route(req=>authority.pay(String(req.body.authorizationId),token(req),req.body)));
 app.post('/receipt',route(req=>authority.receipt(String(req.body.authorizationId),String(req.body.unitId),token(req),String(req.body.paymentHash))));
 app.post('/stop',route(req=>authority.stop(String(req.body.authorizationId),token(req))));
 let busy=false;const timer=setInterval(()=>{if(busy)return;busy=true;void authority.reconcile().catch(()=>{}).finally(()=>{busy=false;});},1000);timer.unref();
-const port=Number(required('TWILLBY_OWNER_PORT'));if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid owner port');app.listen(port,'127.0.0.1',()=>console.info('Bounded owner authority listening'));
+app.listen(port,'127.0.0.1',()=>console.info('Bounded owner authority listening'));

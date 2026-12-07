@@ -36,3 +36,35 @@ approval (A3), integrated fresh-identity devnet acceptance, and live sponsorship
 revocation qualification remain outstanding. Current live application has not been
 restarted with this change. This is an implementation milestone, not PM acceptance
 or the integrated checkpoint. Preserve every TW-WO-005B item in the handoff.
+
+## Enrollment, approval and resource implementation candidate
+
+New additive migrations 024–027 introduce immutable treasury/community enrollment,
+verified provider enrollment, digital-resource offers and enrollment identity guards.
+Provider migrations 002–003 add immutable resource content. Only disposable integration
+databases have received these migrations so far; retained financial ledgers remain at
+the accepted checkpoint pending protected backups and controlled deployment.
+
+Programme creation and treasury enrollment are exposed in the organizer interface.
+Commerce worker treasury selection is programme-specific; gateway routing uses the
+exact claimed destination. Task publication uses the programme's treasury observation.
+Legacy resource checkouts and reward payout route generalization are not yet complete.
+Provider enrollment and resource publishing are exposed alongside existing Sessions
+and Reviews. The shared engine handles resources with one unit and independent Paid
+verification before delivery. Historical fixed resource paths remain untouched.
+
+Owner master entry is removed from the product UI. A separate owner-origin approval
+page reviews exact terms and accepts root requests exclusively from its own origin;
+Twillby receives agreement-specific capabilities. Browser approval test passes with a
+mocked backend, including exact cap display and browser same-origin isolation. This
+is not live wallet qualification. Owner authority PostgreSQL regression: 3 pass.
+Unit regression: 43 pass. Commerce suite includes enrollment/substitution and resource
+fulfillment checks with simulated network outcomes. Build/typecheck pass; existing
+bundle-size warning remains. Early test harness failures (fixture ID/adapter mixup,
+a race with two valid rejection messages, and generated-script escaping) were fixed;
+no test was disabled. All financial evidence remains historical until a fresh live run.
+
+The initial read-only WSL inspection stalled; a subsequent direct printf and process
+inventory succeeded without restart. Retained native PIDs remain present. No native
+identity, funding channel, held preimage or live ledger has been replaced or replayed.
+See ADR-006 for implementation boundaries and the full preserved 005B roadmap.

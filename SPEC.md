@@ -107,9 +107,17 @@ See `docs/evidence/TW-WO-004-PERSONAL-COMMERCE.md`. Earlier disabled-personal
 statements above describe the sponsored-only checkpoint and are superseded here.
 
 
-**TW-WO-005A implementation in progress — 7 December 2026.** Continuing sponsorship
+**TW-WO-005A implementation in progress â€” 7 December 2026.** Continuing sponsorship
 expiry/revocation checks, organizer revocation controls and durable cleanup are
 implemented and PostgreSQL-tested with simulated network outcomes. No new live
 financial qualification is claimed. Generalized community/provider enrollment,
 independent wallet approval and integrated 005A acceptance remain incomplete.
 See `docs/evidence/TW-WO-005A.md`; all existing 005B roadmap items remain pending.
+
+
+**005A enrollment/approval/resource candidate:** generalized treasury enrollment and
+programme-bound commerce routing, verified provider enrollment, provider-published
+immutable resources, and separate owner-origin approval are implemented candidates.
+Mock/database/browser checks do not establish integrated live qualification. Retained
+live deployment and the two-independent-organizer/provider devnet journeys remain
+pending; 005A is not complete. See ADR-006 and the 005A progress evidence.

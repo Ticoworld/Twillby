@@ -50,7 +50,7 @@ export function treasuryGateway(options:Options){
    WHERE a.id=$1 AND a.enabled GROUP BY a.id`,[options.physicalId]);
   if(!totals.rowCount)throw Error('Authority suspended');
   const available=BigInt(totals.rows[0].available);
-  return {...route,available:(available<BigInt(route.available)?(available>0n?available:0n):BigInt(route.available)).toString()};
+  return {...route,physicalId:options.physicalId,identity:options.identity,available:(available<BigInt(route.available)?(available>0n?available:0n):BigInt(route.available)).toString()};
  });
  endpoint('/invoice','observe','parse_invoice',async body=>{
   if(typeof body?.invoice!=='string')throw Error('Invoice required');

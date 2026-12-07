@@ -14,11 +14,17 @@ const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex
 
 export class CommercialProviderService {
  constructor(private pool:Pool,private rpc:Rpc,private vault:PreimageVault,private media:MediaRooms,private destination:string,private currency:'Fibd'|'Fibt'){}
+ async publishResource(host:string,title:string,markdown:string){
+  if(!uuid(host)||typeof title!=='string'||title.length<3||title.length>120||typeof markdown!=='string'||markdown.length<40||markdown.length>48000)throw Error('Invalid digital resource');
+  const id=(await import('node:crypto')).randomUUID();
+  return (await this.pool.query('INSERT INTO provider_digital_resources(id,host_identity,title,markdown,digest) VALUES($1,$2,$3,$4,$5) RETURNING id,title,digest',[id,host,title,markdown,hash(markdown)])).rows[0];
+ }
  async agreement(input:any){
-  if(!uuid(input?.id)||!uuid(input.hostIdentity)||!uuid(input.memberIdentity)||!['session','review'].includes(input.kind)||!['requester','organizer','provider_checker'].includes(input.authority)||!/^\d{1,19}$/.test(input.rate)||BigInt(input.rate)<=0n||!Number.isInteger(input.unitSeconds)||input.unitSeconds<5||input.unitSeconds>300||!Number.isInteger(input.maxUnits)||input.maxUnits<1||input.maxUnits>240||!Number.isInteger(input.reviewSeconds)||input.reviewSeconds<15||input.reviewSeconds>300||!Array.isArray(input.requirements)||input.requirements.length>12)throw Error('Invalid service agreement');
-  await this.pool.query(`INSERT INTO provider_commerce_agreements(id,kind,host_identity,member_identity,room_name,rate_shannons,unit_seconds,max_units,review_seconds,authority,requirements) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`,[input.id,input.kind,input.hostIdentity,input.memberIdentity,'twillby-'+input.id,input.rate,input.unitSeconds,input.maxUnits,input.reviewSeconds,input.authority,JSON.stringify(input.requirements)]);
+  if(!uuid(input?.id)||!uuid(input.hostIdentity)||!uuid(input.memberIdentity)||!['session','review','resource'].includes(input.kind)||!['requester','organizer','provider_checker'].includes(input.authority)||!/^\d{1,19}$/.test(input.rate)||BigInt(input.rate)<=0n||!Number.isInteger(input.unitSeconds)||input.unitSeconds<5||input.unitSeconds>300||!Number.isInteger(input.maxUnits)||input.maxUnits<1||input.maxUnits>240||!Number.isInteger(input.reviewSeconds)||input.reviewSeconds<15||input.reviewSeconds>300||!Array.isArray(input.requirements)||input.requirements.length>12)throw Error('Invalid service agreement');
+  if(input.kind==='resource'&&(!uuid(input.resourceId)||!(await this.pool.query('SELECT 1 FROM provider_digital_resources WHERE id=$1 AND host_identity=$2',[input.resourceId,input.hostIdentity])).rowCount))throw Error('Provider resource unavailable');
+  await this.pool.query(`INSERT INTO provider_commerce_agreements(id,kind,host_identity,member_identity,room_name,rate_shannons,unit_seconds,max_units,review_seconds,authority,requirements,resource_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING`,[input.id,input.kind,input.hostIdentity,input.memberIdentity,'twillby-'+input.id,input.rate,input.unitSeconds,input.maxUnits,input.reviewSeconds,input.authority,JSON.stringify(input.requirements),input.kind==='resource'?input.resourceId:null]);
   const existing=(await this.pool.query('SELECT * FROM provider_commerce_agreements WHERE id=$1',[input.id])).rows[0];
-  if(existing.kind!==input.kind||existing.host_identity!==input.hostIdentity||existing.member_identity!==input.memberIdentity||existing.rate_shannons!==input.rate||existing.unit_seconds!==input.unitSeconds||existing.max_units!==input.maxUnits||existing.authority!==input.authority||existing.review_seconds!==input.reviewSeconds||!isDeepStrictEqual(existing.requirements,input.requirements))throw Error('Service agreement terms already bound');
+  if(existing.resource_id!==(input.kind==='resource'?input.resourceId:null)||existing.kind!==input.kind||existing.host_identity!==input.hostIdentity||existing.member_identity!==input.memberIdentity||existing.rate_shannons!==input.rate||existing.unit_seconds!==input.unitSeconds||existing.max_units!==input.maxUnits||existing.authority!==input.authority||existing.review_seconds!==input.reviewSeconds||!isDeepStrictEqual(existing.requirements,input.requirements))throw Error('Service agreement terms already bound');
   return existing;
  }
  async usage(id:string){
@@ -67,7 +73,7 @@ export class CommercialProviderService {
   await this.pool.query("UPDATE provider_commerce_units SET invoice=$2,invoice_expires_at=$3,state='open' WHERE id=$1 AND invoice IS NULL",[id,result.invoice_address,expires]);
  }
  async inspect(id:string):Promise<CommercialReceipt>{
-  const unit=(await this.pool.query('SELECT u.*,a.kind,a.review_seconds,a.notes,a.requirements,a.authority FROM provider_commerce_units u JOIN provider_commerce_agreements a ON a.id=u.agreement_id WHERE u.id=$1',[id])).rows[0];if(!unit)throw Error('Provider charge not found');
+  const unit=(await this.pool.query('SELECT u.*,a.kind,a.resource_id,a.review_seconds,a.notes,a.requirements,a.authority FROM provider_commerce_units u JOIN provider_commerce_agreements a ON a.id=u.agreement_id WHERE u.id=$1',[id])).rows[0];if(!unit)throw Error('Provider charge not found');
   const actual=await this.rpc('get_invoice',[{payment_hash:unit.payment_hash}]);
   if(actual?.invoice?.data?.payment_hash!==unit.payment_hash||actual.invoice.currency!==this.currency||BigInt(actual.invoice.amount).toString()!==unit.amount_shannons)throw Error('Independent receipt mismatch');
   let pending:any[]=[],retainedRemovals:any[]=[];
@@ -81,6 +87,7 @@ export class CommercialProviderService {
    await this.pool.query("UPDATE provider_commerce_units SET state='received',received_at=$2,outcome_deadline=$3 WHERE id=$1 AND received_at IS NULL",[id,new Date(received),deadline]);unit.received_at=new Date(received);unit.outcome_deadline=deadline;
   }
   if(actual.status==='Paid'){
+   if(unit.kind==='resource'&&!unit.delivery){const resource=(await this.pool.query('SELECT title,markdown,digest FROM provider_digital_resources WHERE id=$1',[unit.resource_id])).rows[0];if(!resource)throw Error('Purchased resource unavailable');unit.delivery={...resource,resourceId:unit.resource_id};await this.pool.query("UPDATE provider_commerce_units SET delivery=$2,delivery_digest=$3 WHERE id=$1",[id,JSON.stringify(unit.delivery),hash(JSON.stringify(unit.delivery))]);}
    if(unit.kind==='session'&&!unit.delivery){
     unit.delivery={title:'Session checkpoint '+unit.sequence,markdown:`## Session checkpoint ${unit.sequence}\n\n${unit.notes||'Your host has not published shared notes for this block.'}\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.`,notesDigest:hash(unit.notes),sequence:unit.sequence};
     await this.pool.query("UPDATE provider_commerce_units SET state='paid',delivery=$2,delivery_digest=$3 WHERE id=$1",[id,JSON.stringify(unit.delivery),hash(JSON.stringify(unit.delivery))]);
