@@ -55,7 +55,7 @@ export class CommercialProviderService {
    try{
     if(inserted.rowCount){
      const policy=commercialInvoicePolicy(this.currency);
-     const invoice=await this.rpc('new_invoice',[{amount:'0x'+BigInt(input.amount).toString(16),currency:this.currency,description:'Twillby '+agreement.kind+' '+input.id,hash_algorithm:'sha256',allow_mpp:false,expiry:'0x'+policy.invoiceSeconds.toString(16),final_expiry_delta:'0x'+policy.finalTlcMilliseconds.toString(16),...(agreement.kind==='review'?{payment_hash:paymentHash}:{payment_preimage:'0x'+preimage.toString('hex')})}]);
+     const invoice=await this.rpc('new_invoice',[{amount:'0x'+BigInt(input.amount).toString(16),currency:this.currency,description:'Twillby '+agreement.kind+' '+input.id,hash_algorithm:'sha256',allow_mpp:false,allow_trampoline_routing:true,expiry:'0x'+policy.invoiceSeconds.toString(16),final_expiry_delta:'0x'+policy.finalTlcMilliseconds.toString(16),...(agreement.kind==='review'?{payment_hash:paymentHash}:{payment_preimage:'0x'+preimage.toString('hex')})}]);
      await this.bindProviderInvoice(input.id,invoice);
     }
    }finally{preimage.fill(0);}

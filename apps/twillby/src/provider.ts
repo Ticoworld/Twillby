@@ -31,7 +31,7 @@ app.post('/orders/:id/invoice',wrap(async(req,res)=>{
  const secret=randomBytes(32); const hash='0x'+createHash('sha256').update(secret).digest('hex');
  const inserted=await db.query("INSERT INTO provider_orders(order_id,payment_hash,amount,state) VALUES($1,$2,$3,'creating') ON CONFLICT DO NOTHING RETURNING *",[id,hash,price.toString()]);
  if(inserted.rowCount){
-  try{const result=await rpc('new_invoice',[{amount:'0x'+price.toString(16),currency,description:resourceTitle,payment_preimage:'0x'+secret.toString('hex'),hash_algorithm:'sha256',expiry:'0xe10',allow_mpp:false}]);
+  try{const result=await rpc('new_invoice',[{amount:'0x'+price.toString(16),currency,description:resourceTitle,payment_preimage:'0x'+secret.toString('hex'),hash_algorithm:'sha256',expiry:'0xe10',allow_mpp:false,allow_trampoline_routing:true}]);
    if(result?.invoice?.data?.payment_hash!==hash || BigInt(result?.invoice?.amount||0)!==price || result?.invoice?.currency!==currency || !result.invoice_address) throw new Error('Invoice mismatch');
    await db.query("UPDATE provider_orders SET state='open',invoice=$2 WHERE order_id=$1 AND state='creating'",[id,result.invoice_address]);
   }catch{secret.fill(0);return res.status(202).json({state:'ambiguous',paymentHash:hash});}finally{secret.fill(0);}

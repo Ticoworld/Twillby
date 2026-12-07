@@ -32,7 +32,7 @@ export async function authorizeHostedTenant(root:string,credential:string,tenant
 }
 
 type JsonRpc={jsonrpc:'2.0';id:string|number;method:string;params:unknown[]};
-export function hostedWalletRequest(value:any):JsonRpc{
+export function hostedWalletRequest(value:any,lspPublicKey?:string):JsonRpc{
  if(!value||value.jsonrpc!=='2.0'||!['string','number'].includes(typeof value.id)||typeof value.id==='string'&&value.id.length>128||!Object.hasOwn(hostedWalletMethods,value.method)||!Array.isArray(value.params)||value.params.length>1||Object.keys(value).some(k=>!['jsonrpc','id','method','params'].includes(k)))throw Error('Tenant method rejected');
  const p=value.params[0];
  if(p!==undefined&&(!p||Array.isArray(p)||typeof p!=='object'))throw Error('Tenant parameters rejected');
@@ -40,11 +40,11 @@ export function hostedWalletRequest(value:any):JsonRpc{
  // authorizes the explicit settle_invoice disclosure operation.
  if(value.method==='new_invoice'&&(!/^0x[0-9a-f]{64}$/.test(p?.payment_hash)||Object.hasOwn(p,'payment_preimage')))throw Error('Client-owned hold invoice required');
  if(value.method==='shutdown_channel'&&p?.force!==false)throw Error('Unqualified forced close unavailable');
- if(value.method==='send_payment'&&(typeof p?.invoice!=='string'||p.invoice.length>12000||!/^0x[0-9a-f]{1,16}$/.test(p.max_fee_amount)||Object.keys(p).some(k=>!['invoice','max_fee_amount','timeout','keysend','allow_self_payment'].includes(k))||p.keysend===true||p.allow_self_payment===true))throw Error('Fixed invoice and explicit fee cap required');
+ if(value.method==='send_payment'&&(typeof p?.invoice!=='string'||p.invoice.length>12000||!/^0x[0-9a-f]{1,16}$/.test(p.max_fee_amount)||Object.keys(p).some(k=>!['invoice','max_fee_amount','timeout','keysend','allow_self_payment','trampoline_hops'].includes(k))||p.keysend===true||p.allow_self_payment===true||p.trampoline_hops!==undefined&&(!lspPublicKey||!Array.isArray(p.trampoline_hops)||p.trampoline_hops.length!==1||p.trampoline_hops[0]!==lspPublicKey)))throw Error('Fixed invoice, enrolled LSP and explicit fee cap required');
  return value;
 }
 
-export type HostedTransportOptions={origin:string;rootPublicKey:string;rpc:(request:JsonRpc,credential:string)=>Promise<unknown>};
+export type HostedTransportOptions={origin:string;rootPublicKey:string;lspPublicKey?:string;rpc:(request:JsonRpc,credential:string)=>Promise<unknown>};
 /** Separately served wallet-origin transport. No credentials are minted here,
  * and no operator credential is added to tenant traffic. No dynamic upstream URL.
  */
@@ -60,7 +60,7 @@ export function hostedWalletTransport(options:HostedTransportOptions){
  app.use(express.json({limit:'64kb',strict:true}));
  app.post('/tenant/:tenant/rpc',async(req,res)=>{
   try{
-   const request=hostedWalletRequest(req.body),match=req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]+)$/);
+   const request=hostedWalletRequest(req.body,options.lspPublicKey),match=req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]+)$/);
    if(!match)return res.status(403).json({error:'Tenant capability required'});
    await authorizeHostedTenant(options.rootPublicKey,match[1],String(req.params.tenant),request.method);
    const result=await options.rpc(request,match[1]);return res.json(result);

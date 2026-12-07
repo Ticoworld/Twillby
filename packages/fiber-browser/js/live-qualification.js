@@ -684,6 +684,7 @@ async function payInvoice() {
       invoice: encoded,
       max_fee_amount: toHex(FEE_BUDGET_SHANNONS),
       timeout: "0x258",
+      ...(config.member_owned_exit ? {trampoline_hops:[config.lsp_node_id]} : {}),
     }]);
     vault.pending_payments[paymentHash].submitted = true;
     await saveVault();
