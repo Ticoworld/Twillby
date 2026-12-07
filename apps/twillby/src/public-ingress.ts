@@ -12,6 +12,12 @@ export function publicIngress(options:PublicIngressOptions){
   res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Strict-Transport-Security':'max-age=86400','X-Frame-Options':'DENY'});
   let path:string;try{path=decodeURIComponent(req.path);}catch{return res.status(400).end();}
   if(path.includes('%')||path.includes('\\')||path.includes('..')||/\r|\n/.test(path))return res.status(400).end();
+  // Only the private tunnel process reaches this listener. Require its actual
+  // external TLS scheme; never upgrade an HTTP mutation by rewriting a header.
+  if(req.get('x-forwarded-proto')!=='https'){
+   if(['GET','HEAD'].includes(req.method))return res.redirect(308,options.origin+req.originalUrl);
+   return res.status(403).end();
+  }
   const webhook=path.match(/^\/webhooks\/livekit\/([a-z0-9-]+)$/),target=webhook?webhooks[webhook[1]]:application;
   if(webhook){if(!target||req.method!=='POST')return res.status(404).end();if(!req.get('authorization'))return res.status(403).end();if(Number(req.get('content-length')??'0')>131072||!['identity',undefined].includes(req.get('content-encoding')))return res.status(413).end();}
   else{
@@ -23,7 +29,7 @@ export function publicIngress(options:PublicIngressOptions){
   const headers={...req.headers,host:origin.host,'x-forwarded-proto':'https','x-forwarded-host':origin.host};
   for(const name of ['connection','proxy-authorization','proxy-authenticate','upgrade','transfer-encoding','x-forwarded-for','forwarded'])delete (headers as Record<string,unknown>)[name];
   const upstream=http.request({hostname:target.hostname,port:target.port,method:req.method,path:webhook?target.pathname:req.originalUrl,headers,timeout:20000},response=>{
-   const incoming={...response.headers};delete incoming.connection;res.writeHead(response.statusCode??502,incoming);response.pipe(res);
+   const incoming={...response.headers};delete incoming.connection;if(path.startsWith('/api/')||webhook)incoming['cache-control']='no-store';res.writeHead(response.statusCode??502,incoming);response.pipe(res);
   });upstream.on('timeout',()=>upstream.destroy());upstream.on('error',()=>{if(!res.headersSent)res.status(502).end();else res.destroy();});
   let bytes=0;req.on('data',chunk=>{bytes+=chunk.length;if(bytes>(webhook?131072:65536)){upstream.destroy();if(!res.headersSent)res.status(413).end();}});req.pipe(upstream);
  });return app;

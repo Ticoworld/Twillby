@@ -12,6 +12,21 @@ function Pudge-Registry {
  $env:TWILLBY_AUTHORITY_DATABASE='twillby_treasury_authority_test';$env:TWILLBY_AUTHORITY_READER='twillby_authority_reader';$env:TWILLBY_AUTHORITY_PASSWORD_FILE=Economy-SecretFile 'authorityReaderPassword'
 }
 switch($Action){
+ 'pudge-cloud-configure' {
+  $cloud=Get-Content -LiteralPath (Join-Path $runtimeDirectory 'pudge-livekit-cloud.private.json') -Raw | ConvertFrom-Json
+  $uri=[uri]$cloud.url
+  if($uri.Scheme -ne 'wss' -or $uri.Host -notmatch '^[a-z0-9-]+\.livekit\.cloud$' -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne '/' -or $cloud.apiKey -notmatch '^API[A-Za-z0-9]{8,80}$' -or $cloud.apiSecret.Length -lt 32){throw 'Unexpected approved Cloud credential format; no values printed.'}
+  if($config.PSObject.Properties['pudgeCloudLivekitSecret']){
+   if((Unprotect-ForCurrentUser $config.pudgeCloudLivekitSecret) -cne $cloud.apiSecret){throw 'Existing Cloud credential differs; refusing replacement.'}
+  }else{
+   $config | Add-Member -NotePropertyName pudgeCloudLivekitSecret -NotePropertyValue (ConvertFrom-SecureString (ConvertTo-SecureString -String $cloud.apiSecret -AsPlainText -Force))
+   [IO.File]::WriteAllText($configPath,($config|ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
+  }
+  $secretFile=Write-SecretFile 'pudgeCloudLivekitSecret.txt' $cloud.apiSecret
+  $metadata=@{url=$cloud.url;apiKey=$cloud.apiKey;secretFile=$secretFile}
+  [IO.File]::WriteAllText((Join-Path $runtimeDirectory 'pudge-cloud-media.private.json'),($metadata|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+  Write-Output 'Cloud secret encrypted for the current Windows owner; private provider configuration ready.'
+ }
  'start-pudge-quick-tunnel' {
   $receipt=Join-Path $repo '.runtime/transactions/TW-WO-005B-quick-tunnel-r1.json'
   if(Test-Path -LiteralPath $receipt){throw 'Existing temporary tunnel must be inspected, not duplicated.'}
@@ -27,7 +42,7 @@ switch($Action){
  }
  'pudge-public-configure' {
   $record=Get-Content -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005B-quick-tunnel-r1.json') -Raw | ConvertFrom-Json
-  $text=[IO.File]::ReadAllText($record.stderr)+[IO.File]::ReadAllText($record.stdout)
+  $text=(Get-Content -LiteralPath $record.stderr -Raw)+(Get-Content -LiteralPath $record.stdout -Raw)
   $match=[regex]::Match($text,'https://[a-z0-9-]+\.trycloudflare\.com')
   if(-not $match.Success){throw 'No observed temporary HTTPS origin yet; inspect tunnel status.'}
   $origin=$match.Value
@@ -77,6 +92,8 @@ switch($Action){
   $env:TWILLBY_COMMERCE_PROVIDER_KEY_FILE=Economy-SecretFile 'pudgeProviderKey';$env:TWILLBY_REVIEW_VAULT_KEY_FILE=Economy-SecretFile 'pudgeReviewVaultKey'
   $env:TWILLBY_COMMERCE_PROVIDER_OBSERVER_FILE=Join-Path $pudgeScope 'observer.biscuit';$env:TWILLBY_COMMERCE_PROVIDER_INVOICE_FILE=Join-Path $pudgeScope 'invoice-manager.biscuit'
   $env:LIVEKIT_URL='ws://127.0.0.1:7890';$env:LIVEKIT_API_KEY='twillby_pudge_local';$env:LIVEKIT_API_SECRET_FILE=Economy-SecretFile 'pudgeLivekitSecret'
+  $cloudPath=Join-Path $runtimeDirectory 'pudge-cloud-media.private.json'
+  if(Test-Path -LiteralPath $cloudPath){$cloud=Get-Content -LiteralPath $cloudPath -Raw | ConvertFrom-Json;$env:LIVEKIT_URL=$cloud.url;$env:LIVEKIT_API_KEY=$cloud.apiKey;$env:LIVEKIT_API_SECRET_FILE=$cloud.secretFile}
   Start-LocalService 'pudge-provider' 'build/commercial-provider-server.js' 18906
  }
  'start-pudge-media' {

@@ -1,0 +1,18 @@
+{
+  "network": "pudge-testnet",
+  "observedAt": "2026-12-07T12:51:17.602368+00:00",
+  "projectName": "Twillby Community Sessions",
+  "projectId": "p_4y9aa2wfdtw",
+  "plan": "Build",
+  "billingNextInvoiceObserved": "$0.00",
+  "agentObservability": false,
+  "cloudUrl": "wss://twillby-community-sessions-5l9tx456.livekit.cloud",
+  "authenticationMethod": "owner-authorized Google SSO",
+  "serviceKeyScope": "project-level private provider rooms and signed webhooks",
+  "secretStorage": "owner-bound Windows DPAPI and ignored private runtime configuration",
+  "secretIncluded": false,
+  "authenticatedRoomServiceReadiness": true,
+  "webhookUrl": "https://ltd-strip-reports-expenditure.trycloudflare.com/webhooks/livekit/pudge-provider",
+  "webhookSigningKey": "approved private provider service key; identifier omitted",
+  "qualification": "credential and endpoint setup only; live Cloud media qualification follows"
+}
