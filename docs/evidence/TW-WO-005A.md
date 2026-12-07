@@ -68,3 +68,46 @@ The initial read-only WSL inspection stalled; a subsequent direct printf and pro
 inventory succeeded without restart. Retained native PIDs remain present. No native
 identity, funding channel, held preimage or live ledger has been replaced or replayed.
 See ADR-006 for implementation boundaries and the full preserved 005B roadmap.
+
+## Protected deployment and qualification progress
+
+Retained economy/owner ledgers received migrations 024–027 after zero-liability
+fences and four readable exclusive custom-format backups (477867, 320550, 38995,
+10955 bytes). Registry admissions were restored after success. Private exact
+receipt: `.runtime/transactions/TW-WO-005A-migration-r1.json`. New physical-account
+mutation permission was explicitly denied to the product role; enrollment uses
+advisory serialization and read-only physical identity access.
+
+A fresh native route was established between retained node 18316 and Provider B,
+without replacing either signer. Both peers confirmed ChannelReady, 100 CKB local
+balance each, zero offered/received TLC value. Channel:
+`0x0e61551b95d524aca99132d3d3f324fad4ca77e458d60acedd83b409a8212347`.
+Funding output:
+`0x985593743760b0fd3d09dffa194d6afd749390c9db299b32ae074bd2f2b1586700000000`.
+This infrastructure result is not a product payment PASS. The first connection
+attempt was rejected by an expired channel-management token before opening was
+claimed. Its receipt is preserved; a separate two-hour channel/peer-only scope from
+the unchanged existing issuer permitted the confirmed-absent route opening.
+No old token was replaced and no payment/preimage operation was authorized by it.
+
+Fresh product setup created independent organizer communities and enrolled their
+separate physical treasuries through the product API. The attempted fresh Provider A
+login correctly failed the existing native-account ownership uniqueness constraint.
+The qualifier now retains that destination's verified owner rather than reassigning
+its financial identity; the rejected login/challenges remain preserved. Provider B
+uses a fresh product identity. This distinction must remain explicit in final evidence.
+
+The runtime then disappeared broadly: Ubuntu was absent from the running distro
+list, native/PostgreSQL processes and Windows service listeners were absent. No
+command in this session terminated WSL. Recovery verified absent ports, resumed the
+current PostgreSQL directory and existing CKB/Fiber directories, and launched no
+replacement signer. Native processes were observed running CPU during startup with
+RPC unavailable; financial qualification remains pending readiness. Historical state
+was never restored from a snapshot. Partial setup is resumable; no product payment
+has yet been claimed successful in this work order.
+
+The a1137a3 publication scan emitted one generic-key finding for the already-public
+compressed Provider A key in the gateway launcher. Redacted location review confirmed
+it matches the public node identity, not a credential. The chained shell command had
+pushed before that review; future publication gates must stop on scanner failure
+until review is complete. No actual credential was detected in this finding.
