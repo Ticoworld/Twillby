@@ -42,9 +42,17 @@ export async function attachOwnerGrant(pool:Pool,member:string,agreementId:strin
   await client.query('COMMIT');return {bound:true};
  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
 }
-export async function ownerFundingContext(pool:Pool,id:string,origin:string,genesis:string){
+export async function ownerFundingContext(pool:Pool,id:string,origin:string,genesis:string,useBoundOrigin=false){
  // Revocation blocks new grants, but must never make an in-flight receipt or
  // cancellation inaccessible. Dispatch still requires the owner's active lease.
  const r=(await pool.query(`SELECT g.*,c.endpoint,c.receipt_key,m.fiber_public_key FROM commerce_owner_grants g JOIN member_wallet_connections c ON c.id=g.connection_id JOIN member_payment_accounts m ON m.id=c.account_id WHERE g.agreement_id=$1`,[id])).rows[0];
- if(!r)throw Error('Owner authorization required');return {client:new OwnerWalletClient(r.endpoint,r.receipt_key,origin,r.fiber_public_key,genesis),dispatchToken:r.dispatch_token,observationToken:r.observation_token};
+ if(!r)throw Error('Owner authorization required');
+ const signed=r.signed_grant as SignedOwnerMessage;
+ // Shared queue workers can run behind different origins. Use the original
+ // member-signed origin for service calls, never this worker's listener URL.
+ const boundOrigin=JSON.parse(Buffer.from(signed.payload,'base64url').toString()).data.origin;
+ if(typeof boundOrigin!=='string'||new URL(boundOrigin).origin!==boundOrigin||!useBoundOrigin&&boundOrigin!==origin)throw Error('Owner service origin differs');
+ const client=new OwnerWalletClient(r.endpoint,r.receipt_key,boundOrigin,r.fiber_public_key,genesis);
+ client.verifyGrant(signed,{id,origin:boundOrigin});
+ return {client,dispatchToken:r.dispatch_token,observationToken:r.observation_token};
 }

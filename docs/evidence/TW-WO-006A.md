@@ -181,3 +181,12 @@ its service ledger and ingress are separate. This stage used local Chrome over
 external HTTPS, not an independent external device. Channel provisioning, earnings,
 cross-community purchases, personal grants and exit through this public account
 remain pending; 006A is not complete.
+
+The public Pudge browser funded a cross-community resource from its contribution
+earnings. The member channel went from 2,000,000 to 1,869,350 shannons. The
+provider received 130,000 shannons and the routing fee was 650 shannons.
+Both programme budgets and treasury capacity were unchanged. The independent
+provider reported Paid and delivered the published resource. The original
+purchase expired before dispatch. The browser signed a receipt only after
+checking the original hash against its local state and native tenant RPC.
+See [the purchase receipt](receipts/TW-WO-006A-remote-personal-purchase-r3.json).

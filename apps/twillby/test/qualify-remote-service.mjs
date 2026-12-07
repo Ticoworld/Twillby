@@ -11,7 +11,8 @@ export async function qualifyRemoteService({phase,record,prior,privateRoot,origi
     assert.ok(phase.startsWith('session'));
     const original=record.services[phase];assert.ok(original?.id);
     const outcome=await call(context,'/commerce/agreements/'+original.id);
-    assert.equal(outcome.state,'finished');assert.equal(outcome.units.length,0);
+    assert.equal(outcome.state,'finished');
+    assert.ok(outcome.units.length===0||original.confirmedNoSend&&outcome.units.length===1&&outcome.units[0].state==='failed');
     assert.equal(outcome.reserved_shannons,'0');assert.equal(outcome.spent_shannons,'0');
     record.emptySessionAttempts??=[];record.emptySessionAttempts.push({...original,agreement:outcome});
     delete record.services[phase];save();
@@ -51,6 +52,23 @@ export async function qualifyRemoteService({phase,record,prior,privateRoot,origi
     await call(host,'/auth/sign-in/email',{email:hostUser.email,password:hostUser.password});
     assert.equal((await call(host,'/me')).id,hostUser.id);
     let agreement=await call(context,agreementPath);
+    if(process.argv.includes('--reconcile-service-nosend')){
+      assert.equal(agreement.units.length,1);
+      const hash=agreement.units[0].payment_hash,end=Date.now()+90000;
+      while(Date.now()<end&&agreement.units[0].state!=='failed'){
+        await new Promise(resolve=>setTimeout(resolve,750));agreement=await call(context,agreementPath);
+      }
+      assert.equal(agreement.units[0].state,'failed');assert.equal(agreement.reserved_shannons,'0');
+      const proof=await wallet.evaluate(async hash=>{
+        const wasm=await import('/pkg/twillby_fiber_browser.js');
+        const data=JSON.parse(await wasm.loadWalletData(localStorage.getItem('twillby.member-wallet.database.v2')));
+        return {noSend:data.noSendHashes?.[hash],attempted:Boolean(data.payments?.[hash])};
+      },hash);
+      assert.ok(proof.noSend);assert.equal(proof.attempted,false);
+      const after=await snapshot();assert.equal(after.member.local_balance,item.before.member.local_balance);assert.equal(after.member.pending_tlcs.length,0);
+      item.agreement=agreement;item.confirmedNoSend=proof.noSend;item.after=after;save();
+      console.log(JSON.stringify({phase,hash,independentlyVerifiedNotSent:true}));return;
+    }
     if(!item.startedAt&&agreement.state==='authorized'){
       await openAgreement(page);
       if(session){

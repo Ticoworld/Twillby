@@ -9,7 +9,7 @@ export class OwnerWalletClient{
   const response=await fetch(this.endpoint.replace(/\/$/,'')+path,{method:'POST',headers:{origin:this.origin,'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(body),signal:AbortSignal.timeout(15000),redirect:'error'});
   if(!response.ok)throw Error('Owner authority unavailable');return await response.json();
  }
- verifyGrant(message:SignedOwnerMessage,terms:OwnerTerms){
+ verifyGrant(message:SignedOwnerMessage,terms:Partial<OwnerTerms>&Pick<OwnerTerms,'id'|'origin'>){
   const grant=verifyOwnerMessage<OwnerTerms&{ownerKey:string;genesis:string;receiptKey:string}>(this.receiptKey,message,'grant');
   if(grant.ownerKey!==this.ownerKey||grant.genesis!==this.genesis||grant.receiptKey!==this.receiptKey||Object.entries(terms).some(([key,value])=>(grant as any)[key]!==value))throw Error('Owner grant does not match this service');return grant;
  }

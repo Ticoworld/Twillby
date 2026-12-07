@@ -8,6 +8,47 @@ export function hostedMemberChannel(options){
  const signer=()=>options.signer(),vault=()=>options.vault(),config=()=>options.config(),rpc=(method,params)=>options.rpc(method,params),channelId=()=>vault().opening?.channel_id;
  const channel=async()=>{if(!channelId())return;return (await rpc('list_channels',[{include_closed:true}])).channels.find(c=>c.channel_id===channelId());};
  const state=value=>options.onState(value);
+ const sameLock=(a,b)=>a&&b&&['code_hash','hash_type','args'].every(key=>a[key]===b[key]);
+ async function requestWithdrawal(){
+  if(vault().withdrawal)throw Error('A withdrawal was already requested. Keep this wallet open to check the original transaction.');
+  const current=await channel();
+  if(current?.state?.state_name!=='ChannelReady'||current.pending_tlcs.length||!vault().fundingAnchor||!vault().exitScript)throw Error('Withdrawal requires a ready channel with no pending transfers.');
+  if(Object.values(vault().payments??{}).some(payment=>!['Success','Failed'].includes(payment.state)))throw Error('Wait for the original payments to finish before withdrawing.');
+  if(Object.values(vault().grants??{}).some(grant=>!grant.stopped&&Date.parse(grant.terms.expiresAt)>Date.now()))throw Error('Stop active service approvals before withdrawing.');
+  vault().withdrawal={requestedAt:new Date().toISOString(),channelId:channelId()};await options.save();
+  try{await rpc('shutdown_channel',[{channel_id:channelId(),close_script:vault().exitScript,fee_rate:'0x3e8',force:false}]);}
+  catch{state({withdrawalState:'Withdrawal response unclear. The wallet will check the original channel without requesting it again.'});return;}
+  state({withdrawalState:'Withdrawal requested. Review the destination and fee before signing.'});
+ }
+ async function reviewWithdrawal(status){
+  if(status?.type!=='SignatureRequired'||status.transition!=='SendClosingSigned')return;
+  const signable=status.content?.content,transaction=signable?.transaction,close=vault().withdrawal;
+  if(signable?.type!=='CooperativeCloseTransaction'||!transaction||close?.channelId!==channelId())throw Error('This wallet has no matching cooperative withdrawal request.');
+  const raw=transaction.raw??transaction.inner??transaction,anchor=vault().fundingAnchor,previous=raw.inputs?.[0]?.previous_output;
+  if(raw.inputs?.length!==1||previous?.tx_hash!==anchor.tx_hash||BigInt(previous.index)!==BigInt(anchor.index)||raw.outputs?.length!==2||raw.outputs_data?.length!==2||raw.outputs_data.some(data=>data!=='0x')||raw.outputs.some(output=>output.type))throw Error('Withdrawal does not match the verified channel funding cell.');
+  const funding=await options.chain('get_live_cell',[anchor,true]);
+  if(funding.status!=='live'||!funding.cell?.output||funding.cell.output.type)throw Error('The original CKB funding cell could not be verified.');
+  const indexes=raw.outputs.flatMap((output,index)=>sameLock(output.lock,vault().exitScript)?[index]:[]);
+  const fee=BigInt(funding.cell.output.capacity)-raw.outputs.reduce((sum,output)=>sum+BigInt(output.capacity),0n);
+  if(indexes.length!==1||fee<0n||fee>1000000n)throw Error('Withdrawal destination or fee differs from the approved limits.');
+  const transactionHash=ckbTransactionHash(JSON.stringify({...raw,witnesses:transaction.witnesses??raw.witnesses??[]}));
+  const index=indexes[0],approval={transactionHash,index,amountShannons:BigInt(raw.outputs[index].capacity).toString(),feeShannons:fee.toString(),destination:vault().exitScript};
+  if(close.approval&&close.approval.transactionHash!==transactionHash)throw Error('Withdrawal transaction changed after review.');
+  await signer().authorizeClose(channelId(),fee.toString(),fee.toString(),'0');
+  close.approval=approval;await options.save();return approval;
+ }
+ async function observeWithdrawal(){
+  const close=vault().withdrawal,approval=close?.approval;
+  if(!approval||close.confirmedAt)return;
+  const result=await options.chain('get_transaction',[approval.transactionHash,'0x2']);
+  if(result?.tx_status?.status!=='committed')return;
+  const tx=result.transaction,output=tx?.outputs?.[approval.index],anchor=vault().fundingAnchor,previous=tx?.inputs?.[0]?.previous_output;
+  if(!output||!sameLock(output.lock,vault().exitScript)||BigInt(output.capacity)!==BigInt(approval.amountShannons)||previous?.tx_hash!==anchor.tx_hash||BigInt(previous.index)!==BigInt(anchor.index))throw Error('Committed withdrawal does not match the verified transaction.');
+  const live=await options.chain('get_live_cell',[{tx_hash:approval.transactionHash,index:hex(approval.index)},true]);
+  if(live.status!=='live'||!sameLock(live.cell?.output?.lock,vault().exitScript)||BigInt(live.cell.output.capacity)!==BigInt(approval.amountShannons))throw Error('The wallet could not verify the member withdrawal output.');
+  close.confirmedAt=new Date().toISOString();await options.save();
+  state({withdrawalState:`Withdrawal confirmed: ${approval.amountShannons} shannons · fee ${approval.feeShannons} shannons · ${approval.transactionHash}`});
+ }
  async function open(){
   if(!config().provisioningEnabled)throw Error('Sponsored infrastructure enrollment is unavailable');
   if(vault().opening)return vault().opening;
@@ -42,6 +83,7 @@ export function hostedMemberChannel(options){
   Object.assign(vault().invoices[hash],{invoice:issued.invoice_address,state:'Open'});await options.save();return {invoice:issued.invoice_address,paymentHash:hash,amountShannons:amount.toString()};
  }
  async function pay(input){
+  if(vault().withdrawal)throw Error('Withdrawal blocks new payments on this channel.');
   const decoded=JSON.parse(decodeSignedInvoice(input.invoice,config().currency.toLowerCase(),Date.now())),c=await channel();if(c?.state?.state_name!=='ChannelReady'||!c.enabled||decoded.destination!==input.destination||decoded.amountShannons!==input.amountShannons||decoded.description!==input.description||!/^\d{1,19}$/.test(input.maxFeeShannons))throw Error('Personal invoice differs from approved product terms');
   if(vault().noSendHashes?.[decoded.paymentHash])throw Error('A not-sent receipt finalized this hash; never replay it');
   vault().payments??={};if(vault().payments[decoded.paymentHash])return {paymentHash:decoded.paymentHash,reconciled:true};
@@ -82,9 +124,10 @@ export function hostedMemberChannel(options){
   else if(['Cancelled','Expired'].includes(result.status)&&!c?.pending_tlcs?.some(t=>t.payment_hash===hash)){item.state=result.status;delete item.preimage;await options.save();state({paymentHash:hash,receivingState:item.state});}
  }}
  async function poll(){if(!channelId())return;await outgoing();
-  if(!pendingReview){const response=await rpc('get_channel_signing_status',[{channel_id:channelId()}]);const review=JSON.parse(await signer().processChannelSigningStatus(channelId(),JSON.stringify(response.status),time()));if(review.result==='confirmation_required'){pendingReview=review;options.onReview(review);}}
+  await observeWithdrawal();
+  if(!pendingReview&&!vault().withdrawal?.confirmedAt){const response=await rpc('get_channel_signing_status',[{channel_id:channelId()}]);const withdrawal=await reviewWithdrawal(response.status);const review=JSON.parse(await signer().processChannelSigningStatus(channelId(),JSON.stringify(response.status),time()));if(review.result==='confirmation_required'){pendingReview=review;options.onReview({...review,withdrawal});}}
   await incoming();const c=await channel();const exitReady=await openingExit();state({channelId:channelId(),channelState:c?.state?.state_name,localShannons:c?BigInt(c.local_balance).toString():undefined,inboundShannons:c?BigInt(c.remote_balance).toString():undefined,pendingTlcs:c?.pending_tlcs?.length,openingExitVerified:exitReady});
  }
  async function approve(){if(!pendingReview)throw Error('No SDK-verified signature is pending');const review=pendingReview;const submission=JSON.parse(await signer().confirmSigningRequest(review.request_id,time()));if(submission.method!=='submit_channel_signature')throw Error('Unexpected SDK submission method');pendingReview=undefined;options.onReview(undefined);await rpc(submission.method,[submission.params]);await poll();}
- return {open,fund,poll,approve,createInvoice,pay,hasReview:()=>Boolean(pendingReview)};
+ return {open,fund,poll,approve,createInvoice,pay,requestWithdrawal,hasReview:()=>Boolean(pendingReview)};
 }

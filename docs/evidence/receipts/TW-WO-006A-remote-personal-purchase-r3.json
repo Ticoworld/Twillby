@@ -1,0 +1,70 @@
+{
+  "network": "pudge-testnet",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "publicHttps": true,
+  "externalDeviceTested": false,
+  "runtime": {
+    "fiber": "v0.11.0-rc2 (b6f722f5a5459f56bc253547a713de69e4443b02)",
+    "publicAppAndWallet": "dc297893ef8cb340f70b85973037063b2ff445ca"
+  },
+  "qualifierCommit": "437952eac39302c80f57045161c0eb16297ef7f1",
+  "earningHash": "0x35afdc5f23aef95fdf7eaa641da1907fca9445d1330227226ad006d7298ec8e1",
+  "original": {
+    "hash": "0x853dbca976bada84e41bf83dab0d05e675c8f56d318879eb44d611e634fa51e2",
+    "dispatchAttempted": false,
+    "actualCharge": "0",
+    "memberSpendable": "2000000",
+    "reconciledAt": "2026-12-07T21:22:13.160Z"
+  },
+  "purchase": {
+    "id": "dbed1d4e-0d46-45d2-9748-02ce70b34e69",
+    "hash": "0xdcf926b13a81537d551807d882cd60a5ef8fb8bd8173ce647d4a5063b63f8fe2",
+    "offer": "a47596ad-1f1e-4b04-806e-c6273ea915c9",
+    "community": "c869bb20-8387-4b53-b6de-e71b83845904",
+    "amountShannons": "130000",
+    "feeShannons": "650",
+    "nativeLatencyMilliseconds": 20815,
+    "sender": "Success",
+    "receiver": "Paid",
+    "before": {
+      "at": "2026-12-07T21:27:32.605Z",
+      "memberLocal": "2000000",
+      "providerLocal": "9997992010",
+      "treasuryLocal": "89996569800",
+      "sourceBudget": {
+        "spent": "3430200",
+        "reserved": "0",
+        "taskReserved": "0"
+      },
+      "destinationBudget": {
+        "spent": "0",
+        "reserved": "0",
+        "taskReserved": "0"
+      }
+    },
+    "after": {
+      "at": "2026-12-07T21:28:39.468Z",
+      "memberLocal": "1869350",
+      "providerLocal": "9998122010",
+      "treasuryLocal": "89996569800",
+      "sourceBudget": {
+        "spent": "3430200",
+        "reserved": "0",
+        "taskReserved": "0"
+      },
+      "destinationBudget": {
+        "spent": "0",
+        "reserved": "0",
+        "taskReserved": "0"
+      }
+    },
+    "agreement": {
+      "state": "finished",
+      "spent": "130650",
+      "reserved": "0"
+    },
+    "delivery": "Independent provider payment receipt and published Markdown checked by the product qualifier",
+    "sameAccountAcrossCommunities": true,
+    "confirmedAt": "2026-12-07T21:28:41.441Z"
+  }
+}
