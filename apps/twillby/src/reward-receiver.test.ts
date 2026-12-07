@@ -18,3 +18,16 @@ test('sender failure cannot release a reward while receiver is Paid, held or uno
  f.invoice.status='Received';assert.equal((await f.adapter.reconcile('reference',hash)).state,'ambiguous');
  f.invoice.status='Cancelled';assert.equal((await f.adapter.reconcile('reference',hash)).state,'failed');assert.equal(f.sends(),0);
 });
+
+test('browser reward confirmation binds member, destination, amount and terminal receipt without dispatch',async()=>{
+ const f=fixture(),member='505f4678-4949-4283-9e11-90d030920252';
+ const pool={query:async()=>({rows:[{destination,amount_shannons:'100',payment_hash:hash,member_id:member}]})} as unknown as Pool;
+ let calls=0;const received={confirmed:true,destination,paymentHash:hash,status:'Paid',amount:'100',currency:'Fibt',genesis:'0x'+'12'.repeat(32),observedAt:new Date().toISOString()};
+ const adapter=receiverConfirmedRewards(pool,f.base,[],async(m,d,h,a,s)=>{calls++;assert.deepEqual([m,d,h,a,s],[member,destination,hash,'100','settled']);return received;});
+ assert.equal((await adapter.reconcile('reference',hash)).state,'settled');assert.equal(calls,1);assert.equal(f.sends(),0);
+ for(const change of [{destination:'03'+'ab'.repeat(32)},{amount:'101'},{status:'Received'},{observedAt:new Date(Date.now()-30000).toISOString()},{confirmed:false}]){
+  const result=await receiverConfirmedRewards(pool,f.base,[],async()=>({...received,...change})).reconcile('reference',hash);assert.equal(result.state,'ambiguous');
+ }
+ f.base.reconcile=async()=>({state:'failed'});assert.equal((await receiverConfirmedRewards(pool,f.base,[],async()=>received).reconcile('reference',hash)).state,'ambiguous');
+ assert.equal((await receiverConfirmedRewards(pool,f.base,[],async()=>({...received,status:'Cancelled'})).reconcile('reference',hash)).state,'failed');
+});

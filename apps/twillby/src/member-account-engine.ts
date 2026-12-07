@@ -14,7 +14,7 @@ export async function confirmExternalClosure(pool:Pool,observer:MemberAccountObs
 }
 
 export async function refreshExternalAccount(pool:Pool,observer:MemberAccountObserver,memberId:string,network:AccountNetwork){
-  const selected=await pool.query("SELECT id,fiber_public_key FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND account_kind='external_fiber' AND control_verified_at IS NOT NULL AND state<>'closed'",[memberId,network]);
+  const selected=await pool.query("SELECT id,fiber_public_key FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND account_kind IN ('external_fiber','hosted_browser') AND superseded_at IS NULL AND control_verified_at IS NOT NULL AND state<>'closed'",[memberId,network]);
   if(!selected.rowCount)throw Error('Verified external account not found');
   const account=selected.rows[0];
   const observation=await observer.observe(account.fiber_public_key);

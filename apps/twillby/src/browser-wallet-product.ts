@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';import express from 'express';import type {Pool} from 'pg';
 import {WalletAdmissionIssuer} from './hosted-wallet-admission.js';import {connectBrowserWallet} from './hosted-wallet-enrollment.js';
 import type {AccountNetwork} from './member-account-engine.js';
-export type BrowserWalletConfig={walletOrigin:string;brokerReceiptKey:string;lspKey:string;admissionKeyFile:string};
+export type BrowserWalletConfig={walletOrigin:string;brokerReceiptKey:string;lspKey:string;admissionKeyFile:string;viewEndpoint?:string;viewKeyFile?:string};
 export function browserWalletProduct(pool:Pool,config:BrowserWalletConfig,origin:string,network:AccountNetwork){
  const issuer=new WalletAdmissionIssuer(Buffer.from(readFileSync(config.admissionKeyFile,'utf8').trim(),'base64'),origin,config.walletOrigin,network);
  if(!/^[A-Za-z0-9_-]{59}$/.test(config.brokerReceiptKey)||!/^(02|03)[0-9a-f]{64}$/.test(config.lspKey))throw Error('Verified browser wallet broker identity required');

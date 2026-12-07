@@ -25,10 +25,20 @@ import type {CommerceQueue} from './commerce-engine.js';
 import {CommunityTreasuries,type EnrolledRoute} from './community-treasury.js';
 import {ownerFundingContext} from './member-wallet-connection.js';
 import {browserWalletProduct,type BrowserWalletConfig} from './browser-wallet-product.js';
+import {HostedAccountViewClient} from './hosted-account-view.js';
 
 const {Pool}=pg;
 const pool=new Pool();
 const live=liveConfig(pool);
+const browserWalletConfig=process.env.TWILLBY_BROWSER_WALLET_CONFIG_FILE?JSON.parse(readFileSync(process.env.TWILLBY_BROWSER_WALLET_CONFIG_FILE,'utf8')) as BrowserWalletConfig:undefined;
+if(Boolean(browserWalletConfig?.viewEndpoint)!==Boolean(browserWalletConfig?.viewKeyFile))throw Error('Complete private browser observation configuration required');
+const browserViewKey=browserWalletConfig?.viewKeyFile?Buffer.from(readFileSync(browserWalletConfig.viewKeyFile,'utf8').trim(),'base64'):undefined;
+async function hostedObserverFor(memberId:string,destination?:string){
+ if(!live||!browserWalletConfig?.viewEndpoint||!browserViewKey)throw Error('Independent browser observer unavailable');
+ const row=(await pool.query("SELECT a.fiber_public_key FROM member_payment_accounts a JOIN browser_member_connections b ON b.account_id=a.id WHERE a.member_id=$1 AND a.network=$2 AND a.account_kind='hosted_browser' AND a.control_verified_at IS NOT NULL AND b.network_genesis=$3 AND ($4::text IS NULL AND a.superseded_at IS NULL AND a.state<>'closed' OR a.fiber_public_key=$4)",[memberId,live.networkCode,live.genesis,destination??null])).rows[0];
+ if(!row)throw Error('Verified browser account unavailable');return new HostedAccountViewClient(browserWalletConfig.viewEndpoint,browserViewKey,memberId,row.fiber_public_key,testNetwork(live.networkCode==='pudge-testnet'?'explicit-pudge-only':'explicit-devnet-only'));
+}
+const hostedRewardConfirmation=browserViewKey?async(memberId:string,destination:string,paymentHash:string,amount:string,senderState:'settled'|'failed')=>(await hostedObserverFor(memberId,destination)).incoming(paymentHash,amount,senderState):undefined;
 const enrolledTreasuries=new CommunityTreasuries(pool,process.env.TWILLBY_ENROLLED_TREASURIES_FILE?JSON.parse(readFileSync(process.env.TWILLBY_ENROLLED_TREASURIES_FILE,'utf8')) as EnrolledRoute[]:[]);
 const programmeTreasury=async(id:string)=>{const enrolled=await enrolledTreasuries.resolve(id);if(enrolled)return enrolled;if(!live)throw Error('Treasury unavailable');const row=(await pool.query('SELECT t.adapter_reference FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE p.id=$1',[id])).rows[0];if(row?.adapter_reference!==live.reference)throw Error('Treasury unavailable');return live.treasury;};
 const receiverRoutes:ReceiverRoute[]=process.env.TWILLBY_REWARD_RECEIVERS_FILE?JSON.parse(readFileSync(process.env.TWILLBY_REWARD_RECEIVERS_FILE,'utf8')).map((r:any)=>({destination:r.destination,genesis:r.genesis,currency:r.currency,rpc:fiberRpc(r.endpoint,readFileSync(r.observerFile,'utf8').trim())})):[];
@@ -38,17 +48,18 @@ for(const receiver of receiverRoutes){
  if(receiver.genesis!==network.genesis||receiver.currency!==network.currency)throw Error('Reward receiver network mismatch');
 }
 async function memberObserverFor(memberId:string){
- const account=(await pool.query("SELECT fiber_public_key FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND superseded_at IS NULL AND control_verified_at IS NOT NULL AND state<>'closed'",[memberId,live?.networkCode])).rows[0];
+ const account=(await pool.query("SELECT fiber_public_key,account_kind FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND superseded_at IS NULL AND control_verified_at IS NOT NULL AND state<>'closed'",[memberId,live?.networkCode])).rows[0];
+ if(account?.account_kind==='hosted_browser')return hostedObserverFor(memberId,account.fiber_public_key);
  const route=receiverRoutes.find(r=>r.destination===account?.fiber_public_key);
  if(route&&live)return new ExternalFiberAccountObserver(route.rpc,live.networkCode);
  if(!live?.memberObserver)throw Error('Independent member observer unavailable');return live.memberObserver;
 }
 async function programmeRewardTreasury(programmeId:string){
  const enrolled=await enrolledTreasuries.resolve(programmeId,'reward');
- if(enrolled)return receiverConfirmedRewards(pool,enrolled,receiverRoutes);
+ if(enrolled)return receiverConfirmedRewards(pool,enrolled,receiverRoutes,hostedRewardConfirmation);
  const row=(await pool.query('SELECT t.adapter_reference FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE p.id=$1',[programmeId])).rows[0];
  if(!live?.memberTreasury||row?.adapter_reference!==live.reference)throw Error('Programme reward treasury unavailable');
- return receiverConfirmedRewards(pool,live.memberTreasury,receiverRoutes);
+ return receiverConfirmedRewards(pool,live.memberTreasury,receiverRoutes,hostedRewardConfirmation);
 }
 async function rewardContext(id:string,kind:'reward'|'attempt',member?:string){
  const row=(await pool.query(`SELECT t.programme_id,ta.adapter_reference FROM member_rewards r JOIN tasks t ON t.id=r.task_id JOIN programmes p ON p.id=t.programme_id JOIN treasury_accounts ta ON ta.id=p.treasury_id ${kind==='attempt'?'JOIN reward_payout_attempts a ON a.reward_id=r.id':''} WHERE ${kind==='attempt'?'a.id':'r.id'}=$1 AND ($2::uuid IS NULL OR r.member_id=$2)`,[id,member??null])).rows[0];
@@ -75,8 +86,7 @@ app.use(express.json({limit:'32kb'}));
 const route=(fn:(req:AuthRequest,res:Response)=>Promise<unknown>)=>(req:AuthRequest,res:Response,next:NextFunction)=>{fn(req,res).catch(next);};
 if(process.env.TWILLBY_BROWSER_WALLET_CONFIG_FILE){
  if(!live)throw Error('Explicit browser account network required');
- const walletConfig=JSON.parse(readFileSync(process.env.TWILLBY_BROWSER_WALLET_CONFIG_FILE,'utf8')) as BrowserWalletConfig;
- app.use('/api/member/browser-wallet',requireAuth,browserWalletProduct(pool,walletConfig,process.env.TWILLBY_ORIGIN!,live.networkCode));
+ app.use('/api/member/browser-wallet',requireAuth,browserWalletProduct(pool,browserWalletConfig!,process.env.TWILLBY_ORIGIN!,live.networkCode));
 }else app.get('/api/member/browser-wallet/settings',requireAuth,(_req,res)=>res.json({enabled:false}));
 const commercialEnabled=process.env.TWILLBY_ENABLE_COMMERCIAL_SERVICES;
 const configuredOwnerEndpoints:string[]=process.env.TWILLBY_OWNER_ENDPOINTS_FILE?JSON.parse(readFileSync(process.env.TWILLBY_OWNER_ENDPOINTS_FILE,'utf8')):[];
@@ -132,14 +142,14 @@ app.post('/api/tasks/:id/submissions',requireAuth,route(async(req,res)=>res.stat
 app.post('/api/task-submissions/:id/review',requireAuth,route(async(req,res)=>{const decision=req.body.decision;if(decision!=='approve'&&decision!=='reject')throw new Error('Invalid review decision');return res.json(await reviewSubmission(pool,req.userId!,String(req.params.id),decision));}));
 app.post('/api/tasks/:id/close',requireAuth,route(async(req,res)=>res.json(await closeTask(pool,req.userId!,String(req.params.id)))));
 app.get('/api/member/rewards',requireAuth,route(async(req,res)=>res.json(await listMemberRewards(pool,req.userId!))));
-app.get('/api/member/account',requireAuth,route(async(req,res)=>res.json({...await memberAccountSummary(pool,req.userId!),rewardPayoutEnabled:Boolean(live&&reconciliationQueue&&receiverRoutes.length)})));
+app.get('/api/member/account',requireAuth,route(async(req,res)=>res.json({...await memberAccountSummary(pool,req.userId!),rewardPayoutEnabled:Boolean(live&&reconciliationQueue&&(receiverRoutes.length||browserViewKey))})));
 app.post('/api/member/purchases',requireAuth,route(async(req,res)=>{
  if(!live?.personalProvider)return res.status(503).json({error:'Personal service commerce is not configured'});
  return res.status(201).json(await createMemberPurchase(pool,live.treasury,live.personalProvider,req.userId!,clean(req.body.offeringId,36),clean(req.body.idempotencyKey,128),live.networkCode));
 }));
 app.post('/api/member/purchases/:id/reconcile',requireAuth,route(async(req,res)=>{
- if(!live?.personalProvider||!live.memberObserver)return res.status(503).json({error:'Independent personal payment verification is unavailable'});
- return res.json(await reconcileMemberPurchase(pool,live.memberObserver,live.personalProvider,req.userId!,String(req.params.id)));
+ if(!live?.personalProvider)return res.status(503).json({error:'Independent personal payment verification is unavailable'});
+ return res.json(await reconcileMemberPurchase(pool,await memberObserverFor(req.userId!),live.personalProvider,req.userId!,String(req.params.id)));
 }));
 app.get('/api/member/purchases',requireAuth,route(async(req,res)=>res.json((await pool.query('SELECT id,offering_id,state,invoice,payment_hash,amount_shannons::text,fee_shannons::text,provider_reference,created_at FROM member_service_orders WHERE member_id=$1 ORDER BY created_at DESC',[req.userId])).rows)));
 app.post('/api/member/account/confirm-closure',requireAuth,route(async(req,res)=>{

@@ -1,11 +1,12 @@
 // Actual HTTPS product + separate browser-held signer; fresh phases only.
 import {chromium} from 'playwright-core';import assert from 'node:assert/strict';import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';import {randomBytes} from 'node:crypto';import {execFileSync} from 'node:child_process';
 if(!process.argv.includes('--qualify-fresh-remote-member'))throw Error('Explicit fresh remote member qualification required');
-const phase=process.argv.find(a=>a.startsWith('--phase='))?.slice(8)??'onboard';assert.ok(['onboard','opening','funding'].includes(phase));
+const phase=process.argv.find(a=>a.startsWith('--phase='))?.slice(8)??'onboard';assert.ok(['onboard','opening','funding','opening-and-funding'].includes(phase));
+const round=process.argv.find(a=>a.startsWith('--round='))?.slice(8)??'r1';assert.match(round,/^r[1-9][0-9]*$/);
 assert.equal(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),'','Committed source required');
-const privateRoot='../../.runtime/local/twillby-test-20261206/',recordPath='../../.runtime/transactions/TW-WO-006A-remote-member-r1.json',credentialsPath=privateRoot+'wo006a-remote-member-r1.private.json',profile='../../.runtime/state/wo006a-remote-member-r1';
+const privateRoot='../../.runtime/local/twillby-test-20261206/',recordPath='../../.runtime/transactions/TW-WO-006A-remote-member-'+round+'.json',credentialsPath=privateRoot+'wo006a-remote-member-'+round+'.private.json',profile='../../.runtime/state/wo006a-remote-member-'+round;
 const origin=JSON.parse(readFileSync(privateRoot+'pudge-public-origin.json')).origin,walletOrigin=JSON.parse(readFileSync('../../.runtime/transactions/TW-WO-006A-wallet-tunnel-r1.json')).origin,prior=JSON.parse(readFileSync('../../.runtime/transactions/TW-WO-005B-pudge-journey-r1.json'));
-const credentials=existsSync(credentialsPath)?JSON.parse(readFileSync(credentialsPath)):{name:'Remote member 006A',email:'browser-member-006a-r1@pudge.test.invalid',password:randomBytes(32).toString('base64url'),unlock:randomBytes(32).toString('base64url')};if(!existsSync(credentialsPath))writeFileSync(credentialsPath,JSON.stringify(credentials),{flag:'wx'});
+const credentials=existsSync(credentialsPath)?JSON.parse(readFileSync(credentialsPath)):{name:'Remote member 006A '+round,email:'browser-member-006a-'+round+'@pudge.test.invalid',password:randomBytes(32).toString('base64url'),unlock:randomBytes(32).toString('base64url')};if(!existsSync(credentialsPath))writeFileSync(credentialsPath,JSON.stringify(credentials),{flag:'wx'});
 const record=existsSync(recordPath)?JSON.parse(readFileSync(recordPath)):{network:'pudge-testnet',origin,walletOrigin,sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),startedAt:new Date().toISOString(),externalDeviceTested:false,nativeFinancialDispatch:false};const save=()=>writeFileSync(recordPath,JSON.stringify(record,null,2)+'\n');record.onboardingSourceCommits??=[];record.onboardingSourceCommits.push(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());mkdirSync(profile,{recursive:true});save();
 const context=await chromium.launchPersistentContext(profile,{headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',ignoreHTTPSErrors:false}),organizer=await context.browser().newContext({storageState:privateRoot+'pudge-organizer-browser.private.json'});
 async function call(ctx,path,body,base=origin){const r=await ctx.request.fetch(base+'/api'+path,{method:body===undefined?'GET':'POST',headers:{origin:base},...(body===undefined?{}:{data:body})});assert.ok(r.ok(),'Product request '+path+' returned '+r.status());return r.json();}
@@ -31,7 +32,7 @@ try{const page=await context.newPage(),navigation=await page.goto(origin);assert
  if(!record.onboardingCompleted){const channels=await wallet.evaluate(async()=>JSON.parse(await window.twillbyRpc('fiber','list_channels','[{"include_closed":true}]','')));assert.equal(channels.error,undefined);assert.equal(channels.result.channels.length,0);record.initialNativeChannelCount=0;}
  if(!record.continuity){const before=await wallet.locator('#identity').textContent();await wallet.locator('#lock').click();await wallet.locator('#status').filter({hasText:'Account locked'}).waitFor();await wallet.reload();await wallet.locator('#phrase').fill(credentials.unlock);await wallet.locator('#unlock').click();await wallet.locator('#status').filter({hasText:'Account unlocked'}).waitFor();assert.equal(await wallet.locator('#identity').textContent(),before);record.continuity={sameBrowserIdentityAfterHttpsReload:true,activeChannelRecoveryQualified:false};}
  record.onboardingCompleted=true;record.initialOffchainSpendingShannons='0';record.completedAt=new Date().toISOString();save();console.log(JSON.stringify({publicHttpsOnboarding:true,rootPublicKey:record.rootPublicKey,tenantId:record.tenantId,accountState:account.state,initialOffchainShannons:'0',fundingDispatched:false,externalDeviceTested:false}));
- if(phase==='opening'&&!record.opening?.exitVerified){
+ if(['opening','opening-and-funding'].includes(phase)&&!record.opening?.exitVerified){
   record.opening??={sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),requested:false,approvedRequests:[]};save();
   const readOpening=()=>wallet.evaluate(async()=>{const wasm=await import('/pkg/twillby_fiber_browser.js'),v=JSON.parse(await wasm.loadWalletData(localStorage.getItem('twillby.member-wallet.database.v2')));return {opening:v.opening,fundingAnchor:v.fundingAnchor,exitVerified:v.openingExitRecorded,exitScript:v.exitScript};});
   if(!(await readOpening()).opening){record.opening.requested=true;save();await wallet.locator('#provision').click();}
@@ -42,10 +43,12 @@ try{const page=await context.newPage(),navigation=await page.goto(origin);assert
   }
   assert.equal(record.opening.exitVerified,true,'Opening exit not yet verified; retain the exact opening');console.log(JSON.stringify({phase:'opening',channelId:record.opening.channelId,exitVerified:true,fundingDispatched:false}));
  }
- if(phase==='funding'&&!record.funding?.completed){
+ if(['funding','opening-and-funding'].includes(phase)&&!record.funding?.completed){
   assert.equal(record.opening.exitVerified,true);const hash=record.opening.fundingAnchor.tx_hash;
   record.funding??={sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),transactionHash:hash,requested:false};save();
-  if(!record.funding.requested){const approval=JSON.parse(readFileSync('../../.runtime/transactions/TW-WO-006A-funding-approval-'+record.opening.channelId.slice(2,18)+'.json'));assert.equal(approval.channelId,record.opening.channelId);assert.equal(approval.fundingTxHash,hash);record.funding.approval=approval;
+  if(!record.funding.requested){const approvalPath='../../.runtime/transactions/TW-WO-006A-funding-approval-'+record.opening.channelId.slice(2,18)+'.json';
+   if(phase==='opening-and-funding'&&!existsSync(approvalPath)){record.funding.offlineApprovalRequestedAt=new Date().toISOString();save();console.log(execFileSync(process.execPath,['test/approve-remote-member-funding.mjs','--approve-exact-member-funding','--tenant='+record.tenantId],{encoding:'utf8',timeout:90000}));}
+   const approval=JSON.parse(readFileSync(approvalPath));assert.equal(approval.channelId,record.opening.channelId);assert.equal(approval.fundingTxHash,hash);record.funding.approval=approval;
    const signing=await wallet.evaluate(async id=>JSON.parse(await window.twillbyRpc('fiber','get_channel_signing_status',JSON.stringify([{channel_id:id}]),'')),record.opening.channelId);assert.equal(signing.error,undefined);const s=signing.result.status;assert.equal(typeof s==='string'?s:s.type||Object.keys(s)[0],'NoSignatureRequired');
    record.funding.requested=true;record.funding.requestedAt=new Date().toISOString();save();await wallet.locator('#fundChannel').click();
   }
