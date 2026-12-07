@@ -106,3 +106,45 @@ is independently committed with the exact owned live output. This is LSP on-chai
 bootstrap capital, not a funded member balance or a public account journey. No real
 money was spent and no new Pudge channel has yet been funded. The old prefix-fallback
 runtime is retained; no experimental fork was integrated.
+
+## Fresh r3 receive, spend and cooperative exit
+
+Read-only audit: `receipts/TW-WO-006A-browser-devnet-r3.json`. Runtime is official
+RC2 on isolated devnet with the exact pinned SDK. Initial member spending balance
+was zero; sponsor/LSP supplied 100/200 CKB, including two 100 CKB reserves and
+100 CKB initial inbound capacity. Opening fee: 710 shannons.
+
+- Receive `0xeeed15cf0269a1b426d63d87e927ef6d8d17e83f1290c4b999f74680223eb511`:
+  2000000 shannons, sender Success, receiver Paid, LSP delivery succeeded. SDK
+  independent claimability preceded preimage release. Actual forwarding fee: 10000.
+- Spend `0x2544d3df5e795b7e62a538585def0fbb3d4e5ca0b9c1cb59fbb3fb0495ed2edb`:
+  1000000 shannons plus 5000 fee, sender Success and receiver Paid. The final SDK
+  channel has 995000 shannons and zero pending TLCs. Dispatch source `ad66e7b`;
+  fulfillment reconciliation source `185d38e` resumed that hash without resending.
+- Close `0x49b3b3bef00303f06196301ac3b28cef8052f1430ff425b38473cd047bcc1285`:
+  committed, exact funding input consumed; a live member-owned output contains
+  10000994472 shannons (100 CKB reserve + 995000 earnings remainder - 528 close fee).
+  Close request source `cde6dd7`; read-only exit verifier source `4a604b9`.
+
+This is a local browser SDK/native-invoice qualification. There was no contribution
+approval or independent digital fulfillment, so this does not qualify the principal
+product journey. Native balance snapshots and SDK claimability evidence are included
+in the receipt; this candidate has no application reward liability. The r1/r2 pending
+TLCs and protected profiles remain unchanged and are excluded from r3 capital totals.
+
+The first r3 opening ran out of LSP capital and failed before funding. After an exact
+500 CKB isolated-devnet LSP capital top-up, the SDK retired only the rejected unbound
+opening and retained the same root with a new channel signer. This extra experimental
+capital is not a per-member onboarding requirement. The close harness exposed a
+concurrent mutable WASM borrow; actor serialization at `4c51f8f` fixes it. The already
+signed close was observed in the mempool, then committed with ordinary devnet blocks;
+no second shutdown was dispatched. An output check initially compared JSON property
+order and falsely rejected the committed output; semantic script comparison fixed it.
+
+Reload and exclusive same-profile tab handoff passed; root-only restore failed as
+required. The older r3 wallet lacks the newly persisted funding descriptor, so its
+exit used the qualification-side funding/mempool proof. Self-service remote exit,
+cross-device restoration, rollback protection, unilateral exit and watchtower
+guarantees remain unqualified. Local signed-invoice WASM checks pass for a real
+retained invoice and reject wrong currency, expiry, future timestamp, invalid clock
+and altered encoding without native RPC or a payment.

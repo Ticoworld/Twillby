@@ -57,3 +57,12 @@ the SDK's full commitment verification and manual signature review. This does no
 trust the quote as a verified transaction. Incorrect previously persisted terms stay
 immutable; their pending fixture is retained rather than replaced. See the 006A
 evidence for exact hashes, costs, concurrent-tab and root-only recovery limits.
+
+The wallet now verifies signed invoice currency, recovered payee, fixed native CKB
+amount, hash and expiry locally through the already pinned `fiber_types::CkbInvoice`.
+The transport's parse-invoice response is no longer a spending authority. Currency
+does not establish genesis; the pinned chain manifest check remains mandatory.
+Fresh r3 receive/spend/cooperative exit are isolated-devnet SDK qualifications only.
+Its historical profile lacks the new persisted funding anchor; qualification-side
+exit observation does not establish self-service remote recovery. Private signing
+material remains outside the product backend, including receipt-signing requests.

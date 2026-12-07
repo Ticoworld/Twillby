@@ -195,3 +195,12 @@ testing exposed an immutable authorization/fee-quote mismatch; the corrected ada
 retains SDK safety checks and preserves that unresolved fixture. Remote product,
 personal commerce, withdrawal and public Pudge acceptance remain incomplete.
 Exact results and failures: `docs/evidence/TW-WO-006A.md`.
+
+The fresh r3 browser SDK candidate now qualifies isolated-devnet receiving, spending
+from those received funds, reload/exclusive-tab continuity and cooperative withdrawal
+to the browser-derived CKB exit lock. Opening/closing fees were 710/528 shannons;
+receive/spend route fees were 10000/5000. These native invoice fixtures establish no
+product contribution, independent fulfillment, remote onboarding or public Pudge
+account PASS. A local WASM decoder verifies signed invoices without trusting the
+transport's invoice parser. Active-channel backup/rollback, unilateral recovery,
+watchtower behavior and the integrated remote member journey remain unqualified.

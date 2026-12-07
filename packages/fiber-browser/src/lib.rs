@@ -15,6 +15,36 @@ use indexed_db::{AccountLock, IndexedDbSignerStore};
 
 const SESSION_KEY: &[u8] = b"twillby/session-v1";
 
+/// Decode and verify locally. A tenant transport is not a trusted invoice oracle.
+/// Network genesis remains a separate pinned connection check: currency alone
+/// cannot distinguish two independent development chains.
+#[wasm_bindgen(js_name = decodeSignedInvoice)]
+pub fn decode_signed_invoice(encoded: String, currency: String, now_ms: f64) -> Result<String, JsValue> {
+    use fiber_types::invoice::CkbInvoice;
+    if encoded.len() > 12000 || !matches!(currency.as_str(), "fibd" | "fibt") ||
+        !now_ms.is_finite() || now_ms < 0.0 || now_ms.fract() != 0.0 || now_ms > 9007199254740991.0 {
+        return Err(JsValue::from_str("Explicit test network and valid wallet clock required"));
+    }
+    let invoice: CkbInvoice = encoded.parse().map_err(js_error)?;
+    if !invoice.is_signed() || invoice.currency.to_string() != currency || invoice.udt_type_script().is_some() {
+        return Err(JsValue::from_str("Signed native CKB invoice on the selected network required"));
+    }
+    invoice.check_signature().map_err(js_error)?;
+    let amount = invoice.amount().filter(|v| *v > 0 && *v <= i64::MAX as u128)
+        .ok_or_else(|| JsValue::from_str("Positive fixed invoice amount required"))?;
+    let expiry = invoice.expiry_time().ok_or_else(|| JsValue::from_str("Explicit invoice expiry required"))?;
+    let expires_at = invoice.data.timestamp.checked_add(expiry.as_millis())
+        .ok_or_else(|| JsValue::from_str("Invoice expiry overflow"))?;
+    if invoice.data.timestamp > now_ms as u128 + 2000 || expires_at <= now_ms as u128 || expires_at > 9007199254740991 {
+        return Err(JsValue::from_str("Invoice clock or expiry rejected"));
+    }
+    let payee = invoice.recover_payee_pub_key().map_err(js_error)?;
+    serde_json::to_string(&json!({"currency":currency,"asset":"CKB","amountShannons":amount.to_string(),
+        "paymentHash":format!("{:#x}",invoice.payment_hash()),"destination":payee.to_string(),
+        "description":invoice.description(),"createdAtMs":invoice.data.timestamp as u64,
+        "expiresAtMs":expires_at as u64,"hashAlgorithm":invoice.hash_algorithm()})).map_err(js_error)
+}
+
 /// Standard CKB raw transaction hash, independent of signatures/witnesses.
 #[wasm_bindgen(js_name = ckbTransactionHash)]
 pub fn ckb_transaction_hash(transaction_json: String) -> Result<String, JsValue> {

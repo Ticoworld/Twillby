@@ -1,4 +1,4 @@
-import init, { BrowserSigner, memberExitLock, ckbTransactionHash } from "../pkg/twillby_fiber_browser.js";
+import init, { BrowserSigner, memberExitLock, ckbTransactionHash, decodeSignedInvoice } from "../pkg/twillby_fiber_browser.js";
 import {exactOutgoingAuthorization} from './payment-authorization.mjs';
 import {signerActor} from './signer-actor.mjs';
 
@@ -686,28 +686,12 @@ async function pollIncomingInvoices() {
   }
 }
 
-function invoiceFields(parsed) {
-  const invoice = parsed?.invoice;
-  const data = invoice?.data || {};
-  const attributes = data.attrs || [];
-  const algorithmAttribute = attributes.find((attr) => attr.hash_algorithm !== undefined)?.hash_algorithm;
-  return {
-    address: $("paymentInvoice").value.trim(),
-    payment_hash: data.payment_hash,
-    amount_shannons: invoice?.amount,
-    hash_algorithm: algorithmAttribute || "ckb_hash",
-    currency: invoice?.currency,
-  };
-}
-
 async function payInvoice() {
   if (!currentChannelId) throw new Error("consumer channel is not ready");
   const encoded = $("paymentInvoice").value.trim();
-  const parsedBody = await apiPost("/api/parse-invoice", { invoice: encoded });
-  if (parsedBody.error) throw new Error(`invoice parse failed (${parsedBody.error.code}): ${parsedBody.error.message}`);
-  const fields = invoiceFields(parsedBody.result);
-  if (!fields.payment_hash || !fields.amount_shannons || fields.currency !== config.currency) throw new Error("invoice must be a fixed-amount CKB invoice on this test network");
-  const amount = fromHex(fields.amount_shannons);
+  const decoded=JSON.parse(decodeSignedInvoice(encoded,config.currency.toLowerCase(),Date.now()));
+  const fields={address:encoded,payment_hash:decoded.paymentHash,hash_algorithm:decoded.hashAlgorithm||'ckb_hash'};
+  const amount = BigInt(decoded.amountShannons);
   if (amount < 1n || amount > 10_000_000_000n) throw new Error("invoice amount exceeds the 100 CKB qualification limit");
   const paymentHash = fields.payment_hash;
   const existing = vault.pending_payments?.[paymentHash];
@@ -724,7 +708,7 @@ async function payInvoice() {
     invoice_amount_shannons: amount.toString(),
     fee_budget_shannons: FEE_BUDGET_SHANNONS.toString(),
     hash_algorithm:fields.hash_algorithm,
-    expires_at_ms:now+3_000_000,
+    expires_at_ms:Math.min(now+3_000_000,decoded.expiresAtMs),
     max_tlc_expiry_ms:now+MAX_OUTGOING_TLC_MS,
     sdk_authorized:false,
     submitted: false,
