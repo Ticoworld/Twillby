@@ -180,3 +180,9 @@ allowlisted application/webhook endpoints are public. Remote owner approval rema
 unavailable; the independent local native-account fallback is preserved and accurately
 labelled. Temporary Quick Tunnel access is qualified; stable ingress is unqualified.
 Retained devnet state and all subsequent objectives remain active and preserved.
+
+**TW-WO-006A in progress:** remote member-owned account work reuses the exact RC2
+Hosted LSP signer. Tenant-only HTTPS transport checks and a browser-owned exit-lock
+candidate are implemented; no new receiving, personal spending, recovery or public
+account qualification is claimed. See `docs/architecture/ADR-007-remote-member-account.md`.
+The accepted 005B public Pudge/Cloud runtime remains the working fallback.

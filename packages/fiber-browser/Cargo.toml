@@ -12,6 +12,8 @@ crate-type = ["cdylib", "rlib"]
 async-trait = "0.1"
 ckb-jsonrpc-types = "1"
 ckb-types = "1"
+ckb-hash = "1"
+secp256k1 = { version = "0.30.0", features = ["recovery", "global-context"] }
 fiber-json-types = { git = "https://github.com/nervosnetwork/fiber", rev = "b6f722f5a5459f56bc253547a713de69e4443b02", features = ["conversion", "watchtower"] }
 fiber-lsp-sdk = { git = "https://github.com/nervosnetwork/fiber", rev = "b6f722f5a5459f56bc253547a713de69e4443b02" }
 fiber-types = { git = "https://github.com/nervosnetwork/fiber", rev = "b6f722f5a5459f56bc253547a713de69e4443b02", features = ["watchtower"] }

@@ -15,6 +15,22 @@ use indexed_db::{AccountLock, IndexedDbSignerStore};
 
 const SESSION_KEY: &[u8] = b"twillby/session-v1";
 
+/// Derive a standard CKB exit lock from a browser-owned, separately backed-up
+/// secret. This never imports the sponsor's key or chooses an LSP destination.
+/// The code hash is selected from the wallet's pinned network manifest.
+#[wasm_bindgen(js_name = memberExitLock)]
+pub fn member_exit_lock(secret_hex: String, code_hash: String) -> Result<String, JsValue> {
+    let mut bytes = hex::decode(secret_hex.trim_start_matches("0x")).map_err(js_error)?;
+    let mut secret = secp256k1::SecretKey::from_slice(&bytes).map_err(js_error)?;
+    bytes.fill(0);
+    let public = secp256k1::PublicKey::from_secret_key(secp256k1::SECP256K1, &secret);
+    secret.non_secure_erase();
+    let hash = ckb_hash::blake2b_256(public.serialize());
+    let code = hex::decode(code_hash.trim_start_matches("0x")).map_err(js_error)?;
+    if code.len() != 32 { return Err(JsValue::from_str("Pinned CKB sighash code hash required")); }
+    serde_json::to_string(&json!({"code_hash": format!("0x{}",hex::encode(code)), "hash_type":"type", "args":format!("0x{}",hex::encode(&hash[..20])), "public_key":hex::encode(public.serialize())})).map_err(js_error)
+}
+
 fn session_error(error: impl std::fmt::Display) -> fiber_lsp_sdk::SessionError {
     fiber_lsp_sdk::SessionError::Invalid(error.to_string())
 }

@@ -1,0 +1,49 @@
+# ADR-007 — Remote member account (implementation in progress)
+
+7 December 2026. Baseline `28c6014`. No new receiving/spending qualification yet.
+
+Reuse the MIT Hosted LSP signer SDK at exact RC2 source
+`b6f722f5a5459f56bc253547a713de69e4443b02`. The existing browser adapter is already
+pinned to this source. Current website WASM examples use another release line;
+they are not evidence of compatibility with the retained runtime. Hosted signing
+is the primary candidate because channel authorization remains in the browser
+while native tenant execution can stay online. This is not a second native account
+assigned to a user or a replacement commerce engine.
+
+A separate wallet origin will own signing state and approve exact service terms.
+The tenant transport verifies authority-issued `tenant(...)` plus per-method scope
+before forwarding a fixed upstream request. Host/operator tokens, forged tenant
+facts in appended blocks, cross-tenant/expired tokens, arbitrary routing and host
+administration are rejected. Native RC2 remains responsible for current token epoch,
+tenant namespace and revocation. Transport code alone is not a live deployment.
+Registration/funding require separate constrained application admission; no public
+registration master or signer store is exposed. These paths are still pending.
+
+Receiving uses browser-owned preimages and hold invoices. SDK
+`authorize_preimage_release` must independently verify live funding and median time,
+latest complete local commitment, unrevoked peer commitments and recovery window
+before disclosure. The old failed invoice/channel/profile are never reused. The
+current independent chain verifier does not authorize unilateral on-chain spends;
+no such recovery capability is advertised.
+
+Fresh development mode adds an independently generated browser withdrawal key,
+encrypted with the existing vault and kept out of the backend. Its standard CKB
+lock differs from the sponsor funding/change lock. The old helper's sponsor exit
+script does not prove member-owned withdrawal. A root backup cannot recover active
+channels; IndexedDB signer, nonce, revocation and recovery state must remain intact.
+Web Locks and strict durable compare-and-swap serialize a browser profile. Cross-profile
+rollback protection and active-channel export/import remain unqualified.
+
+Funding is gated by the upstream SDK's verified complete local opening exit plus
+recorded peer opening state. The remote opening lane normally lacks an aggregate
+signature; requiring one is not the SDK contract. This does not relax incoming
+claimability checks, which independently enforce all unrevoked peer commitments.
+Fresh zero-spendable provisioning, actual costs, receiving, personal grants, reload,
+interruptions, withdrawal and watchtower behavior still require qualification.
+
+The 005B Pudge application, Cloud media and native-account approval fallback remain
+running. No retained signer, financial database, historical hash or preimage is
+replaced. A new devnet scope directory issues expiring LSP registration and read-only
+observation capabilities without replacing old credentials. The initial helper
+startup rejected unauthenticated node observation; adding a read-only credential
+resolved startup without changing the native auth policy.

@@ -1,4 +1,4 @@
-import init, { BrowserSigner } from "../pkg/twillby_fiber_browser.js";
+import init, { BrowserSigner, memberExitLock } from "../pkg/twillby_fiber_browser.js";
 
 const VAULT_KEY = "twillby.browser.qualification.v1";
 const CHANNEL_KEY = "twillby.browser.channel.v1";
@@ -19,6 +19,14 @@ let recoveryVerified = false;
 const closeReviewSummaries = new Map();
 let fundingSubmissionStarted = localStorage.getItem(FUNDING_ATTEMPT_KEY) === "yes";
 let fundingTxHash = localStorage.getItem("twillby.browser.funding-tx.v1") || "";
+
+function restoreMemberExit() {
+  if (!config.member_owned_exit) return;
+  if (!vault?.member_exit_secret) throw new Error("Member exit key is missing; do not provision or close this account");
+  const result = JSON.parse(memberExitLock(vault.member_exit_secret, config.sponsor_lock_script.code_hash));
+  config.consumer_exit_lock_script = {code_hash:result.code_hash,hash_type:result.hash_type,args:result.args};
+  localStorage.setItem("twillby.browser.member-exit.public.v1", JSON.stringify(config.consumer_exit_lock_script));
+}
 
 const toHex = (number) => `0x${BigInt(number).toString(16)}`;
 const fromHex = (value) => BigInt(value || "0x0");
@@ -167,6 +175,10 @@ async function createAccount() {
   signer = await BrowserSigner.createFresh(databaseName);
   const backup = signer.takeRootKeyBackupHex();
   vault = { root_backup_hex: backup, pending_invoices: {}, pending_payments: {} };
+  if (config.member_owned_exit) {
+    vault.member_exit_secret = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+    restoreMemberExit();
+  }
   await saveVault();
   showAccount();
   output("account", `Fresh browser account created.\nTenant ID: ${signer.tenantId}\nIdentity: ${signer.identityPublicKey}\nRoot backup is encrypted locally and was not displayed.`);
@@ -179,6 +191,7 @@ async function unlockAccount() {
   const opened = await openVault(passphrase);
   databaseName = opened.database;
   vault = opened.value;
+  restoreMemberExit();
   signer?.close();
   signer = await BrowserSigner.reopen(databaseName, vault.root_backup_hex);
   showAccount();
@@ -206,9 +219,9 @@ async function openChannel() {
   const request = {
     pubkey: config.lsp_node_id,
     public: false,
-    funding_amount: "0x4a817c800",
+    funding_amount: config.member_owned_exit ? "0x2540be400" : "0x4a817c800",
     funding_udt_type_script: null,
-    shutdown_script: config.sponsor_lock_script,
+    shutdown_script: config.member_owned_exit ? config.consumer_exit_lock_script : config.sponsor_lock_script,
     funding_lock_script: config.sponsor_lock_script,
     funding_lock_script_cell_deps: null,
     commitment_delay_epoch: "0x10000000001",
@@ -251,7 +264,9 @@ async function checkRecovery() {
   // commitment; the remote lane normally has no peer partial at this stage.
   // Restrict that experimentally justified gate to this exact devnet helper.
   const devnetExperiment = config.network === "isolated devnet" && config.devnet_local_exit_experiment === true;
-  const complete = local && (devnetExperiment ? remoteRecord : remote);
+  const complete = config.member_owned_exit
+    ? (await signer.hasVerifiedOpeningExit(currentChannelId)) && local && remoteRecord
+    : local && (devnetExperiment ? remoteRecord : remote);
   recoveryVerified = complete;
   if (devnetExperiment) window.twillbyDevelopmentRecovery = records.map((r) => ({ for_remote: r.for_remote, version: r.version, complete: Boolean(r.complete_signature) }));
   showChannelSnapshot(`Initial recovery lanes: local ${local ? "verified" : "pending"}; remote ${remote ? "verified" : remoteRecord ? "recorded; peer aggregate unavailable" : "pending"}.\n${devnetExperiment ? "Devnet experiment uses SDK local-exit gate.\n" : ""}Sponsor funding gate: ${complete ? "open for external wallet signing" : "closed"}.`);
