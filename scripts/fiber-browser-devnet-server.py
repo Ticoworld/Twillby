@@ -29,4 +29,10 @@ m.ORIGIN='http://127.0.0.1:8767';m.FIBER_RPC='http://127.0.0.1:18316/';m.SPONSOR
 m.INVOICE_FILE=DATA/'browser-invoice.json';m.OPENING_FILE=DATA/'browser-opening.json';m.SIGNED_FILE=DATA/'browser-signed.json'
 m.read_token=lambda name: (pathlib.Path(os.environ.get('TWILLBY_DEVNET_LSP_REGISTRATION_FILE','/home/timot/twillby-work/tw-wo003-devnet/secrets/devnet-lsp-operator-token')).read_text().strip() if name=='operator-token.txt' else observer or 'devnet-local-only')
 m.public_config=lambda:{'network':'isolated devnet','currency':'Fibd','member_owned_exit':RUN.startswith('wo006a-'),'devnet_local_exit_experiment':True,'lsp_node_id':LSP,'fiber_rpc_url':m.FIBER_RPC,'opening_network':{'funding_lock':manifest['contracts']['funding-lock']['fiber_script'],'commitment_lock':manifest['contracts']['commitment-lock']['fiber_script'],'commitment_cell_deps':2,'epoch_duration_ms':80000,'minimum_shutdown_fee':100000000},'sponsor_lock_script':sponsor['default_funding_lock_script']}
-print('Isolated devnet browser helper on 127.0.0.1:8767',flush=True);ThreadingHTTPServer(('127.0.0.1',8767),m.Handler).serve_forever()
+class RunHandler(m.Handler):
+ def transaction_file(self,kind):
+  selected=self.headers.get('X-Twillby-Qualification-Run')
+  if not selected:return super().transaction_file(kind)
+  if not re.fullmatch(r'wo006a-r[1-9][0-9]{0,2}',selected):raise PermissionError('Invalid isolated qualification namespace')
+  return DATA.parent/('browser-helper-'+selected)/{'invoice':'browser-invoice.json','opening':'browser-opening.json','signed':'browser-signed.json'}[kind]
+print('Isolated devnet browser helper on 127.0.0.1:8767',flush=True);ThreadingHTTPServer(('127.0.0.1',8767),RunHandler).serve_forever()

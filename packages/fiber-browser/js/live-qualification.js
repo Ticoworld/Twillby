@@ -1,9 +1,12 @@
 import init, { BrowserSigner, memberExitLock } from "../pkg/twillby_fiber_browser.js";
+import {exactOutgoingAuthorization} from './payment-authorization.mjs';
 
 const VAULT_KEY = "twillby.browser.qualification.v1";
 const CHANNEL_KEY = "twillby.browser.channel.v1";
 const FUNDING_ATTEMPT_KEY = "twillby.browser.funding-attempt.v1";
 const CLOSE_ATTEMPT_PREFIX = "twillby.browser.close-attempt.v1:";
+const qualificationRun=new URL(location.href).searchParams.get('run');
+const runHeaders=qualificationRun?{'X-Twillby-Qualification-Run':qualificationRun}:{};
 const FEE_BUDGET_SHANNONS = 1_000_000n;
 const $ = (id) => document.getElementById(id);
 const output = (id, value) => { $(id).textContent = value; };
@@ -40,7 +43,7 @@ const shannons = (value) => {
 const bytesToHex = (bytes) => `0x${Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("")}`;
 
 async function loadConfig() {
-  const response = await fetch("/api/config", { cache: "no-store" });
+  const response = await fetch("/api/config", { cache: "no-store",headers:runHeaders });
   if (!response.ok) throw new Error("local qualification config is unavailable");
   config = await response.json();
   output("runtime", `${config.network} · Fiber ${config.fiber_rpc_url}\nLSP identity: ${config.lsp_node_id}\nSponsor and chain secrets remain outside the browser page.`);
@@ -50,6 +53,7 @@ window.twillbyRpc = async (target, method, paramsJson, token) => {
   const body = { jsonrpc: "2.0", id: crypto.randomUUID(), method, params: JSON.parse(paramsJson) };
   const url = target === "fiber" ? config.fiber_rpc_url : "/api/ckb";
   const headers = { "Content-Type": "application/json" };
+  if(target!=='fiber')Object.assign(headers,runHeaders);
   if (target === "fiber" && token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(url, {
     method: "POST",
@@ -75,7 +79,7 @@ async function apiPost(path, value) {
     method: "POST",
     cache: "no-store",
     referrerPolicy: "no-referrer",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json",...runHeaders },
     body: JSON.stringify(value),
   });
   const body = await response.json();
@@ -384,7 +388,7 @@ async function requestCooperativeClose() {
 async function submitSponsorFunding() {
   if (!(await checkRecovery())) throw new Error("both initial recovery lanes must be verified before funding");
   if (fundingSubmissionStarted) throw new Error("funding submission was already attempted; reconcile channel state instead of resubmitting");
-  const response = await fetch("/api/signed-opening", { cache: "no-store" });
+  const response = await fetch("/api/signed-opening", { cache: "no-store",headers:runHeaders });
   if (!response.ok) throw new Error("sponsor-signed transaction is not ready");
   const signed = await response.json();
   const statusResult = await directRpc("get_channel_signing_status", [{ channel_id: currentChannelId }]);
@@ -409,6 +413,7 @@ async function submitSponsorFunding() {
 
 async function pollSignatureRequest() {
   if (!signer || !currentChannelId || pendingReview) return;
+  await authorizePendingQuotes();
   const response = await directRpc("get_channel_signing_status", [{ channel_id: currentChannelId }]);
   if (!response || !response.status) return;
   await authorizeCloseRequest(response.status);
@@ -417,6 +422,22 @@ async function pollSignatureRequest() {
     review.close_summary = closeReviewSummaries.get(String(response.status.request_id || "").replace(/^0x/i, ""));
     pendingReview = review;
     renderReview();
+  }
+}
+
+async function authorizePendingQuotes() {
+  for (const [hash, payment] of Object.entries(vault?.pending_payments || {})) {
+    if (payment.sdk_authorized !== false || payment.channel_id !== currentChannelId) continue;
+    if (!payment.authorization) {
+      const quote = await directRpc('get_payment', [{payment_hash:hash}]);
+      if (quote.status === 'Failed') continue;
+      payment.authorization = exactOutgoingAuthorization({...payment,payment_hash:hash},quote);
+      await saveVault();
+    }
+    await signer.authorizePayment(currentChannelId,JSON.stringify(payment.authorization));
+    payment.sdk_authorized=true;
+    localStorage.setItem('twillby.browser.outgoing-quote.public.v1',JSON.stringify({paymentHash:hash,invoiceAmount:payment.invoice_amount_shannons,maximumFee:payment.fee_budget_shannons,exactFirstHopAmount:String(payment.authorization.amount)}));
+    await saveVault();
   }
 }
 
@@ -659,23 +680,16 @@ async function payInvoice() {
     return;
   }
   const now = Date.now();
-  const authorization = {
-    payment_hash: paymentHash,
-    hash_algorithm: fields.hash_algorithm,
-    inbound: false,
-    // This bounded sum remains an exact JavaScript safe integer.
-    amount: Number(amount + FEE_BUDGET_SHANNONS),
-    expires_at_ms: now + 3_000_000,
-    min_tlc_expiry_delta_ms: 60_000,
-    max_tlc_expiry_ms: now + 604_800_000,
-  };
-  await signer.authorizePayment(currentChannelId, JSON.stringify(authorization));
   vault.pending_payments ||= {};
   vault.pending_payments[paymentHash] = {
     channel_id: currentChannelId,
     invoice_address: fields.address,
     invoice_amount_shannons: amount.toString(),
     fee_budget_shannons: FEE_BUDGET_SHANNONS.toString(),
+    hash_algorithm:fields.hash_algorithm,
+    expires_at_ms:now+3_000_000,
+    max_tlc_expiry_ms:now+604_800_000,
+    sdk_authorized:false,
     submitted: false,
   };
   await saveVault();
@@ -742,7 +756,8 @@ async function poll() {
       }
     }
   } catch (error) {
-    output("runtime", `Live reconciliation issue: ${error instanceof Error ? error.message : "unknown RPC error"}`);
+    const message = (error instanceof Error ? error.message : typeof error === "string" ? error : "unknown RPC error").replace(/(?:0x)?[0-9a-f]{64,}/gi, "[identifier]").slice(0,500);
+    output("runtime", `Live reconciliation issue: ${message}`);
   } finally {
     pollBusy = false;
   }

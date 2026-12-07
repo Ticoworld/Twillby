@@ -79,6 +79,9 @@ def public_config() -> dict:
 class Handler(BaseHTTPRequestHandler):
     server_version = "TwillbyBrowserQualification/0.1"
 
+    def transaction_file(self, kind):
+        return {"invoice": INVOICE_FILE, "opening": OPENING_FILE, "signed": SIGNED_FILE}[kind]
+
     def log_message(self, _format, *_args):
         # Avoid logging request bodies, invoice contents, tokens, or payment data.
         return
@@ -123,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/signed-opening":
             try:
                 self._check_same_origin_get()
-                self._json(json.loads(SIGNED_FILE.read_text(encoding="utf-8")))
+                self._json(json.loads(self.transaction_file("signed").read_text(encoding="utf-8")))
             except Exception:
                 self._json({"error": "signed opening transaction is not ready"}, 404)
             return
@@ -164,16 +167,18 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/hosted-invoice":
                 if not isinstance(payload.get("invoice_address"), str) or not isinstance(payload.get("payment_hash"), str):
                     raise ValueError("public invoice data required")
-                INVOICE_FILE.parent.mkdir(parents=True, exist_ok=True)
-                INVOICE_FILE.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-                INVOICE_FILE.chmod(0o600)
+                target = self.transaction_file("invoice")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+                target.chmod(0o600)
                 self._json({"saved": True})
             elif path == "/api/opening":
                 if not isinstance(payload.get("channel_id"), str) or not isinstance(payload.get("unsigned_funding_tx"), dict):
                     raise ValueError("public channel opening data required")
-                OPENING_FILE.parent.mkdir(parents=True, exist_ok=True)
-                OPENING_FILE.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-                OPENING_FILE.chmod(0o600)
+                target = self.transaction_file("opening")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+                target.chmod(0o600)
                 self._json({"saved": True, "file": "browser-consumer-opening.json"})
             elif path == "/api/ckb":
                 method = payload.get("method")

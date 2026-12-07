@@ -33,3 +33,22 @@ That static server does not provide live RPC endpoints and cannot qualify paymen
 - Browser storage rollback, crash recovery, concurrent-profile mutation, watchtower coverage and active-channel migration remain unqualified. Do not open the native consumer's active signer state in a browser.
 - Incoming payment must keep its preimage local and independently verify claimability before release. No successful receive has been demonstrated.
 - Never put the unlock phrase, root key, Biscuit token, channel secret, preimage or recovery material in Git, page logs, or chat.
+
+## 006A progression — 7 December 2026
+
+The historical limits above describe earlier checks. A fresh browser identity now
+received 2000000 shannons on isolated devnet from zero off-chain balance, after the
+unchanged pinned SDK independently authorized preimage release. Sender Success,
+receiver Paid and native LSP delivery `succeeded` were independently audited. The
+opening fee was 710 shannons and receive forwarding fee 10000. Root-only reopening
+into an empty store failed, and exclusive signer handoff between tabs retained the
+identity. See `docs/evidence/TW-WO-006A.md` at the repository root.
+
+This is a native/browser candidate qualification, not a funded contribution or
+public product journey. Outbound qualification exposed two adapter defects: a
+missing explicit LSP trampoline and passing a fee ceiling where SDK authorization
+requires an exact first-hop amount. The corrected path bounds an untrusted quote
+against locally approved invoice/fee terms before exact SDK verification; signatures
+still require explicit manual confirmation. The bad immutable authorization and its
+in-flight hash are retained without replacement/replay. Public Pudge, remote account
+onboarding, personal service grants, supported exit and broader recovery are pending.

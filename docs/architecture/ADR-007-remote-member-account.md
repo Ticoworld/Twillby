@@ -47,3 +47,13 @@ replaced. A new devnet scope directory issues expiring LSP registration and read
 observation capabilities without replacing old credentials. The initial helper
 startup rejected unauthenticated node observation; adding a read-only credential
 resolved startup without changing the native auth policy.
+
+The first fresh devnet browser receive now passed with unchanged SDK claimability
+checks and independent native delivery evidence. Outbound testing exposed the old
+adapter's fee-inclusive ceiling being used as an exact SDK amount. The wallet now
+persists approved invoice/maximum fee terms before sending, obtains the native quote,
+checks its hash/fee/expiry, and registers the exact first-hop debit before allowing
+the SDK's full commitment verification and manual signature review. This does not
+trust the quote as a verified transaction. Incorrect previously persisted terms stay
+immutable; their pending fixture is retained rather than replaced. See the 006A
+evidence for exact hashes, costs, concurrent-tab and root-only recovery limits.

@@ -186,3 +186,12 @@ Hosted LSP signer. Tenant-only HTTPS transport checks and a browser-owned exit-l
 candidate are implemented; no new receiving, personal spending, recovery or public
 account qualification is claimed. See `docs/architecture/ADR-007-remote-member-account.md`.
 The accepted 005B public Pudge/Cloud runtime remains the working fallback.
+
+006A now has a fresh browser-controlled receiving qualification on isolated devnet:
+zero initial off-chain balance, independently protected hold receipt, 2000000 shannons
+received, actual fees and retained identity across reload/exclusive tab handoff.
+This is a native qualification transfer, not a product contribution reward. Outbound
+testing exposed an immutable authorization/fee-quote mismatch; the corrected adapter
+retains SDK safety checks and preserves that unresolved fixture. Remote product,
+personal commerce, withdrawal and public Pudge acceptance remain incomplete.
+Exact results and failures: `docs/evidence/TW-WO-006A.md`.
