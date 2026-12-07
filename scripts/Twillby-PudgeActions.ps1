@@ -115,6 +115,8 @@ switch($Action){
   $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC='http://127.0.0.1:18516';$env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';Remove-Item Env:TWILLBY_EXTERNAL_MEMBER_CKB_RPC -ErrorAction SilentlyContinue
   if($Action -eq 'start-pudge-public-app'){
    $public=Get-Content -LiteralPath (Join-Path $runtimeDirectory 'pudge-public-origin.json') -Raw | ConvertFrom-Json
+   $walletConfig=Join-Path $runtimeDirectory 'remote-wallet-r1/product.json'
+   if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_BROWSER_WALLET_CONFIG_FILE=$walletConfig}
    $env:PORT='18914';$env:TWILLBY_ORIGIN=$public.origin;$env:BETTER_AUTH_URL=$public.origin;$env:BETTER_AUTH_SECRET=[IO.File]::ReadAllText((Economy-SecretFile 'pudgePublicAuthSecret')).Trim();$env:NODE_ENV='production';$env:TWILLBY_PUBLIC_ACCESS='explicit-testnet-only'
    Start-LocalService 'pudge-public-app' 'build/server.js' 18914
   }else{Start-LocalService 'pudge-app' 'build/server.js' 18904}
