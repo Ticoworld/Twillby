@@ -15,6 +15,25 @@ use indexed_db::{AccountLock, IndexedDbSignerStore};
 
 const SESSION_KEY: &[u8] = b"twillby/session-v1";
 
+// Use the SAME wasm-bindgen JS module instance as the SDK store. Importing the
+// source /js/idb.js separately would create a different in-memory unlock-key map.
+#[wasm_bindgen(js_name = unlockSignerStore)]
+pub async fn unlock_signer_store(name: String, phrase: String) -> Result<(), JsValue> {
+    indexed_db::js_unlock_encrypted_store(name, phrase).await
+}
+#[wasm_bindgen(js_name = lockSignerStore)]
+pub fn lock_signer_store(name: String) { indexed_db::js_lock_encrypted_store(name); }
+#[wasm_bindgen(js_name = loadWalletData)]
+pub async fn load_wallet_data(name: String) -> Result<Option<String>, JsValue> {
+    if !name.starts_with("twillby-wallet-v2-") { return Err(JsValue::from_str("Encrypted wallet namespace required")); }
+    indexed_db::js_get_value(name,"twillby-member-vault-v2".into()).await
+}
+#[wasm_bindgen(js_name = storeWalletData)]
+pub async fn store_wallet_data(name: String, value: String) -> Result<(), JsValue> {
+    if !name.starts_with("twillby-wallet-v2-") || value.len() > 1_000_000 { return Err(JsValue::from_str("Bounded encrypted wallet data required")); }
+    indexed_db::js_put_value(name,"twillby-member-vault-v2".into(),value).await
+}
+
 /// Decode and verify locally. A tenant transport is not a trusted invoice oracle.
 /// Network genesis remains a separate pinned connection check: currency alone
 /// cannot distinguish two independent development chains.

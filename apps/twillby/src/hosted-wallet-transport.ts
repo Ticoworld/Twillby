@@ -60,7 +60,7 @@ export function hostedWalletTransport(options:HostedTransportOptions){
  app.use(express.json({limit:'64kb',strict:true}));
  app.post('/tenant/:tenant/rpc',async(req,res)=>{
   try{
-   const request=hostedWalletRequest(req.body,options.lspPublicKey),match=req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]+)$/);
+   const request=hostedWalletRequest(req.body,options.lspPublicKey),match=req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]+={0,2})$/);
    if(!match)return res.status(403).json({error:'Tenant capability required'});
    await authorizeHostedTenant(options.rootPublicKey,match[1],String(req.params.tenant),request.method);
    const result=await options.rpc(request,match[1]);return res.json(result);

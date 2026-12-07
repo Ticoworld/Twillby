@@ -1,0 +1,35 @@
+import express from 'express';import {join} from 'node:path';
+import {hostedWalletTransport,authorizeHostedTenant,type HostedTransportOptions} from './hosted-wallet-transport.js';
+import type {HostedWalletEnrollment} from './hosted-wallet-enrollment.js';import type {TestNetwork} from './test-network.js';
+export type WalletGatewayOptions={origin:string;productOrigin:string;network:TestNetwork;lspKey:string;brokerReceiptKey:string;authorityPublicKey:string;assets:string;enrollment:Pick<HostedWalletEnrollment,'enroll'>;rpc:HostedTransportOptions['rpc'];chain:(method:string,params:unknown[])=>Promise<unknown>};
+const hash=/^0x[0-9a-f]{64}$/;
+function chainRequest(value:any){
+ if(!value||value.jsonrpc!=='2.0'||!['string','number'].includes(typeof value.id)||typeof value.id==='string'&&value.id.length>128||!Array.isArray(value.params)||Object.keys(value).some(k=>!['jsonrpc','id','method','params'].includes(k)))throw Error('Invalid chain request');
+ const p=value.params;
+ switch(value.method){
+  case 'get_block_hash':if(p.length!==1||!/^0x[0-9a-f]{1,16}$/.test(p[0]))throw Error('Invalid height');break;
+  case 'get_tip_header':if(p.length)throw Error('Invalid tip request');break;
+  case 'get_block_median_time':case 'get_header':if(p.length!==1||!hash.test(p[0]))throw Error('Invalid block hash');break;
+  case 'get_transaction':if(p.length<1||p.length>2||!hash.test(p[0])||p.length===2&&p[1]!=='0x2')throw Error('Invalid transaction request');break;
+  case 'get_live_cell':if(p.length!==2||!p[0]||Object.keys(p[0]).sort().join(',')!=='index,tx_hash'||!hash.test(p[0].tx_hash)||!/^0x[0-9a-f]{1,8}$/.test(p[0].index)||p[1]!==true)throw Error('Invalid cell request');break;
+  default:throw Error('Chain method unavailable');
+ }
+ return value;
+}
+/** Dedicated origin, fixed scoped native transport, no admin or signer API. */
+export function browserWalletGateway(options:WalletGatewayOptions){
+ const origin=new URL(options.origin),product=new URL(options.productOrigin);if(origin.protocol!=='https:'||origin.origin!==options.origin||product.protocol!=='https:'||product.origin!==options.productOrigin||origin.origin===product.origin)throw Error('Separate exact HTTPS wallet and product origins required');
+ const app=express();app.disable('x-powered-by');
+ app.use((req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
+  if(req.get('host')!==origin.host)return res.status(421).end();if(req.get('x-forwarded-proto')!=='https'||req.method!=='GET'&&req.method!=='HEAD'&&req.get('origin')!==options.origin)return res.status(403).end();next();});
+ const tenant=hostedWalletTransport({origin:options.origin,rootPublicKey:options.authorityPublicKey,lspPublicKey:options.lspKey,rpc:options.rpc});
+ app.use((req,res,next)=>req.path.startsWith('/tenant/')?tenant(req,res,next):next());
+ app.get('/account',(_req,res)=>res.sendFile(join(options.assets,'account.html')));
+ app.get('/config',(_req,res)=>res.json({productOrigin:options.productOrigin,walletOrigin:options.origin,brokerReceiptKey:options.brokerReceiptKey,network:options.network.code,genesis:options.network.genesis,currency:options.network.currency,lspKey:options.lspKey,exitCodeHash:'0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8'}));
+ for(const prefix of ['/pkg','/js'])app.use(prefix,(req,res,next)=>{if(!/\.(?:js|mjs|wasm|css)$/.test(req.path))return res.status(404).end();next();},express.static(join(options.assets,prefix.slice(1)),{index:false,redirect:false,fallthrough:false}));
+ app.use(express.json({limit:'32kb',strict:true}));
+ app.post('/api/enroll',async(req,res)=>{try{return res.json(await options.enrollment.enroll(req.body.ticket,req.body.proof));}catch{return res.status(409).json({error:'Registration unavailable. Retain this browser identity; do not replace or repeatedly register it.'});}});
+ app.post('/api/chain/:tenant',async(req,res)=>{try{const request=chainRequest(req.body),credential=req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]+={0,2})$/)?.[1];if(!credential)throw Error('Tenant capability required');await authorizeHostedTenant(options.authorityPublicKey,credential,String(req.params.tenant),'list_channels');return res.json({jsonrpc:'2.0',id:request.id,result:await options.chain(request.method,request.params)});}catch{return res.status(403).json({error:'Scoped chain request rejected'});}});
+ app.use((_req,res)=>res.status(404).end());app.use((_error:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>res.status(400).json({error:'Wallet request rejected'}));
+ return app;
+}

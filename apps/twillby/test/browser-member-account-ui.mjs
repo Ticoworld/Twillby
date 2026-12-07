@@ -1,0 +1,11 @@
+// Local real SDK/storage UI; network configuration simulated, no registration/payments.
+import {chromium} from 'playwright-core';import {randomBytes} from 'node:crypto';import assert from 'node:assert/strict';
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+try{const page=await browser.newPage(),phrase=randomBytes(32).toString('base64url');let posts=0;
+ page.on('request',r=>{if(r.method()==='POST')posts++;});
+ await page.route('**/config',route=>route.fulfill({json:{walletOrigin:'http://127.0.0.1:8767',productOrigin:'https://product.example',network:'isolated-devnet',genesis:'0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19',lspKey:'03032b99943822e721a651c5a5b9621043017daa9dc3ec81d83215fd2e25121187',exitCodeHash:'0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8'}}));
+ await page.goto('http://127.0.0.1:8767/account.html');await page.locator('#phrase').fill(phrase);await page.locator('#create').click();await page.locator('#status').filter({hasText:'Payment identity created locally'}).waitFor();const identity=await page.locator('#identity').textContent();
+ const encrypted=await page.evaluate(async()=>{const name=localStorage.getItem('twillby.member-wallet.database.v2');return new Promise((resolve,reject)=>{const q=indexedDB.open(name,2);q.onsuccess=()=>{const r=q.result.transaction('kv','readonly').objectStore('kv').getAll();r.onsuccess=()=>resolve(r.result.length>0&&r.result.every(v=>v.version===2&&typeof v.ciphertext==='string'));r.onerror=()=>reject(r.error);};});});assert.equal(encrypted,true);
+ await page.locator('#lock').click();await page.locator('#status').filter({hasText:'Account locked'}).waitFor();await page.reload();await page.locator('#phrase').fill(phrase);await page.locator('#unlock').click();await page.locator('#status').filter({hasText:'Account unlocked'}).waitFor();assert.equal(await page.locator('#identity').textContent(),identity);assert.equal(posts,0);
+ console.log(JSON.stringify({localRealSdkAccountUi:true,encryptedRootAndChannelStore:true,reloadSameIdentity:true,registrationSimulated:false,configurationSimulated:true,nativeRequests:0,publicQualification:false}));
+}finally{await browser.close();}

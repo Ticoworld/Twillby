@@ -3,12 +3,16 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(module = "/js/idb.js")]
 extern "C" {
+    #[wasm_bindgen(catch, js_name = unlockEncryptedStore)]
+    pub async fn js_unlock_encrypted_store(name: String, phrase: String) -> Result<(), JsValue>;
+    #[wasm_bindgen(js_name = lockEncryptedStore)]
+    pub fn js_lock_encrypted_store(name: String);
     #[wasm_bindgen(catch, js_name = openDatabase)]
     async fn js_open_database(name: String) -> Result<(), JsValue>;
     #[wasm_bindgen(catch, js_name = entryCount)]
     async fn js_entry_count(name: String) -> Result<u32, JsValue>;
     #[wasm_bindgen(catch, js_name = getValue)]
-    async fn js_get_value(name: String, key: String) -> Result<Option<String>, JsValue>;
+    pub async fn js_get_value(name: String, key: String) -> Result<Option<String>, JsValue>;
     #[wasm_bindgen(catch, js_name = insertIfAbsent)]
     async fn js_insert_if_absent(name: String, key: String, value: String)
         -> Result<bool, JsValue>;
@@ -20,7 +24,7 @@ extern "C" {
         replacement: String,
     ) -> Result<bool, JsValue>;
     #[wasm_bindgen(catch, js_name = putValue)]
-    async fn js_put_value(name: String, key: String, value: String) -> Result<(), JsValue>;
+    pub async fn js_put_value(name: String, key: String, value: String) -> Result<(), JsValue>;
     #[wasm_bindgen(catch, js_name = deleteValue)]
     async fn js_delete_value(name: String, key: String) -> Result<(), JsValue>;
     #[wasm_bindgen(catch, js_name = acquireAccountLock)]

@@ -49,9 +49,11 @@ export class HostedWalletEnrollment{
  * the hosted_browser record. No source URL, tenant credential or root secret enters
  * the product ledger. Identity is stable across community membership changes.
  */
-export async function connectBrowserWallet(pool:Pool,issuer:WalletAdmissionIssuer,brokerKey:string,lspKey:string,memberId:string,receipt:SignedEnrollment){
+export async function connectBrowserWallet(pool:Pool,issuer:WalletAdmissionIssuer,brokerKey:string,lspKey:string,memberId:string,receipt:SignedEnrollment,memberSignature:string){
  const enrollment=verifyWalletEnrollment(brokerKey,receipt,issuer,memberId,lspKey),a=enrollment.admission,client=await pool.connect();
  try{await client.query('BEGIN');await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[memberId]);
+  const issued=(await client.query('SELECT 1 FROM browser_product_admissions WHERE id=$1 AND member_id=$2 AND admission=$3::jsonb',[a.id,memberId,JSON.stringify(a)])).rowCount;
+  if(!issued||typeof memberSignature!=='string'||!/^[A-Za-z0-9_-]{86}$/.test(memberSignature)||!verify(null,Buffer.from('twillby-member-enrollment-approval-v1\0'+receipt.payload),createPublicKey({key:Buffer.from(a.receiptKey,'base64url'),type:'spki',format:'der'}),Buffer.from(memberSignature,'base64url')))throw Error('Member did not approve the original admitted account identity');
   const previous=(await client.query('SELECT b.*,m.fiber_public_key,m.account_kind FROM browser_member_connections b JOIN member_payment_accounts m ON m.id=b.account_id WHERE b.admission_id=$1',[a.id])).rows[0];
   if(previous){if(previous.member_id!==memberId||previous.tenant_id!==enrollment.tenantId||previous.fiber_public_key!==enrollment.invoiceKey)throw Error('Browser connection identity differs');await client.query('COMMIT');return {id:previous.account_id,state:'connected',receivingReady:false};}
   if((await client.query('SELECT id FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND superseded_at IS NULL FOR UPDATE',[memberId,a.network])).rowCount)throw Error('An account is already connected on this network');

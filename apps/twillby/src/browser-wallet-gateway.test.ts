@@ -1,0 +1,19 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {resolve} from 'node:path';
+import {request as httpRequest} from 'node:http';
+import {browserWalletGateway} from './browser-wallet-gateway.js';import {testNetwork} from './test-network.js';import {biscuitRuntime} from './biscuit-runtime.js';
+// Native HTTP preserves the tunnel Host header; browser fetch forbids overriding it.
+const fetch=(url:string,options:any={})=>new Promise<{status:number;headers:{get:(name:string)=>unknown};text:()=>Promise<string>}>((resolve,reject)=>{const request=httpRequest(url,options,response=>{let text='';response.setEncoding('utf8');response.on('data',part=>text+=part);response.on('end',()=>resolve({status:response.statusCode!,headers:{get:name=>response.headers[name]??null},text:async()=>text}));});request.on('error',reject);request.end(options.body);});
+test('separate wallet gateway exposes only intended assets, authenticated tenant RPC and bounded chain reads',async()=>{
+ const runtime=await biscuitRuntime(),keys=new runtime.KeyPair(0),privateKey=keys.getPrivateKey(),publicKey=keys.getPublicKey(),tenant='a'.repeat(64),builder=new runtime.BiscuitBuilder();builder.addCode(`tenant("${tenant}"); read("channels");`);const capability=builder.build(privateKey);let enrollments=0,chainReads=0,tenantCalls=0;
+ const app=browserWalletGateway({origin:'https://wallet.example',productOrigin:'https://product.example',network:testNetwork('explicit-devnet-only'),lspKey:'02'+'1'.repeat(64),brokerReceiptKey:'public-test-key',authorityPublicKey:publicKey.toString(),assets:resolve('../../packages/fiber-browser'),enrollment:{enroll:async()=>{enrollments++;return {registration:{},receipt:{payload:"test",signature:"test"}};}},rpc:async()=>{tenantCalls++;return {};},chain:async()=>{chainReads++;return 'public-chain-result';}}),server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));
+ try{const address=server.address();assert.ok(address&&typeof address==='object');const base='http://127.0.0.1:'+address.port,headers={host:'wallet.example','x-forwarded-proto':'https',origin:'https://wallet.example','content-type':'application/json'};
+  const page=await fetch(base+'/account',{headers});assert.equal(page.status,200);assert.ok((await page.text()).includes('Your earnings, your account.'));assert.equal(page.headers.get('cache-control'),'no-store');assert.equal(page.headers.get('access-control-allow-origin'),null);
+  for(const path of ['/rpc','/api/registration-master','/.runtime/secrets.txt','/pkg/Cargo.toml','/js/live-qualification.html'])assert.equal((await fetch(base+path,{headers})).status,404);
+  for(const changed of [{...headers,origin:'https://product.example'},{...headers,'x-forwarded-proto':'http'},{...headers,host:'evil.example'}])assert.ok([403,421].includes((await fetch(base+'/api/enroll',{method:'POST',headers:changed,body:'{}'})).status));assert.equal(enrollments,0);
+  const request={jsonrpc:'2.0',id:1,method:'get_tip_header',params:[]},url=base+'/api/chain/'+tenant;
+  assert.equal((await fetch(url,{method:'POST',headers,body:JSON.stringify(request)})).status,403);
+  const auth={...headers,authorization:'Bearer '+capability.toBase64()};assert.equal((await fetch(url,{method:'POST',headers:auth,body:JSON.stringify(request)})).status,200);
+  for(const body of [{...request,method:'send_transaction'},{...request,method:'get_block_hash',params:['0x0','injected']},{...request,endpoint:'http://169.254.169.254'},{...request,method:'get_live_cell',params:[{tx_hash:'0x'+'a'.repeat(64),index:'0x0'},false]}])assert.equal((await fetch(url,{method:'POST',headers:auth,body:JSON.stringify(body)})).status,403);
+  assert.equal(chainReads,1);assert.equal(tenantCalls,0);
+ }finally{await new Promise<void>(r=>server.close(()=>r()));capability.free();publicKey.free();privateKey.free();keys.free();}
+});

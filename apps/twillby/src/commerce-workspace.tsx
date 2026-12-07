@@ -8,6 +8,7 @@ import {api} from './api.js';
 import {ckbToShannons,formatShannons as fmt} from './money.js';
 import './commerce.css';
 import OwnerAccountPanel from './owner-account-panel.js';
+import BrowserAccountPanel from './browser-account-panel.js';
 import {ownerServiceConsent,prepareOwnerService,stopOwnerService} from './owner-wallet-browser.js';
 
 type Props={programmeId:string;memberId:string;role:string;members:{id:string;display_name:string}[];run:(fn:()=>Promise<void>)=>Promise<void>;refresh:()=>Promise<void>};
@@ -24,6 +25,7 @@ export default function CommerceWorkspace(props:Props){
   {network==='pudge-testnet'&&<p className="muted">Pudge testnet preview: test funds only. This preview uses operator-run native accounts.</p>}
   {personalReason&&<p className="muted">{personalReason}</p>}
   <OwnerAccountPanel run={props.run} onChange={load}/>
+  <BrowserAccountPanel onChange={load}/>
   <section className="card"><ProviderEnrollmentPanel run={props.run} refresh={load}/></section>
   {selected&&<AgreementPanel key={selected} {...props} id={selected} onChange={load}/>}
   <div className="grid commerce-offers">{offers.map(offer=><article className="card" key={offer.id}>

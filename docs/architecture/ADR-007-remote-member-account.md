@@ -82,3 +82,12 @@ their encrypted root vault did not encrypt all channel-state bytes. At-rest
 encryption is not rollback protection, cross-device recovery or live-origin trust.
 The new enrollment routes are disabled unless an explicit wallet configuration is
 provided. No public remote onboarding PASS is implied by database/unit tests.
+
+Enrollment additionally requires the member's receipt key to sign the exact broker
+receipt with a distinct enrollment-approval domain. The product compares its
+persisted admission JSON before inserting the financial identity. A broker-created
+admission or substituted native destination cannot replace this approval. The
+separate wallet gateway serves only wallet assets, tenant-verified RPC and bounded
+chain reads; its native administrative endpoint is never exposed. Local consumer
+UI creation/reload tests use the real WASM signer and encrypted store, but simulated
+configuration and no native calls. Public Pudge onboarding remains pending.
