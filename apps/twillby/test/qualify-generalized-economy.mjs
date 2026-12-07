@@ -1,0 +1,56 @@
+// Fresh 005A product workflows; private credentials/state are never written to evidence.
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,existsSync,openSync,closeSync} from 'node:fs';
+import {randomBytes,createHash,randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {isUnresolvedFiberTlc} from '../build/fiber-tlc-state.js';
+if(!process.argv.includes('--qualify-fresh-005a-devnet'))throw Error('Explicit devnet qualification required');
+const origin='http://127.0.0.1:18884',privateRoot='../../.runtime/local/twillby-test-20261206/',statePath=privateRoot+'005a-qualification-r1.private.json',recordPath='../../.runtime/transactions/TW-WO-005A-journey-r1.json';
+const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{users:{}};
+const record=existsSync(recordPath)?JSON.parse(readFileSync(recordPath,'utf8')):{network:'isolated-devnet',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),startedAt:new Date().toISOString(),checks:[],payments:[]};
+const save=()=>{writeFileSync(statePath,JSON.stringify(state,null,2)+'\n');writeFileSync(recordPath,JSON.stringify(record,null,2)+'\n');};save();
+const nativeRoot='//wsl.localhost/Ubuntu/home/timot/twillby-work/tw-wo004-authority/secrets/',observer=readFileSync(nativeRoot+'observer.biscuit','utf8').trim(),invoiceToken=readFileSync(nativeRoot+'invoice-manager.biscuit','utf8').trim();
+async function rpc(port,method,params=[],invoice=false){const r=await fetch('http://127.0.0.1:'+port,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+(invoice?invoiceToken:observer)},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(15000)});const b=await r.json();assert.equal(b.error,undefined,'Native '+method+' rejected');return b.result;}
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const contexts={};
+async function call(context,path,body,expected){const r=await context.request.fetch(origin+'/api'+path,{method:body===undefined?'GET':'POST',headers:{origin,...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{data:body})});const b=await r.json();if(expected){assert.equal(r.status(),expected,'Product '+path);return b;}assert.ok(r.ok(),'Product '+path+' returned '+r.status()+': '+JSON.stringify(b));return b;}
+async function user(name){
+ if(!state.users[name]){state.users[name]={email:name+'-005a-20261207-r1@test.invalid',password:randomBytes(24).toString('base64url')};save();}
+ const u=state.users[name],context=await browser.newContext();contexts[name]=context;
+ const signed=await context.request.post(origin+'/api/auth/sign-in/email',{headers:{origin},data:{email:u.email,password:u.password}});
+ if(!signed.ok())await call(context,'/auth/sign-up/email',{name:name.replaceAll('-',' '),email:u.email,password:u.password});
+ const me=await call(context,'/me');u.id=me.id;save();return context;
+}
+async function poll(fn,done,seconds=60){const end=Date.now()+seconds*1000;while(Date.now()<end){const r=await fn();if(done(r))return r;await new Promise(r=>setTimeout(r,500));}throw Error('Original operation unresolved; preserve its ID and inspect, never replay');}
+async function channel(port,peer){const c=(await rpc(port,'list_channels',[{only_pending:false}])).channels.find(c=>c.pubkey===peer);assert.equal(c?.state.state_name,'ChannelReady');return {channelId:c.channel_id,channelOutpoint:c.channel_outpoint,local:BigInt(c.local_balance).toString(),remote:BigInt(c.remote_balance).toString(),offered:BigInt(c.offered_tlc_balance).toString(),received:BigInt(c.received_tlc_balance).toString(),unresolved:(c.pending_tlcs??[]).filter(isUnresolvedFiberTlc).length};}
+const providerKeys=['02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6','021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61'],treasuryKeys=['02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0','03032b99943822e721a651c5a5b9621043017daa9dc3ec81d83215fd2e25121187'];
+try{
+ for(const name of ['organizer-one','organizer-two','provider-a','provider-b','member'])await user(name);
+ const member=contexts.member;
+ for(let i=0;i<2;i++){
+  const n=i===0?'one':'two',organizer=contexts['organizer-'+n],provider=contexts[i===0?'provider-a':'provider-b'];record.communities??=[];let c=record.communities[i];
+  if(!c){c=await call(organizer,'/communities',{name:'005A '+n+' independent community'});record.communities[i]=c;save();}
+  if(!c.enrollment){const code=readFileSync(privateRoot+(i===0?'generalizedOrganizerOneEnrollment.txt':'generalizedOrganizerTwoEnrollment.txt'),'utf8').trim();c.enrollment=await call(organizer,'/communities/'+c.id+'/treasury-enrollments',{routeId:'organizer-'+n,code});save();}
+  if(!c.programme){c.programme=await call(organizer,'/communities/'+c.id+'/programmes',{treasuryId:c.enrollment.treasury_id,name:'Practical learning '+n,allocation:'100000000'});save();await call(organizer,'/programmes/'+c.programme.id+'/publish',{});}
+  c.joined??=[];for(const [name,context]of [['member',member],[i===0?'provider-a':'provider-b',provider]])if(!c.joined.includes(name)){const invitation=await call(organizer,'/programmes/'+c.programme.id+'/invitations',{});await call(context,'/invitations/'+invitation.token+'/join',{});c.joined.push(name);save();}
+  record.providers??=[];let p=record.providers[i];if(!p){p={};record.providers[i]=p;save();}
+  if(!p.account){const challenge=await call(provider,'/member/account/challenges',{publicKey:providerKeys[i]});const proof=await rpc(i===0?18315:18415,'new_invoice',[{amount:'0x1',currency:'Fibd',description:challenge.description,expiry:'0x258',hash_algorithm:'sha256',allow_mpp:false}],true);p.account=await call(provider,'/member/account/connect',{challengeId:challenge.id,invoice:proof.invoice_address});save();}
+  if(!p.profile){p.profile=await call(provider,'/commerce/provider-enrollments',{transportId:i===0?'provider-a':'provider-b',accountId:p.account.id,name:i===0?'Practical debugging resources':'Learning evidence workshop'});save();}
+  if(!p.resource){p.resource=await call(provider,'/commerce/resources',{profileId:p.profile.id,title:i===0?'A reproducible debugging field guide':'An evidence-based learning project checklist',markdown:i===0?'# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.':'# Evidence-based learning project checklist\n\nChoose one useful skill and a small artifact someone else can inspect. State the intended user and the task it helps complete. Record an initial attempt before studying solutions. Practice a narrow improvement, ask a peer to try the artifact, and record where they get stuck. Revise once from observed behavior. Publish the artifact, reproduction steps, lessons learned and an honest list of unresolved weaknesses.'});save();}
+  if(!p.offer){p.rate=i===0?'110000':'170000';p.offer=await call(provider,'/commerce/offers',{programmeId:c.programme.id,profileId:p.profile.id,hostAccountId:p.account.id,kind:'resource',resourceId:p.resource.id,title:p.resource.title,brief:'A practical, reusable digital field guide with concrete steps and independent provider delivery after payment.',rate:p.rate,unitSeconds:30,maxUnits:1,reviewSeconds:90,authority:'requester',requirements:[]});save();await call(organizer,'/commerce/offers/'+p.offer.id+'/publish',{});}
+  if(!p.sponsorship){p.sponsorship=await call(organizer,'/commerce/offers/'+p.offer.id+'/sponsorships',{memberId:state.users.member.id,limit:'100000000',expiresAt:new Date(Date.now()+86400000).toISOString()});save();}
+ }
+ if(!record.setup){record.memberWithoutAccount=await call(member,'/commerce/owner-connections');assert.equal(record.memberWithoutAccount.length,0);record.setup=true;record.checks.push('two-fresh-organizers-enroll-distinct-physical-treasuries-and-create-programmes-through-product','two-fresh-provider-logins-verify-destination-enroll-and-publish-own-resources-with-distinct-prices','same-new-member-joins-both-communities-without-personal-account');save();}
+ if(process.env.TWILLBY_005A_PHASE==='setup')process.exitCode=0;
+ else{
+  for(let i=0;i<2;i++){
+   const c=record.communities[i],p=record.providers[i];record.sponsored??=[];let journey=record.sponsored[i];
+   if(!journey){journey={key:randomUUID(),beforeSender:await channel(i===0?18314:18316,providerKeys[i]),beforeReceiver:await channel(i===0?18315:18415,treasuryKeys[i]),beforeBudget:await call(member,'/commerce/programmes/'+c.programme.id+'/budget')};record.sponsored[i]=journey;save();}
+   if(!journey.agreement){const request={offerId:p.offer.id,funding:'sponsored',cap:p.rate,key:journey.key,confirm:true};const pair=await Promise.all([call(member,'/commerce/agreements',request),call(member,'/commerce/agreements',request)]);assert.equal(pair[0].id,pair[1].id);journey.agreement=pair[0].id;save();}
+   if(!journey.completed){await call(member,'/commerce/agreements/'+journey.agreement+'/start',{});const a=await poll(()=>call(member,'/commerce/agreements/'+journey.agreement),a=>a.state==='finished');assert.equal(a.units.length,1);assert.equal(a.units[0].state,'settled');assert.equal(a.units[0].amount_shannons,p.rate);assert.equal(a.units[0].actual_fee_shannons,'0');assert.equal(a.units[0].delivery.resourceId,p.resource.id);assert.equal(a.units[0].provider_receipt.state,'Paid');journey.afterSender=await channel(i===0?18314:18316,providerKeys[i]);journey.afterReceiver=await channel(i===0?18315:18415,treasuryKeys[i]);journey.afterBudget=await call(member,'/commerce/programmes/'+c.programme.id+'/budget');assert.equal(BigInt(journey.beforeSender.local)-BigInt(journey.afterSender.local),BigInt(p.rate));assert.equal(BigInt(journey.afterReceiver.local)-BigInt(journey.beforeReceiver.local),BigInt(p.rate));assert.equal(journey.afterBudget.reserved,'0');journey.unit=a.units[0];journey.senderStatus=await rpc(i===0?18314:18316,'get_payment',[{payment_hash:a.units[0].payment_hash}]);journey.receiverStatus=await rpc(i===0?18315:18415,'get_invoice',[{payment_hash:a.units[0].payment_hash}]);assert.equal(journey.senderStatus.status,'Success');assert.equal(journey.receiverStatus.status,'Paid');journey.completed=true;save();}
+  }
+  record.checks.push('two-real-sponsored-resource-settlements-from-distinct-enrolled-treasuries-to-distinct-provider-nodes','idempotent-concurrent-agreement-authorization-returns-one-agreement','new-member-consumes-without-personal-payment-channel');save();
+ }
+ console.log(JSON.stringify({network:record.network,setup:record.setup,sponsored:record.sponsored?.map(j=>({completed:j.completed,hash:j.unit?.payment_hash})),checks:record.checks}));
+}catch(error){record.lastFailure={at:new Date().toISOString(),name:error.name,message:error.message};save();throw error;}finally{await browser.close();}

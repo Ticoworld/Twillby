@@ -15,7 +15,7 @@ try{
  record.backups=JSON.parse(execFileSync('wsl.exe',['-d','Ubuntu','--cd','/home/timot','--exec','python3','/home/timot/twillby-work/backup-generalized-economy.py'],{input:JSON.stringify({password:process.env.PGPASSWORD}),encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:60000}));assert.ok(record.backups.every(b=>b.readable));save();
  for(const l of ledgers){record.migrations.push({database:l.database,...await applyTestMigrations(l.pool,l.database,fileURLToPath(new URL('../sql',import.meta.url)))});save();}
  record.provider=await migrateCommerceProvider(provider);save();
- await ledgers[0].pool.query('GRANT SELECT,INSERT ON treasury_enrollments,commerce_provider_enrollments TO twillby_app');
+ await ledgers[0].pool.query('GRANT SELECT,INSERT ON treasury_enrollments,commerce_provider_enrollments,commerce_provider_profiles TO twillby_app');
  await provider.query('GRANT SELECT,INSERT ON provider_digital_resources TO twillby_commerce_provider');
  for(const l of ledgers){const a=l.physical[0];await l.pool.query('UPDATE physical_treasury_accounts SET enabled=true WHERE id=$1',[a.id]);await registry.query("UPDATE treasury_ledger_admissions SET state='active' WHERE node_public_key=$1 AND state='fenced'",[a.node_public_key]);}
  record.state='completed';record.finishedAt=new Date().toISOString();save();console.log(JSON.stringify(record));

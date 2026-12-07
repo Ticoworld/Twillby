@@ -24,7 +24,8 @@ export class CommunityTreasuries{
    const member=(await client.query("SELECT u.email FROM users u JOIN memberships m ON m.user_id=u.id WHERE u.id=$1 AND m.community_id=$2 AND m.role='organizer'",[user,community])).rows[0];
    const allowed=[route.ownerEmail,...(route.sharedWithEmails??[])].map(x=>x.toLowerCase());
    if(!member||!allowed.includes(member.email.toLowerCase()))throw Error('Treasury owner authorization required');
-   const physical=(await client.query('SELECT * FROM physical_treasury_accounts WHERE id=$1 FOR UPDATE',[route.physicalId])).rows[0];
+   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['treasury-enrollment:'+route.physicalId]);
+   const physical=(await client.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[route.physicalId])).rows[0];
    if(!physical?.enabled||physical.network_genesis!==route.genesis||physical.node_public_key!==route.publicKey||physical.asset!=='CKB')throw Error('Admitted treasury identity mismatch');
    const existing=(await client.query('SELECT * FROM treasury_enrollments WHERE physical_account_id=$1 AND community_id=$2',[route.physicalId,community])).rows[0];
    if(existing){await client.query('COMMIT');return existing;}

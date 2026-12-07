@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -320,6 +320,23 @@ switch ($Action) {
         $env:TWILLBY_GATEWAY_PROVIDER_KEY='02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6'
         Start-LocalService 'treasury-gateway' 'build/treasury-gateway-server.js' 18887
     }
+    'start-generalized-gateway-b' {
+        $prepared=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005A-infrastructure-r1.json') | ConvertFrom-Json
+        if ($prepared.state -ne 'admitted') { throw 'Reviewed authority preparation receipt is required.' }
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_treasury_gateway' (Unprotect-ForCurrentUser $config.treasuryGatewayPassword)
+        $env:TWILLBY_GATEWAY_NETWORK='explicit-devnet-only'; $env:TWILLBY_GATEWAY_PORT='18890'
+        $env:TWILLBY_AUTHORITY_DATABASE='twillby_treasury_authority_test'; $env:TWILLBY_AUTHORITY_READER='twillby_authority_reader'
+        $env:TWILLBY_AUTHORITY_PASSWORD_FILE=Economy-SecretFile 'authorityReaderPassword'
+        $env:TWILLBY_PHYSICAL_TREASURY_ID=$prepared.physicalId
+        $env:TWILLBY_GATEWAY_NODE_KEY=$prepared.nodeKey
+        $env:TWILLBY_GATEWAY_NATIVE_RPC='http://127.0.0.1:18316'
+        $scopeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\'
+        $env:TWILLBY_GATEWAY_NATIVE_OBSERVER_TOKEN_FILE=$scopeRoot+'observer.biscuit'; $env:TWILLBY_GATEWAY_NATIVE_PAYER_TOKEN_FILE=$scopeRoot+'payer.biscuit'
+        $env:TWILLBY_GATEWAY_BISCUIT_PUBLIC_KEY='17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79'
+        $env:TWILLBY_GATEWAY_SPONSOR_CHANNEL=$prepared.channelId
+        $env:TWILLBY_GATEWAY_PROVIDER_KEY=$prepared.providerKey
+        Start-LocalService 'generalized-gateway-b' 'build/treasury-gateway-server.js' 18890
+    }
     'commerce-test' {
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         Run-Npm @('run','migrate:test')
@@ -338,6 +355,60 @@ switch ($Action) {
         Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         Push-Location $appDirectory
         try { & node.exe 'test/audit-personal-commerce.mjs'; if($LASTEXITCODE -ne 0){throw 'Owner commerce audit incomplete; original evidence retained.'} }
+        finally { Pop-Location }
+    }
+    'generalize-reload' {
+        $migration=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005A-migration-r1.json') | ConvertFrom-Json
+        if($migration.state -ne 'completed'){throw 'Completed backed-up migration required.'}
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Push-Location $appDirectory
+        try { & node.exe 'test/check-generalized-idle.mjs'; if($LASTEXITCODE -ne 0){throw 'Retained liabilities forbid routine reload.'} }
+        finally { Pop-Location }
+        $services=@(@{port=18884;entry='server.js';action='start-economy-app'},@{port=18887;entry='treasury-gateway-server.js';action='start-treasury-gateway'},@{port=18888;entry='commercial-provider-server.js';action='start-commercial-provider'},@{port=18419;entry='owner-wallet-server.js';action='start-owner-authority'})
+        foreach($service in $services){
+            $listener=Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort $service.port -ErrorAction Stop
+            $process=Get-CimInstance Win32_Process -Filter ('ProcessId='+$listener.OwningProcess)
+            if($process.Name -ne 'node.exe' -or $process.CommandLine -notmatch [regex]::Escape(('build\'+$service.entry))){throw 'Listener identity differs; refusing reload.'}
+        }
+        foreach($service in $services){
+            $listener=Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort $service.port -ErrorAction Stop
+            Stop-Process -Id $listener.OwningProcess -ErrorAction Stop
+            & powershell.exe -NoProfile -File $PSCommandPath -Action $service.action
+            if($LASTEXITCODE -ne 0){throw 'Targeted service reload incomplete; inspect existing logs.'}
+        }
+    }
+    'generalize-configure' {
+        $first=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-004-authority-prepare-r2.json') | ConvertFrom-Json
+        $second=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005A-infrastructure-r1.json') | ConvertFrom-Json
+        if($second.state -ne 'admitted'){throw 'Completed infrastructure admission required.'}
+        $scopeRoot='//wsl.localhost/Ubuntu/home/timot/twillby-work/tw-wo004-authority/secrets/'
+        $hash=[Security.Cryptography.SHA256]::Create()
+        try {
+            $oneCode=[IO.File]::ReadAllText((Economy-SecretFile 'generalizedOrganizerOneEnrollment')).Trim()
+            $twoCode=[IO.File]::ReadAllText((Economy-SecretFile 'generalizedOrganizerTwoEnrollment')).Trim()
+            $oneHash=([BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($oneCode)))).Replace('-','').ToLowerInvariant()
+            $twoHash=([BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($twoCode)))).Replace('-','').ToLowerInvariant()
+        } finally { $hash.Dispose() }
+        $routes=@(
+            @{id='organizer-one';physicalId=$first.physicalId;genesis=$first.identity.genesis;publicKey=$first.identity.publicKey;gateway='http://127.0.0.1:18887';observerFile=$scopeRoot+'gateway-observer.biscuit';payerFile=$scopeRoot+'gateway-payer.biscuit';enrollmentHash=$oneHash;ownerEmail=$config.organizerEmail;sharedWithEmails=@('organizer-one-005a-20261207-r1@test.invalid');custody='Team-operated native account. Explicit shared treasury with the retained community; every programme draws against one canonical physical balance.'},
+            @{id='organizer-two';physicalId=$second.physicalId;genesis=$first.identity.genesis;publicKey=$second.nodeKey;gateway='http://127.0.0.1:18890';observerFile=$scopeRoot+'gateway-observer.biscuit';payerFile=$scopeRoot+'gateway-payer.biscuit';enrollmentHash=$twoHash;ownerEmail='organizer-two-005a-20261207-r1@test.invalid';custody='Separate team-operated native treasury account and admitted physical identity. Native operator retains signing, recovery and withdrawal control.'}
+        )
+        [IO.File]::WriteAllText((Join-Path $runtimeDirectory 'enrolled-treasuries.json'),(ConvertTo-Json -InputObject $routes -Depth 6),[Text.UTF8Encoding]::new($false))
+        $transports=@(@{id='provider-a';endpoint='http://127.0.0.1:18888';destination='02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6';credentialFile=(Economy-SecretFile 'commercialProviderKey')},@{id='provider-b';endpoint='http://127.0.0.1:18889';destination=$second.providerKey;credentialFile=(Economy-SecretFile 'generalizedProviderBKey')})
+        Economy-SecretFile 'generalizedProviderBVault' | Out-Null
+        [IO.File]::WriteAllText((Join-Path $runtimeDirectory 'commercial-providers.json'),(ConvertTo-Json -InputObject $transports -Depth 5),[Text.UTF8Encoding]::new($false))
+        Write-Output 'Configured two private admitted treasury routes and two authenticated provider transports; enrollment secrets remain protected.'
+    }
+    'generalize-infrastructure' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Push-Location $appDirectory
+        try { & node.exe 'test/admit-generalized-infrastructure.mjs' '--admit-005a-infrastructure'; if($LASTEXITCODE -ne 0){throw '005A infrastructure admission stopped; preserve its exact receipt.'} }
+        finally { Pop-Location }
+    }
+    'generalize-permissions' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Push-Location $appDirectory
+        try { & node.exe 'test/generalized-runtime-permissions.mjs' '--grant-005a-runtime-enrollment'; if($LASTEXITCODE -ne 0){throw 'Runtime enrollment permission check failed.'} }
         finally { Pop-Location }
     }
     'generalize-prepare' {
@@ -435,6 +506,19 @@ switch ($Action) {
         $env:LIVEKIT_URL='ws://127.0.0.1:7880';$env:LIVEKIT_API_KEY='twillby_sessions_local';$env:LIVEKIT_API_SECRET_FILE=Economy-SecretFile 'livekitApiSecret'
         Start-LocalService 'commercial-provider' 'build/commercial-provider-server.js' 18888
     }
+    'start-generalized-provider-b' {
+        $prepared=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-004-commerce-prepare-r1.json') | ConvertFrom-Json
+        if($prepared.state -ne 'prepared'){throw 'Completed additive commerce preparation required.'}
+        Set-DatabaseEnvironment 'twillby_generalized_provider_b_test' 'twillby_commerce_provider' (Unprotect-ForCurrentUser $config.commercialProviderDbPassword)
+        $env:TWILLBY_COMMERCIAL_NETWORK='explicit-devnet-only';$env:TWILLBY_COMMERCE_PROVIDER_PORT='18889'
+        $env:TWILLBY_COMMERCE_PROVIDER_KEY_FILE=Economy-SecretFile 'generalizedProviderBKey'
+        $env:TWILLBY_REVIEW_VAULT_KEY_FILE=Economy-SecretFile 'generalizedProviderBVault'
+        $env:TWILLBY_COMMERCE_PROVIDER_RPC='http://127.0.0.1:18415'
+        $scopeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\'
+        $env:TWILLBY_COMMERCE_PROVIDER_OBSERVER_FILE=$scopeRoot+'observer.biscuit';$env:TWILLBY_COMMERCE_PROVIDER_INVOICE_FILE=$scopeRoot+'invoice-manager.biscuit'
+        $env:LIVEKIT_URL='ws://127.0.0.1:7880';$env:LIVEKIT_API_KEY='twillby_sessions_local';$env:LIVEKIT_API_SECRET_FILE=Economy-SecretFile 'livekitApiSecret'
+        Start-LocalService 'generalized-provider-b' 'build/commercial-provider-server.js' 18889
+    }
     'authority-test' {
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         Run-Npm @('run','migrate:test')
@@ -494,6 +578,8 @@ switch ($Action) {
             $env:TWILLBY_FIBER_TOKEN_FILE=$scopeRoot+'observer.biscuit'
             $env:TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE=$scopeRoot+'gateway-observer.biscuit'; $env:TWILLBY_GATEWAY_PAYER_TOKEN_FILE=$scopeRoot+'gateway-payer.biscuit'
         }
+        $enrollments=Join-Path $runtimeDirectory 'enrolled-treasuries.json'
+        if(Test-Path -LiteralPath $enrollments){$env:TWILLBY_ENROLLED_TREASURIES_FILE=$enrollments}
         $env:PORT='18884'; $env:TWILLBY_ORIGIN='http://127.0.0.1:18884'; $env:BETTER_AUTH_URL=$env:TWILLBY_ORIGIN
         $env:TWILLBY_PROVIDER_URL='http://127.0.0.1:18886'; $env:TWILLBY_PROVIDER_KEY_FILE=Economy-SecretFile 'economyProviderAKey'
         # The accepted external account cooperatively closed both routes. Do not

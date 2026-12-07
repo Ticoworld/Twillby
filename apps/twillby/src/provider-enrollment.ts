@@ -16,7 +16,8 @@ export async function enrollCommerceProvider(pool:Pool,user:string,transport:App
   await client.query('BEGIN');
   const account=(await client.query("SELECT id FROM member_payment_accounts WHERE id=$1 AND member_id=$2 AND fiber_public_key=$3 AND network=$4 AND control_verified_at IS NOT NULL AND state<>'closed' AND superseded_at IS NULL FOR UPDATE",[accountId,user,transport.destination,transport.network])).rows[0];
   if(!account)throw Error('Verified provider account required');
-  const old=(await client.query('SELECT p.*,e.owner_id,e.account_id FROM commerce_provider_profiles p LEFT JOIN commerce_provider_enrollments e ON e.profile_id=p.id WHERE p.endpoint=$1 FOR UPDATE OF p',[transport.endpoint])).rows[0];
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['provider-enrollment:'+transport.endpoint]);
+  const old=(await client.query('SELECT p.*,e.owner_id,e.account_id FROM commerce_provider_profiles p LEFT JOIN commerce_provider_enrollments e ON e.profile_id=p.id WHERE p.endpoint=$1',[transport.endpoint])).rows[0];
   if(old){
    if(old.destination!==transport.destination||old.network!==transport.network||old.owner_id&&old.owner_id!==user||old.account_id&&old.account_id!==accountId)throw Error('Provider profile already assigned');
    // Legacy operator profiles may be claimed only by a control-verified destination owner.

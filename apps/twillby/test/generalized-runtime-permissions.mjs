@@ -1,0 +1,6 @@
+import pg from 'pg';
+import {writeFileSync,openSync,closeSync} from 'node:fs';
+if(process.env.PGUSER!=='twillby_test_admin'||process.env.PGHOST!=='127.0.0.1'||process.env.PGPORT!=='55433'||!process.argv.includes('--grant-005a-runtime-enrollment'))throw Error('Explicit private operator action required');
+const path='../../.runtime/transactions/TW-WO-005A-runtime-permissions-r1.json';closeSync(openSync(path,'wx',0o600));const pool=new pg.Pool({database:'twillby_economy_test'});
+try{await pool.query('BEGIN');await pool.query('GRANT SELECT,INSERT ON treasury_enrollments,commerce_provider_enrollments,commerce_provider_profiles TO twillby_app');
+ const result=(await pool.query("SELECT has_table_privilege('twillby_app','physical_treasury_accounts','UPDATE') AS can_mutate_physical,has_table_privilege('twillby_app','commerce_provider_profiles','INSERT') AS can_enroll_provider")).rows[0];if(result.can_mutate_physical||!result.can_enroll_provider)throw Error('Unexpected runtime privileges');await pool.query('COMMIT');writeFileSync(path,JSON.stringify({state:'completed',...result})+'\n');console.log(JSON.stringify(result));}catch(error){await pool.query('ROLLBACK');throw error;}finally{await pool.end();}
