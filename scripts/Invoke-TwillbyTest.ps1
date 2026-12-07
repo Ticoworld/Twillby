@@ -393,7 +393,7 @@ switch ($Action) {
         Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         Run-Npm @('run','migrate:test')
         Push-Location $appDirectory
-        try { & node.exe --test-concurrency=1 --test 'test/owner-wallet.integration.mjs' 'test/browser-wallet-enrollment.integration.mjs'; if($LASTEXITCODE -ne 0){throw 'Owner authority integration failed.'} }
+        try { & node.exe --test-concurrency=1 --test 'test/owner-wallet.integration.mjs' 'test/browser-wallet-enrollment.integration.mjs' 'test/browser-wallet-provisioning.integration.mjs'; if($LASTEXITCODE -ne 0){throw 'Owner authority integration failed.'} }
         finally { Pop-Location }
     }
     'owner-audit' {

@@ -91,3 +91,14 @@ separate wallet gateway serves only wallet assets, tenant-verified RPC and bound
 chain reads; its native administrative endpoint is never exposed. Local consumer
 UI creation/reload tests use the real WASM signer and encrypted store, but simulated
 configuration and no native calls. Public Pudge onboarding remains pending.
+
+The actual public HTTPS connection stage now passes for one fresh member/root,
+with zero channels and spending balance and a stable encrypted identity after
+reload. This is local Chrome over external HTTPS, not external-device qualification.
+The channel setup candidate confines external funding to the enrolled LSP, native
+CKB, exact sponsor lock/contribution and member-approved exit lock. Durable claims
+prevent duplicate opening/funding dispatch; ambiguous attempts remain reserved.
+Before operator signing, the member signs an endorsement of the SDK-verified
+initial exit state. The gateway has no CKB signer. Provisioning and payment through
+this public path are still unqualified. The existing sponsor signing helper now has
+a standalone build pinned to clean official RC2; no native daemon/fork is replaced.

@@ -204,3 +204,10 @@ product contribution, independent fulfillment, remote onboarding or public Pudge
 account PASS. A local WASM decoder verifies signed invoices without trusting the
 transport's invoice parser. Active-channel backup/rollback, unilateral recovery,
 watchtower behavior and the integrated remote member journey remain unqualified.
+
+The remote account connection stage now passes through the actual HTTPS product
+and a separate HTTPS wallet origin: fresh signup/community join, browser-generated
+root and receipt keys, native-verified registration, member-approved immutable
+account binding, encrypted state and identity continuity after reload. Initial
+channel count and spending balance are zero. This uses local Chrome through public
+ingress; external-device testing and the funded earn/spend/exit journey are pending.

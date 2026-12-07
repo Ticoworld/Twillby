@@ -148,3 +148,36 @@ cross-device restoration, rollback protection, unilateral exit and watchtower
 guarantees remain unqualified. Local signed-invoice WASM checks pass for a real
 retained invoice and reject wrong currency, expiry, future timestamp, invalid clock
 and altered encoding without native RPC or a payment.
+
+## Public HTTPS account connection stage
+
+Receipt: `receipts/TW-WO-006A-remote-onboarding-r1.json`. This is actual product
+signup, invitation join and account connection through public HTTPS, with the
+separate wallet origin `https://thru-rescue-emphasis-dust.trycloudflare.com`.
+The registered browser root is
+`02a322403a79674589b0b7b72043dc7ee6a376d2ffb928648416be6d4bb3cb77b5`, tenant
+`a9b6dd20d7d9479385da16ddde0b170f11372ae3521af2e639e4f35980cbe87e`, native
+invoice destination `0244765d17d2d12e8b319254b04f3373db7c54b0fb691187bb140342c5ea791171`.
+Initial channel count and off-chain spending balance are zero. The product labels
+receiving as provisioning; no funds or financial payments were dispatched here.
+Reload/unlock retains the same root and tenant. Browser keys stay in the encrypted
+wallet-origin store. The product receives only public enrollment receipts and the
+member's signature over the approved identity; it receives no tenant capability.
+
+Sources progress from `5fec171` through the RC2 proof correction `3efddf0` and final
+readiness/reload check `e1a2c15`. Two test-selector races are retained in the receipt.
+The first actual proof was rejected before native dispatch because RC2 serializes
+its timestamp as a hex string. The corrected validator preserves the exact signed
+proof and bounds its normalized time; the same root resumed with a fresh nonce.
+The product's existing financial rows were unchanged by additive migrations 028–030.
+Application DDL remained prohibited: migration used the separate operator role and
+granted only SELECT/INSERT on the two new product enrollment tables.
+
+The relay was observed down; the owner restarted it manually, and its Pudge genesis
+was reverified. Only the failed new wallet gateway and the idle Express app were
+reloaded. Existing native nodes, identities, funded channels, LiveKit and historical
+liabilities were retained. The wallet gateway rejects administrative/secret paths;
+its service ledger and ingress are separate. This stage used local Chrome over
+external HTTPS, not an independent external device. Channel provisioning, earnings,
+cross-community purchases, personal grants and exit through this public account
+remain pending; 006A is not complete.
