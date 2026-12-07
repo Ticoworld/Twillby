@@ -1,7 +1,7 @@
 import {PgBoss} from 'pg-boss';
 import type {Pool,PoolClient} from 'pg';
 import type {TreasuryAdapter,PaymentResult} from './treasury.js';
-import {expireCommerceSponsorship,bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
+import {expireCommerceSponsorship,expireSessionConsent,bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
 
 export type CommerceDependencies={treasury:TreasuryAdapter;treasuryFor?:(programmeId:string)=>Promise<TreasuryAdapter>;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
 const QUEUE='twillby-commercial-reconciliation';
@@ -19,7 +19,8 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
   return 'waiting';
  }
  if(agreement.kind==='session'&&agreement.state==='active'&&new Date(agreement.lease_until).getTime()<=Date.now()){
-  await stopCommerce(pool,agreement.member_id,id,'Session disconnected');await provider.stop(id);agreement={...agreement,state:'stopping'};
+  const stopped=await expireSessionConsent(pool,id);
+  if(stopped){agreement={...agreement,...stopped};await provider.stop(id);}
  }
  const units=(await pool.query("SELECT * FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed') ORDER BY sequence",[id])).rows;
  for(let unit of units){

@@ -60,7 +60,15 @@ export function hostedMemberChannel(options){
    await signer().authorizeFulfillment(item.channelId,hash,outcome.payment_preimage);item.fulfillmentAuthorized=true;await options.save();
   }
   if(item.sdkAuthorized&&!item.cancellationAuthorized&&outcome.status==='Failed'){await signer().authorizeCancellation(item.channelId,hash);item.cancellationAuthorized=true;await options.save();}
-  const c=await channel();if(['Success','Failed'].includes(outcome.status)&&!c?.pending_tlcs?.some(t=>t.payment_hash===hash)&&typeof outcome.fee==='string'&&/^(?:0x[0-9a-f]+|[0-9]+)$/.test(outcome.fee)&&BigInt(outcome.fee)<=BigInt(item.fee_budget_shannons)){item.state=outcome.status;item.feeShannons=BigInt(outcome.fee).toString();await options.save();state({paymentHash:hash,paymentState:item.state,feeShannons:item.feeShannons});}
+  if(outcome.payment_hash!==hash||!['Success','Failed'].includes(outcome.status))continue;
+  const c=await channel();
+  if(!Array.isArray(c?.pending_tlcs)||c.pending_tlcs.some(t=>t.payment_hash===hash))continue;
+  // RC2 retains the route quote on failed attempts. An atomic failed payment
+  // whose original TLC is removed does not pay that quoted fee.
+  const fee=outcome.status==='Failed'?'0':outcome.fee;
+  if(typeof fee!=='string'||!/^(?:0x[0-9a-f]+|[0-9]+)$/.test(fee)||BigInt(fee)>BigInt(item.fee_budget_shannons))continue;
+  if(item.state===outcome.status&&item.feeShannons===BigInt(fee).toString())continue;
+  item.state=outcome.status;item.feeShannons=BigInt(fee).toString();await options.save();state({paymentHash:hash,paymentState:item.state,feeShannons:item.feeShannons});
  }}
  async function incoming(){for(const [hash,item]of Object.entries(vault().invoices||{})){
   if(['Paid','Cancelled','Expired'].includes(item.state))continue;

@@ -4,8 +4,11 @@ const text=new TextDecoder(),decode=value=>JSON.parse(text.decode(Uint8Array.fro
 // The product receives only exact-grant capabilities and member-signed receipts.
 export function hostedMemberOwner(options){
  const vault=()=>options.vault(),config=()=>options.config(),context=()=>({productOrigin:config().productOrigin,memberId:vault().memberId,invoiceKey:vault().invoiceKey,receiptKey:vault().receiptPublic,genesis:config().genesis,currency:config().currency.toLowerCase()});
- async function messages(){
-  for(const request of await options.owner('messages',{})){
+ async function messages(filter){
+  const requests=await options.owner('messages',{});
+  if(!vault())return;
+  for(const request of requests){
+   if(!vault()||filter&&!filter(request.kind))continue;
    const message=decode(request.payload);if(message.domain!=='twillby-owner-authority-v1'||message.kind!==request.kind)throw Error('Owner receipt domain differs');
    const id=message.kind==='grant'?message.data?.id:message.data?.authorizationId,state=vault().grants?.[id];if(!state)continue;
    let observed;
@@ -42,9 +45,9 @@ export function hostedMemberOwner(options){
    // duplicate hashes. A reload never makes that native claim reusable.
    await options.channel.pay({invoice:command.invoice,destination:command.provider_key,amountShannons:command.amount_shannons,description:decoded.description,maxFeeShannons:command.max_fee_shannons,assertActive:()=>{if(vault().grants[command.authorization_id].stopped||Date.parse(state.terms.expiresAt)<=Date.now())throw Error('Local service Stop blocks new dispatch');}});
   }
-  await messages();options.onChange();
+  await messages(kind=>kind!=='status'||!options.separateStatus);options.onChange();
  }
  function block(id){const state=vault().grants?.[id];if(!state)throw Error('Approved local service unavailable');vault().grants[id]=stopMemberGrant(state);options.onChange();}
  async function stop(id){block(id);await options.save();return options.owner('stop',{authorizationId:id});}
- return {approve,tick,stop,block};
+ return {approve,tick,stop,block,status:()=>messages(kind=>kind==='status')};
 }

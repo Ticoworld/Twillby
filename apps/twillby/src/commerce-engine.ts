@@ -122,6 +122,12 @@ export async function stopCommerce(pool:Pool,user:string,id:string,reason='Membe
   if(!agreement)throw Error('Commercial agreement not found');return stopLocked(client,agreement,reason);
  });
 }
+export async function expireSessionConsent(pool:Pool,id:string){
+ return transaction(pool,async client=>{
+  const agreement=(await client.query("SELECT * FROM commerce_agreements WHERE id=$1 AND state='active' AND lease_until<=clock_timestamp() FOR UPDATE",[id])).rows[0];
+  return agreement?stopLocked(client,agreement,'Session disconnected'):undefined;
+ });
+}
 
 export async function commitCommerceUnit(pool:Pool,id:string,proof:UsageProof,input:unknown,queue:CommerceQueue){
  return transaction(pool,async client=>{

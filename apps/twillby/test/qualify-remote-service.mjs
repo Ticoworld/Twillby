@@ -7,6 +7,15 @@ export async function qualifyRemoteService({phase,record,prior,privateRoot,origi
   assert.equal(record.personal?.completed,true);
   record.services??={};
   if(record.services[phase]?.completed)return;
+  if(process.argv.includes('--fresh-after-empty-session')){
+    assert.ok(phase.startsWith('session'));
+    const original=record.services[phase];assert.ok(original?.id);
+    const outcome=await call(context,'/commerce/agreements/'+original.id);
+    assert.equal(outcome.state,'finished');assert.equal(outcome.units.length,0);
+    assert.equal(outcome.reserved_shannons,'0');assert.equal(outcome.spent_shannons,'0');
+    record.emptySessionAttempts??=[];record.emptySessionAttempts.push({...original,agreement:outcome});
+    delete record.services[phase];save();
+  }
   const session=phase.startsWith('session'),cancel=phase==='review-cancel';
   const offer=prior.offers[session?'session':'review'];
   const maxFee=10000n,rate=BigInt(offer.rate_shannons),maxUnits=session?3:1;
