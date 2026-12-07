@@ -121,3 +121,20 @@ immutable resources, and separate owner-origin approval are implemented candidat
 Mock/database/browser checks do not establish integrated live qualification. Retained
 live deployment and the two-independent-organizer/provider devnet journeys remain
 pending; 005A is not complete. See ADR-006 and the 005A progress evidence.
+
+
+**TW-WO-005A integrated checkpoint: COMPLETE within the private operator-enrolled
+isolated-devnet boundary, 7 December 2026.** Two fresh organizers enrolled distinct
+physical treasury identities; two verified providers enrolled and published their own
+resources with different prices; a fresh member consumed sponsored resources without
+a personal account. Two sponsored payments and one separately approved personal
+payment settled, totaling 0.0039 CKB with zero routing fees. Separate owner-origin
+approval, unchanged community funds during personal spending, cross-community account
+continuity, active sponsorship expiry/revocation and overspending/substitution rejection
+are qualified. Provider A and the personal native member retain existing verified
+identities; no duplicate account ownership was permitted. Infrastructure funding,
+canonical admission and private transport approval remain explicit operator procedures.
+Generalized commerce reuses the Sessions/Reviews engine; historical fixed-resource and
+reward adapters remain fallback paths. See `docs/evidence/TW-WO-005A.md` and ADR-006
+for exact financial evidence, failures and limitations. Overall SPEC remains partial;
+all TW-WO-005B work remains pending as assigned.

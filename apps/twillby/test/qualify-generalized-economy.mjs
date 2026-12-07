@@ -80,5 +80,29 @@ try{
    personal.unit=a.units[0];personal.senderStatus=await rpc(18418,'get_payment',[{payment_hash:a.units[0].payment_hash}]);personal.receiverStatus=await rpc(18315,'get_invoice',[{payment_hash:a.units[0].payment_hash}]);assert.equal(personal.senderStatus.status,'Success');assert.equal(personal.receiverStatus.status,'Paid');personal.completed=true;record.checks.push('retained-member-native-account-approves-exact-terms-in-independent-owner-origin','personal-purchase-settles-with-both-community-budgets-unchanged','same-member-account-continues-across-both-new-communities');save();
   }
  }
+
+ if(process.env.TWILLBY_005A_PHASE==='negative'&&!record.negativeCompleted){
+  const c=record.communities[0],p=record.providers[0],organizer=contexts['organizer-one'];record.negative??={};const n=record.negative;
+  if(!n.concurrency){
+   const responses=await Promise.allSettled([0,1].map(()=>call(member,'/commerce/agreements',{offerId:p.offer.id,funding:'sponsored',cap:'60000000',key:randomUUID(),confirm:true})));
+   const allowed=responses.filter(r=>r.status==='fulfilled');assert.equal(allowed.length,1);assert.equal(responses.filter(r=>r.status==='rejected').length,1);
+   n.concurrency={acceptedAgreement:allowed[0].value.id,accepted:1,rejected:1};save();await call(member,'/commerce/agreements/'+allowed[0].value.id+'/stop',{});assert.equal((await call(member,'/commerce/agreements/'+allowed[0].value.id)).units.length,0);
+  }
+  if(!n.revoked){
+   n.revocationAgreement??=(await call(member,'/commerce/agreements',{offerId:p.offer.id,funding:'sponsored',cap:p.rate,key:randomUUID(),confirm:true})).id;save();
+   await call(organizer,'/commerce/sponsorships/'+p.sponsorship.id+'/revoke',{});
+   await call(member,'/commerce/agreements/'+n.revocationAgreement+'/start',{},409);
+   await call(member,'/commerce/agreements',{offerId:p.offer.id,funding:'sponsored',cap:p.rate,key:randomUUID(),confirm:true},409);
+   const a=await poll(()=>call(member,'/commerce/agreements/'+n.revocationAgreement),a=>a.state==='finished');assert.equal(a.units.length,0);n.revoked=true;save();
+  }
+  if(!n.expired){
+   const grant=await call(organizer,'/commerce/offers/'+p.offer.id+'/sponsorships',{memberId:state.users.member.id,limit:p.rate,expiresAt:new Date(Date.now()+5000).toISOString()});
+   const a=await call(member,'/commerce/agreements',{offerId:p.offer.id,funding:'sponsored',cap:p.rate,key:randomUUID(),confirm:true});n.expiryAgreement=a.id;n.expiryGrant=grant.id;save();
+   await new Promise(r=>setTimeout(r,5500));await call(member,'/commerce/agreements/'+a.id+'/start',{},409);
+   const stopped=await poll(()=>call(member,'/commerce/agreements/'+a.id),a=>a.state==='finished');assert.equal(stopped.units.length,0);n.expired=true;save();
+  }
+  await call(contexts['provider-a'],'/commerce/offers',{programmeId:c.programme.id,profileId:record.providers[1].profile.id,hostAccountId:p.account.id,kind:'review',title:'Rejected destination substitution',brief:'This request must not substitute another provider destination.',rate:p.rate,unitSeconds:30,maxUnits:1,reviewSeconds:90,authority:'requester',requirements:[]},409);
+  const budget=await call(member,'/commerce/programmes/'+c.programme.id+'/budget');assert.equal(budget.reserved,'0');assert.equal(budget.spent,p.rate);n.finalBudget=budget;record.negativeCompleted=true;record.checks.push('concurrent-distinct-requests-cannot-overspend-programme-or-sponsorship','revocation-rejects-active-agreement-start-and-new-authorization-with-zero-new-units','expired-active-sponsorship-rejects-start-with-zero-new-units','provider-account-and-destination-substitution-rejected');save();
+ }
  console.log(JSON.stringify({network:record.network,setup:record.setup,sponsored:record.sponsored?.map(j=>({completed:j.completed,hash:j.unit?.payment_hash})),checks:record.checks}));
 }catch(error){record.lastFailure={at:new Date().toISOString(),name:error.name,message:error.message};save();throw error;}finally{await browser.close();}

@@ -111,3 +111,100 @@ compressed Provider A key in the gateway launcher. Redacted location review conf
 it matches the public node identity, not a credential. The chained shell command had
 pushed before that review; future publication gates must stop on scanner failure
 until review is complete. No actual credential was detected in this finding.
+
+## Integrated 005A checkpoint — completed on isolated devnet
+
+7 December 2026 (Africa/Lagos). This is completion of the assigned generalized
+community/commerce/approval checkpoint within the disclosed private operator-enrolled
+native-account boundary. It is not overall SPEC completion or public deployment.
+Implementation used `a1137a3` (including `8e296b3` and sponsorship fix `eaf730b`).
+Qualification tooling is retained in source; its exact SHA-256 accompanies the
+[full sanitized journey receipt](receipts/TW-WO-005A-generalized-devnet-r1.json).
+
+| Acceptance | Observed result |
+| --- | --- |
+| Two organizers | Fresh logins created communities, enrolled distinct admitted physical accounts and created/published funded programmes via product HTTP workflows |
+| Two providers and prices | Retained destination owner A and fresh provider B enrolled through verified transport/control workflows and published their own immutable resources at 0.0011 and 0.0017 CKB |
+| Member without channel | Fresh member joined both communities and bought sponsored resources before connecting any personal account |
+| Correct treasury/provider | Two Success/Paid native payments used the respective distinct treasury and provider identities; exact balances and zero fees reconcile |
+| Independent approval | Actual product UI opened separate owner origin, displayed exact provider/rate/fee-inclusive cap/expiry, and approved without first-party root permission |
+| Personal funds | 0.0011 CKB personal payment settled with both community budgets unchanged |
+| Account continuity | The existing personal member joined both new communities and retained the same financial account ID |
+| Expiry/revocation | Active agreements could not start after revocation/expiry; new revoked authorization failed; zero units/expense were created |
+| Concurrency | Concurrent identical authorization returned one agreement; concurrent distinct 0.6 CKB caps admitted only one reservation, then Stop released it without dispatch |
+| Substitution | Runtime profile/account substitution was rejected; PostgreSQL also rejects provider destination/endpoint and programme treasury reassignment |
+
+| Payment | Amount (CKB) | Sender / receiver | Fee | Hash |
+| --- | --- | --- | --- | --- |
+| Sponsored 1 | 0.0011 | Success / Paid | 0 | `0x05f40adee6c72c6c011f43fbfe6f5b0ca9fad4c53dd87776859b3515dd36483c` |
+| Sponsored 2 | 0.0017 | Success / Paid | 0 | `0x24863ec6f9c8d3e1dacd45177ddd80bc43cdf343d5a94cd7a737802e1cebb1c8` |
+| Personal | 0.0011 | Success / Paid | 0 | `0xf17dfcf56a34b3b74f858a4fa11a26325320099b612888e895d00ba72a2bf43d` |
+
+Total new settlement: **0.0039 CKB**, three payments, zero routing fees. Provider-side
+Paid observations and delivered resource Markdown are retained independently from
+sender Success. Every source unit has one hash. The two new programmes end at
+0.0011 / 0.0017 CKB spent and zero reservations; personal spending changes neither.
+The personal account moves 99.994 to 99.9929 CKB; provider counterpart increases by
+0.0011 CKB. No historical payment hash was reused.
+
+Regression: 43 unit tests, 13 commerce PostgreSQL cases, 3 owner-authority cases,
+4 physical/gateway cases, isolated browser approval test, build/typecheck pass.
+Mobile screenshots were captured from actual read-only product state at 390 px,
+with no horizontal overflow. Personal receipt/resource screenshot was inspected.
+See screenshots `TW-WO-005A-organizer-mobile.png`, `TW-WO-005A-member-mobile.png`,
+`TW-WO-005A-personal-mobile.png`. Screenshots are interface evidence, not settlement
+proof. A final display fix labels digital-resource pricing correctly and defaults to
+personal funding when sponsorship is absent.
+
+An end-of-run disposable migration check caught CRLF/LF hash differences in only
+new migrations 024–027 and provider 002–003. A guarded test-only repair verified
+exact CRLF equivalence before updating that metadata; no SQL semantics, financial
+rows, live ledger provenance or foundation migration was changed. Its exclusive
+receipt is `.runtime/transactions/TW-WO-005A-test-line-ending-provenance-r1.json`.
+The original failure is preserved here; no test was skipped or disabled.
+
+### Operating procedures and remaining limits
+
+Native identities and services are team operated; these are not independent business
+partners. Existing signer/account identity ownership was preserved: Provider A is
+its verified retained owner, Provider B and both organizer logins are fresh, and the
+sponsored member is fresh. Personal approval uses the retained member/native account;
+no duplicate login was permitted to seize that financial identity. This qualifies
+dynamic enrollment, prices, resources, programme routing and account continuity,
+not automatic creation of zero-capital browser-owned wallets.
+
+An authorized infrastructure operator must provision/fund the native route, admit its
+physical identity into the canonical registry, configure scoped gateway credentials,
+approve/authenticate the provider transport, and delegate enrollment to the organizer
+with a code and accurate custody disclosure. These infrastructure steps remain manual;
+ordinary community/programme/provider/offer/sponsorship creation uses implemented
+HTTP/UI workflows without manual application inserts. First treasury explicitly shares
+its physical account with the retained community, under one aggregate ledger; second
+uses a distinct physical account. A new HTTP port alone is never counted as a provider.
+
+Legacy fixed-reference resource checkout and reward payout adapters remain preserved
+fallbacks; the generalized product commerce path uses the shared engine. All current
+connectors are private loopback. Some retained historical job retries still emit generic
+reconciliation warnings; the fresh qualification journeys independently reach terminal
+states with zero reservations. No public-network reliability claim is made.
+
+TW-WO-005B remains scheduled work: safe Pudge configuration; authenticated remote
+provider connectivity; public application/media; actual lost-dispatch acknowledgement;
+natural funded-TLC expiry; browser receiving/recovery; conditional review fairness and
+practical dispute policy; capital/concurrency efficiency; shared routing and appropriate
+one-way provider channels. No paid hosting or real money was used. The official RC2
+fallback, original databases, signer state, historical evidence and failed attempts
+remain preserved for independent PM review.
+
+Final independent read-only [terminal audit](receipts/TW-WO-005A-terminal-audit-r1.json)
+reconfirmed three settled source units, two settled sponsored physical claims, zero
+programme holds and the independently verified signed owner receipt. It uses only
+observation capabilities; no payment call or financial replay occurs. Final regression
+passed after the explicit test-only line-ending provenance repair.
+
+Final interface cleanup presents a single funded-programme creation flow when the
+generalized commerce path is enabled; the old unconfigured planning form remains
+available only in the legacy fallback. Published evidence scanning flagged only
+non-authorizing UUID idempotency values, compressed public account keys, the public
+Ed25519 verification key and a verifiable signed receipt. No finding was suppressed.
+Every final finding was reviewed before publication; raw reports remain private.

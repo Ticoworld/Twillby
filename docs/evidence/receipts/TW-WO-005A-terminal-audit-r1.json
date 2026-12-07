@@ -1,0 +1,75 @@
+{
+  "network": "isolated-devnet",
+  "observedAt": "2026-12-07T09:08:27.632Z",
+  "programmes": [
+    {
+      "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+      "reserved": "0",
+      "spent": "110000",
+      "task_reserved": "0",
+      "treasury_id": "2871ced6-0162-43df-8433-c0a1ef82f3f8"
+    },
+    {
+      "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+      "reserved": "0",
+      "spent": "170000",
+      "task_reserved": "0",
+      "treasury_id": "6ad86771-1581-4d8c-98b8-2092ef49a110"
+    }
+  ],
+  "units": [
+    {
+      "id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+      "agreement_id": "6b666c42-3f14-4cea-8d43-d1bca84ae9a3",
+      "amount_shannons": "110000",
+      "max_fee_shannons": "0",
+      "state": "settled",
+      "payment_hash": "0x05f40adee6c72c6c011f43fbfe6f5b0ca9fad4c53dd87776859b3515dd36483c",
+      "actual_fee_shannons": "0"
+    },
+    {
+      "id": "cba305f0-1749-4356-a825-0535fb09146f",
+      "agreement_id": "8c335650-ee74-4d10-8695-61fa6a4cb6ff",
+      "amount_shannons": "170000",
+      "max_fee_shannons": "0",
+      "state": "settled",
+      "payment_hash": "0x24863ec6f9c8d3e1dacd45177ddd80bc43cdf343d5a94cd7a737802e1cebb1c8",
+      "actual_fee_shannons": "0"
+    },
+    {
+      "id": "48fa9b77-583e-4573-95ad-1bcf6bf8639e",
+      "agreement_id": "58e27fae-d3a1-4cb8-84f6-441604abc0ef",
+      "amount_shannons": "110000",
+      "max_fee_shannons": "0",
+      "state": "settled",
+      "payment_hash": "0xf17dfcf56a34b3b74f858a4fa11a26325320099b612888e895d00ba72a2bf43d",
+      "actual_fee_shannons": "0"
+    }
+  ],
+  "signedOwnerOutcome": {
+    "state": "settled",
+    "fee": "0",
+    "evidence": {
+      "paymentHash": "0xf17dfcf56a34b3b74f858a4fa11a26325320099b612888e895d00ba72a2bf43d",
+      "ownerReceipt": {
+        "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJyZWNlaXB0IiwiZGF0YSI6eyJhdXRob3JpemF0aW9uSWQiOiI1OGUyN2ZhZS1kM2ExLTRjYjgtODRmNi00NDE2MDRhYmMwZWYiLCJ1bml0SWQiOiI0OGZhOWI3Ny01ODNlLTQ1NzMtOTVhZC0xYmNmNmJmODYzOWUiLCJzZXF1ZW5jZSI6MSwicGF5bWVudEhhc2giOiIweGYxN2RmY2Y1NmEzNGIzYjc0Zjg1OGE0ZmExMWEyNjMyNTMyMDA5OWI2MTI4ODhlODk1ZDAwYmE3MmEyYmY0M2QiLCJhbW91bnQiOiIxMTAwMDAiLCJtYXhGZWUiOiIwIiwiZGVzdGluYXRpb24iOiIwMmJjYmQwZTBkODExZDEzMzYzYWYxZTU5OThmNTZlNzRlNmFhYjhhN2FhNDQwMDVlMWNlN2Q2OTZhNGQzZjEwZjYiLCJvd25lcktleSI6IjAzMTAyYTkyYzIzNzZlZmY3ZTljOWJmZWY2Y2UyNWMyYTYyYjFmNjczNjA0ZDZjYWY0YjJhZDA3YWYyZDI5NDBiYyIsImdlbmVzaXMiOiIweDk0YWNlNjFiMTEzNWNjZmVhZmU1OGFkZGZiZjU1YjkxMzVlNjYxZjc5Y2MxYzI0ZmU4OTdmNzZhZDgyNGVmMTkiLCJzdGF0ZSI6InNldHRsZWQiLCJmZWUiOiIwIiwiZXZpZGVuY2UiOnsicGF5bWVudEhhc2giOiIweGYxN2RmY2Y1NmEzNGIzYjc0Zjg1OGE0ZmExMWEyNjMyNTMyMDA5OWI2MTI4ODhlODk1ZDAwYmE3MmEyYmY0M2QifSwib2JzZXJ2ZWRBdCI6IjIwMjYtMTItMDdUMDk6MDg6MjcuNjg0WiJ9fQ",
+        "signature": "Vd2r7tv2F97ZRWTKUrHRF0wXTbk_uy_o2Jnt2A6YR6EAfmJ_lxX6DEhwEcemNwUBIWQP2lVGEskQ4BlvjQA9Dw"
+      }
+    }
+  },
+  "claims": [
+    {
+      "source_id": "cba305f0-1749-4356-a825-0535fb09146f",
+      "payment_hash": "0x24863ec6f9c8d3e1dacd45177ddd80bc43cdf343d5a94cd7a737802e1cebb1c8",
+      "state": "settled",
+      "physical_account_id": "cf32c577-a36a-4440-81e8-701573707031"
+    },
+    {
+      "source_id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+      "payment_hash": "0x05f40adee6c72c6c011f43fbfe6f5b0ca9fad4c53dd87776859b3515dd36483c",
+      "state": "settled",
+      "physical_account_id": "ae269cf1-59f0-409c-af46-bb418bb17e4a"
+    }
+  ],
+  "ownerReceiptPublicKey": "MCowBQYDK2VwAyEANGSsSdEzujXUXewASYwD0ur9VWuSISwJzGbRaCUjWFg"
+}

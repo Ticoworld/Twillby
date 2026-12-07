@@ -1,0 +1,789 @@
+{
+  "network": "isolated-devnet",
+  "sourceCommit": "a1137a334a894c91a2f288edd04f7e6aff131e0f",
+  "startedAt": "2026-12-07T08:39:36.793Z",
+  "checks": [
+    "two-fresh-organizers-enroll-distinct-physical-treasuries-and-create-programmes-through-product",
+    "retained-provider-a-and-fresh-provider-b-enroll-and-publish-own-resources-with-distinct-prices",
+    "same-new-member-joins-both-communities-without-personal-account",
+    "two-real-sponsored-resource-settlements-from-distinct-enrolled-treasuries-to-distinct-provider-nodes",
+    "idempotent-concurrent-agreement-authorization-returns-one-agreement",
+    "new-member-consumes-without-personal-payment-channel",
+    "retained-member-native-account-approves-exact-terms-in-independent-owner-origin",
+    "personal-purchase-settles-with-both-community-budgets-unchanged",
+    "same-member-account-continues-across-both-new-communities",
+    "concurrent-distinct-requests-cannot-overspend-programme-or-sponsorship",
+    "revocation-rejects-active-agreement-start-and-new-authorization-with-zero-new-units",
+    "expired-active-sponsorship-rejects-start-with-zero-new-units",
+    "provider-account-and-destination-substitution-rejected"
+  ],
+  "payments": [],
+  "communities": [
+    {
+      "id": "f7ad76e8-6959-4f4f-ab1d-b1c21aa09fdf",
+      "name": "005A one independent community",
+      "enrollment": {
+        "id": "89748c77-123d-4885-85c5-0dc3a6fb5333",
+        "physical_account_id": "ae269cf1-59f0-409c-af46-bb418bb17e4a",
+        "owner_id": "a1c56fa3-0d3f-446c-9960-19b83d4e49bc",
+        "community_id": "f7ad76e8-6959-4f4f-ab1d-b1c21aa09fdf",
+        "treasury_id": "2871ced6-0162-43df-8433-c0a1ef82f3f8",
+        "route_id": "organizer-one",
+        "custody_description": "Team-operated native account. Explicit shared treasury with the retained community; every programme draws against one canonical physical balance.",
+        "created_at": "2026-12-07T08:39:42.463Z"
+      },
+      "programme": {
+        "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+        "name": "Practical learning one",
+        "status": "draft",
+        "allocation": "100000000"
+      },
+      "joined": [
+        "member",
+        "provider-a",
+        "member:23aad71d-025e-4c27-982c-e89e0b29df20",
+        "provider-a:362b05b3-3575-40db-bdc4-4c54cdc501c1"
+      ]
+    },
+    {
+      "id": "f7a96f58-6f45-465c-a751-d62ea4a68816",
+      "name": "005A two independent community",
+      "enrollment": {
+        "id": "2b1cbc4a-7ba0-469b-96d0-f0f254935f8b",
+        "physical_account_id": "cf32c577-a36a-4440-81e8-701573707031",
+        "owner_id": "15cc045c-e78b-4814-8625-b6173e03c506",
+        "community_id": "f7a96f58-6f45-465c-a751-d62ea4a68816",
+        "treasury_id": "6ad86771-1581-4d8c-98b8-2092ef49a110",
+        "route_id": "organizer-two",
+        "custody_description": "Separate team-operated native treasury account and admitted physical identity. Native operator retains signing, recovery and withdrawal control.",
+        "created_at": "2026-12-07T08:56:18.769Z"
+      },
+      "programme": {
+        "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+        "name": "Practical learning two",
+        "status": "draft",
+        "allocation": "100000000"
+      },
+      "joined": [
+        "member:23aad71d-025e-4c27-982c-e89e0b29df20",
+        "provider-b:74381d51-150b-4f42-900d-98c257d89791"
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "account": {
+        "id": "470e35e8-cade-4768-b7af-8106bb62fd8b",
+        "fiber_public_key": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "network": "isolated-devnet"
+      },
+      "profile": {
+        "id": "29d50c6e-854f-4789-affe-60e7d9734d94",
+        "provider_id": "4e4397c8-9736-4eae-bc04-d1e920091ba2",
+        "endpoint": "http://127.0.0.1:18888",
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "network": "isolated-devnet",
+        "enabled": true,
+        "owner_id": null,
+        "account_id": null
+      },
+      "resource": {
+        "id": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9",
+        "title": "A reproducible debugging field guide",
+        "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3"
+      },
+      "rate": "110000",
+      "offer": {
+        "id": "e7a6e83b-f344-4ea5-bcc1-daef81759602",
+        "programme_id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+        "profile_id": "29d50c6e-854f-4789-affe-60e7d9734d94",
+        "host_id": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+        "host_account_id": "470e35e8-cade-4768-b7af-8106bb62fd8b",
+        "kind": "resource",
+        "title": "A reproducible debugging field guide",
+        "brief": "A practical, reusable digital field guide with concrete steps and independent provider delivery after payment.",
+        "rate_shannons": "110000",
+        "unit_seconds": 30,
+        "max_units": 1,
+        "review_seconds": 90,
+        "outcome_authority": "requester",
+        "requirements": [],
+        "state": "draft",
+        "created_at": "2026-12-07T08:56:18.351Z",
+        "resource_id": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+      },
+      "sponsorship": {
+        "id": "71e2eae6-1c5f-49d8-a3ff-eacb061c835d",
+        "offer_id": "e7a6e83b-f344-4ea5-bcc1-daef81759602",
+        "member_id": "23aad71d-025e-4c27-982c-e89e0b29df20",
+        "spending_limit": "100000000",
+        "reserved": "0",
+        "spent": "0",
+        "expires_at": "2026-12-08T08:56:18.418Z",
+        "revoked_at": null
+      }
+    },
+    {
+      "account": {
+        "id": "e0435e8d-4f09-4b86-b36f-5c1f15d037f9",
+        "state": "provisioning",
+        "accountKind": "external_fiber",
+        "controlVerified": true,
+        "receivingReady": false
+      },
+      "profile": {
+        "id": "a791d709-7a64-4d1b-952c-e1d6add82a10",
+        "provider_id": "77d0dd10-72bb-49a2-814c-030ef00180a7",
+        "endpoint": "http://127.0.0.1:18889",
+        "destination": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+        "network": "isolated-devnet",
+        "enabled": true
+      },
+      "resource": {
+        "id": "40f42523-114a-475b-bcaf-2f36b77d5878",
+        "title": "An evidence-based learning project checklist",
+        "digest": "561b30f99d9c9a89d933b885b1f0710300e8ab1b4ac41a78de8aeefb508cf497"
+      },
+      "rate": "170000",
+      "offer": {
+        "id": "b2d6f488-0c67-4981-b066-adbc6eee239e",
+        "programme_id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+        "profile_id": "a791d709-7a64-4d1b-952c-e1d6add82a10",
+        "host_id": "74381d51-150b-4f42-900d-98c257d89791",
+        "host_account_id": "e0435e8d-4f09-4b86-b36f-5c1f15d037f9",
+        "kind": "resource",
+        "title": "An evidence-based learning project checklist",
+        "brief": "A practical, reusable digital field guide with concrete steps and independent provider delivery after payment.",
+        "rate_shannons": "170000",
+        "unit_seconds": 30,
+        "max_units": 1,
+        "review_seconds": 90,
+        "outcome_authority": "requester",
+        "requirements": [],
+        "state": "draft",
+        "created_at": "2026-12-07T08:56:19.122Z",
+        "resource_id": "40f42523-114a-475b-bcaf-2f36b77d5878"
+      },
+      "sponsorship": {
+        "id": "09ca96e0-9860-45f4-9e78-3f8b0e7dff0f",
+        "offer_id": "b2d6f488-0c67-4981-b066-adbc6eee239e",
+        "member_id": "23aad71d-025e-4c27-982c-e89e0b29df20",
+        "spending_limit": "100000000",
+        "reserved": "0",
+        "spent": "0",
+        "expires_at": "2026-12-08T08:56:19.165Z",
+        "revoked_at": null
+      }
+    }
+  ],
+  "lastFailure": {
+    "at": "2026-12-07T08:54:16.605Z",
+    "name": "Error",
+    "message": "Sign-in unavailable for organizer-one: 429"
+  },
+  "retainedProviderA": {
+    "id": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+    "reason": "Native destination retains its already verified owner; fresh duplicate account claim rejected"
+  },
+  "memberWithoutAccount": [],
+  "setup": true,
+  "sponsored": [
+    {
+      "key": "fac4d874-0c40-44b0-91d9-8b5366930f04",
+      "beforeSender": {
+        "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+        "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+        "local": "9399200000",
+        "remote": "600800000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "beforeReceiver": {
+        "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+        "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+        "local": "600800000",
+        "remote": "9399200000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "beforeBudget": {
+        "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "0",
+        "recent": [],
+        "observedAt": "2026-12-07T08:58:39.449Z"
+      },
+      "agreement": "6b666c42-3f14-4cea-8d43-d1bca84ae9a3",
+      "afterSender": {
+        "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+        "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+        "local": "9399090000",
+        "remote": "600910000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "afterReceiver": {
+        "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+        "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+        "local": "600910000",
+        "remote": "9399090000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "afterBudget": {
+        "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "110000",
+        "recent": [
+          {
+            "id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+            "label": "A reproducible debugging field guide",
+            "amount": "110000",
+            "at": "2026-12-07T08:58:42.548Z"
+          }
+        ],
+        "observedAt": "2026-12-07T08:58:43.183Z"
+      },
+      "unit": {
+        "id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+        "sequence": 1,
+        "input": {},
+        "amount_shannons": "110000",
+        "max_fee_shannons": "0",
+        "state": "settled",
+        "payment_hash": "0x05f40adee6c72c6c011f43fbfe6f5b0ca9fad4c53dd87776859b3515dd36483c",
+        "received_at": null,
+        "outcome_deadline": null,
+        "decision": null,
+        "delivery": {
+          "title": "A reproducible debugging field guide",
+          "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3",
+          "markdown": "# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.",
+          "resourceId": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+        },
+        "provider_receipt": {
+          "state": "Paid",
+          "amount": "110000",
+          "currency": "Fibd",
+          "delivery": {
+            "title": "A reproducible debugging field guide",
+            "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3",
+            "markdown": "# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.",
+            "resourceId": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+          },
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Paid",
+            "receivedAt": null,
+            "tlcExpiries": [],
+            "pendingCount": 0,
+            "deliveryDigest": "159a95a42f781179d37679dcbd22ba4c234473a4a5132b8e8a877a3cc4daac49",
+            "outcomeDeadline": null,
+            "acknowledgedRemovalCount": 0
+          },
+          "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "paymentHash": "0x05f40adee6c72c6c011f43fbfe6f5b0ca9fad4c53dd87776859b3515dd36483c"
+        },
+        "actual_fee_shannons": "0",
+        "created_at": "2026-12-07T08:58:39.456Z",
+        "finalized_at": "2026-12-07T08:58:42.548Z"
+      },
+      "senderStatus": {
+        "payment_hash": "0x05f40adee6c72c6c011f43fbfe6f5b0ca9fad4c53dd87776859b3515dd36483c",
+        "status": "Success",
+        "created_at": "0x1a24fba04de",
+        "last_updated_at": "0x1a24fba061b",
+        "failed_error": null,
+        "fee": "0x0",
+        "custom_records": null,
+        "routers": [
+          {
+            "nodes": [
+              {
+                "pubkey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+                "amount": "0x1adb0",
+                "channel_outpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000"
+              },
+              {
+                "pubkey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+                "amount": "0x1adb0",
+                "channel_outpoint": "0x000000000000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ]
+          }
+        ]
+      },
+      "receiverStatus": {
+        "invoice_address": "fibd1100001pqqql5rjnw4pfedwxxcya55jjv6qh6uddhqmysswdy7req5erk00ujdjnfp60ccz26ak8v8phg8st7k0nfjygr9p9h799q70xylm8yusx9a6ntjr98944sy4jz6a4404gnm0mdvwtnv5tfha8zqx9nnw4n3kmtlmyhqly2mmush6xy6cyktug79dcaj89h536jdv7pvy5keealz4akxlkth5umwd86t69qfvl0ejyfhgcph8g58mtancaya6msdg3a4dwnwvzm6vvqtm23vl82nte8zw6zl2nwtyzlc9hulzt3hkq7y20xhvedt4hfsself6e56dh7jvf0vnfq7zp2rx4vfc0p4lx937t92grmmvltf880wrct3l26sm9cmzq4m3kvfzeedzru9vs763c866p99n5hq3s6sh50gp96yqxt",
+        "invoice": {
+          "currency": "Fibd",
+          "amount": "0x1adb0",
+          "signature": "191f091a19141a0d171e120c090f0c1309001e02010a0306150c09180f01151f0605111e0b050a08031b1b0c1f0b0907070f0e03180b111f0a1a101b05181b0200151b11160c090219190d02031c050c101e1a1118071a1a0105051314170011101a1017140f0801",
+          "data": {
+            "timestamp": "0x1a24fba03fd",
+            "payment_hash": "0x05f40adee6c72c6c011f43fbfe6f5b0ca9fad4c53dd87776859b3515dd36483c",
+            "attrs": [
+              {
+                "description": "Twillby resource a10e472c-3bfe-45af-8711-f3a2232ce93a"
+              },
+              {
+                "expiry_time": "0x258"
+              },
+              {
+                "feature": []
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c0"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6"
+              }
+            ]
+          }
+        },
+        "status": "Paid"
+      },
+      "completed": true
+    },
+    {
+      "key": "43ba5c4c-62b6-4009-b079-da908650473b",
+      "beforeSender": {
+        "channelId": "0x0e61551b95d524aca99132d3d3f324fad4ca77e458d60acedd83b409a8212347",
+        "channelOutpoint": "0x985593743760b0fd3d09dffa194d6afd749390c9db299b32ae074bd2f2b1586700000000",
+        "local": "10000000000",
+        "remote": "10000000000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "beforeReceiver": {
+        "channelId": "0x0e61551b95d524aca99132d3d3f324fad4ca77e458d60acedd83b409a8212347",
+        "channelOutpoint": "0x985593743760b0fd3d09dffa194d6afd749390c9db299b32ae074bd2f2b1586700000000",
+        "local": "10000000000",
+        "remote": "10000000000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "beforeBudget": {
+        "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "0",
+        "recent": [],
+        "observedAt": "2026-12-07T08:58:43.322Z"
+      },
+      "agreement": "8c335650-ee74-4d10-8695-61fa6a4cb6ff",
+      "afterSender": {
+        "channelId": "0x0e61551b95d524aca99132d3d3f324fad4ca77e458d60acedd83b409a8212347",
+        "channelOutpoint": "0x985593743760b0fd3d09dffa194d6afd749390c9db299b32ae074bd2f2b1586700000000",
+        "local": "9999830000",
+        "remote": "10000170000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "afterReceiver": {
+        "channelId": "0x0e61551b95d524aca99132d3d3f324fad4ca77e458d60acedd83b409a8212347",
+        "channelOutpoint": "0x985593743760b0fd3d09dffa194d6afd749390c9db299b32ae074bd2f2b1586700000000",
+        "local": "10000170000",
+        "remote": "9999830000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "afterBudget": {
+        "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "170000",
+        "recent": [
+          {
+            "id": "cba305f0-1749-4356-a825-0535fb09146f",
+            "label": "An evidence-based learning project checklist",
+            "amount": "170000",
+            "at": "2026-12-07T08:58:46.203Z"
+          }
+        ],
+        "observedAt": "2026-12-07T08:58:46.959Z"
+      },
+      "unit": {
+        "id": "cba305f0-1749-4356-a825-0535fb09146f",
+        "sequence": 1,
+        "input": {},
+        "amount_shannons": "170000",
+        "max_fee_shannons": "0",
+        "state": "settled",
+        "payment_hash": "0x24863ec6f9c8d3e1dacd45177ddd80bc43cdf343d5a94cd7a737802e1cebb1c8",
+        "received_at": null,
+        "outcome_deadline": null,
+        "decision": null,
+        "delivery": {
+          "title": "An evidence-based learning project checklist",
+          "digest": "561b30f99d9c9a89d933b885b1f0710300e8ab1b4ac41a78de8aeefb508cf497",
+          "markdown": "# Evidence-based learning project checklist\n\nChoose one useful skill and a small artifact someone else can inspect. State the intended user and the task it helps complete. Record an initial attempt before studying solutions. Practice a narrow improvement, ask a peer to try the artifact, and record where they get stuck. Revise once from observed behavior. Publish the artifact, reproduction steps, lessons learned and an honest list of unresolved weaknesses.",
+          "resourceId": "40f42523-114a-475b-bcaf-2f36b77d5878"
+        },
+        "provider_receipt": {
+          "state": "Paid",
+          "amount": "170000",
+          "currency": "Fibd",
+          "delivery": {
+            "title": "An evidence-based learning project checklist",
+            "digest": "561b30f99d9c9a89d933b885b1f0710300e8ab1b4ac41a78de8aeefb508cf497",
+            "markdown": "# Evidence-based learning project checklist\n\nChoose one useful skill and a small artifact someone else can inspect. State the intended user and the task it helps complete. Record an initial attempt before studying solutions. Practice a narrow improvement, ask a peer to try the artifact, and record where they get stuck. Revise once from observed behavior. Publish the artifact, reproduction steps, lessons learned and an honest list of unresolved weaknesses.",
+            "resourceId": "40f42523-114a-475b-bcaf-2f36b77d5878"
+          },
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Paid",
+            "receivedAt": null,
+            "tlcExpiries": [],
+            "pendingCount": 0,
+            "deliveryDigest": "fecad638a4425b3ebbcb745d0a50dffe5811df629adc3d7607da1b092dfad2bb",
+            "outcomeDeadline": null,
+            "acknowledgedRemovalCount": 0
+          },
+          "destination": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+          "paymentHash": "0x24863ec6f9c8d3e1dacd45177ddd80bc43cdf343d5a94cd7a737802e1cebb1c8"
+        },
+        "actual_fee_shannons": "0",
+        "created_at": "2026-12-07T08:58:43.379Z",
+        "finalized_at": "2026-12-07T08:58:46.203Z"
+      },
+      "senderStatus": {
+        "payment_hash": "0x24863ec6f9c8d3e1dacd45177ddd80bc43cdf343d5a94cd7a737802e1cebb1c8",
+        "status": "Success",
+        "created_at": "0x1a24fba144a",
+        "last_updated_at": "0x1a24fba159f",
+        "failed_error": null,
+        "fee": "0x0",
+        "custom_records": null,
+        "routers": [
+          {
+            "nodes": [
+              {
+                "pubkey": "03032b99943822e721a651c5a5b9621043017daa9dc3ec81d83215fd2e25121187",
+                "amount": "0x29810",
+                "channel_outpoint": "0x985593743760b0fd3d09dffa194d6afd749390c9db299b32ae074bd2f2b1586700000000"
+              },
+              {
+                "pubkey": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+                "amount": "0x29810",
+                "channel_outpoint": "0x000000000000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ]
+          }
+        ]
+      },
+      "receiverStatus": {
+        "invoice_address": "fibd1700001pqqql5rjnw4pfedwxxcyar866da285k9pg3wv0yanypfmz5yc28y92ama2t2964v05a429cvz6lstmhlcwh47xhw64kph02rhtrztd9qpmxhx4wrf953cpjr35m7rklm93mfs3cp3qh06j0a5s4u99yw35dhadrd3whryhqmua6hfwfngdzvkmxaklmd68cvtsmfrakhmampv2hem8p3990hfpfecurmcq794apvrsy7426pzxsw0zlf24r9lfrkmw4lr33g442gfu2d22vtem2a7hpzy6wlgjgwn9cp6x5t4mdg3nwaemy6k5rgsqfeywe0yasv7pphyhnckud99rpn0cekq3c5y4c6sntqlpdj0rh9f4r03zvjke2zxc4gujvx0s46caczzn0e0pscrc98dcezep2qh5y6gpds32g3",
+        "invoice": {
+          "currency": "Fibd",
+          "amount": "0x29810",
+          "signature": "0919040e190f041d100c1e01011704171318161c0d05050301130f181916001118140415181a10130b001f010d120f0317050915030f11020c1216190a02061815081c120c060f10151a181d180202130f190f011018031805070d18190219010a001714041a0801",
+          "data": {
+            "timestamp": "0x1a24fba1371",
+            "payment_hash": "0x24863ec6f9c8d3e1dacd45177ddd80bc43cdf343d5a94cd7a737802e1cebb1c8",
+            "attrs": [
+              {
+                "description": "Twillby resource cba305f0-1749-4356-a825-0535fb09146f"
+              },
+              {
+                "expiry_time": "0x258"
+              },
+              {
+                "feature": []
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c0"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61"
+              }
+            ]
+          }
+        },
+        "status": "Paid"
+      },
+      "completed": true
+    }
+  ],
+  "personal": {
+    "memberId": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db",
+    "key": "ff6a986d-fb1d-400c-a729-01f766543d9f",
+    "joined": [
+      0,
+      1
+    ],
+    "accountId": "a68128cd-e5bf-4fcd-9c51-3343cfabbb40",
+    "before": {
+      "sender": {
+        "channelId": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+        "channelOutpoint": "0xb80bef8c52c847122579fe69df695c94d00891f1cf47e81f3061a3681bd9f61300000000",
+        "local": "9999400000",
+        "remote": "600000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "receiver": {
+        "channelId": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+        "channelOutpoint": "0xb80bef8c52c847122579fe69df695c94d00891f1cf47e81f3061a3681bd9f61300000000",
+        "local": "600000",
+        "remote": "9999400000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "budgets": [
+        {
+          "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+          "allocation": "100000000",
+          "reserved": "0",
+          "task_reserved": "0",
+          "spent": "110000",
+          "recent": [
+            {
+              "id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+              "label": "A reproducible debugging field guide",
+              "amount": "110000",
+              "at": "2026-12-07T08:58:42.548Z"
+            }
+          ],
+          "observedAt": "2026-12-07T08:59:26.304Z"
+        },
+        {
+          "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+          "allocation": "100000000",
+          "reserved": "0",
+          "task_reserved": "0",
+          "spent": "170000",
+          "recent": [
+            {
+              "id": "cba305f0-1749-4356-a825-0535fb09146f",
+              "label": "An evidence-based learning project checklist",
+              "amount": "170000",
+              "at": "2026-12-07T08:58:46.203Z"
+            }
+          ],
+          "observedAt": "2026-12-07T08:59:26.305Z"
+        }
+      ]
+    },
+    "agreement": "58e27fae-d3a1-4cb8-84f6-441604abc0ef",
+    "after": {
+      "sender": {
+        "channelId": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+        "channelOutpoint": "0xb80bef8c52c847122579fe69df695c94d00891f1cf47e81f3061a3681bd9f61300000000",
+        "local": "9999290000",
+        "remote": "710000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "receiver": {
+        "channelId": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+        "channelOutpoint": "0xb80bef8c52c847122579fe69df695c94d00891f1cf47e81f3061a3681bd9f61300000000",
+        "local": "710000",
+        "remote": "9999290000",
+        "offered": "0",
+        "received": "0",
+        "unresolved": 0
+      },
+      "budgets": [
+        {
+          "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+          "allocation": "100000000",
+          "reserved": "0",
+          "task_reserved": "0",
+          "spent": "110000",
+          "recent": [
+            {
+              "id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+              "label": "A reproducible debugging field guide",
+              "amount": "110000",
+              "at": "2026-12-07T08:58:42.548Z"
+            }
+          ],
+          "observedAt": "2026-12-07T08:59:33.585Z"
+        },
+        {
+          "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+          "allocation": "100000000",
+          "reserved": "0",
+          "task_reserved": "0",
+          "spent": "170000",
+          "recent": [
+            {
+              "id": "cba305f0-1749-4356-a825-0535fb09146f",
+              "label": "An evidence-based learning project checklist",
+              "amount": "170000",
+              "at": "2026-12-07T08:58:46.203Z"
+            }
+          ],
+          "observedAt": "2026-12-07T08:59:33.581Z"
+        }
+      ]
+    },
+    "unit": {
+      "id": "48fa9b77-583e-4573-95ad-1bcf6bf8639e",
+      "sequence": 1,
+      "input": {},
+      "amount_shannons": "110000",
+      "max_fee_shannons": "0",
+      "state": "settled",
+      "payment_hash": "0xf17dfcf56a34b3b74f858a4fa11a26325320099b612888e895d00ba72a2bf43d",
+      "received_at": null,
+      "outcome_deadline": null,
+      "decision": null,
+      "delivery": {
+        "title": "A reproducible debugging field guide",
+        "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3",
+        "markdown": "# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.",
+        "resourceId": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+      },
+      "provider_receipt": {
+        "state": "Paid",
+        "amount": "110000",
+        "currency": "Fibd",
+        "delivery": {
+          "title": "A reproducible debugging field guide",
+          "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3",
+          "markdown": "# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.",
+          "resourceId": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+        },
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Paid",
+          "receivedAt": null,
+          "tlcExpiries": [],
+          "pendingCount": 0,
+          "deliveryDigest": "159a95a42f781179d37679dcbd22ba4c234473a4a5132b8e8a877a3cc4daac49",
+          "outcomeDeadline": null,
+          "acknowledgedRemovalCount": 0
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0xf17dfcf56a34b3b74f858a4fa11a26325320099b612888e895d00ba72a2bf43d"
+      },
+      "actual_fee_shannons": "0",
+      "created_at": "2026-12-07T08:59:30.073Z",
+      "finalized_at": "2026-12-07T08:59:33.075Z"
+    },
+    "senderStatus": {
+      "payment_hash": "0xf17dfcf56a34b3b74f858a4fa11a26325320099b612888e895d00ba72a2bf43d",
+      "status": "Success",
+      "created_at": "0x1a24fbacb71",
+      "last_updated_at": "0x1a24fbacd83",
+      "failed_error": null,
+      "fee": "0x0",
+      "custom_records": null,
+      "routers": [
+        {
+          "nodes": [
+            {
+              "pubkey": "03102a92c2376eff7e9c9bfef6ce25c2a62b1f673604d6caf4b2ad07af2d2940bc",
+              "amount": "0x1adb0",
+              "channel_outpoint": "0xb80bef8c52c847122579fe69df695c94d00891f1cf47e81f3061a3681bd9f61300000000"
+            },
+            {
+              "pubkey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+              "amount": "0x1adb0",
+              "channel_outpoint": "0x000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ]
+        }
+      ]
+    },
+    "receiverStatus": {
+      "invoice_address": "fibd1100001pqqql5rjnw4pfedwxxcyu6yrkcgsgpfydhq47dhltt7gu3ylncaetn6fm5g9qgl6e66n5ldew6hus47c2rq03kwtnktk7t69rdnzpxtvu5herc4224nlhuqf4xsv50satv4fuv944af4rqlh8sfz9d4smegcd544ugvqcjc7z2pavhghfg0ppeaymqsxvcmdfy4daudy9yvchnypxka94vtundz9n8mayv3q066uc69r42gle33f9vdzhnszeafqqw94zygjrmqy7pwlynyzwey3tgqyst6rhgyxfudz7s9c9sqqas5yekrqyecztu5qnm3tqawwzkpsj46ar9pxy9w8vk28gyy38ul9lkc8u3gn484xdnuyncalet5gk285wp7reue7dnul79tls3mqz0xfjlyus3ua4smmzrcpeu6dsk",
+      "invoice": {
+        "currency": "Fibd",
+        "amount": "0x1adb0",
+        "signature": "131b110b001d0e0e0216011012151a1d0305010604050e070c160a0708040411071c1f051f1618071c110813150715060d131c0413181d1f190b1408160a07140e011e03191c191e0d131c1f1e050b1f10111b00020f0609121f041c10111c1d15101b1b02031801",
+        "data": {
+          "timestamp": "0x1a24fbac928",
+          "payment_hash": "0xf17dfcf56a34b3b74f858a4fa11a26325320099b612888e895d00ba72a2bf43d",
+          "attrs": [
+            {
+              "description": "Twillby resource 48fa9b77-583e-4573-95ad-1bcf6bf8639e"
+            },
+            {
+              "expiry_time": "0x258"
+            },
+            {
+              "feature": []
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c0"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6"
+            }
+          ]
+        }
+      },
+      "status": "Paid"
+    },
+    "completed": true
+  },
+  "negative": {
+    "concurrency": {
+      "acceptedAgreement": "0589c9a0-1aaf-4cfd-8284-0c9466e4ef82",
+      "accepted": 1,
+      "rejected": 1
+    },
+    "revocationAgreement": "2770bede-c696-46b0-aaab-f614df145ba6",
+    "revoked": true,
+    "expiryAgreement": "ebde1fdd-20a4-4822-a8fa-054b671a38e7",
+    "expiryGrant": "2dd9da93-b727-4fde-8644-b8e14ebe980b",
+    "expired": true,
+    "finalBudget": {
+      "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+      "allocation": "100000000",
+      "reserved": "0",
+      "task_reserved": "0",
+      "spent": "110000",
+      "recent": [
+        {
+          "id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+          "label": "A reproducible debugging field guide",
+          "amount": "110000",
+          "at": "2026-12-07T08:58:42.548Z"
+        }
+      ],
+      "observedAt": "2026-12-07T09:00:54.225Z"
+    }
+  },
+  "negativeCompleted": true,
+  "implementationCommit": "a1137a3",
+  "qualificationToolSHA256": "6b059df54238c212a32daa34af286c9be58d8b48ca6c9568f84340095e9cdd64",
+  "completedAt": "2026-12-07T09:03:21.373Z",
+  "limitations": [
+    "Isolated devnet only; team-operated native identities and services, not independent businesses or production custody.",
+    "Provider A retains its previously control-verified owner; Provider B, organizers and sponsored member use fresh product identities.",
+    "Personal purchase uses the retained native account and its existing member identity; its cross-community continuity is qualified without financial reassignment.",
+    "Infrastructure admission, authenticated transport approval, funding/channel opening and scoped credential issuance remain explicit private operator procedures.",
+    "Legacy fixed-resource checkout and reward payout routes remain preserved qualification fallbacks; generalized commerce uses the shared engine.",
+    "TW-WO-005B remains entirely pending as specified."
+  ]
+}
