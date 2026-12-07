@@ -22,6 +22,11 @@ export function reserveMemberUnit(state,input,decoded,now=Date.now()){
  return {state:{...state,allocatedShannons:allocation.toString(),units:{...state.units,[unit.id]:unit}},unit,dispatch:true};
 }
 export function stopMemberGrant(state){return {...state,stopped:true};}
+export function approvedNoSendOwnerMessage(state,data,context){
+ const at=Date.parse(data?.observedAt);if(!Number.isFinite(at)||at>Date.now()+2000||Date.now()-at>15000)throw Error('Not-sent receipt observation is stale');
+ if(!state||!data||data.authorizationId!==state.terms.id||data.ownerKey!==state.invoiceKey||data.genesis!==state.genesis||context.receiptKey!==state.receiptKey||data.state!=='failed'||data.evidence?.notDispatched!==true||data.evidence?.ownerStopped!==true||!uuid.test(data.unitId)||!/^0x[0-9a-f]{64}$/.test(data.paymentHash)||data.fee!==undefined&&data.fee!=='0'||state.units[data.unitId]||Object.values(state.units).some(u=>u.paymentHash===data.paymentHash)||context.locallyUnattempted!==true||context.paymentAbsent!==true||context.pendingTlcs!==0)throw Error('Not-sent receipt lacks stopped authorization and independent non-dispatch proof');
+ return true;
+}
 export function approvedOwnerMessage(state,kind,data,context,now=Date.now()){
  if(!state||!data||data.ownerKey!==state.invoiceKey||data.genesis!==state.genesis||context.receiptKey!==state.receiptKey)throw Error('Owner message account substitution');
  if(kind==='grant'){

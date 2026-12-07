@@ -43,6 +43,7 @@ export function hostedMemberChannel(options){
  }
  async function pay(input){
   const decoded=JSON.parse(decodeSignedInvoice(input.invoice,config().currency.toLowerCase(),Date.now())),c=await channel();if(c?.state?.state_name!=='ChannelReady'||!c.enabled||decoded.destination!==input.destination||decoded.amountShannons!==input.amountShannons||decoded.description!==input.description||!/^\d{1,19}$/.test(input.maxFeeShannons))throw Error('Personal invoice differs from approved product terms');
+  if(vault().noSendHashes?.[decoded.paymentHash])throw Error('A not-sent receipt finalized this hash; never replay it');
   vault().payments??={};if(vault().payments[decoded.paymentHash])return {paymentHash:decoded.paymentHash,reconciled:true};
   if(BigInt(decoded.amountShannons)+BigInt(input.maxFeeShannons)>BigInt(c.local_balance))throw Error('Actually received spending balance is insufficient');
   input.assertActive?.();

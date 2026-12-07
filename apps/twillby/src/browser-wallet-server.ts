@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';import pg from 'pg';import {resolve} from 'node:path';
-import {testNetwork,allowTestDeployment} from './test-network.js';import {fiberRpc,NativeFiberTreasury} from './native-treasury.js';
+import {testNetwork,allowTestDeployment} from './test-network.js';import {fiberRpc,NativeFiberTreasury,isMissingFiberPayment} from './native-treasury.js';
 import {WalletAdmissionIssuer} from './hosted-wallet-admission.js';import {HostedWalletEnrollment,WalletEnrollmentSigner} from './hosted-wallet-enrollment.js';import {browserWalletGateway} from './browser-wallet-gateway.js';
 import {BrowserWalletProvisioning} from './browser-wallet-provisioning.js';
 import {HostedAccountViews,hostedAccountViewServer} from './hosted-account-view.js';
@@ -25,7 +25,7 @@ const owners=config.owner?new HostedOwnerAuthorities(pool,registry!,views,new Na
 if(config.view?.port===config.port||config.owner&&(config.owner.port===config.port||config.owner.port===config.view?.port))throw Error('Private observation and owner listeners must be separate');
 for(const value of [config.view?.port,config.owner?.port])if(value!==undefined&&(!Number.isInteger(value)||value<1024||value>65535))throw Error('Valid separate private listener required');
 if(config.owner&&(config.owner.registryDatabase!=='twillby_treasury_authority_test'||config.owner.registryUser!=='twillby_authority_reader'))throw Error('Read-only canonical test registry required');
-const app=browserWalletGateway({owners,origin:config.origin,productOrigin:config.productOrigin,network,lspKey:config.lspKey,brokerReceiptKey:signer.publicKey,authorityPublicKey:config.authorityPublicKey,assets:resolve(config.assets),enrollment,chain,provisioning,sponsorLock,openingNetwork,rpc:async(request,credential)=>{try{return {jsonrpc:'2.0',id:request.id,result:await fiberRpc(config.nativeRpc,credential)(request.method,request.params)};}catch{return {jsonrpc:'2.0',id:request.id,error:{code:-32000,message:'Scoped tenant operation unavailable; reconcile the original request'}};}}});
+const app=browserWalletGateway({owners,origin:config.origin,productOrigin:config.productOrigin,network,lspKey:config.lspKey,brokerReceiptKey:signer.publicKey,authorityPublicKey:config.authorityPublicKey,assets:resolve(config.assets),enrollment,chain,provisioning,sponsorLock,openingNetwork,rpc:async(request,credential)=>{try{return {jsonrpc:'2.0',id:request.id,result:await fiberRpc(config.nativeRpc,credential)(request.method,request.params)};}catch(error){const hash=(request.params[0] as any)?.payment_hash;return {jsonrpc:'2.0',id:request.id,error:{code:-32000,message:'Scoped tenant operation unavailable; reconcile the original request',...(request.method==='get_payment'&&typeof hash==='string'&&isMissingFiberPayment(error,hash)?{data:{missingPaymentHash:hash}}:{})}};}}});
 const server=app.listen(config.port,'127.0.0.1',()=>console.info('Independent test-network wallet gateway listening'));
 // Separate loopback listener: the public tunnel forwards only config.port.
 // Read-view authentication never grants tenant execution or root signing.

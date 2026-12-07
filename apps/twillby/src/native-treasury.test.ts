@@ -1,6 +1,13 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
-import {NativeFiberTreasury,NativeFiberRewardTreasury} from './native-treasury.js';
+import {NativeFiberTreasury,NativeFiberRewardTreasury,FiberRpcError,isMissingFiberPayment} from './native-treasury.js';
+
+test('native payment absence is recognized only from the exact pinned namespace lookup error',()=>{
+ const hash='0x'+'12'.repeat(32),message=`InvalidParameter: Payment session not found: PaymentSessionKey { payment_hash: Hash256(${hash}), upstream_tlc_key: None }`;
+ assert.equal(isMissingFiberPayment(new FiberRpcError(-32000,message),hash),true);
+ for(const error of [new Error(message),new FiberRpcError(-32001,message),new FiberRpcError(-32000,'Unauthorized'),new FiberRpcError(-32000,message.replace('upstream_tlc_key: None','upstream_tlc_key: Some(other)')),new FiberRpcError(-32000,message+' extra')])assert.equal(isMissingFiberPayment(error,hash),false);
+ assert.equal(isMissingFiberPayment(new FiberRpcError(-32000,message),'0x'+'34'.repeat(32)),false);
+});
 
 const hash='0x'+'ab'.repeat(32),otherHash='0x'+'cd'.repeat(32);
 const destination='02'+'12'.repeat(32),channelId='channel',otherChannel='other';

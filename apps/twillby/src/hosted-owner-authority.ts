@@ -18,7 +18,7 @@ export class HostedOwnerAuthorities{
    payAuthorized:async input=>{const bound=(await this.pool.query(`SELECT 1 FROM owner_wallet_units u JOIN owner_wallet_authorizations w ON w.id=u.authorization_id JOIN treasury_dispatch_claims c ON c.source_kind='owner_unit' AND c.source_id=u.id WHERE u.id=$1 AND u.invoice=$2 AND u.payment_hash=$3 AND u.amount_shannons=$4 AND u.max_fee_shannons=$5 AND w.provider_key=$6 AND w.physical_account_id=$7 AND c.state='claimed' AND c.dispatch_claimed_at IS NOT NULL`,[input.reference,input.invoice,input.paymentHash,input.amount,input.maxFee,input.destination,a.physical_account_id])).rowCount;
     return {state:'ambiguous',evidence:{paymentHash:input.paymentHash,walletCommandAvailable:Boolean(bound)}};},
    reconcile:(_reference,hash)=>this.views.payment(a.member_id,a.invoice_key,hash)});
-  const authority=new OwnerWalletAuthority(this.pool,a.physical_account_id,a.invoice_key,this.network.genesis,signer,()=>new AuthorizedTreasury(adapter(),this.pool,this.registry,identity,a.physical_account_id),refresh);
+  const authority=new OwnerWalletAuthority(this.pool,a.physical_account_id,a.invoice_key,this.network.genesis,signer,()=>new AuthorizedTreasury(adapter(),this.pool,this.registry,identity,a.physical_account_id),refresh,7000);
   return {a,signer,authority};
  }
  async wallet(tenant:string,operation:string,body:any){

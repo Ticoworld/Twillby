@@ -4,7 +4,7 @@ import type {TreasuryAdapter,PaymentResult,AuthorizedPayment} from './treasury.j
 import {ownerTerms,type OwnerMessageSigner,type OwnerTerms,type SignedOwnerMessage} from './owner-wallet-protocol.js';
 
 export class OwnerWalletAuthority{
- constructor(private pool:Pool,private physicalId:string,private nodeKey:string,private genesis:string,private signer:OwnerMessageSigner,private adapter:(destination:string)=>TreasuryAdapter,private refresh:()=>Promise<unknown>){}
+ constructor(private pool:Pool,private physicalId:string,private nodeKey:string,private genesis:string,private signer:OwnerMessageSigner,private adapter:(destination:string)=>TreasuryAdapter,private refresh:()=>Promise<unknown>,private leaseMilliseconds=5000){if(![5000,7000].includes(leaseMilliseconds))throw Error('Bounded owner consent lease required');}
  get publicKey(){return this.signer.publicKey;}
  private authorized(id:string,scope:'dispatch'|'observe'|'consent',token:string){const supplied=Buffer.from(typeof token==='string'?token:''),expected=Buffer.from(this.signer.token(id,scope));if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))throw Error('Owner capability rejected');}
  async authorize(input:OwnerTerms,confirm:boolean){
@@ -22,7 +22,7 @@ export class OwnerWalletAuthority{
  private async bound(id:string){if(!(await this.pool.query('SELECT 1 FROM owner_wallet_authorizations WHERE id=$1 AND physical_account_id=$2',[id,this.physicalId])).rowCount)throw Error('Owner authorization account differs');}
  private terms(row:any):OwnerTerms{return {id:row.id,origin:row.origin,memberId:row.member_id,providerKey:row.provider_key,kind:row.kind,rate:row.rate_shannons,maxFee:row.max_fee_shannons,cap:row.cap_shannons,maxUnits:row.max_units,unitSeconds:row.unit_seconds,expiresAt:new Date(row.expires_at).toISOString()};}
  async scopedConsent(id:string,token:string){this.authorized(id,'consent',token);return this.consent(id);}
- async consent(id:string){const row=(await this.pool.query("UPDATE owner_wallet_authorizations SET state='active',lease_until=LEAST(expires_at,now()+interval '5 seconds') WHERE id=$1 AND physical_account_id=$2 AND state IN ('authorized','active') AND expires_at>now() RETURNING id,lease_until",[id,this.physicalId])).rows[0];if(!row)throw Error('Owner authorization has stopped');return this.signer.message('status',{authorizationId:id,ownerKey:this.nodeKey,genesis:this.genesis,state:'active',leaseUntil:new Date(row.lease_until).toISOString()});}
+ async consent(id:string){const row=(await this.pool.query("UPDATE owner_wallet_authorizations SET state='active',lease_until=LEAST(expires_at,now()+$3::integer*interval '1 millisecond') WHERE id=$1 AND physical_account_id=$2 AND state IN ('authorized','active') AND expires_at>now() RETURNING id,lease_until",[id,this.physicalId,this.leaseMilliseconds])).rows[0];if(!row)throw Error('Owner authorization has stopped');return this.signer.message('status',{authorizationId:id,ownerKey:this.nodeKey,genesis:this.genesis,state:'active',leaseUntil:new Date(row.lease_until).toISOString()});}
  async pay(id:string,token:string,input:{id:string;sequence:number;invoice:string}){
   this.authorized(id,'dispatch',token);await this.bound(id);
   let a=(await this.pool.query('SELECT * FROM owner_wallet_authorizations WHERE id=$1',[id])).rows[0];if(!a)throw Error('Owner authorization unavailable');

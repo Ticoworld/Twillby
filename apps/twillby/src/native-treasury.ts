@@ -29,6 +29,8 @@ async function decodeFiberInvoice(rpc:Rpc,encoded:string,network:'Fibt'|'Fibd'):
 }
 
 /** Isolated node transport: credentials stay server-side and only loopback is accepted. */
+export class FiberRpcError extends Error{constructor(readonly rpcCode:number,readonly rpcMessage:string){super('Fiber RPC rejected');}}
+export function isMissingFiberPayment(error:unknown,hash:string){return /^0x[0-9a-f]{64}$/.test(hash)&&error instanceof FiberRpcError&&error.rpcCode===-32000&&error.rpcMessage===`InvalidParameter: Payment session not found: PaymentSessionKey { payment_hash: Hash256(${hash}), upstream_tlc_key: None }`;}
 export function fiberRpc(url:string,token:string,timeoutMilliseconds=15000):Rpc {
  const u=new URL(url);
  if(u.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(u.hostname)||!token)throw new Error('Invalid local Fiber configuration');
@@ -37,7 +39,7 @@ export function fiberRpc(url:string,token:string,timeoutMilliseconds=15000):Rpc 
   const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json','authorization':`Bearer ${token}`},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(timeoutMilliseconds)});
   if(!r.ok)throw new Error('Fiber RPC unavailable');
   const j=await r.json() as {result?:unknown,error?:unknown};
-  if(j.error)throw new Error('Fiber RPC rejected');
+  if(j.error){const e=j.error as any;if(Number.isInteger(e.code)&&typeof e.message==='string'&&e.message.length<4096)throw new FiberRpcError(e.code,e.message);throw new Error('Fiber RPC rejected');}
   return j.result;
  };
 }
