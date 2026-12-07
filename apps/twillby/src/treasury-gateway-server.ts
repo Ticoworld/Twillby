@@ -5,6 +5,7 @@ import {fiberRpc,NativeFiberTreasury,NativeFiberRewardTreasury} from './native-t
 import {treasuryGateway} from './treasury-gateway.js';
 import type {TreasuryAdapter} from './treasury.js';
 import {isUnresolvedFiberTlc} from './fiber-tlc-state.js';
+import {HostedRewardTreasury} from './hosted-reward-treasury.js';
 
 // RC2 remains test-network-only. This private gateway is never a public admin RPC.
 const network=testNetwork(process.env.TWILLBY_GATEWAY_NETWORK);allowTestDeployment(network,process.env);
@@ -14,7 +15,9 @@ const identity={genesis:network.genesis,publicKey:required('TWILLBY_GATEWAY_NODE
 const physicalId=required('TWILLBY_PHYSICAL_TREASURY_ID');
 const observation=fiberRpc(required('TWILLBY_GATEWAY_NATIVE_RPC'),readFileSync(required('TWILLBY_GATEWAY_NATIVE_OBSERVER_TOKEN_FILE'),'utf8').trim());
 const payment=fiberRpc(required('TWILLBY_GATEWAY_NATIVE_RPC'),readFileSync(required('TWILLBY_GATEWAY_NATIVE_PAYER_TOKEN_FILE'),'utf8').trim());
-const rpc=(method:string,params:unknown[])=>method==='send_payment_with_router'?payment(method,params):observation(method,params);
+const rpc=(method:string,params:unknown[])=>['send_payment_with_router','send_payment'].includes(method)?payment(method,params):observation(method,params);
+const hostedConfig=process.env.TWILLBY_GATEWAY_BROWSER_WALLET_CONFIG_FILE?JSON.parse(readFileSync(process.env.TWILLBY_GATEWAY_BROWSER_WALLET_CONFIG_FILE,'utf8')):undefined;
+if(hostedConfig&&(!/^(02|03)[0-9a-f]{64}$/.test(hostedConfig.lspKey)||!hostedConfig.walletOrigin?.startsWith('https://')))throw Error('Enrolled wallet route configuration required');
 const reserved=async()=>String((await ledger.query('SELECT COALESCE(SUM(p.reserved::numeric+p.task_reserved::numeric),0)::text AS total FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE t.physical_account_id=$1',[physicalId])).rows[0].total);
 const legacySponsor=new NativeFiberTreasury(rpc,required('TWILLBY_GATEWAY_SPONSOR_CHANNEL'),required('TWILLBY_GATEWAY_PROVIDER_KEY'),reserved,network.currency);
 // The exact ledger claim supplies the provider; a caller cannot submit a router.
@@ -34,6 +37,9 @@ if(Boolean(rewardChannel)!==Boolean(rewardPeer))throw Error('Incomplete reward r
 const reward:TreasuryAdapter={
  capacity:sponsored.capacity,decodeInvoice:sponsored.decodeInvoice,reconcile:sponsored.reconcile,
  payAuthorized:async input=>{
+  if(hostedConfig){const browser=(await ledger.query(`SELECT 1 FROM reward_payout_attempts p JOIN member_rewards r ON r.id=p.reward_id JOIN member_payment_accounts a ON a.id=r.member_account_id JOIN browser_member_connections b ON b.account_id=a.id WHERE p.reference=$1 AND p.payment_hash=$2 AND p.destination=$3 AND a.member_id=r.member_id AND a.account_kind='hosted_browser' AND b.member_id=r.member_id AND b.lsp_key=$4 AND b.wallet_origin=$5 AND b.network_genesis=$6`,[input.reference,input.paymentHash,input.destination,hostedConfig.lspKey,hostedConfig.walletOrigin,network.genesis])).rowCount;
+   if(browser)return new HostedRewardTreasury(sponsored,rpc,hostedConfig.lspKey).payAuthorized(input);
+  }
   const response=await observation('list_channels',[{only_pending:false}]);
   const routes=response.channels.filter((c:any)=>c.state?.state_name==='ChannelReady'&&c.enabled&&!c.udt_type_script&&!c.funding_udt_type_script&&!(c.pending_tlcs||[]).some(isUnresolvedFiberTlc)).sort((a:any,b:any)=>{
    const directA=String(a.pubkey).replace(/^0x/,'')===input.destination,directB=String(b.pubkey).replace(/^0x/,'')===input.destination;

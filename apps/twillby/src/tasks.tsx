@@ -269,6 +269,7 @@ export function TaskWorkspace({ programmeId, role, paymentReady, tasks, rewards,
                 if(saved&&saved.invoice!==values.invoice)throw Error('A payout request is saved. Check its status before using a different invoice.');
                 const request=saved||{invoice:values.invoice,idempotencyKey:crypto.randomUUID()};
                 localStorage.setItem(storageKey,JSON.stringify(request));
+                await api('/member/account/refresh','POST',{});
                 await api('/member/rewards/'+reward.id+'/payout','POST',request);
                 await refresh();setAccountSummary(await api('/member/account'));
               });}}><label>Fresh reward invoice for {formatShannons(reward.amount_shannons)}<textarea name="invoice" maxLength={10000} required/></label><button>Request reward payment</button><p>Your verified account must be ready. This pays from the programme treasury to your own account.</p></form>}

@@ -1,0 +1,8 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {HostedRewardTreasury} from './hosted-reward-treasury.js';import type {TreasuryAdapter} from './treasury.js';
+test('hosted reward routing binds invoice and fee cap to the enrolled LSP and never retries an ambiguous send',async()=>{
+ const hash='0x'+'12'.repeat(32),destination='02'+'34'.repeat(32),lsp='03'+'56'.repeat(32),expiresAt=new Date(Date.now()+300000).toISOString();let calls=0,request:any;
+ const base={decodeInvoice:async()=>({paymentHash:hash,destination,amount:'2000000',asset:'CKB',expiresAt,finalTlcExpiryDeltaMs:'86400000'}),capacity:async()=>({available:'20000000',reserved:'0',observedAt:new Date().toISOString()}),reconcile:async()=>({state:'ambiguous'})} as unknown as TreasuryAdapter;
+ const adapter=new HostedRewardTreasury(base,async(method,params)=>{calls++;assert.equal(method,'send_payment');request=params[0];throw Error('Simulated lost acknowledgement');},lsp),input={reference:'reward-reference',invoice:'signed-invoice-fixture',paymentHash:hash,destination,amount:'2000000',asset:'CKB' as const,maxFee:'10000',expiresAt};
+ for(const changed of [{destination:lsp},{amount:'1'},{paymentHash:'0x'+'78'.repeat(32)},{asset:'UDT' as any},{maxFee:'-1'}])assert.equal((await adapter.payAuthorized({...input,...changed})).state,'failed');assert.equal(calls,0);
+ assert.equal((await adapter.payAuthorized(input)).state,'ambiguous');assert.equal(calls,1);assert.deepEqual(request,{invoice:input.invoice,max_fee_amount:'0x2710',trampoline_hops:[lsp],tlc_expiry_limit:'0xf731400',timeout:'0x258',keysend:false,allow_self_payment:false});assert.equal((await adapter.reconcile(input.reference,hash)).state,'ambiguous');assert.equal(calls,1);
+});

@@ -1,0 +1,76 @@
+{
+  "qualification": "public-Pudge browser account establishment and funding only",
+  "sourceCommit": "bb1d3bcd0701d1fedd7aec69e68cbfdd201c099d",
+  "network": "pudge-testnet",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "interface": {
+    "productOrigin": "https://ltd-strip-reports-expenditure.trycloudflare.com",
+    "walletOrigin": "https://thru-rescue-emphasis-dust.trycloudflare.com",
+    "externalDeviceTested": false
+  },
+  "memberId": "15467d4c-f8f3-4085-a8e1-0beb2a56f748",
+  "rootPublicKey": "034163099cbc78d05d33fba3f876ae52ebfb43477805472f01976616acc3686ff8",
+  "tenantId": "26afc12e00fe5d9b2bd2ad2132f8a36f538dc02ebab57782990e952104daf93a",
+  "invoicePublicKey": "0358f35678cdf3860ae65ece41fe7ed24c499fd60b767ddab03023630bc1ef90b3",
+  "channelId": "0x685d49bef2ad7b5f90de0263efc93f6081afb047cf77917489cdd672299bb23f",
+  "initialRecoverySignatureReviews": [
+    {
+      "intent": "CommitmentTransaction",
+      "requestId": "241053c930a4d73e212fa48787df70f56ae148c541d163daddf3faeb36221f2b"
+    },
+    {
+      "intent": "CommitmentTransaction",
+      "requestId": "78466fb5d19c1b10ce68daa8186f9832bb4e9821022cba3c8bdbc8670ff5ddba"
+    }
+  ],
+  "exitVerified": true,
+  "funding": {
+    "transactionHash": "0x81050ea43863a8986cbbc4dec3b9fb0b4b3123605f72129d80dcb1da89aed561",
+    "status": {
+      "block_hash": "0x0c682dba07e0ec13d201836f73b37167f914174fd5c64d8ce50438b17222ecbc",
+      "block_number": "0x163b44b",
+      "reason": null,
+      "status": "committed",
+      "tx_index": "0x9"
+    },
+    "latencyMilliseconds": 66736,
+    "feeShannons": "710",
+    "sponsorDebitShannons": "10000000464",
+    "lspDebitShannons": "20000000246",
+    "fundingCellShannons": "30000000000",
+    "initialMemberSpendingShannons": "0",
+    "memberInboundShannons": "10000000000",
+    "nativeChannel": {
+      "channel_id": "0x685d49bef2ad7b5f90de0263efc93f6081afb047cf77917489cdd672299bb23f",
+      "is_public": false,
+      "is_acceptor": false,
+      "is_one_way": false,
+      "channel_outpoint": "0x81050ea43863a8986cbbc4dec3b9fb0b4b3123605f72129d80dcb1da89aed56100000000",
+      "pubkey": "030e75698408ab65f7c8746d82f7e36be470ab1a46110afcfae76ee425783a51a8",
+      "funding_udt_type_script": null,
+      "channel_features": "0x1",
+      "state": {
+        "state_name": "ChannelReady"
+      },
+      "local_balance": "0x0",
+      "offered_tlc_balance": "0x0",
+      "remote_balance": "0x2540be400",
+      "received_tlc_balance": "0x0",
+      "pending_tlcs": [],
+      "latest_commitment_transaction_hash": "0x510ed485db904efd2e4a2506f0215c2eb86ee470aba7e9e35df8201aa0da68b6",
+      "created_at": "0x1a251b0b4d9",
+      "enabled": true,
+      "tlc_expiry_delta": "0xdbba00",
+      "tlc_fee_proportional_millionths": "0x3e8",
+      "shutdown_transaction_hash": null,
+      "failure_detail": null
+    }
+  },
+  "limitations": [
+    "Infrastructure sponsor signs the exact funding transaction offline.",
+    "Sponsor supplies the member reserve as a withdrawal subsidy, not initial off-chain spending funds.",
+    "Remote HTTPS was exercised by local Chrome; no independent external-device test.",
+    "Contribution receipt, personal commerce, metered approvals and public exit are not established by this funding receipt.",
+    "Prior r1 and r2 unfunded openings expired. Their identities, state and failures remain retained."
+  ]
+}

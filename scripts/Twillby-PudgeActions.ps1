@@ -77,6 +77,8 @@ switch($Action){
   $env:TWILLBY_GATEWAY_NATIVE_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';$env:TWILLBY_GATEWAY_NATIVE_PAYER_TOKEN_FILE=Join-Path $pudgeScope 'payer.biscuit'
   $env:TWILLBY_GATEWAY_BISCUIT_PUBLIC_KEY='17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79'
   $env:TWILLBY_GATEWAY_SPONSOR_CHANNEL=$channel.sender[0].channel_id;$env:TWILLBY_GATEWAY_PROVIDER_KEY=$pudgeProvider.info.pubkey
+  $walletConfig=Join-Path $runtimeDirectory 'remote-wallet-r1/product.json'
+  if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_GATEWAY_BROWSER_WALLET_CONFIG_FILE=$walletConfig}
   Start-LocalService 'pudge-gateway' 'build/treasury-gateway-server.js' 18907
  }
  'start-pudge-owner' {
@@ -117,6 +119,7 @@ switch($Action){
    $public=Get-Content -LiteralPath (Join-Path $runtimeDirectory 'pudge-public-origin.json') -Raw | ConvertFrom-Json
    $walletConfig=Join-Path $runtimeDirectory 'remote-wallet-r1/product.json'
    if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_BROWSER_WALLET_CONFIG_FILE=$walletConfig}
+   if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_MAX_FEE_SHANNONS='10000'}
    $env:PORT='18914';$env:TWILLBY_ORIGIN=$public.origin;$env:BETTER_AUTH_URL=$public.origin;$env:BETTER_AUTH_SECRET=[IO.File]::ReadAllText((Economy-SecretFile 'pudgePublicAuthSecret')).Trim();$env:NODE_ENV='production';$env:TWILLBY_PUBLIC_ACCESS='explicit-testnet-only'
    Start-LocalService 'pudge-public-app' 'build/server.js' 18914
   }else{Start-LocalService 'pudge-app' 'build/server.js' 18904}
