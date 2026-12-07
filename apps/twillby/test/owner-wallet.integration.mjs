@@ -20,6 +20,19 @@ async function fixture(capacity='1000',kind='session',remoteSigning=false){
  return {...f,id,authority,terms,unit,read,signer,refresh,setBalance:value=>{balance=BigInt(value);},cleanup};
 }
 
+test('multiple owner authorities in one ledger cannot consent, stop, pay or reconcile another physical account',{skip:!eligible},async()=>{
+ const a=await fixture(),b=await fixture();try{
+  await a.authority.authorize(a.terms,true);await b.authority.authorize(b.terms,true);await b.authority.consent(b.id);
+  await assert.rejects(a.authority.authorize(b.terms,true));
+  await assert.rejects(a.authority.consent(b.id));
+  await assert.rejects(a.authority.stop(b.id,a.signer.token(b.id,'observe')));
+  await assert.rejects(a.authority.pay(b.id,a.signer.token(b.id,'dispatch'),{id:randomUUID(),sequence:1,invoice:'not-an-authorized-invoice'}));
+  await assert.rejects(a.authority.receipt(b.id,randomUUID(),a.signer.token(b.id,'observe')));
+  await b.pool.query("UPDATE owner_wallet_authorizations SET lease_until=now()-interval '1 second' WHERE id=$1",[b.id]);await a.authority.reconcile();assert.equal((await b.pool.query('SELECT state FROM owner_wallet_authorizations WHERE id=$1',[b.id])).rows[0].state,'active');
+  await b.authority.reconcile();assert.equal((await b.pool.query('SELECT state FROM owner_wallet_authorizations WHERE id=$1',[b.id])).rows[0].state,'stopped');
+ }finally{await a.cleanup();await b.cleanup();}
+});
+
 test('asynchronous independent signing preserves the existing grant, consent, dispatch and receipt protocol',{skip:!eligible},async()=>{
  const f=await fixture('1000','session',true);try{
   const grant=await f.authority.authorize(f.terms,true);const verified=verifyOwnerMessage(f.signer.publicKey,grant.grant,'grant');assert.equal(verified.id,f.id);assert.equal(verified.cap,'315');

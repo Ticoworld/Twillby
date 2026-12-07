@@ -12,18 +12,19 @@ export class OwnerWalletAuthority{
   await this.adapter(terms.providerKey).capacity();await this.refresh();
   const client=await this.pool.connect();try{
    await client.query('BEGIN');await client.query('SELECT id FROM physical_treasury_accounts WHERE id=$1 FOR UPDATE',[this.physicalId]);
-   const old=(await client.query('SELECT * FROM owner_wallet_authorizations WHERE id=$1 FOR UPDATE',[terms.id])).rows[0];
+   const old=(await client.query('SELECT * FROM owner_wallet_authorizations WHERE id=$1 AND physical_account_id=$2 FOR UPDATE',[terms.id,this.physicalId])).rows[0];
    if(old){const original=this.terms(old);if(JSON.stringify(original)!==JSON.stringify(terms))throw Error('Owner authorization identifier reused');}
    else await client.query(`INSERT INTO owner_wallet_authorizations(id,physical_account_id,origin,member_id,provider_key,kind,rate_shannons,max_fee_shannons,cap_shannons,max_units,unit_seconds,expires_at,lease_until,reserved_shannons) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now()+interval '5 seconds',$9)`,[terms.id,this.physicalId,terms.origin,terms.memberId,terms.providerKey,terms.kind,terms.rate,terms.maxFee,terms.cap,terms.maxUnits,terms.unitSeconds,terms.expiresAt]);
    await client.query('COMMIT');
    return {grant:await this.signer.message('grant',{...terms,ownerKey:this.nodeKey,genesis:this.genesis,receiptKey:this.publicKey}),consentToken:this.signer.token(terms.id,'consent'),dispatchToken:this.signer.token(terms.id,'dispatch'),observationToken:this.signer.token(terms.id,'observe')};
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
+ private async bound(id:string){if(!(await this.pool.query('SELECT 1 FROM owner_wallet_authorizations WHERE id=$1 AND physical_account_id=$2',[id,this.physicalId])).rowCount)throw Error('Owner authorization account differs');}
  private terms(row:any):OwnerTerms{return {id:row.id,origin:row.origin,memberId:row.member_id,providerKey:row.provider_key,kind:row.kind,rate:row.rate_shannons,maxFee:row.max_fee_shannons,cap:row.cap_shannons,maxUnits:row.max_units,unitSeconds:row.unit_seconds,expiresAt:new Date(row.expires_at).toISOString()};}
  async scopedConsent(id:string,token:string){this.authorized(id,'consent',token);return this.consent(id);}
- async consent(id:string){const row=(await this.pool.query("UPDATE owner_wallet_authorizations SET state='active',lease_until=LEAST(expires_at,now()+interval '5 seconds') WHERE id=$1 AND state IN ('authorized','active') AND expires_at>now() RETURNING id,lease_until",[id])).rows[0];if(!row)throw Error('Owner authorization has stopped');return this.signer.message('status',{authorizationId:id,ownerKey:this.nodeKey,genesis:this.genesis,state:'active',leaseUntil:new Date(row.lease_until).toISOString()});}
+ async consent(id:string){const row=(await this.pool.query("UPDATE owner_wallet_authorizations SET state='active',lease_until=LEAST(expires_at,now()+interval '5 seconds') WHERE id=$1 AND physical_account_id=$2 AND state IN ('authorized','active') AND expires_at>now() RETURNING id,lease_until",[id,this.physicalId])).rows[0];if(!row)throw Error('Owner authorization has stopped');return this.signer.message('status',{authorizationId:id,ownerKey:this.nodeKey,genesis:this.genesis,state:'active',leaseUntil:new Date(row.lease_until).toISOString()});}
  async pay(id:string,token:string,input:{id:string;sequence:number;invoice:string}){
-  this.authorized(id,'dispatch',token);
+  this.authorized(id,'dispatch',token);await this.bound(id);
   let a=(await this.pool.query('SELECT * FROM owner_wallet_authorizations WHERE id=$1',[id])).rows[0];if(!a)throw Error('Owner authorization unavailable');
   const adapter=this.adapter(a.provider_key),decoded=await adapter.decodeInvoice(input.invoice);
   if(decoded.asset!=='CKB'||decoded.amount!==a.rate_shannons||decoded.destination!==a.provider_key||decoded.description!==`Twillby ${a.kind} ${input.id}`||!/^0x[0-9a-f]{64}$/.test(decoded.paymentHash)||!Number.isFinite(Date.parse(decoded.expiresAt))||Date.parse(decoded.expiresAt)<Date.now()+5000)throw Error('Invoice violates owner authorization');
@@ -46,7 +47,7 @@ export class OwnerWalletAuthority{
   return this.receipt(id,input.id,this.signer.token(id,'observe'));
  }
  async receipt(id:string,unitId:string,token:string,expectedHash?:string):Promise<SignedOwnerMessage>{
-  this.authorized(id,'observe',token);
+  this.authorized(id,'observe',token);await this.bound(id);
   const row=(await this.pool.query('SELECT u.*,a.provider_key FROM owner_wallet_units u JOIN owner_wallet_authorizations a ON a.id=u.authorization_id WHERE u.id=$1 AND a.id=$2',[unitId,id])).rows[0];
   if(!row){
    const client=await this.pool.connect();try{
@@ -79,7 +80,7 @@ export class OwnerWalletAuthority{
  private async finish(unitId:string,result:PaymentResult){
   const client=await this.pool.connect();try{
    await client.query('BEGIN');const selected=(await client.query('SELECT authorization_id FROM owner_wallet_units WHERE id=$1',[unitId])).rows[0];
-   const a=(await client.query('SELECT * FROM owner_wallet_authorizations WHERE id=$1 FOR UPDATE',[selected.authorization_id])).rows[0],u=(await client.query('SELECT * FROM owner_wallet_units WHERE id=$1 FOR UPDATE',[unitId])).rows[0];
+   const a=(await client.query('SELECT * FROM owner_wallet_authorizations WHERE id=$1 AND physical_account_id=$2 FOR UPDATE',[selected.authorization_id,this.physicalId])).rows[0];if(!a)throw Error('Owner settlement account differs');const u=(await client.query('SELECT * FROM owner_wallet_units WHERE id=$1 FOR UPDATE',[unitId])).rows[0];
    if(['settled','failed'].includes(u.state)){await client.query('COMMIT');return;}
    const fee=BigInt(result.fee??'0');if(fee<0n||fee>BigInt(u.max_fee_shannons))throw Error('Owner fee exceeds authorization');
    const budget=BigInt(u.amount_shannons)+BigInt(u.max_fee_shannons),spent=result.state==='settled'?BigInt(u.amount_shannons)+fee:0n;
@@ -93,11 +94,11 @@ export class OwnerWalletAuthority{
   const held=(await client.query("SELECT COALESCE(SUM(amount_shannons+max_fee_shannons),0)::text AS held FROM owner_wallet_units WHERE authorization_id=$1 AND state NOT IN ('settled','failed')",[id])).rows[0].held;
   await client.query("UPDATE owner_wallet_authorizations SET state='stopped',lease_until=now(),stopped_at=COALESCE(stopped_at,now()),reserved_shannons=$2 WHERE id=$1",[id,held]);
  }
- async stop(id:string,token:string){this.authorized(id,'observe',token);const client=await this.pool.connect();try{await client.query('BEGIN');await client.query('SELECT id FROM owner_wallet_authorizations WHERE id=$1 FOR UPDATE',[id]);await this.stopLocked(client,id);await client.query('COMMIT');return {stopped:true};}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}}
+ async stop(id:string,token:string){this.authorized(id,'observe',token);const client=await this.pool.connect();try{await client.query('BEGIN');if(!(await client.query('SELECT id FROM owner_wallet_authorizations WHERE id=$1 AND physical_account_id=$2 FOR UPDATE',[id,this.physicalId])).rowCount)throw Error('Owner stop account differs');await this.stopLocked(client,id);await client.query('COMMIT');return {stopped:true};}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}}
  async reconcile(){
-  const expired=(await this.pool.query("SELECT id FROM owner_wallet_authorizations WHERE (state='active' AND lease_until<now()) OR (state='authorized' AND created_at<now()-interval '2 minutes') OR (state<>'stopped' AND expires_at<now())")).rows;
+  const expired=(await this.pool.query("SELECT id FROM owner_wallet_authorizations WHERE physical_account_id=$1 AND ((state='active' AND lease_until<now()) OR (state='authorized' AND created_at<now()-interval '2 minutes') OR (state<>'stopped' AND expires_at<now()))",[this.physicalId])).rows;
   for(const a of expired)await this.stop(a.id,this.signer.token(a.id,'observe'));
-  const units=(await this.pool.query("SELECT id,authorization_id FROM owner_wallet_units WHERE state NOT IN ('settled','failed') LIMIT 100")).rows;
+  const units=(await this.pool.query("SELECT u.id,u.authorization_id FROM owner_wallet_units u JOIN owner_wallet_authorizations a ON a.id=u.authorization_id WHERE a.physical_account_id=$1 AND u.state NOT IN ('settled','failed') LIMIT 100",[this.physicalId])).rows;
   for(const u of units){try{await this.receipt(u.authorization_id,u.id,this.signer.token(u.authorization_id,'observe'));}catch{/* An unavailable route retains its hold; other receipts can still recover. */}}
  }
 }
