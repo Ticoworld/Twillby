@@ -594,7 +594,8 @@ async function pollIncomingInvoices() {
       const channel = await channelSnapshot();
       const matching = (channel?.pending_tlcs || []).some((tlc) => tlc.payment_hash === hash);
       if (matching) {
-        await signer.authorizePreimageRelease(invoice.channel_id, hash, invoice.preimage, wasmTimeMs());
+        const protection = await signer.authorizePreimageRelease(invoice.channel_id, hash, invoice.preimage, wasmTimeMs());
+        localStorage.setItem("twillby.browser.claimability.public.v1", JSON.stringify({paymentHash:hash,channelId:invoice.channel_id,verifiedAt:new Date().toISOString(),commitment:JSON.parse(protection)}));
         // Persist before the disclosure call so an ambiguous acknowledgement never
         // causes an automatic repeated preimage release after polling or reload.
         invoice.settlement_attempted = true;

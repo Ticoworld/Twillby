@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 if(!process.argv.includes('--qualify-fresh-browser'))throw Error('Explicit fresh browser qualification required');
 const phase=process.argv.find(a=>a.startsWith('--phase='))?.split('=')[1]??'opening';
-assert.ok(['opening','funding','inspect'].includes(phase));
+assert.ok(['opening','funding','receive','inspect'].includes(phase));
 const root='../../.runtime/',privateRoot=root+'local/twillby-test-20261206/',recordPath=root+'transactions/TW-WO-006A-browser-devnet-r1.json',profile=root+'state/wo006a-browser-devnet-r1',unlockPath=privateRoot+'wo006a-browser-devnet-r1-unlock.txt';
 const record=existsSync(recordPath)?JSON.parse(readFileSync(recordPath)):{network:'isolated-devnet',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),createdAt:new Date().toISOString(),events:[],historicalStateOpened:false};
 const save=()=>writeFileSync(recordPath,JSON.stringify(record,null,2)+'\n');
@@ -22,6 +22,11 @@ async function tenantRpc(method,params){return page.evaluate(async({method,param
  const session=await new Promise((resolve,reject)=>{const q=indexedDB.open(vault.database_name);q.onerror=()=>reject(Error('State read failed'));q.onsuccess=()=>{const r=q.result.transaction('kv','readonly').objectStore('kv').get(Array.from(new TextEncoder().encode('twillby/session-v1'),b=>b.toString(16).padStart(2,'0')).join(''));r.onsuccess=()=>resolve(JSON.parse(new TextDecoder().decode(Uint8Array.from(r.result.match(/../g),b=>parseInt(b,16)))));};});
  const result=JSON.parse(await window.twillbyRpc('fiber',method,JSON.stringify(params),session.tenant_token));if(result.error)throw Error('Tenant RPC failed: '+result.error.code);return result.result;
 },{method,params});}
+const nativeRoot='//wsl.localhost/Ubuntu/home/timot/twillby-work/tw-wo006a-devnet/';
+async function native(port,method,params,role='observer'){
+ const response=await fetch('http://127.0.0.1:'+port,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+readFileSync(nativeRoot+'secrets/'+role+'.biscuit','utf8').trim()},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(20000)}),b=await response.json();if(b.error)throw Error('Native qualification RPC rejected '+method+': '+b.error.code);return b.result;
+}
+async function snapshots(){const out={observedAt:new Date().toISOString(),nodes:[]};for(const [name,port] of [['payer',18314],['lsp',18316],['provider',18315]]){const info=await native(port,'node_info',[]);assert.equal(info.chain_hash,'0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19');out.nodes.push({name,key:info.pubkey,channels:(await native(port,'list_channels',[{only_pending:false}])).channels});}return out;}
 try{
  await page.goto('http://127.0.0.1:8767');await page.locator('#runtime').filter({hasText:'isolated devnet'}).waitFor();await page.locator('#passphrase').fill(readFileSync(unlockPath,'utf8'));
  const saved=await page.evaluate(()=>Boolean(localStorage.getItem('twillby.browser.qualification.v1')));
@@ -50,6 +55,15 @@ try{
   let channel;const end=Date.now()+60000;while(Date.now()<end){await approve();const result=await tenantRpc('list_channels',[{include_closed:true}]);channel=result.channels.find(c=>c.channel_id===record.opening.channelId);if(channel?.state?.state_name==='ChannelReady')break;await delay(500);}
   assert.equal(channel?.state?.state_name,'ChannelReady');assert.equal(BigInt(channel.local_balance),0n);assert.equal(BigInt(channel.offered_tlc_balance),0n);assert.equal(BigInt(channel.received_tlc_balance),0n);
   record.initialReadyChannel=channel;record.initialOffchainShannons='0';record.fundingTxHash=await page.evaluate(()=>localStorage.getItem('twillby.browser.funding-tx.v1'));save();
+ }
+ if(phase==='receive'){
+  assert.equal(record.initialOffchainShannons,'0');assert.equal(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),'','Committed receiving qualifier required');
+  if(!record.receive){record.receive={invoiceRequested:true,amountShannons:'2000000',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),before:await snapshots()};save();await page.locator('#receiveAmount').fill('2000000');await page.locator('#invoice').click();await page.waitForFunction(()=>Boolean(localStorage.getItem('twillby.browser.invoice-hash.v1')));await page.locator('#saveInvoice').click();}
+  const item=record.receive,invoice=JSON.parse(readFileSync('//wsl.localhost/Ubuntu/home/timot/twillby-work/tw-wo003-devnet/browser-helper-wo006a-r1/browser-invoice.json'));assert.equal(invoice.amount_shannons,item.amountShannons);if(item.hash)assert.equal(item.hash,invoice.payment_hash);item.hash=invoice.payment_hash;save();
+  if(!item.dispatchRequested){item.dispatchRequested=true;save();try{item.initialSender=await native(18314,'send_payment',[{invoice:invoice.invoice_address,max_fee_amount:'0xf4240',timeout:'0x12c'}],'payer');save();}catch(error){item.dispatchAcknowledgementError=error.message;save();}}
+  let sender,receiver,channel;const end=Date.now()+120000;
+  while(Date.now()<end){await approve();sender=await native(18314,'get_payment',[{payment_hash:item.hash}]);receiver=await tenantRpc('get_invoice',[{payment_hash:item.hash}]);const channels=await tenantRpc('list_channels',[{include_closed:true}]);channel=channels.channels.find(c=>c.channel_id===record.opening.channelId);item.last={senderStatus:sender.status,receiverStatus:receiver.status,runtime:await page.locator('#runtime').textContent(),channelState:channel?.state,localShannons:channel?BigInt(channel.local_balance).toString():null,pendingTlcCount:channel?.pending_tlcs?.length};save();if(sender.status==='Success'&&receiver.status==='Paid'&&!channel.pending_tlcs.length)break;if(sender.status==='Failed')break;await delay(300);}
+  item.sender=sender;item.receiver=receiver;item.after=await snapshots();item.channelAfter=channel;item.claimability=await page.evaluate(()=>JSON.parse(localStorage.getItem('twillby.browser.claimability.public.v1')??'null'));save();assert.equal(sender.status,'Success');assert.equal(receiver.status,'Paid');assert.equal(BigInt(channel.local_balance),BigInt(item.amountShannons));assert.equal(item.claimability.paymentHash,item.hash);item.completed=true;save();
  }
  if(phase==='inspect'){await delay(2500);record.inspection=await page.evaluate(async()=>{
   const vault=JSON.parse(localStorage.getItem('twillby.browser.qualification.v1'));

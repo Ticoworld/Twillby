@@ -6,7 +6,10 @@ ROOT=pathlib.Path('/home/timot/twillby-work/tw-wo006a-devnet')
 OLD=pathlib.Path('/home/timot/twillby-work/tw-wo003-devnet')
 GENESIS='0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19'
 PUBLIC='ed25519/17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79'
-POLICIES={'registration':'read("lsp"); write("lsp");','observer':'read("node"); read("channels"); read("invoices"); read("payments");'}
+POLICIES={'registration':'read("lsp"); write("lsp");',
+ 'observer':'read("node"); read("channels"); read("invoices"); read("payments");',
+ 'provisioner':'read("channels"); write("channels");',
+ 'payer':'write("payments");'}
 
 def rpc(method,params,credential=''):
  request=urllib.request.Request('http://127.0.0.1:18316',json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}).encode(),{'Content-Type':'application/json',**({'Authorization':'Bearer '+credential} if credential else {})})
