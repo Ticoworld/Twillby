@@ -59,6 +59,6 @@ export async function commerceFixture(kind='session'){
   await pool.query('DELETE FROM programmes WHERE id=$1',[f.programme]);await pool.query('DELETE FROM treasury_accounts WHERE id=$1',[f.treasury]);await pool.query('DELETE FROM physical_treasury_accounts WHERE id=$1',[f.physical]);await pool.query('DELETE FROM memberships WHERE community_id=$1',[f.community]);await pool.query('DELETE FROM communities WHERE id=$1',[f.community]);await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[f.organizer,f.member,f.host]]);
   registry.release();await pool.end();await providerDb.end();
  };
- return {...f,pool,providerDb,treasury,provider,service,native,media,queue,proof,cleanup,metrics:()=>({sends,settlements,cancellations})};
+ return {...f,pool,registry,providerDb,treasury,provider,service,native,media,queue,proof,cleanup,metrics:()=>({sends,settlements,cancellations})};
  }catch(error){registry.release();await pool.end();await providerDb.end();throw error;}
 }

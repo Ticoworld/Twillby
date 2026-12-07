@@ -10,7 +10,7 @@ export async function walletConnectionChallenge(pool:Pool,member:string,network:
  await pool.query('INSERT INTO member_wallet_challenges(id,member_id,network,destination,receipt_key,endpoint,description,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,now()+interval \'10 minutes\')',[id,member,network,input.destination,input.receiptKey,input.endpoint,description]);
  return {id,description,amountShannons:'1',purpose:'Signed control proof only. Never pay this invoice.'};
 }
-export async function connectOwnerWallet(pool:Pool,decoder:Pick<TreasuryAdapter,'decodeInvoice'>,member:string,challengeId:string,invoice:string){
+export async function connectOwnerWallet(pool:Pool,decoder:Pick<TreasuryAdapter,'decodeInvoice'>,member:string,challengeId:string,invoice:string,browserEndpoint?:string){
  const proof=await decoder.decodeInvoice(invoice),client=await pool.connect();try{
   await client.query('BEGIN');await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[member]);
   const c=(await client.query('SELECT * FROM member_wallet_challenges WHERE id=$1 AND member_id=$2 FOR UPDATE',[challengeId,member])).rows[0];
@@ -18,6 +18,10 @@ export async function connectOwnerWallet(pool:Pool,decoder:Pick<TreasuryAdapter,
   let account=(await client.query('SELECT * FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND superseded_at IS NULL FOR UPDATE',[member,c.network])).rows[0];
   if(account?.fiber_public_key!==c.destination&&account?.state==='closed'){await client.query('UPDATE member_payment_accounts SET superseded_at=now() WHERE id=$1',[account.id]);account=undefined;}
   if(account&&(account.state==='closed'||account.fiber_public_key!==c.destination||!account.control_verified_at))throw Error('Existing active account identity differs');
+  if(account?.account_kind==='hosted_browser'){
+   const browser=(await client.query('SELECT receipt_key FROM browser_member_connections WHERE account_id=$1 AND member_id=$2',[account.id,member])).rows[0];
+   if(!browserEndpoint||c.endpoint!==browserEndpoint||!browser||browser.receipt_key!==c.receipt_key)throw Error('Browser owner connection differs from the admitted member receipt key');
+  }
   if(!account){account=(await client.query(`INSERT INTO member_payment_accounts(id,member_id,network,fiber_public_key,state,account_kind,control_verified_at,verification_evidence) VALUES($1,$2,$3,$4,'provisioning','external_fiber',now(),$5) RETURNING *`,[randomUUID(),member,c.network,c.destination,JSON.stringify({controlProof:'signed-owner-authority-binding-v1',challengeId,proofPaymentHash:proof.paymentHash,custody:'External owner operates native signer, bounded payment authority and recovery. Not a browser-held signer.',receivingReadiness:'not-independently-qualified'})])).rows[0];}
   const previous=(await client.query('SELECT * FROM member_wallet_connections WHERE account_id=$1',[account.id])).rows[0];if(previous)throw Error('Owner authority already connected; preserve its identity');
   const connection=(await client.query('INSERT INTO member_wallet_connections(id,account_id,endpoint,receipt_key,challenge_id) VALUES($1,$2,$3,$4,$5) RETURNING id,account_id,endpoint,receipt_key',[randomUUID(),account.id,c.endpoint,c.receipt_key,c.id])).rows[0];

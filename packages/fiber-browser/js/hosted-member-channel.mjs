@@ -45,8 +45,10 @@ export function hostedMemberChannel(options){
   const decoded=JSON.parse(decodeSignedInvoice(input.invoice,config().currency.toLowerCase(),Date.now())),c=await channel();if(c?.state?.state_name!=='ChannelReady'||!c.enabled||decoded.destination!==input.destination||decoded.amountShannons!==input.amountShannons||decoded.description!==input.description||!/^\d{1,19}$/.test(input.maxFeeShannons))throw Error('Personal invoice differs from approved product terms');
   vault().payments??={};if(vault().payments[decoded.paymentHash])return {paymentHash:decoded.paymentHash,reconciled:true};
   if(BigInt(decoded.amountShannons)+BigInt(input.maxFeeShannons)>BigInt(c.local_balance))throw Error('Actually received spending balance is insufficient');
+  input.assertActive?.();
   const now=Date.now(),entry={channelId:channelId(),invoice:input.invoice,payment_hash:decoded.paymentHash,invoice_amount_shannons:decoded.amountShannons,fee_budget_shannons:input.maxFeeShannons,hash_algorithm:decoded.hashAlgorithm||'ckb_hash',expires_at_ms:Math.min(now+3000000,decoded.expiresAtMs),max_tlc_expiry_ms:now+86400000,sdkAuthorized:false,dispatchAttempted:true};
   vault().payments[decoded.paymentHash]=entry;await options.save();
+  input.assertActive?.();
   try{await rpc('send_payment',[{invoice:input.invoice,max_fee_amount:hex(input.maxFeeShannons),timeout:'0x258',tlc_expiry_limit:hex(86400000),trampoline_hops:[config().lspKey]}]);}catch{state({paymentHash:decoded.paymentHash,paymentState:'ambiguous; original hash will be reconciled without resending'});}
   return {paymentHash:decoded.paymentHash};
  }
