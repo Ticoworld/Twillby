@@ -90,7 +90,7 @@ export async function prepareRewardPayout(
       p.allocation::text,p.reserved::text AS programme_reserved,p.spent::text AS programme_spent,
       p.task_reserved::text AS programme_task_reserved,p.treasury_id,ta.adapter_reference
       FROM member_rewards r
-      JOIN member_payment_accounts a ON a.member_id=r.member_id AND a.network=$3 AND (r.member_account_id IS NULL OR a.id=r.member_account_id)
+      JOIN member_payment_accounts a ON a.member_id=r.member_id AND a.network=$3 AND (r.member_account_id IS NULL OR a.id=r.member_account_id) AND (r.member_account_id IS NOT NULL OR a.superseded_at IS NULL)
       JOIN tasks t ON t.id=r.task_id
       JOIN programmes p ON p.id=t.programme_id
       JOIN treasury_accounts ta ON ta.id=p.treasury_id

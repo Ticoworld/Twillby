@@ -11,3 +11,10 @@ test('unavailable, wrong-network, substituted and unpaid receivers retain reward
  const missing=fixture();assert.equal((await receiverConfirmedRewards(missing.pool,missing.base,[]).reconcile('reference',hash)).state,'ambiguous');
  for(const alter of [(f:ReturnType<typeof fixture>)=>{f.node.chain_hash='other';},(f:ReturnType<typeof fixture>)=>{f.node.pubkey='03'+'ab'.repeat(32);},(f:ReturnType<typeof fixture>)=>{f.invoice.status='Received';},(f:ReturnType<typeof fixture>)=>{f.invoice.invoice.amount='0x65';},(f:ReturnType<typeof fixture>)=>{f.invoice.invoice.currency='Fibd';},(f:ReturnType<typeof fixture>)=>{f.invoice.invoice.data.payment_hash='0x'+'ef'.repeat(32);},(f:ReturnType<typeof fixture>)=>{f.setTLCs([{payment_hash:hash,status:'unknown'}]);}]){const f=fixture();alter(f);assert.equal((await f.adapter.reconcile('reference',hash)).state,'ambiguous');assert.equal(f.sends(),0);}
 });
+
+test('sender failure cannot release a reward while receiver is Paid, held or unobservable',async()=>{
+ const f=fixture();f.base.reconcile=async()=>({state:'failed',evidence:{paymentHash:hash}});
+ assert.equal((await f.adapter.reconcile('reference',hash)).state,'ambiguous');
+ f.invoice.status='Received';assert.equal((await f.adapter.reconcile('reference',hash)).state,'ambiguous');
+ f.invoice.status='Cancelled';assert.equal((await f.adapter.reconcile('reference',hash)).state,'failed');assert.equal(f.sends(),0);
+});

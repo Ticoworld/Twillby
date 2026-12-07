@@ -56,3 +56,27 @@ acknowledgement recovery; natural funded-TLC expiry; known-liability accounting 
 concurrency; shared routing/one-way channels; capital-efficient onboarding; review
 fairness/disputes; external connectivity; substantially stronger consumer experience.
 They are active objectives, not automatically post-hackathon work.
+
+## Fresh earning-account infrastructure progress
+
+A distinct native devnet identity was created under a new protected root; no retained
+signer was replaced. Its 500 CKB on-chain bootstrap pays channel reserves/change,
+not off-chain purchases. A 100 CKB local funding contribution yields exactly zero
+initial off-chain balance. Explicit provider acceptance contributes funded inbound
+capacity. Both peers confirmed zero member balance and 100 CKB provider balance.
+
+A read-only route check failed because the private recipient channel was invisible
+to the treasury graph; no payment was sent. A separate public devnet channel was then
+opened with the same zero-member-balance allocation. The native router now constructs
+a two-hop reward route for 200000 shannons with 200 shannons forwarding fee. This is a
+route observation, not a settled reward or a public-Pudge result. The first private
+channel remains preserved at zero member balance; all extra locked capital must be
+disclosed, not presented as capital-efficient onboarding. Exact private one-shot
+receipts are under `/home/timot/twillby-work/tw-wo005b-earned`.
+
+The fresh owner has a distinct admitted canonical ledger and restricted PostgreSQL
+role. Product login/account connection, contribution, payout and purchase qualification
+remain pending. A follow-up safety check also retains liabilities when sender failure
+conflicts with receiver Paid/Received; unconfirmed receiver failure cannot release
+an ambiguous reward. Superseded accounts are excluded from new reward selection.
+Latest unit regression: 48 pass; build/typecheck pass.

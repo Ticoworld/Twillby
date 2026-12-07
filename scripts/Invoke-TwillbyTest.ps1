@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -357,6 +357,22 @@ switch ($Action) {
         try { & node.exe 'test/audit-personal-commerce.mjs'; if($LASTEXITCODE -ne 0){throw 'Owner commerce audit incomplete; original evidence retained.'} }
         finally { Pop-Location }
     }
+    'earned-owner-prepare' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        $env:TWILLBY_NEW_EARNED_OWNER_PASSWORD=[IO.File]::ReadAllText((Economy-SecretFile 'earnedOwnerDbPassword')).Trim()
+        Economy-SecretFile 'earnedOwnerMaster' | Out-Null
+        Economy-SecretFile 'earnedOwnerReceiptSeed' | Out-Null
+        Push-Location $appDirectory
+        try { & node.exe 'test/prepare-earned-owner.mjs' '--prepare-fresh-earned-owner'; if($LASTEXITCODE -ne 0){throw 'Earned account preparation stopped; preserve receipt.'} }
+        finally { Remove-Item Env:TWILLBY_NEW_EARNED_OWNER_PASSWORD -ErrorAction SilentlyContinue; Pop-Location }
+    }
+    'earned-configure' {
+        $prepared=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005B-earned-owner-prepare-r1.json') | ConvertFrom-Json
+        if($prepared.state -ne 'admitted'){throw 'Admitted fresh owner required.'}
+        $routes=@(@{destination=$prepared.publicKey;genesis=$prepared.genesis;currency='Fibd';endpoint='http://127.0.0.1:18420';observerFile='//wsl.localhost/Ubuntu/home/timot/twillby-work/tw-wo004-authority/secrets/observer.biscuit'})
+        [IO.File]::WriteAllText((Join-Path $runtimeDirectory 'reward-receivers.json'),(ConvertTo-Json -InputObject $routes -Depth 4),[Text.UTF8Encoding]::new($false))
+        Write-Output 'Configured fresh native receiver observation; private RPC remains loopback.'
+    }
     'generalize-reload' {
         $migration=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005A-migration-r1.json') | ConvertFrom-Json
         if($migration.state -ne 'completed'){throw 'Completed backed-up migration required.'}
@@ -364,7 +380,7 @@ switch ($Action) {
         Push-Location $appDirectory
         try { & node.exe 'test/check-generalized-idle.mjs'; if($LASTEXITCODE -ne 0){throw 'Retained liabilities forbid routine reload.'} }
         finally { Pop-Location }
-        $services=@(@{port=18884;entry='server.js';action='start-economy-app'},@{port=18887;entry='treasury-gateway-server.js';action='start-treasury-gateway'},@{port=18888;entry='commercial-provider-server.js';action='start-commercial-provider'},@{port=18419;entry='owner-wallet-server.js';action='start-owner-authority'})
+        $services=@(@{port=18884;entry='server.js';action='start-economy-app'},@{port=18887;entry='treasury-gateway-server.js';action='start-treasury-gateway'},@{port=18888;entry='commercial-provider-server.js';action='start-commercial-provider'},@{port=18419;entry='owner-wallet-server.js';action='start-owner-authority'},@{port=18890;entry='treasury-gateway-server.js';action='start-generalized-gateway-b'},@{port=18889;entry='commercial-provider-server.js';action='start-generalized-provider-b'})
         foreach($service in $services){
             $listener=Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort $service.port -ErrorAction Stop
             $process=Get-CimInstance Win32_Process -Filter ('ProcessId='+$listener.OwningProcess)
@@ -455,6 +471,18 @@ switch ($Action) {
         $env:TWILLBY_OWNER_OBSERVER_FILE=$scopeRoot+'observer.biscuit';$env:TWILLBY_OWNER_PAYER_FILE=$scopeRoot+'payer.biscuit';$env:TWILLBY_OWNER_INVOICE_FILE=$scopeRoot+'invoice-manager.biscuit'
         $env:TWILLBY_AUTHORITY_DATABASE='twillby_treasury_authority_test';$env:TWILLBY_AUTHORITY_READER='twillby_authority_reader';$env:TWILLBY_AUTHORITY_PASSWORD_FILE=Economy-SecretFile 'authorityReaderPassword'
         Start-LocalService 'owner-authority' 'build/owner-wallet-server.js' 18419
+    }
+    'start-earned-owner' {
+        $prepared=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005B-earned-owner-prepare-r1.json') | ConvertFrom-Json
+        if($prepared.state -ne 'admitted'){throw 'Completed owner preparation required.'}
+        Set-DatabaseEnvironment 'twillby_earned_owner_test' 'twillby_earned_owner' (Unprotect-ForCurrentUser $config.earnedOwnerDbPassword)
+        $env:TWILLBY_OWNER_NETWORK='explicit-devnet-only';$env:TWILLBY_OWNER_PORT='18421';$env:TWILLBY_OWNER_NATIVE_RPC='http://127.0.0.1:18420'
+        $env:TWILLBY_OWNER_NODE_KEY=$prepared.publicKey;$env:TWILLBY_OWNER_PHYSICAL_ID=$prepared.physicalId;$env:TWILLBY_OWNER_ORIGIN='http://127.0.0.1:18884'
+        $env:TWILLBY_OWNER_MASTER_FILE=Economy-SecretFile 'earnedOwnerMaster';$env:TWILLBY_OWNER_RECEIPT_SEED_FILE=Economy-SecretFile 'earnedOwnerReceiptSeed'
+        $scopeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\'
+        $env:TWILLBY_OWNER_OBSERVER_FILE=$scopeRoot+'observer.biscuit';$env:TWILLBY_OWNER_PAYER_FILE=$scopeRoot+'payer.biscuit';$env:TWILLBY_OWNER_INVOICE_FILE=$scopeRoot+'invoice-manager.biscuit'
+        $env:TWILLBY_AUTHORITY_DATABASE='twillby_treasury_authority_test';$env:TWILLBY_AUTHORITY_READER='twillby_authority_reader';$env:TWILLBY_AUTHORITY_PASSWORD_FILE=Economy-SecretFile 'authorityReaderPassword'
+        Start-LocalService 'earned-owner' 'build/owner-wallet-server.js' 18421
     }
     'commerce-prepare' {
         Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
@@ -578,6 +606,8 @@ switch ($Action) {
             $env:TWILLBY_FIBER_TOKEN_FILE=$scopeRoot+'observer.biscuit'
             $env:TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE=$scopeRoot+'gateway-observer.biscuit'; $env:TWILLBY_GATEWAY_PAYER_TOKEN_FILE=$scopeRoot+'gateway-payer.biscuit'
         }
+        $receivers=Join-Path $runtimeDirectory 'reward-receivers.json'
+        if(Test-Path -LiteralPath $receivers){$env:TWILLBY_REWARD_RECEIVERS_FILE=$receivers;$env:TWILLBY_MAX_FEE_SHANNONS='1000'}
         $enrollments=Join-Path $runtimeDirectory 'enrolled-treasuries.json'
         if(Test-Path -LiteralPath $enrollments){$env:TWILLBY_ENROLLED_TREASURIES_FILE=$enrollments}
         $env:PORT='18884'; $env:TWILLBY_ORIGIN='http://127.0.0.1:18884'; $env:BETTER_AUTH_URL=$env:TWILLBY_ORIGIN
@@ -600,7 +630,7 @@ switch ($Action) {
             $owner=Get-Content -Raw -LiteralPath $ownerReceipt | ConvertFrom-Json
             if($owner.state -ne 'prepared'){throw 'Owner authority preparation incomplete.'}
             $env:TWILLBY_OWNER_ENDPOINTS_FILE=Join-Path $runtimeDirectory 'owner-endpoints.json'
-            [IO.File]::WriteAllText($env:TWILLBY_OWNER_ENDPOINTS_FILE,'["http://127.0.0.1:18419"]',[Text.UTF8Encoding]::new($false))
+            if(Test-Path -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005B-earned-owner-prepare-r1.json')){[IO.File]::WriteAllText($env:TWILLBY_OWNER_ENDPOINTS_FILE,'["http://127.0.0.1:18419","http://127.0.0.1:18421"]',[Text.UTF8Encoding]::new($false))}else{[IO.File]::WriteAllText($env:TWILLBY_OWNER_ENDPOINTS_FILE,'["http://127.0.0.1:18419"]',[Text.UTF8Encoding]::new($false))}
         }
         Start-LocalService 'economy-app' 'build/server.js' 18884
     }
