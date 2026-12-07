@@ -182,9 +182,10 @@ labelled. Temporary Quick Tunnel access is qualified; stable ingress is unqualif
 Retained devnet state and all subsequent objectives remain active and preserved.
 
 **TW-WO-006A in progress:** remote member-owned account work reuses the exact RC2
-Hosted LSP signer. Tenant-only HTTPS transport checks and a browser-owned exit-lock
-candidate are implemented; no new receiving, personal spending, recovery or public
-account qualification is claimed. See `docs/architecture/ADR-007-remote-member-account.md`.
+Hosted LSP signer. A separate HTTPS wallet origin now qualifies account establishment,
+funding and an actual contribution reward on public Pudge, starting with zero spending
+funds. Personal commerce, bounded service approval and public exit remain incomplete.
+See `docs/architecture/ADR-007-remote-member-account.md`.
 The accepted 005B public Pudge/Cloud runtime remains the working fallback.
 
 006A now has a fresh browser-controlled receiving qualification on isolated devnet:

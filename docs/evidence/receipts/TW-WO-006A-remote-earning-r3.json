@@ -1,0 +1,404 @@
+{
+  "qualification": "Real public-Pudge contribution reward through the HTTPS product and browser-held signer",
+  "sourceCommit": "34e18b228a18d26e3bc1a4019396fc822f7ebb8d",
+  "applicationRuntimeCommit": "34e18b2",
+  "network": "pudge-testnet",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "memberId": "15467d4c-f8f3-4085-a8e1-0beb2a56f748",
+  "rootPublicKey": "034163099cbc78d05d33fba3f876ae52ebfb43477805472f01976616acc3686ff8",
+  "tenantId": "26afc12e00fe5d9b2bd2ad2132f8a36f538dc02ebab57782990e952104daf93a",
+  "invoicePublicKey": "0358f35678cdf3860ae65ece41fe7ed24c499fd60b767ddab03023630bc1ef90b3",
+  "taskId": "caf0e8dd-6b1c-4636-9ac0-7915298160ff",
+  "submissionId": "6e1d8f18-bb39-400f-b088-2f383437a575",
+  "rewardId": "7ca80932-688c-49bd-9d50-90ef8d0e3961",
+  "payoutAttemptId": "eaa1d61f-eed0-4215-bbde-d66f911c083e",
+  "paymentHash": "0x35afdc5f23aef95fdf7eaa641da1907fca9445d1330227226ad006d7298ec8e1",
+  "amountShannons": "2000000",
+  "feeShannons": "10000",
+  "senderStatus": "Success",
+  "receiverStatus": "Paid",
+  "lspDelivery": {
+    "status": "succeeded",
+    "tenantId": "26afc12e00fe5d9b2bd2ad2132f8a36f538dc02ebab57782990e952104daf93a",
+    "channelId": "0x685d49bef2ad7b5f90de0263efc93f6081afb047cf77917489cdd672299bb23f"
+  },
+  "claimability": {
+    "verifiedBeforePreimageRelease": true,
+    "verifiedAt": "2026-12-07T18:24:27.181Z",
+    "retainedPreimageAfterSettlement": false
+  },
+  "before": {
+    "at": "2026-12-07T18:21:47.509Z",
+    "treasury": [
+      {
+        "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+        "outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "89998579800",
+        "remoteShannons": "10001420200",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      }
+    ],
+    "provider": [
+      {
+        "id": "0xd399e7537db3692a5a70b7eb0f6320e720616875a9ba61916129cfc84879a9d8",
+        "outpoint": "0x22aef4ee6ab676e04a8614621b03deda7be215f9a09424f6bf2a264fe5a8062800000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "10000000000",
+        "remoteShannons": "40000000000",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      },
+      {
+        "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+        "outpoint": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee00000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "9999910000",
+        "remoteShannons": "90000",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      },
+      {
+        "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+        "outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "10001420200",
+        "remoteShannons": "89998579800",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      }
+    ],
+    "lsp": [
+      {
+        "id": "0x685d49bef2ad7b5f90de0263efc93f6081afb047cf77917489cdd672299bb23f",
+        "outpoint": "0x81050ea43863a8986cbbc4dec3b9fb0b4b3123605f72129d80dcb1da89aed56100000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "10000000000",
+        "remoteShannons": "0",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      },
+      {
+        "id": "0xd399e7537db3692a5a70b7eb0f6320e720616875a9ba61916129cfc84879a9d8",
+        "outpoint": "0x22aef4ee6ab676e04a8614621b03deda7be215f9a09424f6bf2a264fe5a8062800000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "40000000000",
+        "remoteShannons": "10000000000",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      }
+    ],
+    "member": [
+      {
+        "id": "0x685d49bef2ad7b5f90de0263efc93f6081afb047cf77917489cdd672299bb23f",
+        "outpoint": "0x81050ea43863a8986cbbc4dec3b9fb0b4b3123605f72129d80dcb1da89aed56100000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "0",
+        "remoteShannons": "10000000000",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      }
+    ],
+    "programme": {
+      "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+      "allocation": "100000000",
+      "reserved": "0",
+      "task_reserved": "0",
+      "spent": "1420200",
+      "recent": [
+        {
+          "id": "113aad78-a1ce-468d-8408-c66ef9d1464c",
+          "label": "Public audio workshop: make a reproducible artifact",
+          "amount": "100000",
+          "at": "2026-12-07T12:57:17.927Z"
+        },
+        {
+          "id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T12:56:46.502Z"
+        },
+        {
+          "id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T12:56:40.930Z"
+        },
+        {
+          "id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T12:56:35.455Z"
+        },
+        {
+          "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+          "label": "A practical verification checklist for community projects",
+          "amount": "110000",
+          "at": "2026-12-07T12:55:42.062Z"
+        },
+        {
+          "id": "fdd83c81-736a-4709-b6aa-d3e9182298fa",
+          "label": "Peer review: actionable verification plan",
+          "amount": "200000",
+          "at": "2026-12-07T11:41:45.452Z"
+        },
+        {
+          "id": "76433b0b-2c51-49f7-8fa4-27283f3f744d",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T11:38:39.489Z"
+        },
+        {
+          "id": "e268c638-d7fd-4de5-89fc-4bbc39313960",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T11:38:28.953Z"
+        },
+        {
+          "id": "9d491c0b-d2fb-4bbc-88c2-fe75b21071f7",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T11:38:23.670Z"
+        },
+        {
+          "id": "70b3daee-5fac-4f13-abe4-f29c0e32f2e7",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T11:38:18.427Z"
+        },
+        {
+          "id": "cd6ea275-c569-4658-8ca5-e4bb3fab1e4b",
+          "label": "Contribution reward",
+          "amount": "200000",
+          "at": "2026-12-07T11:37:27.912Z"
+        },
+        {
+          "id": "b49fe49e-5cab-4ad7-b719-84ef23c3512f",
+          "label": "A practical verification checklist for community projects",
+          "amount": "110000",
+          "at": "2026-12-07T11:37:06.844Z"
+        }
+      ],
+      "observedAt": "2026-12-07T18:21:48.944Z"
+    },
+    "rewards": {
+      "payout_pending_shannons": "0",
+      "approved_unpaid_shannons": "0",
+      "settled_lifetime_shannons": "0",
+      "needs_reconciliation_shannons": "0"
+    }
+  },
+  "after": {
+    "at": "2026-12-07T18:24:47.110Z",
+    "treasury": [
+      {
+        "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+        "outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "89996569800",
+        "remoteShannons": "10003430200",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      }
+    ],
+    "provider": [
+      {
+        "id": "0xd399e7537db3692a5a70b7eb0f6320e720616875a9ba61916129cfc84879a9d8",
+        "outpoint": "0x22aef4ee6ab676e04a8614621b03deda7be215f9a09424f6bf2a264fe5a8062800000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "9997992010",
+        "remoteShannons": "40002007990",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      },
+      {
+        "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+        "outpoint": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee00000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "9999910000",
+        "remoteShannons": "90000",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      },
+      {
+        "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+        "outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "10003430200",
+        "remoteShannons": "89996569800",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      }
+    ],
+    "lsp": [
+      {
+        "id": "0x685d49bef2ad7b5f90de0263efc93f6081afb047cf77917489cdd672299bb23f",
+        "outpoint": "0x81050ea43863a8986cbbc4dec3b9fb0b4b3123605f72129d80dcb1da89aed56100000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "9998000000",
+        "remoteShannons": "2000000",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      },
+      {
+        "id": "0xd399e7537db3692a5a70b7eb0f6320e720616875a9ba61916129cfc84879a9d8",
+        "outpoint": "0x22aef4ee6ab676e04a8614621b03deda7be215f9a09424f6bf2a264fe5a8062800000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "40002007990",
+        "remoteShannons": "9997992010",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      }
+    ],
+    "member": [
+      {
+        "id": "0x685d49bef2ad7b5f90de0263efc93f6081afb047cf77917489cdd672299bb23f",
+        "outpoint": "0x81050ea43863a8986cbbc4dec3b9fb0b4b3123605f72129d80dcb1da89aed56100000000",
+        "state": {
+          "state_name": "ChannelReady"
+        },
+        "localShannons": "2000000",
+        "remoteShannons": "9998000000",
+        "offeredShannons": "0",
+        "receivedShannons": "0",
+        "pendingTlcCount": 0
+      }
+    ],
+    "programme": {
+      "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+      "allocation": "100000000",
+      "reserved": "0",
+      "task_reserved": "0",
+      "spent": "3430200",
+      "recent": [
+        {
+          "id": "7ca80932-688c-49bd-9d50-90ef8d0e3961",
+          "label": "Contribution reward",
+          "amount": "2000000",
+          "at": "2026-12-07T18:24:45.549Z"
+        },
+        {
+          "id": "113aad78-a1ce-468d-8408-c66ef9d1464c",
+          "label": "Public audio workshop: make a reproducible artifact",
+          "amount": "100000",
+          "at": "2026-12-07T12:57:17.927Z"
+        },
+        {
+          "id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T12:56:46.502Z"
+        },
+        {
+          "id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T12:56:40.930Z"
+        },
+        {
+          "id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T12:56:35.455Z"
+        },
+        {
+          "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+          "label": "A practical verification checklist for community projects",
+          "amount": "110000",
+          "at": "2026-12-07T12:55:42.062Z"
+        },
+        {
+          "id": "fdd83c81-736a-4709-b6aa-d3e9182298fa",
+          "label": "Peer review: actionable verification plan",
+          "amount": "200000",
+          "at": "2026-12-07T11:41:45.452Z"
+        },
+        {
+          "id": "76433b0b-2c51-49f7-8fa4-27283f3f744d",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T11:38:39.489Z"
+        },
+        {
+          "id": "e268c638-d7fd-4de5-89fc-4bbc39313960",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T11:38:28.953Z"
+        },
+        {
+          "id": "9d491c0b-d2fb-4bbc-88c2-fe75b21071f7",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T11:38:23.670Z"
+        },
+        {
+          "id": "70b3daee-5fac-4f13-abe4-f29c0e32f2e7",
+          "label": "Work together: make a reproducible project",
+          "amount": "100000",
+          "at": "2026-12-07T11:38:18.427Z"
+        },
+        {
+          "id": "cd6ea275-c569-4658-8ca5-e4bb3fab1e4b",
+          "label": "Contribution reward",
+          "amount": "200000",
+          "at": "2026-12-07T11:37:27.912Z"
+        }
+      ],
+      "observedAt": "2026-12-07T18:24:48.406Z"
+    },
+    "rewards": {
+      "payout_pending_shannons": "0",
+      "approved_unpaid_shannons": "0",
+      "settled_lifetime_shannons": "2000000",
+      "needs_reconciliation_shannons": "0"
+    }
+  },
+  "confirmedAt": "2026-12-07T18:24:48.745Z",
+  "limitations": [
+    "Local Chrome exercised remote HTTPS; no independent external-device test.",
+    "Test contribution and organizer approval are engineering qualification, not real community participation.",
+    "Trampoline consumed the authorized 10000-shannon fee budget; this is not a cheapest-route claim.",
+    "Receiving needs the encrypted browser signer unlocked and online.",
+    "Personal purchase and bounded Sessions/Reviews require further qualification."
+  ]
+}
