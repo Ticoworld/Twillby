@@ -1,0 +1,78 @@
+{
+  "at": "2026-12-07T02:56:31.844063+00:00",
+  "state": "read-only-preflight",
+  "network": "unverified",
+  "checks": {
+    "publicGenesis": {
+      "ok": false,
+      "reason": "HTTPError"
+    },
+    "publicTip": {
+      "ok": false,
+      "reason": "HTTPError"
+    },
+    "publicIndexer": {
+      "ok": false,
+      "reason": "HTTPError"
+    },
+    "hostedLsp": {
+      "reachable": false,
+      "errorCode": null,
+      "reason": "TimeoutError",
+      "chainMatches": null
+    },
+    "sponsor": {
+      "reachable": false,
+      "errorCode": null,
+      "reason": "TimeoutError",
+      "chainMatches": null
+    }
+  },
+  "resources": [
+    {
+      "port": 18227,
+      "pid": 167542,
+      "residentKiB": 212012
+    },
+    {
+      "port": 18230,
+      "pid": 157684,
+      "residentKiB": 31836
+    },
+    {
+      "port": 18231,
+      "pid": 197549,
+      "residentKiB": 30876
+    },
+    {
+      "port": 18314,
+      "pid": 4106003,
+      "residentKiB": 182744
+    },
+    {
+      "port": 18315,
+      "pid": 4106004,
+      "residentKiB": 145840
+    },
+    {
+      "port": 18316,
+      "pid": 4106005,
+      "residentKiB": 154752
+    },
+    {
+      "port": 18418,
+      "pid": 4132903,
+      "residentKiB": 108340
+    },
+    {
+      "port": 55433,
+      "pid": 2987269,
+      "residentKiB": 30208
+    }
+  ],
+  "deploymentQualified": false,
+  "paymentsAttempted": 0,
+  "purchases": 0,
+  "publicListenersCreated": 0,
+  "historicalFinancialStateChanged": false
+}

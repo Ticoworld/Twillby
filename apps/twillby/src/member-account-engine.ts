@@ -6,7 +6,7 @@ import type {MemberAccountObserver} from './member-account-observer.js';
 export type AccountNetwork='isolated-devnet'|'pudge-testnet';
 
 export async function confirmExternalClosure(pool:Pool,observer:MemberAccountObserver,memberId:string,network:AccountNetwork){
-  const result=await pool.query("SELECT id,fiber_public_key FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND account_kind='external_fiber' AND control_verified_at IS NOT NULL",[memberId,network]);
+  const result=await pool.query("SELECT id,fiber_public_key FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND account_kind='external_fiber' AND control_verified_at IS NOT NULL ORDER BY (state='closed'),updated_at DESC LIMIT 1",[memberId,network]);
   if(!result.rowCount)throw Error('Verified external account not found');
   const account=result.rows[0],exit=await observer.exit(account.fiber_public_key);
   await pool.query("UPDATE member_payment_accounts SET state='closed',inbound_capacity_shannons=0,verified_at=now(),verification_evidence=verification_evidence||$2::jsonb,updated_at=now() WHERE id=$1",[account.id,JSON.stringify({closure:exit,receivingReadiness:'closed'})]);
@@ -51,7 +51,7 @@ export async function connectExternalAccount(pool:Pool,decoder:Pick<TreasuryAdap
       Date.parse(invoice.createdAt)>Date.now()+2000)
       throw Error('Signed invoice does not match the account challenge');
     // Never replace an existing financial identity, even if the new proof is valid.
-    const existing=await client.query('SELECT id,fiber_public_key FROM member_payment_accounts WHERE member_id=$1 AND network=$2 FOR UPDATE',[memberId,network]);
+    const existing=await client.query("SELECT id,fiber_public_key FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND (to_jsonb(member_payment_accounts)->>'superseded_at') IS NULL FOR UPDATE",[memberId,network]);
     if(existing.rowCount)throw Error('An account is already connected on this network');
     const id=randomUUID();
     await client.query(`INSERT INTO member_payment_accounts(id,member_id,network,fiber_public_key,state,account_kind,control_verified_at,verification_evidence)

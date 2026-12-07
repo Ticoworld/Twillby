@@ -13,8 +13,14 @@ apps/twillby/sql/017_commercial_sessions_reviews.sql text eol=lf
 apps/twillby/sql/018_commercial_backing_scope.sql text eol=lf
 apps/twillby/sql/019_published_commerce_terms.sql text eol=lf
 apps/twillby/sql/020_commerce_terms_cannot_reopen.sql text eol=lf
+apps/twillby/sql/021_owner_wallet_authority.sql text eol=lf
+apps/twillby/sql/022_owner_connection_integrity.sql text eol=lf
+apps/twillby/sql/023_fenced_owner_reconciliation.sql text eol=lf
 apps/twillby/sql/commerce_provider_001.sql text eol=lf
 apps/twillby/sql/authority_registry_001.sql text eol=lf
 apps/twillby/sql/ops_financial_fence_001.sql text eol=lf
 apps/twillby/sql/member_wallet_001.sql text eol=lf
 apps/twillby/sql/member_wallet_002.sql text eol=lf
+# Sealed evidence hashes cover these exact UTF-8/LF bytes across checkouts.
+docs/evidence/receipts/TW-WO-004-personal-commerce*.json text eol=lf
+docs/evidence/receipts/TW-WO-004-pudge-transport-after-relay-reload-r1.json text eol=lf

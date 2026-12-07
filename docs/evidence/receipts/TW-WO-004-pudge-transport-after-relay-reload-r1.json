@@ -1,0 +1,34 @@
+{
+  "network": "pudge-testnet",
+  "state": "private-relay-chain-reads-verified",
+  "at": "2026-12-07T03:06:13.265766+00:00",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "header": {
+    "number": "0x16399ea",
+    "hash": "0xa28e8e80e8898e804dba9fea6c452b3f13544c4ba52f0e9172171f73133c868e"
+  },
+  "checks": {
+    "headerByNumber": {
+      "ok": true,
+      "result": {
+        "hash": "0xa28e8e80e8898e804dba9fea6c452b3f13544c4ba52f0e9172171f73133c868e",
+        "number": "0x16399ea"
+      }
+    },
+    "medianTime": {
+      "ok": true,
+      "result": "0x1a24e750c04"
+    },
+    "indexer": {
+      "ok": true,
+      "result": {
+        "block_hash": "0xa28e8e80e8898e804dba9fea6c452b3f13544c4ba52f0e9172171f73133c868e",
+        "block_number": "0x16399ea"
+      }
+    }
+  },
+  "transport": "WSL to existing Windows private allowlist relay; local/private addresses bypass ambient HTTP proxy",
+  "newFinancialOperations": 0,
+  "nodesRestarted": 0,
+  "publicDeploymentQualified": false
+}

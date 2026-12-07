@@ -1,0 +1,32 @@
+{
+  "network": "pudge-testnet",
+  "state": "partial-private-relay-transport",
+  "at": "2026-12-07T03:04:11.671771+00:00",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "header": {
+    "number": "0x16399d9",
+    "hash": "0x0cf13faae7d210f07adac3bf92fdbca9f399eac051c369eec26ba111c63381b5"
+  },
+  "checks": {
+    "headerByNumber": {
+      "ok": false,
+      "reason": "HTTPError",
+      "httpStatus": 403
+    },
+    "medianTime": {
+      "ok": true,
+      "result": "0x1a24e72f8c3"
+    },
+    "indexer": {
+      "ok": true,
+      "result": {
+        "block_hash": "0x0cf13faae7d210f07adac3bf92fdbca9f399eac051c369eec26ba111c63381b5",
+        "block_number": "0x16399d9"
+      }
+    }
+  },
+  "transport": "WSL to existing Windows private allowlist relay; local/private addresses bypass ambient HTTP proxy",
+  "newFinancialOperations": 0,
+  "nodesRestarted": 0,
+  "publicDeploymentQualified": false
+}

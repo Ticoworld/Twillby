@@ -34,7 +34,14 @@ export class AuthorizedTreasury implements TreasuryAdapter {
  async reconcile(reference:string,paymentHash:string){
   const result=await this.base.reconcile(reference,paymentHash);
   const evidence=result.evidence as {paymentHash?:string}|undefined;
-  if(['settled','failed'].includes(result.state)&&evidence?.paymentHash?.toLowerCase()===paymentHash.toLowerCase())await this.ledger.query("UPDATE treasury_dispatch_claims SET state=$4 WHERE physical_account_id=$1 AND reference=$2 AND payment_hash=$3 AND state='claimed'",[this.physicalId,reference,paymentHash.toLowerCase(),result.state]);
+  if(['settled','failed'].includes(result.state)&&evidence?.paymentHash?.toLowerCase()===paymentHash.toLowerCase()){
+   const modern=(await this.ledger.query("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='treasury_dispatch_claims'::regclass AND attname='settled_fee' AND NOT attisdropped) AS enabled")).rows[0].enabled;
+   if(modern){
+    if(result.state==='settled'&&(typeof result.fee!=='string'||!/^(0|[1-9]\d*)$/.test(result.fee)))return {state:'ambiguous' as const,evidence:{paymentHash}};
+    await this.ledger.query("UPDATE treasury_dispatch_claims SET state=$4,settled_fee=$5 WHERE physical_account_id=$1 AND reference=$2 AND payment_hash=$3 AND (state='claimed' OR (state='settled' AND $4='settled' AND settled_fee IS NULL))",[this.physicalId,reference,paymentHash.toLowerCase(),result.state,result.state==='settled'?result.fee:null]);
+   }
+   else await this.ledger.query("UPDATE treasury_dispatch_claims SET state=$4 WHERE physical_account_id=$1 AND reference=$2 AND payment_hash=$3 AND state='claimed'",[this.physicalId,reference,paymentHash.toLowerCase(),result.state]);
+  }
   return result;
  }
 }

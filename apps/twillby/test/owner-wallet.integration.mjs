@@ -1,0 +1,54 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {commerceFixture} from './commerce-fixture.mjs';
+import {OwnerReceiptSigner,verifyOwnerMessage} from '../build/owner-wallet-protocol.js';
+import {OwnerWalletAuthority} from '../build/owner-wallet-authority.js';
+import {refreshPhysicalTreasuryObservation} from '../build/physical-treasury.js';
+const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&process.env.PGDATABASE==='twillby_integration_test';
+async function fixture(capacity='1000',kind='session'){
+ const f=await commerceFixture(kind),id=randomUUID(),signer=new OwnerReceiptSigner(randomBytes(32));
+ const physical=(await f.pool.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[f.physical])).rows[0];let balance=BigInt(capacity);
+ const refresh=()=>refreshPhysicalTreasuryObservation(f.pool,f.physical,async()=>({availableShannons:balance.toString(),observedAt:new Date().toISOString()}));
+ const authority=new OwnerWalletAuthority(f.pool,f.physical,physical.node_public_key,physical.network_genesis,signer,()=>f.treasury,refresh);
+ const terms={id,origin:'http://127.0.0.1:18884',memberId:f.member,providerKey:f.destination,kind,rate:'100',maxFee:'5',cap:'315',maxUnits:3,unitSeconds:5,expiresAt:new Date(Date.now()+60000).toISOString()};
+ const unit=async sequence=>{const row={id:randomUUID(),sequence,amount_shannons:'100',input:{}};const invoice=await f.provider.prepare({id,rate_shannons:'100',unit_seconds:5,max_units:terms.maxUnits},row,{});return {id:row.id,sequence,invoice:invoice.invoice};};
+ const read=message=>verifyOwnerMessage(signer.publicKey,message,'receipt');
+ const cleanup=async()=>{await f.pool.query('DELETE FROM owner_wallet_units WHERE authorization_id=$1',[id]);await f.pool.query('DELETE FROM owner_wallet_authorizations WHERE id=$1',[id]);await f.providerDb.query('DELETE FROM provider_commerce_units WHERE agreement_id=$1',[id]);await f.providerDb.query('DELETE FROM provider_commerce_agreements WHERE id=$1',[id]);await f.cleanup();};
+ return {...f,id,authority,terms,unit,read,signer,refresh,setBalance:value=>{balance=BigInt(value);},cleanup};
+}
+test('owner caps share physical reservations with programmes; explicit consent and distinct capabilities constrain dispatch',{skip:!eligible},async()=>{
+ const f=await fixture();try{
+  await f.pool.query('UPDATE programmes SET reserved=700 WHERE id=$1',[f.programme]);await assert.rejects(f.authority.authorize(f.terms,true),/limit/);await f.pool.query('UPDATE programmes SET reserved=0 WHERE id=$1',[f.programme]);
+  const grant=await f.authority.authorize(f.terms,true);const u=await f.unit(1);
+  await assert.rejects(f.authority.pay(f.id,grant.dispatchToken,u),/active authorization/);
+  await assert.rejects(f.authority.pay(f.id,grant.observationToken,u),/capability/);await f.authority.consent(f.id);
+  const replies=await Promise.all([f.authority.pay(f.id,grant.dispatchToken,u),f.authority.pay(f.id,grant.dispatchToken,u)]);assert.ok(replies.every(r=>f.read(r).paymentHash));assert.equal(f.metrics().sends,1);
+  await f.authority.stop(f.id,grant.observationToken);await assert.rejects(f.authority.consent(f.id),/stopped/);
+  const second=await f.unit(2);await assert.rejects(f.authority.pay(f.id,grant.dispatchToken,second),/active authorization/);assert.equal(f.metrics().sends,1);
+  const a=(await f.pool.query('SELECT reserved_shannons,spent_shannons FROM owner_wallet_authorizations WHERE id=$1',[f.id])).rows[0];assert.deepEqual(a,{reserved_shannons:'0',spent_shannons:'102'});
+ }finally{await f.cleanup();}
+});
+test('an exactly funded owner payment finalizes once without double counting its native debit or fee',{skip:!eligible},async()=>{
+ const f=await fixture('102');try{
+  Object.assign(f.terms,{cap:'102',maxFee:'2',maxUnits:1});const grant=await f.authority.authorize(f.terms,true);await f.authority.consent(f.id);const u=await f.unit(1);
+  f.setBalance('0');const paid=f.read(await f.authority.pay(f.id,grant.dispatchToken,u));assert.equal(paid.state,'settled');assert.equal(paid.fee,'2');
+  const a=(await f.pool.query('SELECT reserved_shannons,spent_shannons FROM owner_wallet_authorizations WHERE id=$1',[f.id])).rows[0];assert.deepEqual(a,{reserved_shannons:'0',spent_shannons:'102'});await f.refresh();assert.equal((await f.pool.query('SELECT observed_available FROM physical_treasury_accounts WHERE id=$1',[f.physical])).rows[0].observed_available,'0');
+  await f.authority.receipt(f.id,u.id,grant.observationToken);assert.equal(f.metrics().sends,1);
+ }finally{await f.cleanup();}
+});
+
+test('owner restart observes an interrupted held payment without sending again; Stop retains its liability until confirmed failure',{skip:!eligible},async()=>{
+ const f=await fixture('1000','review');try{
+  Object.assign(f.terms,{cap:'105',maxUnits:1});const grant=await f.authority.authorize(f.terms,true);await f.authority.consent(f.id);const u=await f.unit(1);
+  const pending=f.read(await f.authority.pay(f.id,grant.dispatchToken,u));assert.equal(pending.state,'ambiguous');assert.equal(f.metrics().sends,1);
+  const physical=(await f.pool.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[f.physical])).rows[0];
+  const restored=new OwnerWalletAuthority(f.pool,f.physical,physical.node_public_key,physical.network_genesis,f.signer,()=>f.treasury,f.refresh);
+  await f.pool.query('UPDATE physical_treasury_accounts SET enabled=false WHERE id=$1',[f.physical]);
+  await restored.stop(f.id,grant.observationToken);await restored.reconcile();
+  assert.equal((await f.pool.query('SELECT reserved_shannons FROM owner_wallet_authorizations WHERE id=$1',[f.id])).rows[0].reserved_shannons,'105');
+  assert.equal(f.metrics().sends,1);const native=f.native.get(pending.paymentHash);native.status='Cancelled';await restored.reconcile();await restored.reconcile();
+  assert.deepEqual((await f.pool.query('SELECT reserved_shannons,spent_shannons FROM owner_wallet_authorizations WHERE id=$1',[f.id])).rows[0],{reserved_shannons:'0',spent_shannons:'0'});assert.equal(f.metrics().sends,1);
+  const never=randomUUID(),absent=f.read(await restored.receipt(f.id,never,grant.observationToken,'0x'+'aa'.repeat(32)));assert.equal(absent.state,'failed');assert.equal(absent.evidence.notDispatched,true);
+ }finally{await f.cleanup();}
+});

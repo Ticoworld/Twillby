@@ -1,6 +1,6 @@
 # Reuse and compatibility decisions
 
-**Checkpoint:** 2026-12-06
+**Checkpoint:** 2026-12-06; extended 7 December for owner-authorized commerce
 **Product authority:** root `SPEC.md` v2.0
 **Scope:** targeted review for the current sponsored-service milestone. This is not an exhaustive inventory of every hackathon submission.
 
@@ -102,3 +102,24 @@ commercial liability. Reuse pinned native create/inspect/settle/cancel operation
 independent Provider A. No claim of a new independent provider from port18888 is made.
 Earlier ecosystem compatibility/license decisions remain in force; PM research was
 not restarted. See [ADR-004](ADR-004-sessions-reviews.md) for exact trust/expiry boundaries.
+
+
+## Personal commerce reuse — 7 December 2026
+
+Extend the existing native RPC adapters and shared commerce/pg-boss/provider engine
+for owner-authorized personal funding; no second billing, review or media subsystem.
+Reuse canonical physical account guards and admission in the distinct owner ledger.
+Use Node standard Ed25519, HKDF and HMAC for application grants/receipts rather than
+a new CKB signing implementation. Native signing stays in the external node.
+Existing LiveKit and Markdown delivery components remain unchanged.
+
+No broad ecosystem search or earlier rejection decision was repeated. Endpoint
+approval and route selection are configurable; arbitrary remote URLs remain barred
+until authenticated private/public transport is qualified. This is still a trusted
+first-party operator-permission UI, not an independently isolated wallet approval
+surface. Mature wallet/account authorization integrations remain relevant to remove
+that trust boundary. See ADR-005 for the exact limits.
+
+Existing embedded CKB indexer was enabled against the retained chain rather than
+introducing another indexer. Existing Pudge private relay was reloaded with its
+already-reviewed allowlist; no new infrastructure, paid host or public RPC was used.

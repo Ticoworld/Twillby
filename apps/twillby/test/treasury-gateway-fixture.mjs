@@ -18,5 +18,9 @@ const base={
   return row?.status==='settled'?{state:'settled',fee:'2',evidence:{paymentHash:hash}}:row?.status==='failed'?{state:'failed',evidence:{paymentHash:hash}}:{state:'pending',evidence:{paymentHash:hash}};
  },
 };
-const server=treasuryGateway({ledger,registry,identity,physicalId,publicKey:process.env.GATEWAY_FIXTURE_PUBLIC_KEY,sponsored:base,observe:async()=>({availableShannons:'1000',observedAt:new Date().toISOString()})}).listen(0,'127.0.0.1',()=>process.send?.({port:server.address().port}));
+const observe=async()=>{
+ const result=await ledger.query("SELECT COUNT(*)::int AS count FROM treasury_gateway_fixture_dispatches WHERE physical_id=$1 AND status='settled' AND calls>0",[physicalId]);
+ return {availableShannons:(1000n-BigInt(result.rows[0].count)*62n).toString(),observedAt:new Date().toISOString()};
+};
+const server=treasuryGateway({ledger,registry,identity,physicalId,publicKey:process.env.GATEWAY_FIXTURE_PUBLIC_KEY,sponsored:base,observe}).listen(0,'127.0.0.1',()=>process.send?.({port:server.address().port}));
 process.on('message',message=>{if(message==='close')server.close(()=>{void Promise.all([ledger.end(),registry.end()]).then(()=>process.exit(0));});});

@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -327,6 +327,58 @@ switch ($Action) {
         try { & node.exe --test-concurrency=1 --test 'test/commerce.integration.mjs'; if($LASTEXITCODE -ne 0){throw 'Commercial PostgreSQL qualification failed.'} }
         finally { Pop-Location }
     }
+    'owner-test' {
+        Set-DatabaseEnvironment 'twillby_integration_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Run-Npm @('run','migrate:test')
+        Push-Location $appDirectory
+        try { & node.exe --test-concurrency=1 --test 'test/owner-wallet.integration.mjs'; if($LASTEXITCODE -ne 0){throw 'Owner authority integration failed.'} }
+        finally { Pop-Location }
+    }
+    'owner-audit' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/audit-personal-commerce.mjs'; if($LASTEXITCODE -ne 0){throw 'Owner commerce audit incomplete; original evidence retained.'} }
+        finally { Pop-Location }
+    }
+    'owner-harden' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        Push-Location $appDirectory
+        try { & node.exe 'test/harden-owner-reconciliation.mjs' '--harden-isolated-owner-reconciliation'; if($LASTEXITCODE -ne 0){throw 'Owner reconciliation migration stopped; preserve financial fences.'} }
+        finally { Pop-Location }
+    }
+    'owner-inspect' {
+        Set-DatabaseEnvironment 'twillby_owner_authority_test' 'twillby_owner_authority' (Unprotect-ForCurrentUser $config.ownerAuthorityDbPassword)
+        Push-Location $appDirectory
+        try { & node.exe 'test/inspect-owner-authority.mjs'; if($LASTEXITCODE -ne 0){throw 'Read-only owner ledger inspection failed.'} }
+        finally { Pop-Location }
+    }
+    'owner-qualify' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/qualify-personal-commerce-devnet.mjs' '--qualify-isolated-owner-commerce'; if($LASTEXITCODE -ne 0){throw 'Personal commerce qualification paused; inspect original requests before retrying.'} }
+        finally { Pop-Location }
+    }
+    'owner-prepare' {
+        Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
+        $env:TWILLBY_NEW_OWNER_DB_PASSWORD=[IO.File]::ReadAllText((Economy-SecretFile 'ownerAuthorityDbPassword')).Trim()
+        Economy-SecretFile 'ownerAuthorityMaster' | Out-Null
+        Economy-SecretFile 'ownerReceiptSeed' | Out-Null
+        Push-Location $appDirectory
+        try { & node.exe 'test/prepare-owner-authority.mjs' '--prepare-isolated-owner-authority'; if($LASTEXITCODE -ne 0){throw 'Owner authority preparation stopped; inspect its exclusive receipt.'} }
+        finally { Remove-Item Env:TWILLBY_NEW_OWNER_DB_PASSWORD -ErrorAction SilentlyContinue; Pop-Location }
+    }
+    'start-owner-authority' {
+        $prepared=Get-Content -Raw -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-004-owner-prepare-r1.json') | ConvertFrom-Json
+        if($prepared.state -ne 'prepared'){throw 'Completed owner preparation required.'}
+        Set-DatabaseEnvironment 'twillby_owner_authority_test' 'twillby_owner_authority' (Unprotect-ForCurrentUser $config.ownerAuthorityDbPassword)
+        $env:TWILLBY_OWNER_NETWORK='explicit-devnet-only';$env:TWILLBY_OWNER_PORT='18419';$env:TWILLBY_OWNER_NATIVE_RPC='http://127.0.0.1:18418'
+        $env:TWILLBY_OWNER_NODE_KEY=$prepared.identity.publicKey;$env:TWILLBY_OWNER_PHYSICAL_ID=$prepared.physicalId;$env:TWILLBY_OWNER_ORIGIN='http://127.0.0.1:18884'
+        $env:TWILLBY_OWNER_MASTER_FILE=Economy-SecretFile 'ownerAuthorityMaster';$env:TWILLBY_OWNER_RECEIPT_SEED_FILE=Economy-SecretFile 'ownerReceiptSeed'
+        $scopeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo004-authority\secrets\'
+        $env:TWILLBY_OWNER_OBSERVER_FILE=$scopeRoot+'observer.biscuit';$env:TWILLBY_OWNER_PAYER_FILE=$scopeRoot+'payer.biscuit';$env:TWILLBY_OWNER_INVOICE_FILE=$scopeRoot+'invoice-manager.biscuit'
+        $env:TWILLBY_AUTHORITY_DATABASE='twillby_treasury_authority_test';$env:TWILLBY_AUTHORITY_READER='twillby_authority_reader';$env:TWILLBY_AUTHORITY_PASSWORD_FILE=Economy-SecretFile 'authorityReaderPassword'
+        Start-LocalService 'owner-authority' 'build/owner-wallet-server.js' 18419
+    }
     'commerce-prepare' {
         Set-DatabaseEnvironment 'postgres' 'twillby_test_admin' (Unprotect-ForCurrentUser $config.databaseAdmin)
         $passwordFile=Economy-SecretFile 'commercialProviderDbPassword'
@@ -450,6 +502,13 @@ switch ($Action) {
             if($commerce.state -ne 'prepared'){throw 'Commerce preparation is incomplete; preserve the financial fence.'}
             $env:TWILLBY_ENABLE_COMMERCIAL_SERVICES='explicit-devnet-only'
             $env:TWILLBY_COMMERCIAL_PROVIDERS_FILE=Join-Path $runtimeDirectory 'commercial-providers.json'
+        }
+        $ownerReceipt=Join-Path $repo '.runtime/transactions/TW-WO-004-owner-prepare-r1.json'
+        if(Test-Path -LiteralPath $ownerReceipt){
+            $owner=Get-Content -Raw -LiteralPath $ownerReceipt | ConvertFrom-Json
+            if($owner.state -ne 'prepared'){throw 'Owner authority preparation incomplete.'}
+            $env:TWILLBY_OWNER_ENDPOINTS_FILE=Join-Path $runtimeDirectory 'owner-endpoints.json'
+            [IO.File]::WriteAllText($env:TWILLBY_OWNER_ENDPOINTS_FILE,'["http://127.0.0.1:18419"]',[Text.UTF8Encoding]::new($false))
         }
         Start-LocalService 'economy-app' 'build/server.js' 18884
     }

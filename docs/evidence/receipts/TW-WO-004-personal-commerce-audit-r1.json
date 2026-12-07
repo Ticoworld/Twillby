@@ -1,0 +1,290 @@
+{
+  "network": "isolated-devnet",
+  "state": "verified",
+  "at": "2026-12-07T03:02:33.084Z",
+  "agreements": [
+    {
+      "id": "6242c53e-b166-42a9-be40-904172834ca7",
+      "state": "finished",
+      "spent": "300000",
+      "cap": "300000",
+      "units": [
+        {
+          "id": "b21443b1-07ea-43b8-86f6-0bec17f79ce1",
+          "sequence": 1,
+          "paymentHash": "0x466187a02eca91fdfdf523e558be37b6401561bbfeb79b9844fdde7a91afb49a",
+          "state": "settled",
+          "amount": "100000",
+          "fee": "0",
+          "ownerReceipt": {
+            "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJyZWNlaXB0IiwiZGF0YSI6eyJhdXRob3JpemF0aW9uSWQiOiI2MjQyYzUzZS1iMTY2LTQyYTktYmU0MC05MDQxNzI4MzRjYTciLCJ1bml0SWQiOiJiMjE0NDNiMS0wN2VhLTQzYjgtODZmNi0wYmVjMTdmNzljZTEiLCJzZXF1ZW5jZSI6MSwicGF5bWVudEhhc2giOiIweDQ2NjE4N2EwMmVjYTkxZmRmZGY1MjNlNTU4YmUzN2I2NDAxNTYxYmJmZWI3OWI5ODQ0ZmRkZTdhOTFhZmI0OWEiLCJhbW91bnQiOiIxMDAwMDAiLCJtYXhGZWUiOiIwIiwiZGVzdGluYXRpb24iOiIwMmJjYmQwZTBkODExZDEzMzYzYWYxZTU5OThmNTZlNzRlNmFhYjhhN2FhNDQwMDVlMWNlN2Q2OTZhNGQzZjEwZjYiLCJvd25lcktleSI6IjAzMTAyYTkyYzIzNzZlZmY3ZTljOWJmZWY2Y2UyNWMyYTYyYjFmNjczNjA0ZDZjYWY0YjJhZDA3YWYyZDI5NDBiYyIsImdlbmVzaXMiOiIweDk0YWNlNjFiMTEzNWNjZmVhZmU1OGFkZGZiZjU1YjkxMzVlNjYxZjc5Y2MxYzI0ZmU4OTdmNzZhZDgyNGVmMTkiLCJzdGF0ZSI6InNldHRsZWQiLCJmZWUiOiIwIiwiZXZpZGVuY2UiOnsicGF5bWVudEhhc2giOiIweDQ2NjE4N2EwMmVjYTkxZmRmZGY1MjNlNTU4YmUzN2I2NDAxNTYxYmJmZWI3OWI5ODQ0ZmRkZTdhOTFhZmI0OWEifSwib2JzZXJ2ZWRBdCI6IjIwMjYtMTItMDdUMDM6MDI6MzMuMjI3WiJ9fQ",
+            "signature": "w1Tm2A-CPEaxlFHV_L0I_KuM_44tH0kII4RWGdR3Wl1shxevDC1lOE9UwkxTVpIc7XSYhZ7dhASoqwlxrv0jDQ"
+          },
+          "senderStatus": "Success",
+          "receiverStatus": "Paid",
+          "independentProviderReceipt": {
+            "state": "Paid",
+            "amount": "100000",
+            "currency": "Fibd",
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\nReproduced the boundary error using an empty input; add a guard before dispatch, then verify valid, empty and repeated requests independently. Keep the smallest failing reproduction with the shared patch.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "9e949d8b0ad97fc1fba4744ff992322689e67e6f830bcb42cef6869d1a28b192"
+            },
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Paid",
+              "receivedAt": null,
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": "18a10bbffc30b32ef12e0585c18a0efd04efeb13cff8a6cef4f188f1fbf02f27",
+              "outcomeDeadline": null,
+              "acknowledgedRemovalCount": 0
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0x466187a02eca91fdfdf523e558be37b6401561bbfeb79b9844fdde7a91afb49a"
+          }
+        },
+        {
+          "id": "3d5c3194-5c28-4493-93a2-eef8a71936d6",
+          "sequence": 2,
+          "paymentHash": "0x9865a9618d3a5d39305b706574a2723f65ea9c3684b64c6d8ede6dc879f397b4",
+          "state": "settled",
+          "amount": "100000",
+          "fee": "0",
+          "ownerReceipt": {
+            "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJyZWNlaXB0IiwiZGF0YSI6eyJhdXRob3JpemF0aW9uSWQiOiI2MjQyYzUzZS1iMTY2LTQyYTktYmU0MC05MDQxNzI4MzRjYTciLCJ1bml0SWQiOiIzZDVjMzE5NC01YzI4LTQ0OTMtOTNhMi1lZWY4YTcxOTM2ZDYiLCJzZXF1ZW5jZSI6MiwicGF5bWVudEhhc2giOiIweDk4NjVhOTYxOGQzYTVkMzkzMDViNzA2NTc0YTI3MjNmNjVlYTljMzY4NGI2NGM2ZDhlZGU2ZGM4NzlmMzk3YjQiLCJhbW91bnQiOiIxMDAwMDAiLCJtYXhGZWUiOiIwIiwiZGVzdGluYXRpb24iOiIwMmJjYmQwZTBkODExZDEzMzYzYWYxZTU5OThmNTZlNzRlNmFhYjhhN2FhNDQwMDVlMWNlN2Q2OTZhNGQzZjEwZjYiLCJvd25lcktleSI6IjAzMTAyYTkyYzIzNzZlZmY3ZTljOWJmZWY2Y2UyNWMyYTYyYjFmNjczNjA0ZDZjYWY0YjJhZDA3YWYyZDI5NDBiYyIsImdlbmVzaXMiOiIweDk0YWNlNjFiMTEzNWNjZmVhZmU1OGFkZGZiZjU1YjkxMzVlNjYxZjc5Y2MxYzI0ZmU4OTdmNzZhZDgyNGVmMTkiLCJzdGF0ZSI6InNldHRsZWQiLCJmZWUiOiIwIiwiZXZpZGVuY2UiOnsicGF5bWVudEhhc2giOiIweDk4NjVhOTYxOGQzYTVkMzkzMDViNzA2NTc0YTI3MjNmNjVlYTljMzY4NGI2NGM2ZDhlZGU2ZGM4NzlmMzk3YjQifSwib2JzZXJ2ZWRBdCI6IjIwMjYtMTItMDdUMDM6MDI6MzMuMzA5WiJ9fQ",
+            "signature": "Yl7hXH3nF9XGuGXtjpcUl7BcDjKh3MsJrZf4c9EERHqa-0hft6UCFSO6O6lryjisU7qApV4_dDp5Mw05qvgLDg"
+          },
+          "senderStatus": "Success",
+          "receiverStatus": "Paid",
+          "independentProviderReceipt": {
+            "state": "Paid",
+            "amount": "100000",
+            "currency": "Fibd",
+            "delivery": {
+              "title": "Session checkpoint 2",
+              "markdown": "## Session checkpoint 2\n\nReproduced the boundary error using an empty input; add a guard before dispatch, then verify valid, empty and repeated requests independently. Keep the smallest failing reproduction with the shared patch.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 2,
+              "notesDigest": "9e949d8b0ad97fc1fba4744ff992322689e67e6f830bcb42cef6869d1a28b192"
+            },
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Paid",
+              "receivedAt": null,
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": "a149e89b1a3a44622269225d1af22fe9c935a0da1133f49b9be44abfe0e29f2a",
+              "outcomeDeadline": null,
+              "acknowledgedRemovalCount": 0
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0x9865a9618d3a5d39305b706574a2723f65ea9c3684b64c6d8ede6dc879f397b4"
+          }
+        },
+        {
+          "id": "5603e0d2-38a3-4e0d-8ca7-16d82ae0e70e",
+          "sequence": 3,
+          "paymentHash": "0x1b4d1dd16ec7313cc591b3db80e09c05e1da20870250a00f89cd30907f4bdce7",
+          "state": "settled",
+          "amount": "100000",
+          "fee": "0",
+          "ownerReceipt": {
+            "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJyZWNlaXB0IiwiZGF0YSI6eyJhdXRob3JpemF0aW9uSWQiOiI2MjQyYzUzZS1iMTY2LTQyYTktYmU0MC05MDQxNzI4MzRjYTciLCJ1bml0SWQiOiI1NjAzZTBkMi0zOGEzLTRlMGQtOGNhNy0xNmQ4MmFlMGU3MGUiLCJzZXF1ZW5jZSI6MywicGF5bWVudEhhc2giOiIweDFiNGQxZGQxNmVjNzMxM2NjNTkxYjNkYjgwZTA5YzA1ZTFkYTIwODcwMjUwYTAwZjg5Y2QzMDkwN2Y0YmRjZTciLCJhbW91bnQiOiIxMDAwMDAiLCJtYXhGZWUiOiIwIiwiZGVzdGluYXRpb24iOiIwMmJjYmQwZTBkODExZDEzMzYzYWYxZTU5OThmNTZlNzRlNmFhYjhhN2FhNDQwMDVlMWNlN2Q2OTZhNGQzZjEwZjYiLCJvd25lcktleSI6IjAzMTAyYTkyYzIzNzZlZmY3ZTljOWJmZWY2Y2UyNWMyYTYyYjFmNjczNjA0ZDZjYWY0YjJhZDA3YWYyZDI5NDBiYyIsImdlbmVzaXMiOiIweDk0YWNlNjFiMTEzNWNjZmVhZmU1OGFkZGZiZjU1YjkxMzVlNjYxZjc5Y2MxYzI0ZmU4OTdmNzZhZDgyNGVmMTkiLCJzdGF0ZSI6InNldHRsZWQiLCJmZWUiOiIwIiwiZXZpZGVuY2UiOnsicGF5bWVudEhhc2giOiIweDFiNGQxZGQxNmVjNzMxM2NjNTkxYjNkYjgwZTA5YzA1ZTFkYTIwODcwMjUwYTAwZjg5Y2QzMDkwN2Y0YmRjZTcifSwib2JzZXJ2ZWRBdCI6IjIwMjYtMTItMDdUMDM6MDI6MzMuMzg2WiJ9fQ",
+            "signature": "jH83ZBVSgFAHinhld0BRQxgBL8mgG_o7mRGxvpl-YSwoos_dtFBGx4K8haWdEMl1Dz8Xv7TyKPLCSiihWBS4CA"
+          },
+          "senderStatus": "Success",
+          "receiverStatus": "Paid",
+          "independentProviderReceipt": {
+            "state": "Paid",
+            "amount": "100000",
+            "currency": "Fibd",
+            "delivery": {
+              "title": "Session checkpoint 3",
+              "markdown": "## Session checkpoint 3\n\nReproduced the boundary error using an empty input; add a guard before dispatch, then verify valid, empty and repeated requests independently. Keep the smallest failing reproduction with the shared patch.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 3,
+              "notesDigest": "9e949d8b0ad97fc1fba4744ff992322689e67e6f830bcb42cef6869d1a28b192"
+            },
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Paid",
+              "receivedAt": null,
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": "b993dd1169932586591c95327b11826383bf6ceb2bf2db78d79ea24d6d5d7996",
+              "outcomeDeadline": null,
+              "acknowledgedRemovalCount": 0
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0x1b4d1dd16ec7313cc591b3db80e09c05e1da20870250a00f89cd30907f4bdce7"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a412fc5c-0f03-4365-920a-038918df3bf3",
+      "state": "finished",
+      "spent": "200000",
+      "cap": "200000",
+      "units": [
+        {
+          "id": "08c43ad2-982e-4f64-8025-bb34003fdc78",
+          "sequence": 1,
+          "paymentHash": "0x5f03cbf96c6442863b2b5314b21dcf6fa5b66add32a4667e73ba18fb6454a3af",
+          "state": "settled",
+          "amount": "200000",
+          "fee": "0",
+          "ownerReceipt": {
+            "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJyZWNlaXB0IiwiZGF0YSI6eyJhdXRob3JpemF0aW9uSWQiOiJhNDEyZmM1Yy0wZjAzLTQzNjUtOTIwYS0wMzg5MThkZjNiZjMiLCJ1bml0SWQiOiIwOGM0M2FkMi05ODJlLTRmNjQtODAyNS1iYjM0MDAzZmRjNzgiLCJzZXF1ZW5jZSI6MSwicGF5bWVudEhhc2giOiIweDVmMDNjYmY5NmM2NDQyODYzYjJiNTMxNGIyMWRjZjZmYTViNjZhZGQzMmE0NjY3ZTczYmExOGZiNjQ1NGEzYWYiLCJhbW91bnQiOiIyMDAwMDAiLCJtYXhGZWUiOiIwIiwiZGVzdGluYXRpb24iOiIwMmJjYmQwZTBkODExZDEzMzYzYWYxZTU5OThmNTZlNzRlNmFhYjhhN2FhNDQwMDVlMWNlN2Q2OTZhNGQzZjEwZjYiLCJvd25lcktleSI6IjAzMTAyYTkyYzIzNzZlZmY3ZTljOWJmZWY2Y2UyNWMyYTYyYjFmNjczNjA0ZDZjYWY0YjJhZDA3YWYyZDI5NDBiYyIsImdlbmVzaXMiOiIweDk0YWNlNjFiMTEzNWNjZmVhZmU1OGFkZGZiZjU1YjkxMzVlNjYxZjc5Y2MxYzI0ZmU4OTdmNzZhZDgyNGVmMTkiLCJzdGF0ZSI6InNldHRsZWQiLCJmZWUiOiIwIiwiZXZpZGVuY2UiOnsicGF5bWVudEhhc2giOiIweDVmMDNjYmY5NmM2NDQyODYzYjJiNTMxNGIyMWRjZjZmYTViNjZhZGQzMmE0NjY3ZTczYmExOGZiNjQ1NGEzYWYifSwib2JzZXJ2ZWRBdCI6IjIwMjYtMTItMDdUMDM6MDI6MzMuNDYzWiJ9fQ",
+            "signature": "C8v6OtZR7J02t9D9ppGuPQiZEox8KsOXvUwmhbnOh65zUsAPqKFgT_URl99h0Q_GPiRoN2Mztps1vEZs8X25Dg"
+          },
+          "senderStatus": "Success",
+          "receiverStatus": "Paid",
+          "independentProviderReceipt": {
+            "state": "Paid",
+            "amount": "200000",
+            "currency": "Fibd",
+            "delivery": {
+              "title": "Structured review",
+              "criteria": [
+                {
+                  "met": true,
+                  "note": "Concrete validation changes and boundary-case verification supplied in the review.",
+                  "requirement": "Actionable steps"
+                },
+                {
+                  "met": true,
+                  "note": "Concrete validation changes and boundary-case verification supplied in the review.",
+                  "requirement": "Verification plan"
+                }
+              ],
+              "markdown": "## Summary\nReject negative amounts, non-integer units and unsafe JavaScript number conversions before producing a spending authorization. Parse user-facing CKB into integer shannons and use BigInt throughout.\n\n## What works\nThe proposed function isolates the calculation, making boundary conditions reproducible and straightforward to test independently.\n\n## Recommended next steps\nValidate amount > 0 and integer units within policy. Calculate amount times units plus the maximum fees using BigInt; reject totals above the signed cap. Test zero, negative, fractional, maximum and duplicate inputs.",
+              "authorityDisclosure": "A named human outcome authority evaluates acceptance. Fiber proves settlement, not review quality."
+            },
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Paid",
+              "receivedAt": "2026-12-07T02:46:59.969Z",
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": "015bd0e8e461bb8cc8619f18480661071eef0ce82674dbe624fb54cc9e5a4538",
+              "outcomeDeadline": "2026-12-07T02:49:59.969Z",
+              "acknowledgedRemovalCount": 0
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0x5f03cbf96c6442863b2b5314b21dcf6fa5b66add32a4667e73ba18fb6454a3af"
+          }
+        }
+      ]
+    },
+    {
+      "id": "35fd94b8-758b-401f-aab5-6f3d57b74e2f",
+      "state": "finished",
+      "spent": "0",
+      "cap": "200000",
+      "units": [
+        {
+          "id": "eb541979-38b2-4d49-82b6-b64618f3fe75",
+          "sequence": 1,
+          "paymentHash": "0xfb4b4aa0d49965fd4c7b3c59d4d7844f463ce744a0ed35e157b41351b830de16",
+          "state": "failed",
+          "amount": "200000",
+          "fee": "0",
+          "ownerReceipt": {
+            "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJyZWNlaXB0IiwiZGF0YSI6eyJhdXRob3JpemF0aW9uSWQiOiIzNWZkOTRiOC03NThiLTQwMWYtYWFiNS02ZjNkNTdiNzRlMmYiLCJ1bml0SWQiOiJlYjU0MTk3OS0zOGIyLTRkNDktODJiNi1iNjQ2MThmM2ZlNzUiLCJzZXF1ZW5jZSI6MSwicGF5bWVudEhhc2giOiIweGZiNGI0YWEwZDQ5OTY1ZmQ0YzdiM2M1OWQ0ZDc4NDRmNDYzY2U3NDRhMGVkMzVlMTU3YjQxMzUxYjgzMGRlMTYiLCJhbW91bnQiOiIyMDAwMDAiLCJtYXhGZWUiOiIwIiwiZGVzdGluYXRpb24iOiIwMmJjYmQwZTBkODExZDEzMzYzYWYxZTU5OThmNTZlNzRlNmFhYjhhN2FhNDQwMDVlMWNlN2Q2OTZhNGQzZjEwZjYiLCJvd25lcktleSI6IjAzMTAyYTkyYzIzNzZlZmY3ZTljOWJmZWY2Y2UyNWMyYTYyYjFmNjczNjA0ZDZjYWY0YjJhZDA3YWYyZDI5NDBiYyIsImdlbmVzaXMiOiIweDk0YWNlNjFiMTEzNWNjZmVhZmU1OGFkZGZiZjU1YjkxMzVlNjYxZjc5Y2MxYzI0ZmU4OTdmNzZhZDgyNGVmMTkiLCJzdGF0ZSI6ImZhaWxlZCIsImZlZSI6IjAiLCJldmlkZW5jZSI6eyJwYXltZW50SGFzaCI6IjB4ZmI0YjRhYTBkNDk5NjVmZDRjN2IzYzU5ZDRkNzg0NGY0NjNjZTc0NGEwZWQzNWUxNTdiNDEzNTFiODMwZGUxNiJ9LCJvYnNlcnZlZEF0IjoiMjAyNi0xMi0wN1QwMzowMjozMy41MzFaIn19",
+            "signature": "mkDEDMKbmjZtFZIqwZAEnLhGyDhmLKd6bRF9qnXoaSw4Mf2ReX6wJEKCmk7FHf3eWddtkT4M3jQLaf4hCIf_Bw"
+          },
+          "senderStatus": "Failed",
+          "receiverStatus": "Cancelled",
+          "independentProviderReceipt": {
+            "state": "Cancelled",
+            "amount": "200000",
+            "currency": "Fibd",
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Cancelled",
+              "receivedAt": "2026-12-07T02:48:15.391Z",
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": null,
+              "outcomeDeadline": "2026-12-07T02:51:15.391Z",
+              "acknowledgedRemovalCount": 1
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0xfb4b4aa0d49965fd4c7b3c59d4d7844f463ce744a0ed35e157b41351b830de16"
+          }
+        }
+      ]
+    },
+    {
+      "id": "58d051c6-f0fa-4a32-9c6e-f56e835899e7",
+      "state": "finished",
+      "spent": "100000",
+      "cap": "300000",
+      "units": [
+        {
+          "id": "85626a73-fa57-4f4a-8614-17ef83bd7c80",
+          "sequence": 1,
+          "paymentHash": "0x830465e442cd658a1005a57b86ad2b8ed708bc91a68fca86b348afaf516d035f",
+          "state": "settled",
+          "amount": "100000",
+          "fee": "0",
+          "ownerReceipt": {
+            "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJyZWNlaXB0IiwiZGF0YSI6eyJhdXRob3JpemF0aW9uSWQiOiI1OGQwNTFjNi1mMGZhLTRhMzItOWM2ZS1mNTZlODM1ODk5ZTciLCJ1bml0SWQiOiI4NTYyNmE3My1mYTU3LTRmNGEtODYxNC0xN2VmODNiZDdjODAiLCJzZXF1ZW5jZSI6MSwicGF5bWVudEhhc2giOiIweDgzMDQ2NWU0NDJjZDY1OGExMDA1YTU3Yjg2YWQyYjhlZDcwOGJjOTFhNjhmY2E4NmIzNDhhZmFmNTE2ZDAzNWYiLCJhbW91bnQiOiIxMDAwMDAiLCJtYXhGZWUiOiIwIiwiZGVzdGluYXRpb24iOiIwMmJjYmQwZTBkODExZDEzMzYzYWYxZTU5OThmNTZlNzRlNmFhYjhhN2FhNDQwMDVlMWNlN2Q2OTZhNGQzZjEwZjYiLCJvd25lcktleSI6IjAzMTAyYTkyYzIzNzZlZmY3ZTljOWJmZWY2Y2UyNWMyYTYyYjFmNjczNjA0ZDZjYWY0YjJhZDA3YWYyZDI5NDBiYyIsImdlbmVzaXMiOiIweDk0YWNlNjFiMTEzNWNjZmVhZmU1OGFkZGZiZjU1YjkxMzVlNjYxZjc5Y2MxYzI0ZmU4OTdmNzZhZDgyNGVmMTkiLCJzdGF0ZSI6InNldHRsZWQiLCJmZWUiOiIwIiwiZXZpZGVuY2UiOnsicGF5bWVudEhhc2giOiIweDgzMDQ2NWU0NDJjZDY1OGExMDA1YTU3Yjg2YWQyYjhlZDcwOGJjOTFhNjhmY2E4NmIzNDhhZmFmNTE2ZDAzNWYifSwib2JzZXJ2ZWRBdCI6IjIwMjYtMTItMDdUMDM6MDI6MzMuNTk0WiJ9fQ",
+            "signature": "g37d3ObQv11oYyK2FCxln-ChysPu0SH89fzzN8TiLc4r9TZkPrCjBwfbwFkqbiqDREjQCyzVSHs-B6lo5kUgAQ"
+          },
+          "senderStatus": "Success",
+          "receiverStatus": "Paid",
+          "independentProviderReceipt": {
+            "state": "Paid",
+            "amount": "100000",
+            "currency": "Fibd",
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\nChecked the bounded spending calculation with exact integer values. Stop the collaboration after the first verified block; retain any already-committed block and its independently verified notes.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "8ab965505cd63bf73027eda140c9f68f9fb56be2a751a1d8ea3cc07331998b8b"
+            },
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Paid",
+              "receivedAt": null,
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": "ac41ef929a4d35c29d2722d003a72933a587721673397e9d8953832e2f99b964",
+              "outcomeDeadline": null,
+              "acknowledgedRemovalCount": 0
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0x830465e442cd658a1005a57b86ad2b8ed708bc91a68fca86b348afaf516d035f"
+          }
+        }
+      ]
+    }
+  ],
+  "native": {
+    "owner": {
+      "local": "9999400000",
+      "remote": "600000",
+      "offered": "0",
+      "received": "0",
+      "unresolved": 0
+    },
+    "provider": {
+      "local": "600000",
+      "remote": "9999400000",
+      "offered": "0",
+      "received": "0",
+      "unresolved": 0
+    }
+  },
+  "totalSpentShannons": "600000",
+  "feesShannons": "0",
+  "programme": {
+    "reserved": "0",
+    "task_reserved": "0",
+    "spent": "800000"
+  },
+  "completedAt": "2026-12-07T03:02:33.682Z"
+}

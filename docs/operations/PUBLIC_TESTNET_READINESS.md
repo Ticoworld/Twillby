@@ -95,3 +95,39 @@ The new programme spent 0.008 CKB, routing fees zero. Current clean-route balanc
 are 93.992/6.008 CKB; funding capital remains 300 CKB. These seven successful payments
 and four cancellations are not a 20/50-participant benchmark. Record additional media
 infrastructure costs separately from locked channel capital and actual subsidy.
+
+
+## Owner-commerce continuation — 7 December 2026
+
+The latest PM work order authorizes suitable free hosting or secure tunnelling;
+earlier statements that no public interface was authorized are historical. No paid
+VPS exists or is assumed. No interface or tunnel has been published by this checkpoint.
+
+The actual preflight distinguished Windows and WSL transport: Windows reached the
+Pudge chain endpoint; direct WSL urllib calls failed. The private Windows relay
+served genesis/tip/median/indexer but its old loaded allowlist denied header-by-number.
+Only that relay was reloaded, preserving 172.23.32.1:18116 binding and all Fiber/signers.
+Fresh WSL checks now pass Pudge genesis, exact header-by-number, median and indexed
+tip. This repairs a chain transport prerequisite; it does not establish watchtower
+settlement, old close recovery or a healthy Hosted LSP. Initial 18227/18228 node_info
+probes timed out; port18228 was absent from the WSL listener inventory. Preserve the
+existing state and investigate matching runtime before depending on those nodes.
+
+Evidence: `../evidence/receipts/TW-WO-004-public-testnet-preflight-r1.json` and
+`../evidence/receipts/TW-WO-004-pudge-transport-after-relay-reload-r1.json`. Measured
+RSS includes about 212 MiB for the retained Pudge LSP and 108–183 MiB per selected
+devnet native process at this sample, not capacity/load qualification.
+
+Personal commerce now uses a distinct admitted native owner ledger and a loopback
+authority. The trusted first-party browser holds its owner permission for direct
+grant approval. Do not publish this operator-permission UI as a public wallet, or
+proxy it over a tunnel. Public users require an independently approved wallet flow,
+remote provider authentication, explicit origin/cookie configuration and independent
+Pudge liquidity. Preserve the private gateway, registry, PG and vault boundaries.
+
+Free deployment preparation should keep persistent Linux payment/ledger/media
+services local with authenticated tunnels only for the product/media interfaces,
+or qualify a compatible free persistent runtime first. A static frontend alone
+does not host Better Auth, pg-boss, LiveKit or Fiber state. Qualify actual HTTPS
+cookies/origins, callbacks/webhooks, RTC/ICE, rate limits and recovery before claiming
+public use. Existing loopback and explicit devnet guards must not simply be removed.

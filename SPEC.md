@@ -58,10 +58,11 @@ This contract supersedes the original Ecoview product framing and execution orde
 | Physical treasury authority | Active canonical economy ledger, operator-owned cross-database admission, original writer fenced; aggregate alias/task holds and durable exact dispatch claims verified in PostgreSQL; two concurrent new live sponsored settlements |
 | RPC capability isolation | Actual native Biscuit allow/deny on three retained identities; product tokens restricted to gateway audience and rejected by native RPC; independent database-role permissions verified. Public-host OS/network isolation remains unqualified |
 | Cooperative withdrawal | Two committed/live CKB outputs to external account's own funding key; 400.99998944 CKB channel return |
-| Failure recovery | PostgreSQL/pg-boss worker death and scoped gateway restart verified with isolated payment fixtures, including pre-contact retirement and post-claim ambiguity; live Inflight held-review worker restart is now verified; lost dispatch acknowledgement remains unqualified |
+| Failure recovery | Personal owner authority also recovers an actual funded hold without redispatch; direct owner Stop qualified with the product Stop endpoint unavailable. PostgreSQL/pg-boss worker death and scoped gateway restart verified with isolated payment fixtures, including pre-contact retirement and post-claim ambiguity; live Inflight held-review worker restart is now verified; lost dispatch acknowledgement remains unqualified |
 | Built-in Hosted LSP browser receiving and unilateral recovery | Unqualified; historical expired payment preserved |
-| Metering and conditional settlement | Sponsored Sessions and Reviews qualified on isolated devnet: six actual metered payments, one accepted hold review, four cancellations, hard cap, Stop/disconnect/reload, live Inflight worker restart, independent receipts and canonical accounting. Personal funding, natural funded-TLC expiry and public deployment remain incomplete |
-| Hosted public-testnet product and real pilot | Incomplete |
+| Metering and conditional settlement | Sponsored Sessions and Reviews qualified on isolated devnet: six actual metered payments, one accepted hold review, four cancellations, hard cap, Stop/disconnect/reload, live Inflight worker restart, independent receipts and canonical accounting. Personal funding now qualified through an owner-authorized native account: five paid units, one cancelled hold, Stop/reload and owner restart, independent receipts and unchanged treasury. Natural funded-TLC expiry and public deployment remain incomplete |
+| Consumer programme allocation and activity | Live exact ledger visualization, personal/treasury separation, clear member actions and programme-specific receipts; mobile screenshots retained |
+| Hosted public-testnet product and real pilot | Incomplete; Pudge genesis/header/median/indexer transport qualified through the reloaded private relay, without testnet payments or public hosting |
 
 **Integrated earn/spend/cooperative-withdrawal checkpoint: COMPLETE for the disclosed external native-account path on isolated devnet. Overall SPEC and TW-WO-004 remain PARTIAL.** The account was preprovisioned with bootstrap capital; this is not zero-capital browser onboarding, public-network qualification or production custody. Financial evidence, screenshots, runtime continuity and remaining defects: `docs/evidence/TW-WO-004.md` and `docs/HANDOFF_2026-12-06.md`.
 
@@ -81,3 +82,26 @@ sender verification. Browser receiving/recovery, general account/provider connec
 public testnet, participant-scale capital workloads and a real pilot remain incomplete.
 See `docs/evidence/TW-WO-004-COMMERCE.md`. This completes a meaningful integrated
 checkpoint, not the complete SPEC or TW-WO-004.
+
+
+**Personal Sessions and Reviews checkpoint: COMPLETE within its isolated-devnet,
+operator-run external-account boundary, 7 December 2026.** Four metered units plus
+one accepted review spent 0.006 CKB, zero routing fees. A separate funded hold
+cancelled with payer capacity restored. Owner/account control binding, explicit
+service caps, shared engine, independent provider fulfillment, Stop before cap,
+reload and live owner-authority interruption passed. A zero-payment outage check
+revoked owner authority directly while the product Stop endpoint returned 503.
+Community programme spending remains 5.008 CKB, reservations zero.
+
+Canonical economy and distinct owner ledgers use migrations 001–023 and the same
+physical authority/admission mechanisms. The fresh private channel locks 300 CKB
+for 100 CKB combined payment balances; opening/bootstrapping fees are 710/464
+shannons. These are measured capital/fee figures, not a normalized savings or
+20/50-participant benchmark. The new account used bootstrap funds; earlier earned
+funds and withdrawal evidence remains separate and was not replayed. Broad owner
+permission is temporarily held by trusted first-party browser code; isolated wallet
+approval and new-account recovery/exit remain incomplete. Browser receiving,
+general remote provider connectivity, natural funded-TLC expiry, lost dispatch
+acknowledgement, public deployment and real adoption remain outstanding.
+See `docs/evidence/TW-WO-004-PERSONAL-COMMERCE.md`. Earlier disabled-personal
+statements above describe the sponsored-only checkpoint and are superseded here.

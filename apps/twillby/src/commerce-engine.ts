@@ -60,7 +60,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
    // The physical trigger is the authoritative aggregate bound, including aliases.
    await client.query('UPDATE programmes SET reserved=reserved+$1 WHERE id=$2',[cap.toString(),row.programme_id]);
   }else{
-   const account=(await client.query("SELECT id FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND state='ready' AND control_verified_at IS NOT NULL AND verified_at>now()-interval '15 seconds' FOR UPDATE",[user,row.network])).rows[0];
+   const account=(await client.query("SELECT a.id FROM member_payment_accounts a JOIN member_wallet_connections w ON w.account_id=a.id WHERE a.member_id=$1 AND a.network=$2 AND a.state NOT IN ('closed','suspended') AND a.control_verified_at IS NOT NULL AND a.superseded_at IS NULL AND w.revoked_at IS NULL FOR UPDATE OF a",[user,row.network])).rows[0];
    if(!account)throw Error('Verified personal account required');accountId=account.id;
   }
   const result=(await client.query(`INSERT INTO commerce_agreements(id,offer_id,programme_id,member_id,funding,member_account_id,physical_account_id,idempotency_key,cap_shannons,max_fee_shannons,rate_shannons,unit_seconds,max_units,reserved_shannons,sponsorship_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$9,$14) RETURNING *`,[randomUUID(),row.id,row.programme_id,user,input.funding,accountId,input.funding==='sponsored'?row.physical_account_id:null,input.key,cap.toString(),fee.toString(),row.rate_shannons,row.unit_seconds,maxUnits,sponsorshipId])).rows[0];
@@ -71,6 +71,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
 export async function getCommerceAgreement(pool:Pool,user:string,id:string){
  const agreement=(await pool.query(`SELECT a.*,o.title,o.brief,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,p.community_id,pr.destination,pr.endpoint,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN programmes p ON p.id=a.programme_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1 AND (a.member_id=$2 OR o.host_id=$2 OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=p.community_id AND m.user_id=$2 AND m.role='organizer'))`,[id,user])).rows[0];
  if(!agreement)throw Error('Commercial agreement not found');
+ if(agreement.funding==='personal')agreement.owner_grant_bound=Boolean((await pool.query('SELECT 1 FROM commerce_owner_grants WHERE agreement_id=$1',[id])).rowCount);
  const units=(await pool.query('SELECT id,sequence,input,amount_shannons,max_fee_shannons,state,payment_hash,received_at,outcome_deadline,decision,delivery,provider_receipt,actual_fee_shannons,created_at,finalized_at FROM commerce_units WHERE agreement_id=$1 ORDER BY sequence',[id])).rows;
  return {...agreement,units};
 }
@@ -118,10 +119,10 @@ export async function bindCommerceInvoice(pool:Pool,treasury:TreasuryAdapter,uni
   return (await client.query("UPDATE commerce_units SET invoice=$2,payment_hash=$3,invoice_expires_at=$4,state='bound' WHERE id=$1 RETURNING *",[unitId,invoice,hash,decoded.expiresAt])).rows[0];
  });
 }
-export async function dispatchCommerceUnit(pool:Pool,treasury:TreasuryAdapter,unitId:string,queue:CommerceQueue){
+export async function dispatchCommerceUnit(pool:Pool,treasury:TreasuryAdapter,unitId:string,queue:CommerceQueue,funding:'sponsored'|'personal'='sponsored'){
  const input=await transaction(pool,async client=>{
   const unit=(await client.query(`SELECT u.*,a.funding,pr.destination FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE u.id=$1 FOR UPDATE OF u`,[unitId])).rows[0];
-  if(!unit||unit.state!=='bound'||unit.funding!=='sponsored')throw Error('Commercial unit is not dispatchable');
+  if(!unit||unit.state!=='bound'||unit.funding!==funding)throw Error('Commercial unit is not dispatchable');
   await client.query("UPDATE commerce_units SET state='dispatching' WHERE id=$1",[unitId]);await queue.enqueueCommerce(client,unit.agreement_id);
   return {invoice:unit.invoice,paymentHash:unit.payment_hash,reference:unit.id,destination:unit.destination,asset:'CKB',amount:unit.amount_shannons,maxFee:unit.max_fee_shannons,expiresAt:new Date(unit.invoice_expires_at).toISOString()} satisfies AuthorizedPayment;
  });

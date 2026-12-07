@@ -1,6 +1,26 @@
 # Twillby project state
 
-Historical baseline below was captured on 2026-12-05. The latest verified state is in the `TW-HANDOFF-01` checkpoint at the end of this file and in `docs/HANDOFF_2026-12-06.md`. Twillby is the SPEC v2.0 community-economy product; earlier state snapshots are retained as dated history.
+**Latest: personal Sessions and Reviews checkpoint, 7 December 2026.**
+Five real personal payments spent 0.006 CKB with zero routing fees; a sixth funded
+hold cancelled with full payer capacity restoration. Shared commerce engine,
+owner-specific admitted ledger, bounded grants, direct owner Stop during a product
+connection failure, held-payment owner restart, independent receipts and live
+programme allocation/activity are qualified on isolated devnet. Canonical economy
+and owner ledgers are at migrations 001–023; historical qualification databases and
+closed account identities remain intact. Community spending remains 5.008 CKB, with
+zero reservations. [Evidence and exact limits](evidence/TW-WO-004-PERSONAL-COMMERCE.md),
+[architecture](architecture/ADR-005-owner-authorized-commerce.md).
+
+The fresh account is bootstrapped and operator-run, not browser-held or newly
+receiving/withdrawal-qualified. Its first-party UI temporarily holds broad owner
+permission; independent wallet approval remains work. Generic remote providers,
+public deployment, natural funded-TLC expiry, actual lost-send-ack recovery, capital
+scale and browser receiving/recovery remain incomplete. Pudge chain transport now
+passes through the reloaded private relay; this does not qualify old account recovery.
+
+Historical snapshots below retain their original dates. The continuity inventory
+at the end of `docs/HANDOFF_2026-12-06.md` supersedes older process IDs. SPEC v2.0
+remains authoritative; the complete work order is not finished.
 
 ## Current qualification snapshot (2026-12-05)
 

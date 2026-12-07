@@ -3,7 +3,7 @@ import type {Pool,PoolClient} from 'pg';
 import type {TreasuryAdapter,PaymentResult} from './treasury.js';
 import {bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
 
-export type CommerceDependencies={treasury:TreasuryAdapter;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
+export type CommerceDependencies={treasury:TreasuryAdapter;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
 const QUEUE='twillby-commercial-reconciliation';
 const database=(connection:Pick<Pool,'query'>)=>({executeSql:async(text:string,values:any[]=[])=>({rows:(await connection.query(text,values)).rows})});
 
@@ -11,9 +11,9 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
  let agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
  if(!agreement)return 'finished';
  const provider=dependencies.provider(agreement);
- if(['finished','failed'].includes(agreement.state)){await provider.stop(id);return 'finished';}
+ if(['finished','failed'].includes(agreement.state)){if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);return 'finished';}
  if(agreement.state==='authorized'){
-  if(Date.now()-new Date(agreement.created_at).getTime()>120000){await stopCommerce(pool,agreement.member_id,id,'Session was not started');await provider.stop(id);return 'finished';}
+  if(Date.now()-new Date(agreement.created_at).getTime()>120000){await stopCommerce(pool,agreement.member_id,id,'Session was not started');if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);return 'finished';}
   return 'waiting';
  }
  if(agreement.kind==='session'&&agreement.state==='active'&&new Date(agreement.lease_until).getTime()<=Date.now()){
@@ -34,9 +34,10 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
    }
    const invoice=await provider.prepare(agreement,unit,agreement);unit=await bindCommerceInvoice(pool,dependencies.treasury,unit.id,invoice.invoice,invoice.paymentHash);
   }
-  if(unit.state==='bound'&&agreement.funding==='sponsored'){
+  const payer=agreement.funding==='sponsored'?dependencies.treasury:await dependencies.personalTreasury?.(agreement,{...unit,destination:agreement.destination});
+  if(unit.state==='bound'&&payer){
    if(Date.now()>=new Date(unit.dispatch_before).getTime()){await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;}
-   await dispatchCommerceUnit(pool,dependencies.treasury,unit.id,queue);
+   await dispatchCommerceUnit(pool,payer,unit.id,queue,agreement.funding);
    unit=(await pool.query('SELECT * FROM commerce_units WHERE id=$1',[unit.id])).rows[0];
    if(unit.state==='failed')continue;
   }
@@ -50,7 +51,7 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
    }
    if(unit.decision)await provider.decide(unit.id,unit.decision,agreement.outcome_authority+':'+(unit.decision_by??'deadline'));
   }
-  const sender=agreement.funding==='sponsored'?await dependencies.treasury.reconcile(unit.id,unit.payment_hash):await dependencies.personalStatus?.(agreement,unit)??{state:'ambiguous' as const};
+  const sender=payer?await payer.reconcile(unit.id,unit.payment_hash):await dependencies.personalStatus?.(agreement,unit)??{state:'ambiguous' as const};
   if(sender.state==='settled'&&receipt.state==='Paid'&&receipt.delivery)await finalizeCommerceUnit(pool,unit.id,{state:'settled',fee:sender.fee,receipt});
   else if(sender.state==='failed'&&receipt.state!=='Paid'&&receipt.evidence.pendingCount===0)await finalizeCommerceUnit(pool,unit.id,{state:'failed',receipt});
  }
@@ -62,7 +63,7 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
    try{await commitCommerceUnit(pool,id,proof,{},queue);}catch(error){if((error as Error).message!=='Session authorization has stopped')throw error;}
   }
  }
- if(['finished','failed','stopping'].includes(agreement.state))await provider.stop(id);
+ if(['finished','failed','stopping'].includes(agreement.state)){if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);}
  return ['finished','failed'].includes(agreement.state)?'finished':'pending';
 }
 
