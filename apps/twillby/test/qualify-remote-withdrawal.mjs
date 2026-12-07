@@ -1,10 +1,41 @@
 import {unresolvedChannelTlcs} from '../../../packages/fiber-browser/js/member-spending-policy.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 
 export async function qualifyRemoteWithdrawal({record,wallet,credentials,save}) {
   for(const phase of ['session-cap','session-stop','review-accept','review-cancel'])assert.equal(record.services[phase]?.completed,true);
-  if(record.withdrawal?.completed)return;
+  if(record.withdrawal?.completed){
+    const other=await wallet.context().newPage();
+    try{
+      await other.goto(wallet.url());await other.locator('#phrase').fill(credentials.unlock);await other.locator('#unlock').click();
+      await other.waitForFunction(async()=>{
+        const {held,pending}=await navigator.locks.query();
+        return pending.some(request=>request.mode==='exclusive'&&held.some(lock=>lock.name===request.name&&lock.mode==='exclusive'));
+      });
+      assert.equal(await other.locator('#identity').textContent(),'');
+      await wallet.locator('#lock').click();
+      await other.locator('#status').filter({hasText:'Account unlocked'}).waitFor({timeout:90000});
+      await other.getByText('Withdraw to your CKB address',{exact:true}).click();
+      await other.locator('#withdrawalState').filter({hasText:record.withdrawal.approval.transactionHash}).waitFor();
+      const event=other.waitForEvent('download');
+      await other.getByRole('button',{name:'Download the CKB withdrawal key'}).click();
+      const download=await event;
+      try{
+        const key=JSON.parse(readFileSync(await download.path()));
+        assert.equal(key.network,'pudge-testnet');assert.deepEqual(key.lock,record.withdrawal.exitScript);
+        const matches=await other.evaluate(async key=>{
+          const wasm=await import('/pkg/twillby_fiber_browser.js');
+          const lock=JSON.parse(wasm.memberExitLock(key.privateKey,key.lock.code_hash));
+          return ['code_hash','hash_type','args'].every(field=>lock[field]===key.lock[field]);
+        },key);
+        assert.equal(matches,true);
+      }finally{await download.delete();}
+      record.withdrawal.recovery={exclusiveTabHandoff:true,localKeyExportMatchesCommittedOutput:true,sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()};
+      save();console.log(JSON.stringify(record.withdrawal.recovery));
+    }finally{await other.close();}
+    return;
+  }
   const browserState=()=>wallet.evaluate(async()=>{
     const wasm=await import('/pkg/twillby_fiber_browser.js');
     const data=JSON.parse(await wasm.loadWalletData(localStorage.getItem('twillby.member-wallet.database.v2')));
