@@ -139,6 +139,7 @@ function setAccountButtons(ready) {
   $("close").disabled = !ready || !config?.consumer_exit_lock_script;
   $("fund").disabled = !ready || !recoveryVerified || fundingSubmissionStarted;
   $("retire").disabled = !ready || !config?.member_owned_exit || Boolean(currentChannelId) || fundingSubmissionStarted;
+  $("saveInvoice").disabled = !ready || !vault?.pending_invoices?.[localStorage.getItem('twillby.browser.invoice-hash.v1')];
 }
 
 function refreshCreateButton() {
@@ -426,6 +427,7 @@ async function submitSponsorFunding() {
 async function pollSignatureRequest() {
   if (!signer || !currentChannelId || pendingReview) return;
   await authorizePendingQuotes();
+  await authorizeOutgoingFulfillments();
   const response = await directRpc("get_channel_signing_status", [{ channel_id: currentChannelId }]);
   if (!response || !response.status) return;
   await authorizeCloseRequest(response.status);
@@ -449,6 +451,19 @@ async function authorizePendingQuotes() {
     await signer.authorizePayment(currentChannelId,JSON.stringify(payment.authorization));
     payment.sdk_authorized=true;
     localStorage.setItem('twillby.browser.outgoing-quote.public.v1',JSON.stringify({paymentHash:hash,invoiceAmount:payment.invoice_amount_shannons,maximumFee:payment.fee_budget_shannons,exactFirstHopAmount:String(payment.authorization.amount)}));
+    await saveVault();
+  }
+}
+
+async function authorizeOutgoingFulfillments() {
+  for(const [hash,payment] of Object.entries(vault?.pending_payments||{})) {
+    if(payment.channel_id!==currentChannelId||payment.resolution==='fulfill'||payment.sdk_authorized!==true)continue;
+    const outcome=await directRpc('get_payment',[{payment_hash:hash}]);
+    if(outcome.status!=='Success'&&outcome.status!=='Succeeded')continue;
+    if(outcome.payment_hash!==hash||!/^0x[0-9a-f]{64}$/.test(outcome.payment_preimage||''))throw Error('Successful payment lacks matching fulfillment proof');
+    await signer.authorizeFulfillment(currentChannelId,hash,outcome.payment_preimage);
+    delete outcome.payment_preimage;
+    payment.resolution='fulfill';
     await saveVault();
   }
 }

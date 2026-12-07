@@ -6,17 +6,26 @@ import {OwnerReceiptSigner,verifyOwnerMessage} from '../build/owner-wallet-proto
 import {OwnerWalletAuthority} from '../build/owner-wallet-authority.js';
 import {refreshPhysicalTreasuryObservation} from '../build/physical-treasury.js';
 const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&process.env.PGDATABASE==='twillby_integration_test';
-async function fixture(capacity='1000',kind='session'){
+async function fixture(capacity='1000',kind='session',remoteSigning=false){
  const f=await commerceFixture(kind),id=randomUUID(),signer=new OwnerReceiptSigner(randomBytes(32));
  const physical=(await f.pool.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[f.physical])).rows[0];let balance=BigInt(capacity);
  const refresh=()=>refreshPhysicalTreasuryObservation(f.pool,f.physical,async()=>({availableShannons:balance.toString(),observedAt:new Date().toISOString()}));
- const authority=new OwnerWalletAuthority(f.pool,f.physical,physical.node_public_key,physical.network_genesis,signer,()=>f.treasury,refresh);
+ const messageSigner=remoteSigning?{publicKey:signer.publicKey,token:(id,scope)=>signer.token(id,scope),message:async(kind,data)=>{await new Promise(resolve=>setTimeout(resolve,1));return signer.message(kind,data);}}:signer;
+ const authority=new OwnerWalletAuthority(f.pool,f.physical,physical.node_public_key,physical.network_genesis,messageSigner,()=>f.treasury,refresh);
  const terms={id,origin:'http://127.0.0.1:18884',memberId:f.member,providerKey:f.destination,kind,rate:'100',maxFee:'5',cap:'315',maxUnits:3,unitSeconds:5,expiresAt:new Date(Date.now()+60000).toISOString()};
  const unit=async sequence=>{const row={id:randomUUID(),sequence,amount_shannons:'100',input:{}};const invoice=await f.provider.prepare({id,rate_shannons:'100',unit_seconds:5,max_units:terms.maxUnits},row,{});return {id:row.id,sequence,invoice:invoice.invoice};};
  const read=message=>verifyOwnerMessage(signer.publicKey,message,'receipt');
  const cleanup=async()=>{await f.pool.query('DELETE FROM owner_wallet_units WHERE authorization_id=$1',[id]);await f.pool.query('DELETE FROM owner_wallet_authorizations WHERE id=$1',[id]);await f.providerDb.query('DELETE FROM provider_commerce_units WHERE agreement_id=$1',[id]);await f.providerDb.query('DELETE FROM provider_commerce_agreements WHERE id=$1',[id]);await f.cleanup();};
  return {...f,id,authority,terms,unit,read,signer,refresh,setBalance:value=>{balance=BigInt(value);},cleanup};
 }
+
+test('asynchronous independent signing preserves the existing grant, consent, dispatch and receipt protocol',{skip:!eligible},async()=>{
+ const f=await fixture('1000','session',true);try{
+  const grant=await f.authority.authorize(f.terms,true);const verified=verifyOwnerMessage(f.signer.publicKey,grant.grant,'grant');assert.equal(verified.id,f.id);assert.equal(verified.cap,'315');
+  const consent=await f.authority.scopedConsent(f.id,grant.consentToken);assert.equal(verifyOwnerMessage(f.signer.publicKey,consent,'status').authorizationId,f.id);
+  const unit=await f.unit(1),receipt=await f.authority.pay(f.id,grant.dispatchToken,unit);assert.equal(f.read(receipt).state,'settled');assert.equal(f.metrics().sends,1);await f.authority.stop(f.id,grant.observationToken);
+ }finally{await f.cleanup();}
+});
 test('owner caps share physical reservations with programmes; explicit consent and distinct capabilities constrain dispatch',{skip:!eligible},async()=>{
  const f=await fixture();try{
   await f.pool.query('UPDATE programmes SET reserved=700 WHERE id=$1',[f.programme]);await assert.rejects(f.authority.authorize(f.terms,true),/limit/);await f.pool.query('UPDATE programmes SET reserved=0 WHERE id=$1',[f.programme]);

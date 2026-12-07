@@ -3,7 +3,12 @@ import {createPrivateKey,createPublicKey,sign,verify,createHmac,hkdfSync} from '
 export type SignedOwnerMessage={payload:string;signature:string};
 export type OwnerTerms={id:string;origin:string;memberId:string;providerKey:string;kind:'session'|'review'|'resource';rate:string;maxFee:string;cap:string;maxUnits:number;unitSeconds:number;expiresAt:string};
 export const OWNER_MESSAGE_DOMAIN='twillby-owner-authority-v1';
-export class OwnerReceiptSigner{
+export interface OwnerMessageSigner{
+ readonly publicKey:string;
+ token(id:string,scope:'dispatch'|'observe'|'consent'):string;
+ message(kind:'grant'|'receipt'|'status',data:unknown):SignedOwnerMessage|Promise<SignedOwnerMessage>;
+}
+export class OwnerReceiptSigner implements OwnerMessageSigner{
  private key;private capabilityKey:Buffer;readonly publicKey:string;
  constructor(seed:Buffer){
   if(seed.length!==32)throw Error('Protected owner signing seed required');

@@ -596,6 +596,15 @@ impl BrowserSigner {
     }
 
     /// Persist a locally approved fixed-amount outgoing payment authorization.
+    #[wasm_bindgen(js_name = authorizeFulfillment)]
+    pub async fn authorize_fulfillment(&self, channel_id_hex: String, payment_hash_hex: String, preimage_hex: String) -> Result<(), JsValue> {
+        let channel_id = parse_entity::<fiber_types::Hash256>(&channel_id_hex, "channel id")?;
+        let hash = parse_entity::<fiber_types::Hash256>(&payment_hash_hex, "payment hash")?;
+        let preimage = parse_entity::<fiber_types::Hash256>(&preimage_hex, "fulfillment preimage")?;
+        self.session.channel_signer(channel_id).await.map_err(js_error)?.authorize_fulfillment(hash, preimage).await.map_err(js_error)
+    }
+
+    /// Persist a locally approved fixed-amount outgoing payment authorization.
     #[wasm_bindgen(js_name = authorizePayment)]
     pub async fn authorize_payment(
         &self,
