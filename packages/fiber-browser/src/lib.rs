@@ -469,6 +469,20 @@ impl BrowserSigner {
         serde_json::to_string(&rpc_material).map_err(js_error)
     }
 
+    /// Retire only an unbound pending signer after a verified native rejection.
+    /// The pinned SDK refuses any signer with a recorded channel binding. This
+    /// never deletes/replaces an active channel, root identity or signed nonce.
+    #[wasm_bindgen(js_name = retireRejectedOpening)]
+    pub async fn retire_rejected_opening(&mut self, rejection_json: String) -> Result<(), JsValue> {
+        let rejected: Value = serde_json::from_str(&rejection_json).map_err(js_error)?;
+        if rejected.get("channel_outpoint") != Some(&Value::Null)
+            || rejected.pointer("/state/state_name").and_then(Value::as_str) != Some("Closed")
+            || !rejected.pointer("/state/state_flags").and_then(Value::as_str).unwrap_or("").contains("FUNDING_ABORTED")
+        { return Err(JsValue::from_str("Definitively rejected unfunded opening required")); }
+        self.session.abandon_pending_channel_opening().await.map_err(js_error)?;
+        persist_session(&self.store, &self.session).await
+    }
+
     /// Hash a client-owned preimage with Fiber's CKBHash algorithm without sending it anywhere.
     #[wasm_bindgen(js_name = hashPreimageCkb)]
     pub fn hash_preimage_ckb(&self, preimage_hex: String) -> Result<String, JsValue> {

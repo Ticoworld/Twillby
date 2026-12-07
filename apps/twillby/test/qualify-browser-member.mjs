@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 if(!process.argv.includes('--qualify-fresh-browser'))throw Error('Explicit fresh browser qualification required');
 const round=process.argv.find(a=>a.startsWith('--round='))?.split('=')[1]??'r1';assert.match(round,/^r[1-9][0-9]{0,2}$/);
 const phase=process.argv.find(a=>a.startsWith('--phase='))?.split('=')[1]??'opening';
-assert.ok(['opening','funding','receive','spend','continuity','inspect'].includes(phase));
+assert.ok(['opening','retire','funding','receive','spend','continuity','inspect'].includes(phase));
 const root='../../.runtime/',privateRoot=root+'local/twillby-test-20261206/',recordPath=root+'transactions/TW-WO-006A-browser-devnet-'+round+'.json',profile=root+'state/wo006a-browser-devnet-'+round,unlockPath=privateRoot+'wo006a-browser-devnet-'+round+'-unlock.txt';
 const record=existsSync(recordPath)?JSON.parse(readFileSync(recordPath)):{network:'isolated-devnet',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),createdAt:new Date().toISOString(),events:[],historicalStateOpened:false};
 const save=()=>writeFileSync(recordPath,JSON.stringify(record,null,2)+'\n');
@@ -35,6 +35,11 @@ try{
  await page.waitForFunction(()=>/[Ii]dentity:/.test(document.querySelector('#account').textContent));
  const identity=await page.locator('#account').textContent();const tenant=identity.match(/Tenant ID: ([0-9a-f]+)/)?.[1],key=identity.match(/[Ii]dentity: ([0-9a-f]+)/)?.[1];assert.match(tenant,/^[0-9a-f]{64}$/);assert.match(key,/^(02|03)[0-9a-f]{64}$/);
  if(record.tenantId)assert.equal(tenant,record.tenantId);record.tenantId=tenant;record.identityPublicKey=key;save();
+ if(phase==='retire'){
+  assert.equal(Boolean(record.opening),false);assert.equal(Boolean(record.fundingRequested),false);assert.equal(record.events.filter(e=>e.stage==='sdk_verified_manual_review').length,0);
+  await page.locator('#retire').click();await page.locator('#channel').filter({hasText:'Rejected unfunded setup retired through the pinned SDK'}).waitFor();const rejected=await page.evaluate(()=>JSON.parse(localStorage.getItem('twillby.browser.retired-opening.public.v1')));assert.equal(rejected.channel_outpoint,null);assert.equal(rejected.state.state_name,'Closed');assert.ok(rejected.state.state_flags.includes('FUNDING_ABORTED'));
+  record.rejectedOpeningAttempts??=[];record.rejectedOpeningAttempts.push({openingRequested:record.openingRequested,peerAcceptanceRequested:record.peerAcceptanceRequested,rejection:rejected,retiredAt:new Date().toISOString(),rootIdentityRetained:record.identityPublicKey});record.openingRequested=false;delete record.peerAcceptanceRequested;delete record.peerAcceptanceResult;save();
+ }
  if(phase==='opening'&&!record.opening){
   const registration=page.getByRole('button',{name:'Register with Hosted LSP',exact:true});if(await registration.isEnabled())await registration.click();await delay(1000);
   const resume=process.argv.includes('--resume-original-opening');

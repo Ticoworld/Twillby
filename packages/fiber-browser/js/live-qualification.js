@@ -138,6 +138,7 @@ function setAccountButtons(ready) {
   // close that would route consumer funds to an address not controlled by them.
   $("close").disabled = !ready || !config?.consumer_exit_lock_script;
   $("fund").disabled = !ready || !recoveryVerified || fundingSubmissionStarted;
+  $("retire").disabled = !ready || !config?.member_owned_exit || Boolean(currentChannelId) || fundingSubmissionStarted;
 }
 
 function refreshCreateButton() {
@@ -217,6 +218,16 @@ async function registerTenant() {
 async function allocateChannel() {
   const material = JSON.parse(await signer.allocatePendingChannel());
   output("channel", `Allocated durable browser channel signer.\nBase keys: ${Object.keys(material.base_public_keys || {}).join(", ")}\nThe private channel signer remains in browser IndexedDB.`);
+}
+
+async function retireRejectedSetup() {
+  if (!config.member_owned_exit || currentChannelId || fundingSubmissionStarted || Object.keys(vault.pending_payments||{}).length || Object.keys(vault.pending_invoices||{}).length) throw Error('Only an unbound, unfunded setup may be retired');
+  const proof=JSON.parse(signer.registrationProof(config.lsp_node_id,bytesToHex(crypto.getRandomValues(new Uint8Array(32))),wasmTimeMs()));
+  const result=await apiPost('/api/rejected-opening',{proof});
+  await signer.finishRegistration(JSON.stringify(result.registration));
+  await signer.retireRejectedOpening(JSON.stringify(result.rejected));
+  localStorage.setItem('twillby.browser.retired-opening.public.v1',JSON.stringify(result.rejected));
+  output('channel','Rejected unfunded setup retired through the pinned SDK. Root identity retained; a new channel signer/nonce will be allocated. Active channels are never retired here.');
 }
 
 async function openChannel() {
@@ -789,6 +800,7 @@ bind("unlock", unlockAccount);
 bind("register", registerTenant);
 bind("allocate", allocateChannel);
 bind("open", openChannel);
+bind("retire", retireRejectedSetup);
 bind("recovery", checkRecovery);
 bind("fund", submitSponsorFunding);
 bind("reconcile", reconcile);

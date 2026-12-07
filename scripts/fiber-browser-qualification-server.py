@@ -29,6 +29,7 @@ LSP_NODE_ID = "034ab006fad09eb9b9610f6f13d6cff3b378d1c3bef46b642b3cebd56675ef140
 INVOICE_FILE = RUNTIME / "transactions" / "browser-hosted-invoice.json"
 OPENING_FILE = RUNTIME / "transactions" / "browser-consumer-opening.json"
 SIGNED_FILE = RUNTIME / "transactions" / "browser-consumer-signed.json"
+ALLOW_REJECTED_OPENING_RECOVERY = False
 
 
 def read_token(name: str) -> str:
@@ -158,6 +159,26 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/register":
                 result = rpc(FIBER_RPC, "lsp_register_tenant", [payload], read_token("operator-token.txt"), 30)
                 self._json(result)
+            elif path == "/api/rejected-opening":
+                if not ALLOW_REJECTED_OPENING_RECOVERY:
+                    raise PermissionError("Rejected opening recovery is unavailable here")
+                proof = payload.get("proof")
+                if not isinstance(proof, dict): raise PermissionError("Fresh root control proof required")
+                registered = rpc(FIBER_RPC, "lsp_register_tenant", [proof], read_token("operator-token.txt"), 30)
+                if registered.get("error"): raise PermissionError("Root control proof rejected")
+                registration = registered["result"]
+                tenant = registration["tenant"]
+                if tenant["root_signer_pubkey"].removeprefix("0x") != str(proof.get("root_signer_pubkey", "")).removeprefix("0x"):
+                    raise PermissionError("Root identity differs")
+                pending = rpc(FIBER_RPC, "list_channels", [{"only_pending": True}], read_token("node-operator-token.txt"), 20)
+                normal = rpc(FIBER_RPC, "list_channels", [{"include_closed": True}], read_token("node-operator-token.txt"), 20)
+                if pending.get("error") or normal.get("error"): raise PermissionError("Independent rejection observation unavailable")
+                channels = {c["channel_id"]: c for c in pending["result"]["channels"] + normal["result"]["channels"] if c["pubkey"] == tenant["invoice_pubkey"]}
+                if len(channels) != 1: raise PermissionError("Ambiguous setup history; preserve state")
+                rejected = next(iter(channels.values()))
+                if rejected.get("channel_outpoint") is not None or rejected.get("state", {}).get("state_name") != "Closed" or "FUNDING_ABORTED" not in rejected.get("state", {}).get("state_flags", ""):
+                    raise PermissionError("Opening is not definitively rejected without funding")
+                self._json({"registration": registration, "rejected": rejected})
             elif path == "/api/parse-invoice":
                 invoice = payload.get("invoice")
                 if not isinstance(invoice, str) or not invoice:

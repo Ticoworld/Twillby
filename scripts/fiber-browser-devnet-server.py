@@ -27,6 +27,7 @@ DATA.mkdir(parents=True,exist_ok=True);(DATA/'manifest.json').write_text(json.du
 spec=importlib.util.spec_from_file_location('twillby_browser_helper',ROOT/'scripts/fiber-browser-qualification-server.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 m.ORIGIN='http://127.0.0.1:8767';m.FIBER_RPC='http://127.0.0.1:18316/';m.SPONSOR_RPC='http://127.0.0.1:18314/';m.CKB_RPC='http://127.0.0.1:8114/';m.LSP_NODE_ID=LSP
 m.INVOICE_FILE=DATA/'browser-invoice.json';m.OPENING_FILE=DATA/'browser-opening.json';m.SIGNED_FILE=DATA/'browser-signed.json'
+m.ALLOW_REJECTED_OPENING_RECOVERY=RUN.startswith('wo006a-')
 m.read_token=lambda name: (pathlib.Path(os.environ.get('TWILLBY_DEVNET_LSP_REGISTRATION_FILE','/home/timot/twillby-work/tw-wo003-devnet/secrets/devnet-lsp-operator-token')).read_text().strip() if name=='operator-token.txt' else observer or 'devnet-local-only')
 m.public_config=lambda:{'network':'isolated devnet','currency':'Fibd','member_owned_exit':RUN.startswith('wo006a-'),'devnet_local_exit_experiment':True,'lsp_node_id':LSP,'fiber_rpc_url':m.FIBER_RPC,'opening_network':{'funding_lock':manifest['contracts']['funding-lock']['fiber_script'],'commitment_lock':manifest['contracts']['commitment-lock']['fiber_script'],'commitment_cell_deps':2,'epoch_duration_ms':80000,'minimum_shutdown_fee':100000000},'sponsor_lock_script':sponsor['default_funding_lock_script']}
 class RunHandler(m.Handler):
