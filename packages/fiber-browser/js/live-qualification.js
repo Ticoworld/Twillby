@@ -1,4 +1,4 @@
-import init, { BrowserSigner, memberExitLock } from "../pkg/twillby_fiber_browser.js";
+import init, { BrowserSigner, memberExitLock, ckbTransactionHash } from "../pkg/twillby_fiber_browser.js";
 import {exactOutgoingAuthorization} from './payment-authorization.mjs';
 import {signerActor} from './signer-actor.mjs';
 
@@ -258,6 +258,9 @@ async function openChannel() {
   currentOpening = JSON.parse(await signer.openTenantChannel(JSON.stringify(request), JSON.stringify(config.opening_network)));
   currentChannelId = currentOpening.channel_id;
   localStorage.setItem(CHANNEL_KEY, currentChannelId);
+  vault.channel_funding ||= {};
+  vault.channel_funding[currentChannelId]={tx_hash:ckbTransactionHash(JSON.stringify(currentOpening.unsigned_funding_tx)),index:'0x0'};
+  await saveVault();
   await apiPost("/api/opening", {
     channel_id: currentChannelId,
     unsigned_funding_tx: currentOpening.unsigned_funding_tx,
@@ -361,6 +364,7 @@ async function authorizeCloseRequest(status) {
   await signer.authorizeClose(currentChannelId, fee.toString(), fee.toString(), "0");
   const summary = {
     network: config.network,
+    transaction_hash: ckbTransactionHash(JSON.stringify({...raw,witnesses:transaction.witnesses||raw.witnesses||[]})),
     transaction_fee_shannons: fee.toString(),
     transaction_fee: shannons(fee),
     outputs: outputsReview,
@@ -368,6 +372,7 @@ async function authorizeCloseRequest(status) {
     sdk_checks: "funding outpoint, balance accounting, and both shutdown scripts are validated again before signing",
   };
   closeReviewSummaries.set(String(status.request_id).replace(/^0x/i, ""), summary);
+  localStorage.setItem('twillby.browser.close-hash.public.v1:'+currentChannelId,summary.transaction_hash);
   return summary;
 }
 
@@ -519,7 +524,7 @@ async function channelSnapshot() {
 }
 
 async function verifyCooperativeExit(channel) {
-  const txHash = channel?.shutdown_transaction_hash;
+  const txHash = channel?.shutdown_transaction_hash||localStorage.getItem('twillby.browser.close-hash.public.v1:'+currentChannelId);
   if (!txHash) return undefined;
   vault.closed_transactions ||= {};
   const saved = vault.closed_transactions[txHash];
@@ -535,6 +540,8 @@ async function verifyCooperativeExit(channel) {
     return pending;
   }
   const previousOutput = tx.inputs?.[0]?.previous_output;
+  const expectedFunding=vault.channel_funding?.[currentChannelId];
+  if(!expectedFunding||previousOutput?.tx_hash!==expectedFunding.tx_hash||fromHex(previousOutput?.index)!==fromHex(expectedFunding.index))throw Error('Close proof must spend the locally recorded SDK-verified funding transaction');
   const fundingTransaction = previousOutput?.tx_hash
     ? await chainRpc("get_transaction", [previousOutput.tx_hash, "0x2"])
     : undefined;

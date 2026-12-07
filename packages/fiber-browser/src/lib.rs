@@ -15,6 +15,15 @@ use indexed_db::{AccountLock, IndexedDbSignerStore};
 
 const SESSION_KEY: &[u8] = b"twillby/session-v1";
 
+/// Standard CKB raw transaction hash, independent of signatures/witnesses.
+#[wasm_bindgen(js_name = ckbTransactionHash)]
+pub fn ckb_transaction_hash(transaction_json: String) -> Result<String, JsValue> {
+    use ckb_types::prelude::*;
+    let transaction: ckb_jsonrpc_types::Transaction = serde_json::from_str(&transaction_json).map_err(js_error)?;
+    let packed: ckb_types::packed::Transaction = transaction.into();
+    Ok(format!("0x{}",hex::encode(packed.into_view().hash().as_slice())))
+}
+
 /// Derive a standard CKB exit lock from a browser-owned, separately backed-up
 /// secret. This never imports the sponsor's key or chooses an LSP destination.
 /// The code hash is selected from the wallet's pinned network manifest.
