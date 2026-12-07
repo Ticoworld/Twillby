@@ -99,7 +99,7 @@ app.get('/api/public-readiness',async(_req,res)=>{
  }
  return res.json({publicAccess:runtimeVerified,runtimeVerified,origin:process.env.TWILLBY_ORIGIN,network:live?.networkCode,genesis:live?.genesis,remoteOwnerApproval:false});
 });
-app.get('/api/commerce-status',requireAuth,(_req,res)=>res.json({network:live?.networkCode,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',enabled:Boolean(commercialEnabled),recoveryReady:Boolean(commercialQueue),personalFundingReady:Boolean(ownerEndpoints.length),personalFundingReason:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only'?'Personal approval requires an independently controlled reachable owner authority. Your browser localhost is not the operator account.':undefined,maxFeeShannons:live?.fee??'0'}));
+app.get('/api/commerce-status',requireAuth,(_req,res)=>res.json({network:live?.networkCode,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',enabled:Boolean(commercialEnabled),recoveryReady:Boolean(commercialQueue),personalFundingReady:Boolean(ownerEndpoints.length),personalFundingReason:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only'?(browserWalletConfig?.ownerEndpoint?'Approve personal services in your independent browser wallet. Keep it open and unlocked during a service.':'Personal approval requires an independently controlled reachable owner authority. Your browser localhost is not the operator account.'):undefined,maxFeeShannons:live?.fee??'0'}));
 let ensureCommercialWorker:()=>Promise<void>=async()=>{};
 if(commercialEnabled){
  const commercialNetwork=testNetwork(commercialEnabled);if(commercialNetwork.code!==live?.networkCode)throw Error('Commercial payment network mismatch');

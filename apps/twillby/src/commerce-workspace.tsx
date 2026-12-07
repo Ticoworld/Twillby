@@ -22,7 +22,7 @@ export default function CommerceWorkspace(props:Props){
  const open=(id:string)=>{sessionStorage.setItem('twillby:commerce:'+props.programmeId,id);setSelected(id);};
  return <section className="commerce-workspace">
   <div className="commerce-intro"><span className="eyebrow">LEARN, COLLABORATE, GET UNSTUCK</span><h2>Good help, on your terms.</h2><p>Join a working session or request a focused review. Choose community sponsorship or your own connected account, with a clear spending limit and receipts for every charge.</p></div>
-  {network==='pudge-testnet'&&<p className="muted">Pudge testnet preview: test funds only. This preview uses operator-run native accounts.</p>}
+  {network==='pudge-testnet'&&<p className="muted">Pudge testnet preview: test funds only. Community treasuries and providers use operator-run infrastructure. Browser member signing keys stay in the independent wallet window.</p>}
   {personalReason&&<p className="muted">{personalReason}</p>}
   <OwnerAccountPanel run={props.run} onChange={load}/>
   <BrowserAccountPanel onChange={load}/>
