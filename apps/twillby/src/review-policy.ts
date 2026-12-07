@@ -6,6 +6,14 @@
  * These devnet values must not be exported as a mainnet/release-build policy.
  */
 export const REVIEW_POLICY={invoiceSeconds:600,finalTlcMilliseconds:600_000,safetyMilliseconds:60_000,maxReviewSeconds:300} as const;
+/** Pinned official RC2 public Pudge rejects final deltas below 9,600,000 ms.
+ * Invoice/request deadlines stay short; a long TLC never extends acceptance or
+ * proves released liquidity. Independent terminal observations remain mandatory. */
+export function commercialInvoicePolicy(currency:string){
+ if(currency==='Fibd')return {...REVIEW_POLICY};
+ if(currency==='Fibt')return {...REVIEW_POLICY,finalTlcMilliseconds:9_600_000};
+ throw Error('Unsupported commercial invoice network');
+}
 export function reviewDeadline(receivedAt:number,invoiceExpiresAt:number,reviewSeconds:number){
  if(!Number.isInteger(reviewSeconds)||reviewSeconds<15||reviewSeconds>REVIEW_POLICY.maxReviewSeconds)throw Error('Unsupported review window');
  const deadline=Math.min(receivedAt+reviewSeconds*1000,invoiceExpiresAt-REVIEW_POLICY.safetyMilliseconds);

@@ -1,0 +1,253 @@
+{
+  "network": "pudge-testnet",
+  "failedSourceCommit": "44160b0c8ae4883ac6941959d41364af7b88e565",
+  "failedSponsoredAttempts": [
+    {
+      "key": "8385b3ab-475c-4610-b44f-17475a67aa31",
+      "before": {
+        "observedAt": "2026-12-07T11:27:54.899Z",
+        "nodes": [
+          {
+            "name": "treasury",
+            "publicKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+            "channels": [
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+                "state": {
+                  "state_name": "ChannelReady"
+                },
+                "local": "90000000000",
+                "remote": "10000000000",
+                "offered": "0",
+                "received": "0",
+                "tlcs": []
+              }
+            ]
+          },
+          {
+            "name": "provider",
+            "publicKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "outpoint": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee00000000",
+                "state": {
+                  "state_name": "ChannelReady"
+                },
+                "local": "10000000000",
+                "remote": "0",
+                "offered": "0",
+                "received": "0",
+                "tlcs": []
+              },
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+                "state": {
+                  "state_name": "ChannelReady"
+                },
+                "local": "10000000000",
+                "remote": "90000000000",
+                "offered": "0",
+                "received": "0",
+                "tlcs": []
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "publicKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "outpoint": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee00000000",
+                "state": {
+                  "state_name": "ChannelReady"
+                },
+                "local": "0",
+                "remote": "10000000000",
+                "offered": "0",
+                "received": "0",
+                "tlcs": []
+              }
+            ]
+          }
+        ]
+      },
+      "beforeBudget": {
+        "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "0",
+        "recent": [],
+        "observedAt": "2026-12-07T11:27:54.965Z"
+      },
+      "id": "e351e303-545d-47d5-bb8b-df2d24352013",
+      "agreement": {
+        "id": "e351e303-545d-47d5-bb8b-df2d24352013",
+        "offer_id": "c6b3693d-6004-408d-a7f4-77d985726285",
+        "programme_id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "member_id": "6a68cbd9-fc90-4930-bfa3-ae35b5887641",
+        "funding": "sponsored",
+        "member_account_id": null,
+        "physical_account_id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+        "idempotency_key": "8385b3ab-475c-4610-b44f-17475a67aa31",
+        "cap_shannons": "111000",
+        "max_fee_shannons": "1000",
+        "rate_shannons": "110000",
+        "unit_seconds": 5,
+        "max_units": 1,
+        "authorized_units": 1,
+        "reserved_shannons": "0",
+        "spent_shannons": "0",
+        "state": "finished",
+        "lease_until": null,
+        "stopped_at": "2026-12-07T11:28:55.006Z",
+        "stop_reason": "Payment not completed",
+        "created_at": "2026-12-07T11:27:54.445Z",
+        "sponsorship_id": "6074ccbe-5ed9-445e-8258-2239590f6086",
+        "title": "A practical verification checklist for community projects",
+        "brief": "Practical peer support with concrete artifacts, explicit spending caps and independent provider delivery.",
+        "kind": "resource",
+        "host_id": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+        "review_seconds": 180,
+        "outcome_authority": "requester",
+        "requirements": [],
+        "resource_id": "c488143e-0b56-430e-9751-e295f91f7e28",
+        "community_id": "5f3d88bc-a298-4114-9a1a-235f93748bf6",
+        "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+        "endpoint": "http://127.0.0.1:18906",
+        "network": "pudge-testnet",
+        "units": [
+          {
+            "id": "9932d632-65e6-40e8-8f32-edddf6d5badb",
+            "sequence": 1,
+            "input": {},
+            "amount_shannons": "110000",
+            "max_fee_shannons": "1000",
+            "state": "failed",
+            "payment_hash": null,
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": null,
+            "provider_receipt": null,
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T11:27:54.480Z",
+            "finalized_at": "2026-12-07T11:28:55.006Z"
+          }
+        ]
+      },
+      "payments": [],
+      "after": {
+        "observedAt": "2026-12-07T11:28:55.865Z",
+        "nodes": [
+          {
+            "name": "treasury",
+            "publicKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+            "channels": [
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+                "state": {
+                  "state_name": "ChannelReady"
+                },
+                "local": "90000000000",
+                "remote": "10000000000",
+                "offered": "0",
+                "received": "0",
+                "tlcs": []
+              }
+            ]
+          },
+          {
+            "name": "provider",
+            "publicKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "outpoint": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee00000000",
+                "state": {
+                  "state_name": "ChannelReady"
+                },
+                "local": "10000000000",
+                "remote": "0",
+                "offered": "0",
+                "received": "0",
+                "tlcs": []
+              },
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+                "state": {
+                  "state_name": "ChannelReady"
+                },
+                "local": "10000000000",
+                "remote": "90000000000",
+                "offered": "0",
+                "received": "0",
+                "tlcs": []
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "publicKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "outpoint": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee00000000",
+                "state": {
+                  "state_name": "ChannelReady"
+                },
+                "local": "0",
+                "remote": "10000000000",
+                "offered": "0",
+                "received": "0",
+                "tlcs": []
+              }
+            ]
+          }
+        ]
+      },
+      "afterBudget": {
+        "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "0",
+        "recent": [],
+        "observedAt": "2026-12-07T11:28:55.918Z"
+      },
+      "completed": false,
+      "result": "failed-before-dispatch",
+      "nativeInvoiceLookup": "invoice not found",
+      "cause": "Native Pudge rejected final_expiry_delta 600000; actual minimum 9600000"
+    }
+  ],
+  "failures": [
+    {
+      "phase": "setup",
+      "at": "2026-12-07T11:22:20.165Z",
+      "message": "Original operation unresolved; retain IDs and reconcile without redispatch"
+    },
+    {
+      "phase": "sponsored",
+      "at": "2026-12-07T11:28:55.922Z",
+      "message": "Cannot read properties of undefined (reading 'sender')"
+    }
+  ],
+  "nativePolicyProbe": {
+    "network": "pudge-testnet",
+    "observedAt": "2026-12-07T11:35:22.361101+00:00",
+    "rejectedDeltaMilliseconds": 600000,
+    "nativeError": "final_expiry_delta must be greater than or equal to 9600000",
+    "acceptedDeltaMilliseconds": 9600000,
+    "unpaidProbeHash": "0xab804c225ecd1d81865f1e63d680abc710fe61dd546116329894ceb52b6b4e57",
+    "currency": "Fibt",
+    "amountShannons": "1",
+    "financialDispatch": false
+  }
+}

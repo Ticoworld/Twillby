@@ -3,7 +3,7 @@ import {isDeepStrictEqual} from 'node:util';
 import type {Pool} from 'pg';
 import type {CommercialReceipt} from './commerce-engine.js';
 import {PreimageVault} from './preimage-vault.js';
-import {REVIEW_POLICY,reviewDeadline} from './review-policy.js';
+import {commercialInvoicePolicy,reviewDeadline} from './review-policy.js';
 import {isUnresolvedFiberTlc} from './fiber-tlc-state.js';
 
 type Rpc=(method:string,params:unknown[])=>Promise<any>;
@@ -54,7 +54,8 @@ export class CommercialProviderService {
    const inserted=await this.pool.query(`INSERT INTO provider_commerce_units(id,agreement_id,sequence,amount_shannons,input,payment_hash,encrypted_preimage) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,[input.id,input.agreementId,input.sequence,input.amount,JSON.stringify(input.input??{}),paymentHash,sealed]);
    try{
     if(inserted.rowCount){
-     const invoice=await this.rpc('new_invoice',[{amount:'0x'+BigInt(input.amount).toString(16),currency:this.currency,description:'Twillby '+agreement.kind+' '+input.id,hash_algorithm:'sha256',allow_mpp:false,expiry:'0x'+REVIEW_POLICY.invoiceSeconds.toString(16),final_expiry_delta:'0x'+REVIEW_POLICY.finalTlcMilliseconds.toString(16),...(agreement.kind==='review'?{payment_hash:paymentHash}:{payment_preimage:'0x'+preimage.toString('hex')})}]);
+     const policy=commercialInvoicePolicy(this.currency);
+     const invoice=await this.rpc('new_invoice',[{amount:'0x'+BigInt(input.amount).toString(16),currency:this.currency,description:'Twillby '+agreement.kind+' '+input.id,hash_algorithm:'sha256',allow_mpp:false,expiry:'0x'+policy.invoiceSeconds.toString(16),final_expiry_delta:'0x'+policy.finalTlcMilliseconds.toString(16),...(agreement.kind==='review'?{payment_hash:paymentHash}:{payment_preimage:'0x'+preimage.toString('hex')})}]);
      await this.bindProviderInvoice(input.id,invoice);
     }
    }finally{preimage.fill(0);}

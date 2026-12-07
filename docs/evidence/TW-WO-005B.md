@@ -47,6 +47,18 @@ next; infrastructure readiness alone is not a public-payment PASS.
 The older policy/faucet blockers below describe the preceding checkpoint, not current
 Pudge availability. LiveKit Cloud/persistent ingress account prerequisites remain absent.
 
+The first sponsored resource attempt then failed **before native payment dispatch**:
+public RC2 rejects the inherited devnet final invoice delta of 600000 ms and reports
+a minimum of 9600000 ms. The provider created no native invoice for that unit; the
+application unit finished failed with no payment hash, zero spend and released reserved
+budget. It remains in the qualification record as a failed attempt, not a PASS.
+The provider now selects explicit currency-specific invoice policy: Fibd retains its
+accepted value, Fibt requests the observed native minimum. Review acceptance still
+expires within the original short human window, and liquidity is never released from
+elapsed TLC time alone. A fresh unpaid one-shannon native Fibt probe accepts the new
+delta. Only the fresh Pudge provider was reloaded; retained services were untouched.
+Validation after correction: 51 unit tests and build/typecheck pass.
+
 ## B1 financial checkpoint
 
 Final clean-source confirmation: **`f796c70bcc26c6cbc06af856517bd0476a5c03c5`**.
