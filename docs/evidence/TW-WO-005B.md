@@ -2,8 +2,9 @@
 
 7 December 2026. Baseline `46abc5fb20e90e84c92f4c37a8aa9da4815cc159`.
 This focused work order supersedes the old broader 005B queue; overall status is
-INCOMPLETE overall. B1 is implemented/isolated-devnet qualified; B2's principal
-journeys are now real public-Pudge qualified. B3 public access/media remains incomplete.
+qualified within the disclosed operator-enrolled, temporary-ingress boundary. B1
+has isolated-devnet and public-Pudge evidence; B2 financial journeys and B3
+public HTTPS/Cloud media have passed. Stable ingress remains unavailable.
 The current checkpoint supersedes the historical progression below.
 
 ## B2 public financial checkpoint
@@ -256,3 +257,28 @@ remain pending. A follow-up safety check also retains liabilities when sender fa
 conflicts with receiver Paid/Received; unconfirmed receiver failure cannot release
 an ambiguous reward. Superseded accounts are excluded from new reward selection.
 Latest unit regression: 48 pass; build/typecheck pass.
+
+## B3 public access checkpoint — 7 December 2026
+
+Actual public HTTPS resource checkout and two LiveKit Cloud Sessions passed at
+`afc5d14` (financial engine remains `01fece4`). See
+[TW-WO-005B-PUBLIC-ACCESS.md](TW-WO-005B-PUBLIC-ACCESS.md) and its sanitized audit.
+Five additional native payments settled, totaling 510000 shannons with zero fees
+on these direct routes. Both Cloud participants received live remote audio using
+synthetic browser microphones. Three metered units stopped at the cap; a repeated
+session stopped after one unit. Twenty actual signature-verified Cloud webhook
+records were independently observed. No active TLC or programme reservation remained.
+
+LiveKit Build is connected with an owner-authorized protected key; the next invoice
+was $0 and no paid subscription/card was added. The only public ingress is a temporary
+Quick Tunnel to an allowlisted local HTTP proxy. Public auth has Secure/HttpOnly cookies,
+HTTPS enforcement and exact origin checks. Native RPC, PostgreSQL, private readiness,
+provider administration and independent wallet authority are not exposed. Remote personal
+approval is explicitly unavailable rather than forwarding an operator wallet permission.
+
+Stable ngrok/named Cloudflare ingress remains unqualified because no such owner account
+or domain is configured. The temporary address and signed webhook destination must be
+updated together when the tunnel changes. This checkpoint qualifies selected journeys,
+not production availability, independent-internet client reachability across diverse
+networks, market adoption or browser-owned custody. Earlier pending-status statements
+below record historical progression and are superseded by this checkpoint.

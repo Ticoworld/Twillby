@@ -87,3 +87,13 @@ successful credential observation. Local/unapproved endpoints are rejected befor
 credential use. This readiness check is not public media/ICE qualification. The public
 preview marks unavailable Sessions while allowing independently fulfilled resources
 and Reviews; it never treats an operator's localhost authority as a remote wallet.
+
+The subsequent B3 checkpoint qualifies actual HTTPS application access and Cloud
+WebRTC at `afc5d14`. The tunnel forwards only to the allowlisted ingress; that ingress
+requires the tunnel's HTTPS indication and rejects HTTP mutations. No-store headers
+protect authenticated responses. Production auth requires the exact public origin.
+The Cloud key is confined to protected local provider configuration, used for media
+API and verified webhook JWTs; no native financial capability is public. Remote
+owner endpoints remain empty. Independent financial approval is not replaced by an
+application modal or an exposed operator localhost authority. Stable ingress is still
+unqualified. See `../evidence/TW-WO-005B-PUBLIC-ACCESS.md`.

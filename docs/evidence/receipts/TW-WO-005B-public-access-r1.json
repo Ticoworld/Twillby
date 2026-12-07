@@ -1,0 +1,2289 @@
+{
+  "network": "pudge-testnet",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "observedAt": "2026-12-07T12:58:59.772Z",
+  "publicJourney": {
+    "origin": "https://ltd-strip-reports-expenditure.trycloudflare.com",
+    "network": "pudge-testnet",
+    "startedAt": "2026-12-07T12:22:03.638Z",
+    "checks": [
+      "actual HTTPS browser signup, origin enforcement and account-free public Pudge resource checkout"
+    ],
+    "security": {
+      "tls": {
+        "issuer": "WE1",
+        "protocol": "TLS 1.3",
+        "subjectName": "trycloudflare.com",
+        "validFrom": 1796336031,
+        "validTo": 1804114834
+      },
+      "hsts": "max-age=86400",
+      "externalPageReached": true,
+      "/rpc": 404,
+      "/wallet": 404,
+      "/authorize": 404,
+      "/api/qualification/test-database": 404,
+      "/api/public-readiness": 404,
+      "unauthenticatedRejected": true,
+      "crossOriginRejected": true,
+      "unsignedAndInvalidWebhooksRejected": true,
+      "remoteOwnerBoundary": {
+        "network": "pudge-testnet",
+        "publicPreview": true,
+        "enabled": true,
+        "recoveryReady": true,
+        "personalFundingReady": false,
+        "personalFundingReason": "Personal approval requires an independently controlled reachable owner authority. Your browser localhost is not the operator account.",
+        "maxFeeShannons": "1000"
+      },
+      "offers": [
+        {
+          "id": "6ad9ad3e-a3b0-4016-bb88-76bb042bbe20",
+          "kind": "review"
+        },
+        {
+          "id": "7dda9d92-c50b-407f-a6af-744f60b322c4",
+          "kind": "session"
+        },
+        {
+          "id": "c6b3693d-6004-408d-a7f4-77d985726285",
+          "kind": "resource"
+        }
+      ],
+      "unavailableMediaDeniedBeforeReservation": true,
+      "completed": true
+    },
+    "memberId": "0acd00f7-ae85-46dd-b4a4-e666eb0d2718",
+    "joined": true,
+    "sponsorship": {
+      "id": "23d6163d-866f-436b-a423-9ee2e853609f",
+      "offer_id": "c6b3693d-6004-408d-a7f4-77d985726285",
+      "member_id": "0acd00f7-ae85-46dd-b4a4-e666eb0d2718",
+      "spending_limit": "111000",
+      "reserved": "0",
+      "spent": "0",
+      "expires_at": "2026-12-07T13:22:20.377Z",
+      "revoked_at": null
+    },
+    "purchase": {
+      "key": "cfc71828-a4de-4824-9f5f-fae7e850ad06",
+      "sourceCommit": "afc5d1437baa16593dedb0df2304b5d142ffdd63",
+      "before": {
+        "observedAt": "2026-12-07T12:55:30.971Z",
+        "nodes": [
+          {
+            "name": "treasury",
+            "channels": [
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "89999089800",
+                "remote": "10000910200",
+                "offered": "0",
+                "received": "0",
+                "pending": [
+                  {
+                    "id": "0x7",
+                    "amount": "0x30d40",
+                    "payment_hash": "0x677b49c06922137684f589c6e4f1590b63480af8265d1135367649b443680823",
+                    "expiry": "0x1a27338068b",
+                    "forwarding_channel_id": null,
+                    "forwarding_tlc_id": null,
+                    "status": {
+                      "Outbound": "RemoveAckConfirmed"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "provider",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "9999910000",
+                "remote": "90000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              },
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "10000910200",
+                "remote": "89999089800",
+                "offered": "0",
+                "received": "0",
+                "pending": [
+                  {
+                    "id": "0x7",
+                    "amount": "0x30d40",
+                    "payment_hash": "0x677b49c06922137684f589c6e4f1590b63480af8265d1135367649b443680823",
+                    "expiry": "0x1a27338068b",
+                    "forwarding_channel_id": null,
+                    "forwarding_tlc_id": null,
+                    "status": {
+                      "Inbound": "RemoveAckConfirmed"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "90000",
+                "remote": "9999910000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          }
+        ]
+      },
+      "beforeBudget": {
+        "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "910200",
+        "recent": [
+          {
+            "id": "fdd83c81-736a-4709-b6aa-d3e9182298fa",
+            "label": "Peer review: actionable verification plan",
+            "amount": "200000",
+            "at": "2026-12-07T11:41:45.452Z"
+          },
+          {
+            "id": "76433b0b-2c51-49f7-8fa4-27283f3f744d",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:39.489Z"
+          },
+          {
+            "id": "e268c638-d7fd-4de5-89fc-4bbc39313960",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:28.953Z"
+          },
+          {
+            "id": "9d491c0b-d2fb-4bbc-88c2-fe75b21071f7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:23.670Z"
+          },
+          {
+            "id": "70b3daee-5fac-4f13-abe4-f29c0e32f2e7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:18.427Z"
+          },
+          {
+            "id": "cd6ea275-c569-4658-8ca5-e4bb3fab1e4b",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T11:37:27.912Z"
+          },
+          {
+            "id": "b49fe49e-5cab-4ad7-b719-84ef23c3512f",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T11:37:06.844Z"
+          }
+        ],
+        "observedAt": "2026-12-07T12:55:31.298Z"
+      },
+      "id": "165817c5-c85a-488c-a828-a4f1bd451e9d",
+      "unit": {
+        "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+        "sequence": 1,
+        "input": {},
+        "amount_shannons": "110000",
+        "max_fee_shannons": "1000",
+        "state": "settled",
+        "payment_hash": "0xab516af3b9e86f77d40230f587c528078ade86e4136a2a057bace850ac94403a",
+        "received_at": null,
+        "outcome_deadline": null,
+        "decision": null,
+        "delivery": {
+          "title": "A practical verification checklist for community projects",
+          "digest": "ca0ebdacce201226579a372d8efe763ee50f9bf581d56852c1412f932a01cda3",
+          "markdown": "# Verify a community project\n\nRecord the exact input and observed output. Reduce the failure to one dependency boundary. Make a reproducible artifact, state the intended user and explain the verification steps. Ask a peer to repeat the exercise without your help. Improve the steps from their actual observations, and publish the remaining limitations alongside the result.",
+          "resourceId": "c488143e-0b56-430e-9751-e295f91f7e28"
+        },
+        "provider_receipt": {
+          "state": "Paid",
+          "amount": "110000",
+          "currency": "Fibt",
+          "delivery": {
+            "title": "A practical verification checklist for community projects",
+            "digest": "ca0ebdacce201226579a372d8efe763ee50f9bf581d56852c1412f932a01cda3",
+            "markdown": "# Verify a community project\n\nRecord the exact input and observed output. Reduce the failure to one dependency boundary. Make a reproducible artifact, state the intended user and explain the verification steps. Ask a peer to repeat the exercise without your help. Improve the steps from their actual observations, and publish the remaining limitations alongside the result.",
+            "resourceId": "c488143e-0b56-430e-9751-e295f91f7e28"
+          },
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Paid",
+            "receivedAt": null,
+            "tlcExpiries": [],
+            "pendingCount": 0,
+            "deliveryDigest": "a072dfee14b16f6b5438864a578c53917646c85b9de58509b6233a324c381312",
+            "outcomeDeadline": null,
+            "acknowledgedRemovalCount": 0
+          },
+          "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+          "paymentHash": "0xab516af3b9e86f77d40230f587c528078ade86e4136a2a057bace850ac94403a"
+        },
+        "actual_fee_shannons": "0",
+        "created_at": "2026-12-07T12:55:40.232Z",
+        "finalized_at": "2026-12-07T12:55:42.062Z"
+      },
+      "sender": {
+        "payment_hash": "0xab516af3b9e86f77d40230f587c528078ade86e4136a2a057bace850ac94403a",
+        "status": "Success",
+        "created_at": "0x1a25092ffa9",
+        "last_updated_at": "0x1a25093011a",
+        "failed_error": null,
+        "fee": "0x0",
+        "custom_records": null
+      },
+      "receiver": {
+        "invoice_address": "fibt1100001pqqql5rjnw4pfedwxxcyapl3vpjw2u7c9c3wv0z78xh97pdfjm52wc6k7ww36a3ergkeeglps7d0znsg66s4zqnd3emwz0kpmya66vm8rhar3rtndtzsw96tdlpk9ju7pstf0resvlv0u5zun29zms98h9rulalnpl3th5zhawe7ym7e8u2frtzeepjxyd57plvw0mrdcr5qxhua55h6fdjlcur966gvh2rgfc9je7t0tqngvnwn5pf6kve2ucyt7kmxhvcngj44pdp0nwdtfj9367pzjvz55as3k6y70c35yaqmffa9xmsnvqkuq45wnh9yt0pcdgptaftpy9tlr028ujw5ec4khw7xflcymvxmg0vy8c82jnypqa7unr88wrl5qflccux7mqa7na7l90xcglxy2fqzah4sqftmyec",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x1adb0",
+          "signature": "15140e131705040b0f01180d08010b1d090b0104050b1f030f0a071c120e1419181516170e1e06091f18041b0c061b080f0c040718070a12130401001d1e1c130307070e031f1400091f18181c061e1b001d1e131d1e1f050f0618081f06040a0900021d17151000",
+          "data": {
+            "timestamp": "0x1a25092ff66",
+            "payment_hash": "0xab516af3b9e86f77d40230f587c528078ade86e4136a2a057bace850ac94403a",
+            "attrs": [
+              {
+                "description": "Twillby resource f51bb7bb-4305-4ee1-a1fc-3eb48828c334"
+              },
+              {
+                "expiry_time": "0x258"
+              },
+              {
+                "feature": []
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7"
+              }
+            ]
+          }
+        },
+        "status": "Paid"
+      },
+      "after": {
+        "observedAt": "2026-12-07T12:55:43.341Z",
+        "nodes": [
+          {
+            "name": "treasury",
+            "channels": [
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "89998979800",
+                "remote": "10001020200",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "provider",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "9999910000",
+                "remote": "90000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              },
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "10001020200",
+                "remote": "89998979800",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "90000",
+                "remote": "9999910000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          }
+        ]
+      },
+      "afterBudget": {
+        "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "1020200",
+        "recent": [
+          {
+            "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T12:55:42.062Z"
+          },
+          {
+            "id": "fdd83c81-736a-4709-b6aa-d3e9182298fa",
+            "label": "Peer review: actionable verification plan",
+            "amount": "200000",
+            "at": "2026-12-07T11:41:45.452Z"
+          },
+          {
+            "id": "76433b0b-2c51-49f7-8fa4-27283f3f744d",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:39.489Z"
+          },
+          {
+            "id": "e268c638-d7fd-4de5-89fc-4bbc39313960",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:28.953Z"
+          },
+          {
+            "id": "9d491c0b-d2fb-4bbc-88c2-fe75b21071f7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:23.670Z"
+          },
+          {
+            "id": "70b3daee-5fac-4f13-abe4-f29c0e32f2e7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:18.427Z"
+          },
+          {
+            "id": "cd6ea275-c569-4658-8ca5-e4bb3fab1e4b",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T11:37:27.912Z"
+          },
+          {
+            "id": "b49fe49e-5cab-4ad7-b719-84ef23c3512f",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T11:37:06.844Z"
+          }
+        ],
+        "observedAt": "2026-12-07T12:55:43.629Z"
+      },
+      "completed": true
+    }
+  },
+  "cloud": {
+    "network": "pudge-testnet",
+    "origin": "https://ltd-strip-reports-expenditure.trycloudflare.com",
+    "cloudUrl": "wss://twillby-community-sessions-5l9tx456.livekit.cloud",
+    "sourceCommit": "afc5d1437baa16593dedb0df2304b5d142ffdd63",
+    "startedAt": "2026-12-07T12:55:59.404Z",
+    "checks": [
+      "real public HTTPS/Cloud WebRTC with three capped Pudge units",
+      "repeated public Cloud session Stop, retired room and denied future media token"
+    ],
+    "syntheticBrowserAudio": true,
+    "stopOffer": {
+      "id": "3fa41b3c-41b8-4b75-ad9b-933bf0e96ddf",
+      "programme_id": "1bafab93-65e7-46fc-856f-568c5e397226",
+      "profile_id": "95d32b56-0aac-4f05-9070-36e27d4e4154",
+      "host_id": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+      "host_account_id": "fababec3-e3c8-4d37-805d-49de5fcce722",
+      "kind": "session",
+      "title": "Public audio workshop: make a reproducible artifact",
+      "brief": "Work through a practical verification guide over live audio, publish reusable checkpoint notes, and stop future spending whenever the useful work is complete.",
+      "rate_shannons": "100000",
+      "unit_seconds": 10,
+      "max_units": 6,
+      "review_seconds": 180,
+      "outcome_authority": "requester",
+      "requirements": [],
+      "state": "draft",
+      "created_at": "2026-12-07T12:56:08.363Z",
+      "resource_id": null
+    },
+    "stopSponsorship": {
+      "id": "dd4d087e-8a9c-4c57-a162-24d41ffd5880",
+      "offer_id": "3fa41b3c-41b8-4b75-ad9b-933bf0e96ddf",
+      "member_id": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9",
+      "spending_limit": "1000000",
+      "reserved": "0",
+      "spent": "0",
+      "expires_at": "2026-12-07T13:56:09.646Z",
+      "revoked_at": null
+    },
+    "cloudCap": {
+      "key": "04fb43b0-d2c6-4017-ace3-973f5065e8c9",
+      "before": {
+        "observedAt": "2026-12-07T12:56:10.142Z",
+        "nodes": [
+          {
+            "name": "treasury",
+            "publicKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+            "channels": [
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "89998979800",
+                "remote": "10001020200",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "provider",
+            "publicKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "9999910000",
+                "remote": "90000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              },
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "10001020200",
+                "remote": "89998979800",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "publicKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "90000",
+                "remote": "9999910000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          }
+        ]
+      },
+      "beforeBudget": {
+        "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "1020200",
+        "recent": [
+          {
+            "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T12:55:42.062Z"
+          },
+          {
+            "id": "fdd83c81-736a-4709-b6aa-d3e9182298fa",
+            "label": "Peer review: actionable verification plan",
+            "amount": "200000",
+            "at": "2026-12-07T11:41:45.452Z"
+          },
+          {
+            "id": "76433b0b-2c51-49f7-8fa4-27283f3f744d",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:39.489Z"
+          },
+          {
+            "id": "e268c638-d7fd-4de5-89fc-4bbc39313960",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:28.953Z"
+          },
+          {
+            "id": "9d491c0b-d2fb-4bbc-88c2-fe75b21071f7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:23.670Z"
+          },
+          {
+            "id": "70b3daee-5fac-4f13-abe4-f29c0e32f2e7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:18.427Z"
+          },
+          {
+            "id": "cd6ea275-c569-4658-8ca5-e4bb3fab1e4b",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T11:37:27.912Z"
+          },
+          {
+            "id": "b49fe49e-5cab-4ad7-b719-84ef23c3512f",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T11:37:06.844Z"
+          }
+        ],
+        "observedAt": "2026-12-07T12:56:10.456Z"
+      },
+      "id": "bef98383-a628-4e91-905b-15156b7412de",
+      "cloud": {
+        "url": "wss://twillby-community-sessions-5l9tx456.livekit.cloud",
+        "room": {
+          "name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+          "sid": "RM_aqFRLGpd3nNA",
+          "numParticipants": 2
+        },
+        "participants": [
+          {
+            "identity": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9",
+            "sid": "PA_Xc4k6NbxdrZk",
+            "state": 2,
+            "tracks": [
+              {
+                "sid": "TR_AMwtKf6ouTr3hR",
+                "type": 0,
+                "muted": false,
+                "source": 2
+              }
+            ]
+          },
+          {
+            "identity": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+            "sid": "PA_PYEFLWUUqf2C",
+            "state": 2,
+            "tracks": [
+              {
+                "sid": "TR_AMM2Wc8bKTxC8v",
+                "type": 0,
+                "muted": false,
+                "source": 2
+              }
+            ]
+          }
+        ]
+      },
+      "remoteAudio": {
+        "host": [
+          {
+            "readyState": 4,
+            "paused": false,
+            "tracks": [
+              {
+                "readyState": "live",
+                "enabled": true,
+                "muted": false
+              }
+            ]
+          }
+        ],
+        "member": [
+          {
+            "readyState": 4,
+            "paused": false,
+            "tracks": [
+              {
+                "readyState": "live",
+                "enabled": true,
+                "muted": false
+              }
+            ]
+          }
+        ]
+      },
+      "agreement": {
+        "id": "bef98383-a628-4e91-905b-15156b7412de",
+        "offer_id": "7dda9d92-c50b-407f-a6af-744f60b322c4",
+        "programme_id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "member_id": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9",
+        "funding": "sponsored",
+        "member_account_id": null,
+        "physical_account_id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+        "idempotency_key": "04fb43b0-d2c6-4017-ace3-973f5065e8c9",
+        "cap_shannons": "303000",
+        "max_fee_shannons": "1000",
+        "rate_shannons": "100000",
+        "unit_seconds": 5,
+        "max_units": 3,
+        "authorized_units": 3,
+        "reserved_shannons": "0",
+        "spent_shannons": "300000",
+        "state": "finished",
+        "lease_until": null,
+        "stopped_at": "2026-12-07T12:56:46.502Z",
+        "stop_reason": "Spending cap reached",
+        "created_at": "2026-12-07T12:56:10.756Z",
+        "sponsorship_id": "00d04d9f-a9d4-4227-bc25-35a867d4ad17",
+        "title": "Work together: make a reproducible project",
+        "brief": "Practical peer support with concrete artifacts, explicit spending caps and independent provider delivery.",
+        "kind": "session",
+        "host_id": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+        "review_seconds": 180,
+        "outcome_authority": "requester",
+        "requirements": [],
+        "resource_id": null,
+        "community_id": "5f3d88bc-a298-4114-9a1a-235f93748bf6",
+        "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+        "endpoint": "http://127.0.0.1:18906",
+        "network": "pudge-testnet",
+        "units": [
+          {
+            "id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+            "sequence": 1,
+            "input": {},
+            "amount_shannons": "100000",
+            "max_fee_shannons": "1000",
+            "state": "settled",
+            "payment_hash": "0xf24f4daa1132dd88f2ec4c10ca582f9f371eac4daeed671daa5250dc05cb35ed",
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+            },
+            "provider_receipt": {
+              "state": "Paid",
+              "amount": "100000",
+              "currency": "Fibt",
+              "delivery": {
+                "title": "Session checkpoint 1",
+                "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 1,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "evidence": {
+                "source": "Independent provider Fiber get_invoice",
+                "status": "Paid",
+                "receivedAt": null,
+                "tlcExpiries": [],
+                "pendingCount": 0,
+                "deliveryDigest": "d1b112a01dbe9258f57915c3b78897dae95c3f681116d4d7f1d07ee93eeff2dc",
+                "outcomeDeadline": null,
+                "acknowledgedRemovalCount": 0
+              },
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "paymentHash": "0xf24f4daa1132dd88f2ec4c10ca582f9f371eac4daeed671daa5250dc05cb35ed"
+            },
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T12:56:32.938Z",
+            "finalized_at": "2026-12-07T12:56:35.455Z"
+          },
+          {
+            "id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+            "sequence": 2,
+            "input": {},
+            "amount_shannons": "100000",
+            "max_fee_shannons": "1000",
+            "state": "settled",
+            "payment_hash": "0x3be7e7e1ed5287780136812ba53777cf02cf56afe6d8e88b0b9dd25d53850d0f",
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": {
+              "title": "Session checkpoint 2",
+              "markdown": "## Session checkpoint 2\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 2,
+              "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+            },
+            "provider_receipt": {
+              "state": "Paid",
+              "amount": "100000",
+              "currency": "Fibt",
+              "delivery": {
+                "title": "Session checkpoint 2",
+                "markdown": "## Session checkpoint 2\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 2,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "evidence": {
+                "source": "Independent provider Fiber get_invoice",
+                "status": "Paid",
+                "receivedAt": null,
+                "tlcExpiries": [],
+                "pendingCount": 0,
+                "deliveryDigest": "f4b79e6ef3dfa9378afd524151fabd818aa059aed83723b69d4b846518fd0945",
+                "outcomeDeadline": null,
+                "acknowledgedRemovalCount": 0
+              },
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "paymentHash": "0x3be7e7e1ed5287780136812ba53777cf02cf56afe6d8e88b0b9dd25d53850d0f"
+            },
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T12:56:38.508Z",
+            "finalized_at": "2026-12-07T12:56:40.930Z"
+          },
+          {
+            "id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+            "sequence": 3,
+            "input": {},
+            "amount_shannons": "100000",
+            "max_fee_shannons": "1000",
+            "state": "settled",
+            "payment_hash": "0xdf223f220c674f55251e36bc4a92b45b40bf558627b9f6bf7320092cf9571a3c",
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": {
+              "title": "Session checkpoint 3",
+              "markdown": "## Session checkpoint 3\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 3,
+              "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+            },
+            "provider_receipt": {
+              "state": "Paid",
+              "amount": "100000",
+              "currency": "Fibt",
+              "delivery": {
+                "title": "Session checkpoint 3",
+                "markdown": "## Session checkpoint 3\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 3,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "evidence": {
+                "source": "Independent provider Fiber get_invoice",
+                "status": "Paid",
+                "receivedAt": null,
+                "tlcExpiries": [],
+                "pendingCount": 0,
+                "deliveryDigest": "0030fbf51a902ad3f8ea77e5bad7549724e79c76bd5e1bcfb40ffa57c5d7416f",
+                "outcomeDeadline": null,
+                "acknowledgedRemovalCount": 0
+              },
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "paymentHash": "0xdf223f220c674f55251e36bc4a92b45b40bf558627b9f6bf7320092cf9571a3c"
+            },
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T12:56:44.185Z",
+            "finalized_at": "2026-12-07T12:56:46.502Z"
+          }
+        ]
+      },
+      "payments": [
+        {
+          "unit": {
+            "id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+            "sequence": 1,
+            "input": {},
+            "amount_shannons": "100000",
+            "max_fee_shannons": "1000",
+            "state": "settled",
+            "payment_hash": "0xf24f4daa1132dd88f2ec4c10ca582f9f371eac4daeed671daa5250dc05cb35ed",
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+            },
+            "provider_receipt": {
+              "state": "Paid",
+              "amount": "100000",
+              "currency": "Fibt",
+              "delivery": {
+                "title": "Session checkpoint 1",
+                "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 1,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "evidence": {
+                "source": "Independent provider Fiber get_invoice",
+                "status": "Paid",
+                "receivedAt": null,
+                "tlcExpiries": [],
+                "pendingCount": 0,
+                "deliveryDigest": "d1b112a01dbe9258f57915c3b78897dae95c3f681116d4d7f1d07ee93eeff2dc",
+                "outcomeDeadline": null,
+                "acknowledgedRemovalCount": 0
+              },
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "paymentHash": "0xf24f4daa1132dd88f2ec4c10ca582f9f371eac4daeed671daa5250dc05cb35ed"
+            },
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T12:56:32.938Z",
+            "finalized_at": "2026-12-07T12:56:35.455Z"
+          },
+          "sender": {
+            "payment_hash": "0xf24f4daa1132dd88f2ec4c10ca582f9f371eac4daeed671daa5250dc05cb35ed",
+            "status": "Success",
+            "created_at": "0x1a25093d027",
+            "last_updated_at": "0x1a25093d0f1",
+            "failed_error": null,
+            "fee": "0x0",
+            "custom_records": null
+          },
+          "receiver": {
+            "invoice_address": "fibt1000001plcqluqnfjzgfw0pmm6vkl4g9c6xx2ycwflsgvpl5d94yydukw6zt0avu5ln644xnq27xpvcalux80mjf9u8046u2u73dufu7ne5nflalsme82rx0vv368zzl8hsqtg28zj0snyup4k5wvfrafzhclya42pku87mcq5ksvf07zeat7mve672tmrmpsv3ygh8n8yw4m9tryn5f67mlha70utchrqfdv4lvwjrzment7ced5nn0ltltacl8jj4pg2at0aadtwydfvnqnms3uhayjcr0q5umhhjj758kw6q8mna7nn9z2npc5ufek0gq36slr5stdnjfdl6xz2f2jzn0fyhhgtakxmunz5anaxe9ksgx5vejwd5usr8jn95hm888rwwsmx6d0njv3wzqm7srw4wtun8u20s5chsqgpr6wn",
+            "invoice": {
+              "currency": "Fibt",
+              "amount": "0x186a0",
+              "signature": "111a101f0314100b0d1312090d1f1a06020a090a1202130f09041717080b1d16061b1c1302141d131d06190516100806140c19120e0d141c10030712130514171b070707030e0e101b061a0d0f13120c110e02001b1e10030e150e0b1c13071c0a0f101418171000",
+              "data": {
+                "timestamp": "0x1a25093cfd3",
+                "payment_hash": "0xf24f4daa1132dd88f2ec4c10ca582f9f371eac4daeed671daa5250dc05cb35ed",
+                "attrs": [
+                  {
+                    "description": "Twillby session 2c5667f1-4c8b-4afd-becd-214aee339ec6"
+                  },
+                  {
+                    "expiry_time": "0x258"
+                  },
+                  {
+                    "feature": []
+                  },
+                  {
+                    "final_htlc_minimum_expiry_delta": "0x927c00"
+                  },
+                  {
+                    "hash_algorithm": "sha256"
+                  },
+                  {
+                    "payee_public_key": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7"
+                  }
+                ]
+              }
+            },
+            "status": "Paid"
+          }
+        },
+        {
+          "unit": {
+            "id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+            "sequence": 2,
+            "input": {},
+            "amount_shannons": "100000",
+            "max_fee_shannons": "1000",
+            "state": "settled",
+            "payment_hash": "0x3be7e7e1ed5287780136812ba53777cf02cf56afe6d8e88b0b9dd25d53850d0f",
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": {
+              "title": "Session checkpoint 2",
+              "markdown": "## Session checkpoint 2\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 2,
+              "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+            },
+            "provider_receipt": {
+              "state": "Paid",
+              "amount": "100000",
+              "currency": "Fibt",
+              "delivery": {
+                "title": "Session checkpoint 2",
+                "markdown": "## Session checkpoint 2\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 2,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "evidence": {
+                "source": "Independent provider Fiber get_invoice",
+                "status": "Paid",
+                "receivedAt": null,
+                "tlcExpiries": [],
+                "pendingCount": 0,
+                "deliveryDigest": "f4b79e6ef3dfa9378afd524151fabd818aa059aed83723b69d4b846518fd0945",
+                "outcomeDeadline": null,
+                "acknowledgedRemovalCount": 0
+              },
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "paymentHash": "0x3be7e7e1ed5287780136812ba53777cf02cf56afe6d8e88b0b9dd25d53850d0f"
+            },
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T12:56:38.508Z",
+            "finalized_at": "2026-12-07T12:56:40.930Z"
+          },
+          "sender": {
+            "payment_hash": "0x3be7e7e1ed5287780136812ba53777cf02cf56afe6d8e88b0b9dd25d53850d0f",
+            "status": "Success",
+            "created_at": "0x1a25093e609",
+            "last_updated_at": "0x1a25093e6ca",
+            "failed_error": null,
+            "fee": "0x0",
+            "custom_records": null
+          },
+          "receiver": {
+            "invoice_address": "fibt1000001plcqluqnfjzgfw0pmm6vklej9h2gud0zmdldw0qnc3rn5tgdca6h7gce8x85gv9zun5nwuvsv45m5yh7phzfx4gzfljsh0a8ph0qtf30y836umpwdx2x6x4ps4u8g3tekqfasg38k2vm9enn64p2af7y9wp3dt4fwywc6ez38unnrv535r9sqj7qjkez0zkwgy48wmckk7ehnfxq0nmz6wnuc62wy0a4c00g57thekqsq64eqkjnz2qwn9nr28aw75m4vnpsmwd85a6gtevdj3x42yc3nm64g5s8j299z2lc9d3m4axuk3qnm4ayqgqdkd7y3u4ktyxxgdjenfef5qs3rdypjg6de83mmg9qmmct69pvqu34jkg8smss9mqflnztfpcn4ky6286y0xklre8tfnlyd5d0dz5qqneq94m",
+            "invoice": {
+              "currency": "Fibt",
+              "amount": "0x186a0",
+              "signature": "08000d160d1e04111c15160b040606080d12191309190914001011030d040112081a0d1907111b1b0805001b1b180b1a05010c001c111512160807101b1010051b00091f13020b090118131516041a0a071a040f06161f0319070b09131f040d140d0f0d02140000",
+              "data": {
+                "timestamp": "0x1a25093e5d4",
+                "payment_hash": "0x3be7e7e1ed5287780136812ba53777cf02cf56afe6d8e88b0b9dd25d53850d0f",
+                "attrs": [
+                  {
+                    "description": "Twillby session 6bd36494-57bc-41e8-9eda-5992a201b80f"
+                  },
+                  {
+                    "expiry_time": "0x258"
+                  },
+                  {
+                    "feature": []
+                  },
+                  {
+                    "final_htlc_minimum_expiry_delta": "0x927c00"
+                  },
+                  {
+                    "hash_algorithm": "sha256"
+                  },
+                  {
+                    "payee_public_key": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7"
+                  }
+                ]
+              }
+            },
+            "status": "Paid"
+          }
+        },
+        {
+          "unit": {
+            "id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+            "sequence": 3,
+            "input": {},
+            "amount_shannons": "100000",
+            "max_fee_shannons": "1000",
+            "state": "settled",
+            "payment_hash": "0xdf223f220c674f55251e36bc4a92b45b40bf558627b9f6bf7320092cf9571a3c",
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": {
+              "title": "Session checkpoint 3",
+              "markdown": "## Session checkpoint 3\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 3,
+              "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+            },
+            "provider_receipt": {
+              "state": "Paid",
+              "amount": "100000",
+              "currency": "Fibt",
+              "delivery": {
+                "title": "Session checkpoint 3",
+                "markdown": "## Session checkpoint 3\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 3,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "evidence": {
+                "source": "Independent provider Fiber get_invoice",
+                "status": "Paid",
+                "receivedAt": null,
+                "tlcExpiries": [],
+                "pendingCount": 0,
+                "deliveryDigest": "0030fbf51a902ad3f8ea77e5bad7549724e79c76bd5e1bcfb40ffa57c5d7416f",
+                "outcomeDeadline": null,
+                "acknowledgedRemovalCount": 0
+              },
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "paymentHash": "0xdf223f220c674f55251e36bc4a92b45b40bf558627b9f6bf7320092cf9571a3c"
+            },
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T12:56:44.185Z",
+            "finalized_at": "2026-12-07T12:56:46.502Z"
+          },
+          "sender": {
+            "payment_hash": "0xdf223f220c674f55251e36bc4a92b45b40bf558627b9f6bf7320092cf9571a3c",
+            "status": "Success",
+            "created_at": "0x1a25093fc06",
+            "last_updated_at": "0x1a25093fcbc",
+            "failed_error": null,
+            "fee": "0x0",
+            "custom_records": null
+          },
+          "receiver": {
+            "invoice_address": "fibt1000001plcqluqnfjzgfw0pmm6vk76paq55u7jlmdlsgd36784xtnw8qgwcas5he834ln8ggwu27v8fwjmxf0l2mtxmtng76z7pt9epe5utar6fw59lsnahuhv6lnyrn9df893znyestvfywqj7lz4z06r0ctmcd7xykcdhjzy8za5mqf04yuk90hlujz05qjyrut3esz0vzehak9362r98jy4s7sksgajm2sqkhanxy49k8dy3zur2ewzcfh2m6l7yguzfgjzt0srce4l48c3y84qvrznf3zaury2ptuepm35qa3qwv9xfds6sae46x0s7nssmyhg6lnwv5plyjcuqf2ts3jf9z7y6cmm3w7qwzjnsprhhfx4cv3j0rdevqy9yystu9vre65mzn3j8jy5qrg9y0rspwpdh4h9kkqqzcmnt3",
+            "invoice": {
+              "currency": "Fibt",
+              "amount": "0x186a0",
+              "signature": "1e1310101b0417081a1f130e0c14011f0412181c00090a0b1011120905021e041a181b1b110e1e000e0212131001031717090615180c11120f030d190c0004050404100b1c050c03191a141b021311120712041400030805040f0310010e010d1715170516160000",
+              "data": {
+                "timestamp": "0x1a25093fbcc",
+                "payment_hash": "0xdf223f220c674f55251e36bc4a92b45b40bf558627b9f6bf7320092cf9571a3c",
+                "attrs": [
+                  {
+                    "description": "Twillby session 5437a2a5-a983-46fa-8e29-6e3f57919399"
+                  },
+                  {
+                    "expiry_time": "0x258"
+                  },
+                  {
+                    "feature": []
+                  },
+                  {
+                    "final_htlc_minimum_expiry_delta": "0x927c00"
+                  },
+                  {
+                    "hash_algorithm": "sha256"
+                  },
+                  {
+                    "payee_public_key": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7"
+                  }
+                ]
+              }
+            },
+            "status": "Paid"
+          }
+        }
+      ],
+      "after": {
+        "observedAt": "2026-12-07T12:56:47.665Z",
+        "nodes": [
+          {
+            "name": "treasury",
+            "publicKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+            "channels": [
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "89998679800",
+                "remote": "10001320200",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "provider",
+            "publicKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "9999910000",
+                "remote": "90000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              },
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "10001320200",
+                "remote": "89998679800",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "publicKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "90000",
+                "remote": "9999910000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          }
+        ]
+      },
+      "afterBudget": {
+        "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "1320200",
+        "recent": [
+          {
+            "id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:46.502Z"
+          },
+          {
+            "id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:40.930Z"
+          },
+          {
+            "id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:35.455Z"
+          },
+          {
+            "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T12:55:42.062Z"
+          },
+          {
+            "id": "fdd83c81-736a-4709-b6aa-d3e9182298fa",
+            "label": "Peer review: actionable verification plan",
+            "amount": "200000",
+            "at": "2026-12-07T11:41:45.452Z"
+          },
+          {
+            "id": "76433b0b-2c51-49f7-8fa4-27283f3f744d",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:39.489Z"
+          },
+          {
+            "id": "e268c638-d7fd-4de5-89fc-4bbc39313960",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:28.953Z"
+          },
+          {
+            "id": "9d491c0b-d2fb-4bbc-88c2-fe75b21071f7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:23.670Z"
+          },
+          {
+            "id": "70b3daee-5fac-4f13-abe4-f29c0e32f2e7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:18.427Z"
+          },
+          {
+            "id": "cd6ea275-c569-4658-8ca5-e4bb3fab1e4b",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T11:37:27.912Z"
+          },
+          {
+            "id": "b49fe49e-5cab-4ad7-b719-84ef23c3512f",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T11:37:06.844Z"
+          }
+        ],
+        "observedAt": "2026-12-07T12:56:47.928Z"
+      },
+      "roomsAfter": [],
+      "completed": true
+    },
+    "cloudStop": {
+      "key": "9d2f433e-0a53-41bc-b098-160e02fee4b9",
+      "before": {
+        "observedAt": "2026-12-07T12:56:49.999Z",
+        "nodes": [
+          {
+            "name": "treasury",
+            "publicKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+            "channels": [
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "89998679800",
+                "remote": "10001320200",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "provider",
+            "publicKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "9999910000",
+                "remote": "90000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              },
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "10001320200",
+                "remote": "89998679800",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "publicKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "90000",
+                "remote": "9999910000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          }
+        ]
+      },
+      "beforeBudget": {
+        "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "1320200",
+        "recent": [
+          {
+            "id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:46.502Z"
+          },
+          {
+            "id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:40.930Z"
+          },
+          {
+            "id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:35.455Z"
+          },
+          {
+            "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T12:55:42.062Z"
+          },
+          {
+            "id": "fdd83c81-736a-4709-b6aa-d3e9182298fa",
+            "label": "Peer review: actionable verification plan",
+            "amount": "200000",
+            "at": "2026-12-07T11:41:45.452Z"
+          },
+          {
+            "id": "76433b0b-2c51-49f7-8fa4-27283f3f744d",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:39.489Z"
+          },
+          {
+            "id": "e268c638-d7fd-4de5-89fc-4bbc39313960",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:28.953Z"
+          },
+          {
+            "id": "9d491c0b-d2fb-4bbc-88c2-fe75b21071f7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:23.670Z"
+          },
+          {
+            "id": "70b3daee-5fac-4f13-abe4-f29c0e32f2e7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:18.427Z"
+          },
+          {
+            "id": "cd6ea275-c569-4658-8ca5-e4bb3fab1e4b",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T11:37:27.912Z"
+          },
+          {
+            "id": "b49fe49e-5cab-4ad7-b719-84ef23c3512f",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T11:37:06.844Z"
+          }
+        ],
+        "observedAt": "2026-12-07T12:56:50.346Z"
+      },
+      "id": "28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+      "cloud": {
+        "url": "wss://twillby-community-sessions-5l9tx456.livekit.cloud",
+        "room": {
+          "name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+          "sid": "RM_5uEiWcDpizDH",
+          "numParticipants": 2
+        },
+        "participants": [
+          {
+            "identity": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+            "sid": "PA_BpJFuJesx4XH",
+            "state": 2,
+            "tracks": [
+              {
+                "sid": "TR_AMvtHBq9NrHzH2",
+                "type": 0,
+                "muted": false,
+                "source": 2
+              }
+            ]
+          },
+          {
+            "identity": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9",
+            "sid": "PA_UpWNKVtAGsUq",
+            "state": 2,
+            "tracks": [
+              {
+                "sid": "TR_AMf3qvkiVoLEyR",
+                "type": 0,
+                "muted": false,
+                "source": 2
+              }
+            ]
+          }
+        ]
+      },
+      "remoteAudio": {
+        "host": [
+          {
+            "readyState": 4,
+            "paused": false,
+            "tracks": [
+              {
+                "readyState": "live",
+                "enabled": true,
+                "muted": false
+              }
+            ]
+          }
+        ],
+        "member": [
+          {
+            "readyState": 4,
+            "paused": false,
+            "tracks": [
+              {
+                "readyState": "live",
+                "enabled": true,
+                "muted": false
+              }
+            ]
+          }
+        ]
+      },
+      "stopRequestedAt": "2026-12-07T12:57:22.034Z",
+      "agreement": {
+        "id": "28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+        "offer_id": "3fa41b3c-41b8-4b75-ad9b-933bf0e96ddf",
+        "programme_id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "member_id": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9",
+        "funding": "sponsored",
+        "member_account_id": null,
+        "physical_account_id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+        "idempotency_key": "9d2f433e-0a53-41bc-b098-160e02fee4b9",
+        "cap_shannons": "606000",
+        "max_fee_shannons": "1000",
+        "rate_shannons": "100000",
+        "unit_seconds": 10,
+        "max_units": 6,
+        "authorized_units": 1,
+        "reserved_shannons": "0",
+        "spent_shannons": "100000",
+        "state": "finished",
+        "lease_until": null,
+        "stopped_at": "2026-12-07T12:57:22.624Z",
+        "stop_reason": "Member stopped the session",
+        "created_at": "2026-12-07T12:56:50.956Z",
+        "sponsorship_id": "dd4d087e-8a9c-4c57-a162-24d41ffd5880",
+        "title": "Public audio workshop: make a reproducible artifact",
+        "brief": "Work through a practical verification guide over live audio, publish reusable checkpoint notes, and stop future spending whenever the useful work is complete.",
+        "kind": "session",
+        "host_id": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+        "review_seconds": 180,
+        "outcome_authority": "requester",
+        "requirements": [],
+        "resource_id": null,
+        "community_id": "5f3d88bc-a298-4114-9a1a-235f93748bf6",
+        "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+        "endpoint": "http://127.0.0.1:18906",
+        "network": "pudge-testnet",
+        "units": [
+          {
+            "id": "113aad78-a1ce-468d-8408-c66ef9d1464c",
+            "sequence": 1,
+            "input": {},
+            "amount_shannons": "100000",
+            "max_fee_shannons": "1000",
+            "state": "settled",
+            "payment_hash": "0x91fdcbee6e347a0f0abad8a4438e19ac9bc89b6268bbdf6c2c0de60021057ae3",
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+            },
+            "provider_receipt": {
+              "state": "Paid",
+              "amount": "100000",
+              "currency": "Fibt",
+              "delivery": {
+                "title": "Session checkpoint 1",
+                "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 1,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "evidence": {
+                "source": "Independent provider Fiber get_invoice",
+                "status": "Paid",
+                "receivedAt": null,
+                "tlcExpiries": [],
+                "pendingCount": 0,
+                "deliveryDigest": "d1b112a01dbe9258f57915c3b78897dae95c3f681116d4d7f1d07ee93eeff2dc",
+                "outcomeDeadline": null,
+                "acknowledgedRemovalCount": 0
+              },
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "paymentHash": "0x91fdcbee6e347a0f0abad8a4438e19ac9bc89b6268bbdf6c2c0de60021057ae3"
+            },
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T12:57:15.561Z",
+            "finalized_at": "2026-12-07T12:57:17.927Z"
+          }
+        ]
+      },
+      "payments": [
+        {
+          "unit": {
+            "id": "113aad78-a1ce-468d-8408-c66ef9d1464c",
+            "sequence": 1,
+            "input": {},
+            "amount_shannons": "100000",
+            "max_fee_shannons": "1000",
+            "state": "settled",
+            "payment_hash": "0x91fdcbee6e347a0f0abad8a4438e19ac9bc89b6268bbdf6c2c0de60021057ae3",
+            "received_at": null,
+            "outcome_deadline": null,
+            "decision": null,
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+            },
+            "provider_receipt": {
+              "state": "Paid",
+              "amount": "100000",
+              "currency": "Fibt",
+              "delivery": {
+                "title": "Session checkpoint 1",
+                "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 1,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "evidence": {
+                "source": "Independent provider Fiber get_invoice",
+                "status": "Paid",
+                "receivedAt": null,
+                "tlcExpiries": [],
+                "pendingCount": 0,
+                "deliveryDigest": "d1b112a01dbe9258f57915c3b78897dae95c3f681116d4d7f1d07ee93eeff2dc",
+                "outcomeDeadline": null,
+                "acknowledgedRemovalCount": 0
+              },
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "paymentHash": "0x91fdcbee6e347a0f0abad8a4438e19ac9bc89b6268bbdf6c2c0de60021057ae3"
+            },
+            "actual_fee_shannons": "0",
+            "created_at": "2026-12-07T12:57:15.561Z",
+            "finalized_at": "2026-12-07T12:57:17.927Z"
+          },
+          "sender": {
+            "payment_hash": "0x91fdcbee6e347a0f0abad8a4438e19ac9bc89b6268bbdf6c2c0de60021057ae3",
+            "status": "Success",
+            "created_at": "0x1a2509476e7",
+            "last_updated_at": "0x1a250947796",
+            "failed_error": null,
+            "fee": "0x0",
+            "custom_records": null
+          },
+          "receiver": {
+            "invoice_address": "fibt1000001plcqluqnfjzgfw0pmm6vkedp8hw3e64wzfq7v0pgsrx5xlrey457sqk2rh0tgh2fm0let3vrk0pypuspy5d84g28rz6rr5wg03y5p8dsfzx0044nhkv8am543jjllwlt9tazt0fghnt4ghruzes3tyq77enxkpeanjr4l9eg4z5shep8fr9h4pd79c578f9756kfj3ran0sfzf84rqzrcs9qa5lp09zr5thu42f40puz7r3pjqtp6ajaffrz0pwgn55um8fh63n30m3zjydf43547j69ndyxup0yt9qe0u5tl2n03aveu4nxgmdj56k7l8stcs40h0g53d7p5hpj4e3udsuzn28qsq2d674rlhf5sxfefhvlac773l7sjtfpr3zdru403e4ul45pv6ygz7cssgxr7rcqqqlwmet",
+            "invoice": {
+              "currency": "Fibt",
+              "amount": "0x186a0",
+              "signature": "1b0d12141a161e1f07100b1810150f170f0814110d1e01141701121519111c0d101c02130a070010000a0d1a1e15031f1709141006091909170c1f1d181e1e111f1e10120b09010311020d031c150f1119151c1f1514010c1a0408021e1810100806031e03180000",
+              "data": {
+                "timestamp": "0x1a2509476a1",
+                "payment_hash": "0x91fdcbee6e347a0f0abad8a4438e19ac9bc89b6268bbdf6c2c0de60021057ae3",
+                "attrs": [
+                  {
+                    "description": "Twillby session 113aad78-a1ce-468d-8408-c66ef9d1464c"
+                  },
+                  {
+                    "expiry_time": "0x258"
+                  },
+                  {
+                    "feature": []
+                  },
+                  {
+                    "final_htlc_minimum_expiry_delta": "0x927c00"
+                  },
+                  {
+                    "hash_algorithm": "sha256"
+                  },
+                  {
+                    "payee_public_key": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7"
+                  }
+                ]
+              }
+            },
+            "status": "Paid"
+          }
+        }
+      ],
+      "after": {
+        "observedAt": "2026-12-07T12:57:23.939Z",
+        "nodes": [
+          {
+            "name": "treasury",
+            "publicKey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+            "channels": [
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "89998579800",
+                "remote": "10001420200",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "provider",
+            "publicKey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "9999910000",
+                "remote": "90000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              },
+              {
+                "id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+                "local": "10001420200",
+                "remote": "89998579800",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "publicKey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+            "channels": [
+              {
+                "id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+                "local": "90000",
+                "remote": "9999910000",
+                "offered": "0",
+                "received": "0",
+                "pending": []
+              }
+            ]
+          }
+        ]
+      },
+      "afterBudget": {
+        "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "1420200",
+        "recent": [
+          {
+            "id": "113aad78-a1ce-468d-8408-c66ef9d1464c",
+            "label": "Public audio workshop: make a reproducible artifact",
+            "amount": "100000",
+            "at": "2026-12-07T12:57:17.927Z"
+          },
+          {
+            "id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:46.502Z"
+          },
+          {
+            "id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:40.930Z"
+          },
+          {
+            "id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T12:56:35.455Z"
+          },
+          {
+            "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T12:55:42.062Z"
+          },
+          {
+            "id": "fdd83c81-736a-4709-b6aa-d3e9182298fa",
+            "label": "Peer review: actionable verification plan",
+            "amount": "200000",
+            "at": "2026-12-07T11:41:45.452Z"
+          },
+          {
+            "id": "76433b0b-2c51-49f7-8fa4-27283f3f744d",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:39.489Z"
+          },
+          {
+            "id": "e268c638-d7fd-4de5-89fc-4bbc39313960",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:28.953Z"
+          },
+          {
+            "id": "9d491c0b-d2fb-4bbc-88c2-fe75b21071f7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:23.670Z"
+          },
+          {
+            "id": "70b3daee-5fac-4f13-abe4-f29c0e32f2e7",
+            "label": "Work together: make a reproducible project",
+            "amount": "100000",
+            "at": "2026-12-07T11:38:18.427Z"
+          },
+          {
+            "id": "cd6ea275-c569-4658-8ca5-e4bb3fab1e4b",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T11:37:27.912Z"
+          },
+          {
+            "id": "b49fe49e-5cab-4ad7-b719-84ef23c3512f",
+            "label": "A practical verification checklist for community projects",
+            "amount": "110000",
+            "at": "2026-12-07T11:37:06.844Z"
+          }
+        ],
+        "observedAt": "2026-12-07T12:57:24.218Z"
+      },
+      "roomsAfter": [],
+      "completed": true
+    }
+  },
+  "audit": {
+    "results": [
+      {
+        "label": "publicResource",
+        "sourceCommit": "afc5d1437baa16593dedb0df2304b5d142ffdd63",
+        "agreement": {
+          "id": "165817c5-c85a-488c-a828-a4f1bd451e9d",
+          "member_id": "0acd00f7-ae85-46dd-b4a4-e666eb0d2718",
+          "funding": "sponsored",
+          "state": "finished",
+          "cap_shannons": "111000",
+          "spent_shannons": "110000",
+          "reserved_shannons": "0",
+          "stop_reason": "Spending cap reached"
+        },
+        "payments": [
+          {
+            "unit": {
+              "id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+              "sequence": 1,
+              "state": "settled",
+              "payment_hash": "0xab516af3b9e86f77d40230f587c528078ade86e4136a2a057bace850ac94403a",
+              "amount_shannons": "110000",
+              "actual_fee_shannons": "0",
+              "usage_evidence": {
+                "id": "review:165817c5-c85a-488c-a828-a4f1bd451e9d",
+                "evidence": {
+                  "source": "Explicit funded review request"
+                },
+                "connected": true,
+                "observedAt": "2026-12-07T12:55:40.563Z",
+                "activeMilliseconds": 0
+              },
+              "delivery": {
+                "title": "A practical verification checklist for community projects",
+                "digest": "ca0ebdacce201226579a372d8efe763ee50f9bf581d56852c1412f932a01cda3",
+                "markdown": "# Verify a community project\n\nRecord the exact input and observed output. Reduce the failure to one dependency boundary. Make a reproducible artifact, state the intended user and explain the verification steps. Ask a peer to repeat the exercise without your help. Improve the steps from their actual observations, and publish the remaining limitations alongside the result.",
+                "resourceId": "c488143e-0b56-430e-9751-e295f91f7e28"
+              },
+              "created_at": {},
+              "finalized_at": {}
+            },
+            "claim": {
+              "source_id": "f51bb7bb-4305-4ee1-a1fc-3eb48828c334",
+              "payment_hash": "0xab516af3b9e86f77d40230f587c528078ade86e4136a2a057bace850ac94403a",
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "amount": "110000",
+              "max_fee": "1000",
+              "state": "settled",
+              "physical_account_id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+              "settled_fee": "0"
+            },
+            "senderStatus": "Success",
+            "receiverStatus": "Paid",
+            "feeShannons": "0",
+            "nativeLatencyMilliseconds": 369
+          }
+        ]
+      },
+      {
+        "label": "cloudCap",
+        "sourceCommit": "afc5d1437baa16593dedb0df2304b5d142ffdd63",
+        "agreement": {
+          "id": "bef98383-a628-4e91-905b-15156b7412de",
+          "member_id": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9",
+          "funding": "sponsored",
+          "state": "finished",
+          "cap_shannons": "303000",
+          "spent_shannons": "300000",
+          "reserved_shannons": "0",
+          "stop_reason": "Spending cap reached"
+        },
+        "payments": [
+          {
+            "unit": {
+              "id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+              "sequence": 1,
+              "state": "settled",
+              "payment_hash": "0xf24f4daa1132dd88f2ec4c10ca582f9f371eac4daeed671daa5250dc05cb35ed",
+              "amount_shannons": "100000",
+              "actual_fee_shannons": "0",
+              "usage_evidence": {
+                "id": "c4eff05ac99a9df56bab13923dd13cfddf1454201f03be2f50646f848df8a975",
+                "room": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+                "evidence": {
+                  "host": {
+                    "sid": "PA_PYEFLWUUqf2C",
+                    "state": 2,
+                    "identity": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+                    "publishedTracks": 1
+                  },
+                  "member": {
+                    "sid": "PA_Xc4k6NbxdrZk",
+                    "state": 2,
+                    "identity": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9"
+                  },
+                  "source": "LiveKit RoomService.listParticipants",
+                  "creditedMilliseconds": 2709,
+                  "sampleGapMilliseconds": 2709
+                },
+                "connected": true,
+                "observedAt": "2026-12-07T12:56:33.636Z",
+                "activeMilliseconds": 5396
+              },
+              "delivery": {
+                "title": "Session checkpoint 1",
+                "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 1,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "created_at": {},
+              "finalized_at": {}
+            },
+            "claim": {
+              "source_id": "2c5667f1-4c8b-4afd-becd-214aee339ec6",
+              "payment_hash": "0xf24f4daa1132dd88f2ec4c10ca582f9f371eac4daeed671daa5250dc05cb35ed",
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "amount": "100000",
+              "max_fee": "1000",
+              "state": "settled",
+              "physical_account_id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+              "settled_fee": "0"
+            },
+            "senderStatus": "Success",
+            "receiverStatus": "Paid",
+            "feeShannons": "0",
+            "nativeLatencyMilliseconds": 202
+          },
+          {
+            "unit": {
+              "id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+              "sequence": 2,
+              "state": "settled",
+              "payment_hash": "0x3be7e7e1ed5287780136812ba53777cf02cf56afe6d8e88b0b9dd25d53850d0f",
+              "amount_shannons": "100000",
+              "actual_fee_shannons": "0",
+              "usage_evidence": {
+                "id": "aacf4d37247f9627b97e76a70ff519b52ede5ebfe1a7abcd5a4a30f011a0e234",
+                "room": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+                "evidence": {
+                  "host": {
+                    "sid": "PA_PYEFLWUUqf2C",
+                    "state": 2,
+                    "identity": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+                    "publishedTracks": 1
+                  },
+                  "member": {
+                    "sid": "PA_Xc4k6NbxdrZk",
+                    "state": 2,
+                    "identity": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9"
+                  },
+                  "source": "LiveKit RoomService.listParticipants",
+                  "creditedMilliseconds": 1280,
+                  "sampleGapMilliseconds": 1280
+                },
+                "connected": true,
+                "observedAt": "2026-12-07T12:56:38.963Z",
+                "activeMilliseconds": 10723
+              },
+              "delivery": {
+                "title": "Session checkpoint 2",
+                "markdown": "## Session checkpoint 2\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 2,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "created_at": {},
+              "finalized_at": {}
+            },
+            "claim": {
+              "source_id": "6bd36494-57bc-41e8-9eda-5992a201b80f",
+              "payment_hash": "0x3be7e7e1ed5287780136812ba53777cf02cf56afe6d8e88b0b9dd25d53850d0f",
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "amount": "100000",
+              "max_fee": "1000",
+              "state": "settled",
+              "physical_account_id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+              "settled_fee": "0"
+            },
+            "senderStatus": "Success",
+            "receiverStatus": "Paid",
+            "feeShannons": "0",
+            "nativeLatencyMilliseconds": 193
+          },
+          {
+            "unit": {
+              "id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+              "sequence": 3,
+              "state": "settled",
+              "payment_hash": "0xdf223f220c674f55251e36bc4a92b45b40bf558627b9f6bf7320092cf9571a3c",
+              "amount_shannons": "100000",
+              "actual_fee_shannons": "0",
+              "usage_evidence": {
+                "id": "97d66f4e13b1898e36c9a0e9957359b6c71dfc7c93f97d408a301405008f9ac7",
+                "room": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+                "evidence": {
+                  "host": {
+                    "sid": "PA_PYEFLWUUqf2C",
+                    "state": 2,
+                    "identity": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+                    "publishedTracks": 1
+                  },
+                  "member": {
+                    "sid": "PA_Xc4k6NbxdrZk",
+                    "state": 2,
+                    "identity": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9"
+                  },
+                  "source": "LiveKit RoomService.listParticipants",
+                  "creditedMilliseconds": 1445,
+                  "sampleGapMilliseconds": 1445
+                },
+                "connected": true,
+                "observedAt": "2026-12-07T12:56:44.390Z",
+                "activeMilliseconds": 16150
+              },
+              "delivery": {
+                "title": "Session checkpoint 3",
+                "markdown": "## Session checkpoint 3\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 3,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "created_at": {},
+              "finalized_at": {}
+            },
+            "claim": {
+              "source_id": "5437a2a5-a983-46fa-8e29-6e3f57919399",
+              "payment_hash": "0xdf223f220c674f55251e36bc4a92b45b40bf558627b9f6bf7320092cf9571a3c",
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "amount": "100000",
+              "max_fee": "1000",
+              "state": "settled",
+              "physical_account_id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+              "settled_fee": "0"
+            },
+            "senderStatus": "Success",
+            "receiverStatus": "Paid",
+            "feeShannons": "0",
+            "nativeLatencyMilliseconds": 182
+          }
+        ]
+      },
+      {
+        "label": "cloudStop",
+        "sourceCommit": "afc5d1437baa16593dedb0df2304b5d142ffdd63",
+        "agreement": {
+          "id": "28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+          "member_id": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9",
+          "funding": "sponsored",
+          "state": "finished",
+          "cap_shannons": "606000",
+          "spent_shannons": "100000",
+          "reserved_shannons": "0",
+          "stop_reason": "Member stopped the session"
+        },
+        "payments": [
+          {
+            "unit": {
+              "id": "113aad78-a1ce-468d-8408-c66ef9d1464c",
+              "sequence": 1,
+              "state": "settled",
+              "payment_hash": "0x91fdcbee6e347a0f0abad8a4438e19ac9bc89b6268bbdf6c2c0de60021057ae3",
+              "amount_shannons": "100000",
+              "actual_fee_shannons": "0",
+              "usage_evidence": {
+                "id": "919219d876f1ec583228d72a02e5535bd230944cc8d4d556da9fa1d111501b64",
+                "room": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+                "evidence": {
+                  "host": {
+                    "sid": "PA_BpJFuJesx4XH",
+                    "state": 2,
+                    "identity": "ec0e3b66-6fff-4911-9748-2700b5002a1d",
+                    "publishedTracks": 1
+                  },
+                  "member": {
+                    "sid": "PA_UpWNKVtAGsUq",
+                    "state": 2,
+                    "identity": "7b5cf9dd-4c2e-4656-a1c7-beafbe5f94b9"
+                  },
+                  "source": "LiveKit RoomService.listParticipants",
+                  "creditedMilliseconds": 1497,
+                  "sampleGapMilliseconds": 1497
+                },
+                "connected": true,
+                "observedAt": "2026-12-07T12:57:15.736Z",
+                "activeMilliseconds": 11271
+              },
+              "delivery": {
+                "title": "Session checkpoint 1",
+                "markdown": "## Session checkpoint 1\n\n## A reproducible community artifact\nCapture one exact input and expected output. Isolate a dependency boundary and record the runtime. Ask your peer to repeat the steps independently.\n\nVerification plan: check positive, negative and repeated requests; include actual fees and keep the original financial reference. Publish the remaining limitations alongside the result.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+                "sequence": 1,
+                "notesDigest": "56cb57c9242de492fa4930c8bd76ca65bd4871239c61a1357fd74c9c70d042b1"
+              },
+              "created_at": {},
+              "finalized_at": {}
+            },
+            "claim": {
+              "source_id": "113aad78-a1ce-468d-8408-c66ef9d1464c",
+              "payment_hash": "0x91fdcbee6e347a0f0abad8a4438e19ac9bc89b6268bbdf6c2c0de60021057ae3",
+              "destination": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+              "amount": "100000",
+              "max_fee": "1000",
+              "state": "settled",
+              "physical_account_id": "7b56054c-e93f-4f9d-8aa9-8690b9625cac",
+              "settled_fee": "0"
+            },
+            "senderStatus": "Success",
+            "receiverStatus": "Paid",
+            "feeShannons": "0",
+            "nativeLatencyMilliseconds": 175
+          }
+        ]
+      }
+    ],
+    "mediaEvents": [
+      {
+        "agreementId": "bef98383-a628-4e91-905b-15156b7412de",
+        "events": [
+          {
+            "id": "EV_jzgKzeGcEczm",
+            "event_type": "room_started",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "6ec8df5bea77219a97ce536a76455a00752f3e01f3fbd9790fa5fe2ea05e2340"
+          },
+          {
+            "id": "EV_Gsfxd3G7yMrB",
+            "event_type": "participant_joined",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "33c850c57429839c0e683d710e1b80fbde5b26ab8e2d922d7213e3861e3ff9f0"
+          },
+          {
+            "id": "EV_nbcW2rVusZyu",
+            "event_type": "participant_joined",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "3461c5af6d55555220f009e8dfab9a9a97096e466ce6c48321515173a21b2484"
+          },
+          {
+            "id": "EV_5i9kpsLFra2i",
+            "event_type": "track_published",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "dcacea035c49b130184e40f8b5c0d10ddf0c1b5fc55f59134067585ac4d072be"
+          },
+          {
+            "id": "EV_Zh2ME4Tk9C9D",
+            "event_type": "track_published",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "d283c9a0d98b2fede9c4260504dcf95434973f1712af82d8abe5a01aac43b2db"
+          },
+          {
+            "id": "EV_Hgt2PGb4GTia",
+            "event_type": "track_unpublished",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "1a68dc2b262489c1954f7a065126538b15e8d9ad1f6ec370c063e7747d36bb1d"
+          },
+          {
+            "id": "EV_DN56gLf6T93P",
+            "event_type": "participant_left",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "1d64a6f6c17315bc4a2a34c105ee7de7f70b166ee2a3b05c4e3c86c161a9a2a3"
+          },
+          {
+            "id": "EV_cRaXHDzwPm5n",
+            "event_type": "track_unpublished",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "1bfed890ac6f0a6b9b07b3d2689a5a0217d18b83185e9ff3940f46392db7a29f"
+          },
+          {
+            "id": "EV_jg42USQehX4h",
+            "event_type": "participant_left",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "6927df7ad7bfc214b8d82f82fc1a14ed7673a89f1ae38eaeebbcdb604b514b36"
+          },
+          {
+            "id": "EV_GuuJhuZY2u9t",
+            "event_type": "room_finished",
+            "room_name": "twillby-bef98383-a628-4e91-905b-15156b7412de",
+            "event_at": {},
+            "digest": "91011d93718898379527265ff0b9a29212102c7aeb710589b6e7ed7b01fe373e"
+          }
+        ]
+      },
+      {
+        "agreementId": "28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+        "events": [
+          {
+            "id": "EV_amCs8PBYxyvR",
+            "event_type": "room_started",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "2fcd6588edfbd17ce147ae56307689d32de6c5af099cc30646de5a82ec11f744"
+          },
+          {
+            "id": "EV_x6MA6N9JGPLf",
+            "event_type": "participant_joined",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "8b037ae4287e5e5ca38f6d6e911c118e5b92f192b629659ce0f256bce22ae070"
+          },
+          {
+            "id": "EV_ou6jEtKiWeiF",
+            "event_type": "track_published",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "6488454e10027d515347925e537468387eca2def96e32f17cd593f2a83b28787"
+          },
+          {
+            "id": "EV_xo6uR7E49qT6",
+            "event_type": "participant_joined",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "759ba94077dd6a7eaf8b103cad47c6acf4a25321e806c09729e1b804ba9589aa"
+          },
+          {
+            "id": "EV_4ASnfeKeGbjW",
+            "event_type": "track_published",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "a4cd1d42e84641ee2dacc295b9315897a6c1427a0290a89b72ebd38b2f141c4d"
+          },
+          {
+            "id": "EV_BsxwdPNgb5Yr",
+            "event_type": "track_unpublished",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "349b510137557847db4f2a0e649cd119a1369be2e99060c564362d01b93c886a"
+          },
+          {
+            "id": "EV_JdWGAT7DZYna",
+            "event_type": "participant_left",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "5fd45df84ffbc4894e547ef9f7105e85b5779ae0902c485def1b2639793ce03c"
+          },
+          {
+            "id": "EV_ger5KMRjpyno",
+            "event_type": "track_unpublished",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "9fc018bffebbcca40058f05cc2ad7d98dc6e8bd3d753a34e0d13d29e67f62e28"
+          },
+          {
+            "id": "EV_9UxQmxfbuTp3",
+            "event_type": "participant_left",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "ed47852e121bac6674429f9085a63014b89f3581c8344fd5926bd90fda39251b"
+          },
+          {
+            "id": "EV_8aBzUc6UhtAN",
+            "event_type": "room_finished",
+            "room_name": "twillby-28737aa5-3aa9-44d6-95fc-7e2ff5924173",
+            "event_at": {},
+            "digest": "0c03736c150ab3025c590261c7988c986a8c545eb6f80b7ae5a177911fa26a76"
+          }
+        ]
+      }
+    ],
+    "finalNodes": [
+      {
+        "name": "treasury",
+        "channels": [
+          {
+            "channel_id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+            "is_public": true,
+            "is_acceptor": false,
+            "is_one_way": false,
+            "channel_outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+            "pubkey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+            "funding_udt_type_script": null,
+            "channel_features": "0x1",
+            "state": {
+              "state_name": "ChannelReady"
+            },
+            "local_balance": "0x14f4555858",
+            "offered_tlc_balance": "0x0",
+            "remote_balance": "0x254218fa8",
+            "received_tlc_balance": "0x0",
+            "pending_tlcs": [],
+            "latest_commitment_transaction_hash": "0xfddaec7dbf2dae4fd2aa4a5b3e38fba7a8eae6290c1ad6d878ab1912f5be3913",
+            "created_at": "0x1a2503286b3",
+            "enabled": true,
+            "tlc_expiry_delta": "0xdbba00",
+            "tlc_fee_proportional_millionths": "0x3e8",
+            "shutdown_transaction_hash": null,
+            "failure_detail": null
+          }
+        ]
+      },
+      {
+        "name": "provider",
+        "channels": [
+          {
+            "channel_id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+            "is_public": true,
+            "is_acceptor": true,
+            "is_one_way": false,
+            "channel_outpoint": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee00000000",
+            "pubkey": "0286ab5f050f53b2051f9c873b9bcb330b78cc63433a288c0f6853e250949c91b7",
+            "funding_udt_type_script": null,
+            "channel_features": "0x1",
+            "state": {
+              "state_name": "ChannelReady"
+            },
+            "local_balance": "0x2540a8470",
+            "offered_tlc_balance": "0x0",
+            "remote_balance": "0x15f90",
+            "received_tlc_balance": "0x0",
+            "pending_tlcs": [],
+            "latest_commitment_transaction_hash": "0x59a7d1b650149cf6084ccbc19becd481f4c469ed23deb950623d59a91852cb62",
+            "created_at": "0x1a25034f5a2",
+            "enabled": true,
+            "tlc_expiry_delta": "0xdbba00",
+            "tlc_fee_proportional_millionths": "0x3e8",
+            "shutdown_transaction_hash": null,
+            "failure_detail": null
+          },
+          {
+            "channel_id": "0x71bff5561e5a096983bd039ccfea80fb033b18f416539881ab2287ad301f2691",
+            "is_public": true,
+            "is_acceptor": true,
+            "is_one_way": false,
+            "channel_outpoint": "0xc0b10568c204b1479d5c63684fb75c453372ca566cdb9cc11193fea2c0dacced00000000",
+            "pubkey": "0278397859ce232e7d9b4ca8e88927822d1ed3a6ae2c92400f828790aa752dc1bd",
+            "funding_udt_type_script": null,
+            "channel_features": "0x1",
+            "state": {
+              "state_name": "ChannelReady"
+            },
+            "local_balance": "0x254218fa8",
+            "offered_tlc_balance": "0x0",
+            "remote_balance": "0x14f4555858",
+            "received_tlc_balance": "0x0",
+            "pending_tlcs": [],
+            "latest_commitment_transaction_hash": "0xe27f968b7c1839d7759874b4a43625772cca9688837f923d3ed7a229c1bacc0b",
+            "created_at": "0x1a2503286c8",
+            "enabled": true,
+            "tlc_expiry_delta": "0xdbba00",
+            "tlc_fee_proportional_millionths": "0x3e8",
+            "shutdown_transaction_hash": null,
+            "failure_detail": null
+          }
+        ]
+      },
+      {
+        "name": "member",
+        "channels": [
+          {
+            "channel_id": "0x9c23dbcf079d7fd4096601b6a0f50f270ef086b42edb47d7031eca455c8648cd",
+            "is_public": true,
+            "is_acceptor": false,
+            "is_one_way": false,
+            "channel_outpoint": "0xe0713a49c5ff5d4e09e2b7a87532276600753f3e651f42b73094de73da9fddee00000000",
+            "pubkey": "03420c36c1314ee63cb8b264620d4c4e2f01704a0b9caba3907f37385ad8bde2b7",
+            "funding_udt_type_script": null,
+            "channel_features": "0x1",
+            "state": {
+              "state_name": "ChannelReady"
+            },
+            "local_balance": "0x15f90",
+            "offered_tlc_balance": "0x0",
+            "remote_balance": "0x2540a8470",
+            "received_tlc_balance": "0x0",
+            "pending_tlcs": [],
+            "latest_commitment_transaction_hash": "0x7690e6286e395ce75c9d1b56bb38f144ce5e12545510f4d25fb23657a5d7a3c3",
+            "created_at": "0x1a25032879d",
+            "enabled": true,
+            "tlc_expiry_delta": "0xdbba00",
+            "tlc_fee_proportional_millionths": "0x3e8",
+            "shutdown_transaction_hash": null,
+            "failure_detail": null
+          }
+        ]
+      }
+    ],
+    "programme": {
+      "id": "1bafab93-65e7-46fc-856f-568c5e397226",
+      "reserved": "0",
+      "task_reserved": "0",
+      "spent": "1420200"
+    }
+  }
+}

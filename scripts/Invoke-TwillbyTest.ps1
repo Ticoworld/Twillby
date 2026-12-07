@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('pudge-audit','pudge-queue-bootstrap','pudge-cloud-configure','start-pudge-quick-tunnel','pudge-public-configure','start-pudge-public-app','start-pudge-public-ingress','pudge-configure','start-pudge-gateway','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app','pudge-prepare','earned-audit-pinned','earned-audit-followup','earned-audit','earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('pudge-public-audit','pudge-audit','pudge-queue-bootstrap','pudge-cloud-configure','start-pudge-quick-tunnel','pudge-public-configure','start-pudge-public-app','start-pudge-public-ingress','pudge-configure','start-pudge-gateway','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app','pudge-prepare','earned-audit-pinned','earned-audit-followup','earned-audit','earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -158,6 +158,13 @@ switch ($Action) {
         finally { Pop-Location }
     }
     {$_ -in @('pudge-cloud-configure','start-pudge-quick-tunnel','pudge-public-configure','start-pudge-public-app','start-pudge-public-ingress','pudge-configure','start-pudge-gateway','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app')} { . (Join-Path $PSScriptRoot 'Twillby-PudgeActions.ps1') }
+    'pudge-public-audit' {
+        Set-DatabaseEnvironment 'twillby_pudge_test' 'twillby_pudge_app' (Unprotect-ForCurrentUser $config.pudgeappDbPassword)
+        $env:TWILLBY_AUDIT_PROVIDER_PASSWORD = Unprotect-ForCurrentUser $config.pudgeproviderDbPassword
+        Push-Location $appDirectory
+        try { & node.exe 'test/audit-public-access.mjs'; if($LASTEXITCODE -ne 0){throw 'Public access status-only audit failed.'} }
+        finally { Remove-Item Env:TWILLBY_AUDIT_PROVIDER_PASSWORD -ErrorAction SilentlyContinue; Pop-Location }
+    }
     'pudge-audit' {
         Set-DatabaseEnvironment 'twillby_pudge_test' 'twillby_pudge_app' (Unprotect-ForCurrentUser $config.pudgeappDbPassword)
         Push-Location $appDirectory

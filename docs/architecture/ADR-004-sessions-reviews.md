@@ -88,3 +88,11 @@ terminal state and independent peer confirmation still govern financial finaliza
 Natural funded-TLC expiry and review fairness/dispute policy remain unqualified active
 objectives. Initial policy mismatch and the qualifier's wrong decision value remain
 preserved in evidence. No historical hash/preimage was replayed or released.
+
+B3 now additionally qualifies two actual LiveKit Cloud rooms through public HTTPS,
+with live remote audio in both browsers (synthetic microphones), provider-observed
+consumption, three capped native Pudge units and one Stop unit. Twenty verified
+Cloud callback records include room/participant/track lifecycle events; both retired
+rooms deny future media tokens. The Cloud deployment retains the same Sessions
+engine and independent native payment reconciliation. Temporary ingress, one local
+client network and synthetic audio remain qualification limits; see the B3 evidence.

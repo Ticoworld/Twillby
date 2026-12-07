@@ -169,3 +169,14 @@ Metered Sessions used real local LiveKit observation, capped units and Stop. See
 failures, source versions and limits. This does not establish external media access,
 browser-owned signing, general public routing or production custody. B3 remains active
 and incomplete pending actual public access/media qualification and owner prerequisites.
+
+**005B integrated temporary-ingress checkpoint — 7 December 2026:** public HTTPS
+resource checkout and repeated LiveKit Cloud Sessions are now qualified at source
+`afc5d14`, in addition to the B1/B2 results above. Five further native Pudge payments
+settled; capped units, Stop, room retirement, future-token denial and twenty verified
+Cloud webhook records passed. Evidence: `docs/evidence/TW-WO-005B-PUBLIC-ACCESS.md`.
+LiveKit Build is configured; prior account/provisioning blockers are resolved. Only
+allowlisted application/webhook endpoints are public. Remote owner approval remains
+unavailable; the independent local native-account fallback is preserved and accurately
+labelled. Temporary Quick Tunnel access is qualified; stable ingress is unqualified.
+Retained devnet state and all subsequent objectives remain active and preserved.
