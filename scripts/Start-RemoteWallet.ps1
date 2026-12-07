@@ -6,11 +6,13 @@ $private=Join-Path $repo '.runtime/local/twillby-test-20261206/remote-wallet-r1'
 $configPath=Join-Path $private 'gateway.json';$config=Get-Content -LiteralPath $configPath -Raw|ConvertFrom-Json
 $receipt=Join-Path $repo '.runtime/transactions/TW-WO-006A-wallet-gateway-r1.json'
 $run='r1'
-if(Test-Path -LiteralPath $receipt){
+$runs=@(Get-ChildItem -LiteralPath (Split-Path $receipt) -Filter 'TW-WO-006A-wallet-gateway-r*.json' | Sort-Object {[int]([regex]::Match($_.Name,'-r([0-9]+)\.json$').Groups[1].Value)})
+if($runs.Count){
  if(-not $ResumeStoppedWallet){throw 'Wallet gateway startup already recorded; inspect the existing process before any targeted reload.'}
- $previous=Get-Content -LiteralPath $receipt -Raw|ConvertFrom-Json
+ $previous=Get-Content -LiteralPath $runs[-1].FullName -Raw|ConvertFrom-Json
  if($previous.port -ne 18928 -or $previous.origin -ne $config.origin -or (Get-Process -Id $previous.pid -ErrorAction SilentlyContinue)){throw 'Recorded wallet process is still present or binding differs; preserve it.'}
- $run='r2';$receipt=Join-Path $repo '.runtime/transactions/TW-WO-006A-wallet-gateway-r2.json'
+ $number=1+[int]([regex]::Match($runs[-1].Name,'-r([0-9]+)\.json$').Groups[1].Value)
+ $run='r'+$number;$receipt=Join-Path $repo ('.runtime/transactions/TW-WO-006A-wallet-gateway-'+$run+'.json')
  if(Test-Path -LiteralPath $receipt){throw 'Wallet resume already recorded; inspect the retained state.'}
 }
 if($config.database -ne 'twillby_remote_wallet_test' -or $config.port -ne 18928){throw 'Prepared wallet boundary differs.'}

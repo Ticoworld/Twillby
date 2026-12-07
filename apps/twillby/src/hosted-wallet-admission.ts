@@ -28,10 +28,13 @@ export class WalletAdmissionIssuer{
  }
 }
 
-export type RegistrationProof={root_signer_pubkey:string;request_id:string;signed_at:number;signature:string};
+export type RegistrationProof={root_signer_pubkey:string;request_id:string;signed_at:number|string;signature:string};
 export function admissionRegistration(issuer:WalletAdmissionIssuer,ticket:string,value:any,now=Date.now()){
  const admission=issuer.verify(ticket,now);
- if(!value||Object.keys(value).sort().join(',')!=='request_id,root_signer_pubkey,signature,signed_at'||value.root_signer_pubkey!==admission.rootPublicKey&&value.root_signer_pubkey!=='0x'+admission.rootPublicKey||value.request_id!==admission.requestId||!Number.isSafeInteger(value.signed_at)||value.signed_at<now-300000||value.signed_at>now+30000||typeof value.signature!=='string'||!/^(?:0x)?[0-9a-f]{128}$/.test(value.signature))throw Error('Registration proof does not match authenticated member admission');
+ // RC2's serde_as U64Hex serializes this u64 as a hex STRING. Preserve the
+ // original proof for native signature verification; normalize only the clock.
+ const rawTime=value?.signed_at,signedAt=typeof rawTime==='string'&&/^0x[0-9a-f]{1,13}$/.test(rawTime)?Number(BigInt(rawTime)):rawTime;
+ if(!value||Object.keys(value).sort().join(',')!=='request_id,root_signer_pubkey,signature,signed_at'||value.root_signer_pubkey!==admission.rootPublicKey&&value.root_signer_pubkey!=='0x'+admission.rootPublicKey||value.request_id!==admission.requestId||!Number.isSafeInteger(signedAt)||signedAt<now-300000||signedAt>now+30000||typeof value.signature!=='string'||!/^(?:0x)?[0-9a-f]{128}$/.test(value.signature))throw Error('Registration proof does not match authenticated member admission');
  // Native RC2 verifies the root signature, LSP binding and durable request nonce.
  // The caller must durably consume admission.id before its fixed registration
  // RPC. A lost response permits fresh proof for this identity, never funding replay.
