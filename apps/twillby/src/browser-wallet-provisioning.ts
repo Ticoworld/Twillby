@@ -20,7 +20,17 @@ export class BrowserWalletProvisioning{
    if(Number((await client.query('SELECT count(*) FROM browser_wallet_provisionings WHERE lsp_key=$1',[this.lspKey])).rows[0].count)>=this.maxMembers)throw Error('Authorized infrastructure enrollment budget exhausted');
    await client.query("INSERT INTO browser_wallet_provisionings(enrollment_id,tenant_id,lsp_key,request,state) VALUES($1,$2,$3,$4,'opening')",[enrollment.id,tenant,this.lspKey,JSON.stringify(request)]);await client.query('COMMIT');
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
-  try{const result=await this.rpc('open_channel_with_external_funding',[request],credential);if(!hash.test(result?.channel_id)||!result.unsigned_funding_tx)throw Error('Invalid native opening response');await this.pool.query("UPDATE browser_wallet_provisionings SET state='acknowledged',channel_id=$2,result=$3 WHERE enrollment_id=$1 AND state='opening'",[enrollment.id,result.channel_id,JSON.stringify(result)]);return result;}
+  try{let result;
+   try{result=await this.rpc('open_channel_with_external_funding',[request],credential);}catch{
+    await this.pool.query("UPDATE browser_wallet_provisionings SET state='ambiguous' WHERE enrollment_id=$1 AND state='opening'",[enrollment.id]);
+    const claim=await this.pool.query("UPDATE browser_wallet_provisionings SET response_recovery_claimed_at=now() WHERE enrollment_id=$1 AND state='ambiguous' AND result IS NULL AND channel_id IS NULL AND funding_claimed_at IS NULL AND response_recovery_claimed_at IS NULL RETURNING enrollment_id",[enrollment.id]);
+    if(!claim.rowCount)throw Error('Original opening response recovery already claimed');
+    // RC2 b6f722f rpc/channel.rs owns a durable opening keyed by the original
+    // external signer. Its explicit same-request recovery returns that opening.
+    // Neither submit_signed_funding_tx nor any payment uses this retry path.
+    result=await this.rpc('open_channel_with_external_funding',[request],credential);
+   }
+   if(!hash.test(result?.channel_id)||!result.unsigned_funding_tx)throw Error('Invalid native opening response');await this.pool.query("UPDATE browser_wallet_provisionings SET state='acknowledged',channel_id=$2,result=$3 WHERE enrollment_id=$1 AND state IN ('opening','ambiguous')",[enrollment.id,result.channel_id,JSON.stringify(result)]);return result;}
   catch{await this.pool.query("UPDATE browser_wallet_provisionings SET state='ambiguous' WHERE enrollment_id=$1 AND state='opening'",[enrollment.id]);throw Error('Original native opening needs reconciliation; do not create another');}
  }
  async status(tenant:string){const row=(await this.pool.query('SELECT state,channel_id,signed_funding_tx,funding_tx_hash FROM browser_wallet_provisionings WHERE tenant_id=$1',[tenant])).rows[0];return row??{state:'not-requested'};}

@@ -18,5 +18,9 @@ test('bounded member opening, signed exit readiness and exact funding claim are 
  const submitted=await Promise.allSettled([service.submit(account.tenant,{channel_id:channelId,signed_funding_tx:signed},'fixture'),service.submit(account.tenant,{channel_id:channelId,signed_funding_tx:signed},'fixture')]);assert.equal(submitted.filter(r=>r.status==='fulfilled').length,1);assert.equal(nativeCalls,2);
  assert.equal((await service.ready(account.tenant,message)).recorded,true);assert.equal(nativeCalls,2);
  await assert.rejects(pool.query("UPDATE browser_wallet_provisionings SET state='funding_approved',funding_claimed_at=NULL WHERE enrollment_id=$1",[account.id]),/regress|immutable/);
+ let recoveries=0;const recoveredId=hash(),recovery=new BrowserWalletProvisioning(pool,lsp,script,3,async(method,params)=>{assert.equal(method,'open_channel_with_external_funding');assert.deepEqual(params,[request]);recoveries++;if(recoveries===1)throw Error('Simulated lost opening response');return {channel_id:recoveredId,unsigned_funding_tx:{fixture:'original cached opening'}};});
+ assert.equal((await recovery.open(another.tenant,request,'fixture')).channel_id,recoveredId);assert.equal(recoveries,2);
+ assert.equal((await recovery.open(another.tenant,request,'fixture')).channel_id,recoveredId);assert.equal(recoveries,2);
+ await assert.rejects(pool.query('UPDATE browser_wallet_provisionings SET response_recovery_claimed_at=NULL WHERE enrollment_id=$1',[another.id]),/immutable/);
  }finally{await pool.end();}
 });

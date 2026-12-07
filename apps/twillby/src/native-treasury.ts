@@ -29,11 +29,12 @@ async function decodeFiberInvoice(rpc:Rpc,encoded:string,network:'Fibt'|'Fibd'):
 }
 
 /** Isolated node transport: credentials stay server-side and only loopback is accepted. */
-export function fiberRpc(url:string,token:string):Rpc {
+export function fiberRpc(url:string,token:string,timeoutMilliseconds=15000):Rpc {
  const u=new URL(url);
  if(u.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(u.hostname)||!token)throw new Error('Invalid local Fiber configuration');
+ if(!Number.isInteger(timeoutMilliseconds)||timeoutMilliseconds<1000||timeoutMilliseconds>60000)throw Error('Invalid fixed Fiber RPC timeout');
  return async(method,params)=>{
-  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json','authorization':`Bearer ${token}`},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(15000)});
+  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json','authorization':`Bearer ${token}`},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(timeoutMilliseconds)});
   if(!r.ok)throw new Error('Fiber RPC unavailable');
   const j=await r.json() as {result?:unknown,error?:unknown};
   if(j.error)throw new Error('Fiber RPC rejected');
