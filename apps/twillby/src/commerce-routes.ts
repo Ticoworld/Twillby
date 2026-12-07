@@ -7,7 +7,7 @@ import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
 type UserRequest=Request&{userId?:string};
-type Configuration={network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>Promise<{available:string;reserved:string;observedAt:string}>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
+type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>Promise<{available:string;reserved:string;observedAt:string}>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
 const text=(value:unknown,max:number)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid commercial input');return value.trim();};
 const money=(value:unknown)=>{const result=text(value,19);if(!/^[1-9]\d*$/.test(result)||BigInt(result)>9223372036854775807n)throw Error('Invalid commercial amount');return result;};
 export function commerceRoutes(pool:Pool,config:Configuration){
@@ -16,10 +16,12 @@ export function commerceRoutes(pool:Pool,config:Configuration){
   try{if(!req.userId)return res.status(401).json({error:'Sign in required'});return await run(req,res,req.userId);}
   catch(error){
    const message=error instanceof Error?error.message:'';
-   const safe=['Personal service payments are not qualified','Invalid commercial input','Invalid commercial amount','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
+   const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
    return res.status(message==='Organizer access required'||message==='Responsible provider required'||message==='Outcome authority required'?403:safe?409:503).json({error:safe?message:'Service temporarily unavailable. Your original request and receipt are preserved.'});
   }
  };
+ const mediaCache=new Map<string,{ready:boolean;until:number}>();
+ const sessionReady=async(offerId:string)=>{if(!config.publicPreview)return true;const old=mediaCache.get(offerId);if(old&&old.until>Date.now())return old.ready;let ready=false;try{const profile=(await pool.query('SELECT p.* FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1 AND p.enabled',[offerId])).rows[0];if(profile){const info=await config.provider(profile).request('/profile');ready=info.publicMediaReady===true&&info.destination===profile.destination&&info.network===profile.network;}}catch{}mediaCache.set(offerId,{ready,until:Date.now()+5000});return ready;};
  const queue=()=>{const result=config.queue();if(!result)throw Error('Durable service recovery unavailable');return result;};
  const ownerEnabled=()=>Boolean(config.ownerEndpoints?.length&&config.decoder&&config.origin&&config.genesis);
  router.get('/programmes/:id/budget',route(async(req,res,user)=>{
@@ -44,7 +46,7 @@ export function commerceRoutes(pool:Pool,config:Configuration){
   return res.status(201).json(await config.provider(profile).request('/resources',{host:user,title:text(req.body.title,120),markdown:text(req.body.markdown,48000)}));
  }));
  router.get('/profiles',route(async(_req,res,user)=>res.json((await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows)));
- router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await listCommerceOffers(pool,user,String(req.params.id)))));
+ router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await Promise.all((await listCommerceOffers(pool,user,String(req.params.id))).map(async offer=>({...offer,...(offer.kind==='session'&&!await sessionReady(offer.id)?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})}))))));
  router.post('/offers',route(async(req,res,user)=>res.status(201).json(await createCommerceOffer(pool,user,{programmeId:text(req.body.programmeId,36),profileId:text(req.body.profileId,36),hostAccountId:text(req.body.hostAccountId,36),kind:req.body.kind,resourceId:req.body.resourceId,title:text(req.body.title,120),brief:text(req.body.brief,12000),rate:money(req.body.rate),unitSeconds:req.body.unitSeconds,maxUnits:req.body.maxUnits,reviewSeconds:req.body.reviewSeconds,authority:req.body.authority,requirements:req.body.requirements}))));
  router.post('/offers/:id/publish',route(async(req,res,user)=>res.json(await publishCommerceOffer(pool,user,String(req.params.id)))));
  router.post('/offers/:id/sponsorships',route(async(req,res,user)=>{
@@ -62,6 +64,7 @@ export function commerceRoutes(pool:Pool,config:Configuration){
  }));
  router.get('/sponsorships',route(async(_req,res,user)=>res.json((await pool.query('SELECT * FROM commerce_sponsorships WHERE member_id=$1 AND revoked_at IS NULL AND expires_at>now()',[user])).rows)));
  router.post('/agreements',route(async(req,res,user)=>{
+  if(config.publicPreview){const offer=(await pool.query('SELECT kind FROM commerce_offers WHERE id=$1',[req.body.offerId])).rows[0];if(offer?.kind==='session'&&!await sessionReady(req.body.offerId))throw Error('Live sessions are unavailable in this public preview');}
   if(req.body.confirm!==true)throw Error('Invalid commercial input');
   const funding=req.body.funding;if(!['sponsored','personal'].includes(funding))throw Error('Invalid commercial input');
   if(funding==='personal'&&!ownerEnabled())throw Error('Personal service payments are not qualified');
@@ -90,6 +93,7 @@ export function commerceRoutes(pool:Pool,config:Configuration){
  }));
  router.post('/agreements/:id/media-token',route(async(req,res,user)=>{
   const agreement=await getCommerceAgreement(pool,user,String(req.params.id));if(agreement.kind!=='session'||!['authorized','active'].includes(agreement.state)||![agreement.member_id,agreement.host_id].includes(user))throw Error('Session authorization has stopped');
+  if(!await sessionReady(agreement.offer_id))throw Error('Live sessions are unavailable in this public preview');
   const provider=config.provider(agreement);await provider.ensure(agreement,agreement);
   const person=(await pool.query('SELECT display_name FROM users WHERE id=$1',[user])).rows[0];
   return res.json(await provider.request('/agreements/'+agreement.id+'/token',{identity:user,displayName:person?.display_name}));

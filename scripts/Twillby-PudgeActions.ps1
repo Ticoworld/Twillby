@@ -12,6 +12,35 @@ function Pudge-Registry {
  $env:TWILLBY_AUTHORITY_DATABASE='twillby_treasury_authority_test';$env:TWILLBY_AUTHORITY_READER='twillby_authority_reader';$env:TWILLBY_AUTHORITY_PASSWORD_FILE=Economy-SecretFile 'authorityReaderPassword'
 }
 switch($Action){
+ 'start-pudge-quick-tunnel' {
+  $receipt=Join-Path $repo '.runtime/transactions/TW-WO-005B-quick-tunnel-r1.json'
+  if(Test-Path -LiteralPath $receipt){throw 'Existing temporary tunnel must be inspected, not duplicated.'}
+  Assert-FreePort 18917
+  $binary=Join-Path $repo '.runtime/tools/cloudflared-2026.12.0/cloudflared.exe'
+  if((Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba'){throw 'Official cloudflared binary hash differs.'}
+  $empty=Join-Path $runtimeDirectory 'pudge-cloudflared-empty.yml';[IO.File]::WriteAllText($empty,'{}',[Text.UTF8Encoding]::new($false))
+  $stdout=Join-Path $logDirectory 'pudge-quick-tunnel-r1.out.log';$stderr=Join-Path $logDirectory 'pudge-quick-tunnel-r1.err.log'
+  # Target is the restricted ingress only. No listener exists until verified public startup.
+  $process=Start-Process -FilePath $binary -ArgumentList @('tunnel','--config',('"'+$empty+'"'),'--url','http://127.0.0.1:18917','--protocol','http2','--no-autoupdate') -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+  $record=@{state='tunnel-process-started-ingress-not-yet-enabled';pid=$process.Id;target='http://127.0.0.1:18917';stdout=$stdout;stderr=$stderr}
+  [IO.File]::WriteAllText($receipt,($record|ConvertTo-Json),[Text.UTF8Encoding]::new($false));Write-Output "Temporary tunnel process started (PID $($process.Id)); restricted ingress remains disabled."
+ }
+ 'pudge-public-configure' {
+  $record=Get-Content -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005B-quick-tunnel-r1.json') -Raw | ConvertFrom-Json
+  $text=[IO.File]::ReadAllText($record.stderr)+[IO.File]::ReadAllText($record.stdout)
+  $match=[regex]::Match($text,'https://[a-z0-9-]+\.trycloudflare\.com')
+  if(-not $match.Success){throw 'No observed temporary HTTPS origin yet; inspect tunnel status.'}
+  $origin=$match.Value
+  [IO.File]::WriteAllText((Join-Path $runtimeDirectory 'pudge-public-origin.json'),(@{origin=$origin}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+  [IO.File]::WriteAllText((Join-Path $runtimeDirectory 'pudge-public-webhooks.json'),(@{'pudge-provider'='http://127.0.0.1:18906/webhooks/livekit'}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+  Economy-SecretFile 'pudgePublicAuthSecret' | Out-Null
+  Write-Output "Exact temporary public origin prepared: $origin"
+ }
+ 'start-pudge-public-ingress' {
+  $public=Get-Content -LiteralPath (Join-Path $runtimeDirectory 'pudge-public-origin.json') -Raw | ConvertFrom-Json
+  $env:TWILLBY_ORIGIN=$public.origin;$env:TWILLBY_PUBLIC_ACCESS='explicit-testnet-only';$env:TWILLBY_INGRESS_NETWORK='explicit-pudge-only';$env:TWILLBY_INGRESS_PORT='18917';$env:TWILLBY_INGRESS_APPLICATION='http://127.0.0.1:18914';$env:TWILLBY_INGRESS_WEBHOOKS_FILE=Join-Path $runtimeDirectory 'pudge-public-webhooks.json'
+  Start-LocalService 'pudge-public-ingress' 'build/public-ingress-server.js' 18917
+ }
  'pudge-configure' {
   $credential=Economy-SecretFile 'pudgeProviderKey';$code=Economy-SecretFile 'pudgeTreasuryEnrollment'
   $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText($code).Trim()))).ToLowerInvariant()
@@ -57,15 +86,20 @@ switch($Action){
   $process=Start-Process -FilePath (Join-Path $repo '.runtime/tools/livekit-1.13.11/livekit-server.exe') -ArgumentList @('--config',('"'+$path+'"'),'--bind','127.0.0.1','--node-ip','127.0.0.1') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDirectory 'pudge-livekit.out.log') -RedirectStandardError (Join-Path $logDirectory 'pudge-livekit.err.log')
   Write-Output "Private Pudge qualification media launched, PID $($process.Id)."
  }
- 'start-pudge-app' {
+ {$_ -in @('start-pudge-app','start-pudge-public-app')} {
   $channel=Get-Content -LiteralPath (Join-Path $pudgeRoot 'treasury-public-ready-r1.json') -Raw | ConvertFrom-Json
   Pudge-Database 'twillby_pudge_test' 'app'
+  Remove-Item Env:TWILLBY_PUBLIC_ACCESS -ErrorAction SilentlyContinue
   $env:PORT='18904';$env:TWILLBY_ORIGIN='http://127.0.0.1:18904';$env:BETTER_AUTH_URL=$env:TWILLBY_ORIGIN;$env:BETTER_AUTH_SECRET=[IO.File]::ReadAllText((Economy-SecretFile 'pudgeAuthSecret')).Trim()
   $env:TWILLBY_ENABLE_TESTNET_PAYMENTS='explicit-pudge-only';$env:TWILLBY_FIBER_RPC='http://127.0.0.1:18514';$env:TWILLBY_FIBER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';$env:TWILLBY_TREASURY_CHANNEL=$channel.sender[0].channel_id;$env:TWILLBY_TREASURY_REF='pudge-enrolled-treasury';$env:TWILLBY_TREASURY_OWNER_EMAIL='organizer@pudge.test.invalid'
   $env:TWILLBY_PROVIDER_URL='http://127.0.0.1:18905';$env:TWILLBY_PROVIDER_KEY_FILE=Economy-SecretFile 'pudgeProviderKey';$env:TWILLBY_PROVIDER_PUBKEY=$pudgeProvider.info.pubkey;$env:TWILLBY_MAX_FEE_SHANNONS='1000'
   $env:TWILLBY_TREASURY_GATEWAY_URL='http://127.0.0.1:18907';$env:TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'gateway-observer.biscuit';$env:TWILLBY_GATEWAY_PAYER_TOKEN_FILE=Join-Path $pudgeScope 'gateway-payer.biscuit'
   $env:TWILLBY_ENABLE_COMMERCIAL_SERVICES='explicit-pudge-only';$env:TWILLBY_COMMERCIAL_PROVIDERS_FILE=Join-Path $runtimeDirectory 'pudge-providers.json';$env:TWILLBY_ENROLLED_TREASURIES_FILE=Join-Path $runtimeDirectory 'pudge-treasuries.json';$env:TWILLBY_REWARD_RECEIVERS_FILE=Join-Path $runtimeDirectory 'pudge-receivers.json';$env:TWILLBY_OWNER_ENDPOINTS_FILE=Join-Path $runtimeDirectory 'pudge-owner-endpoints.json'
   $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC='http://127.0.0.1:18516';$env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';Remove-Item Env:TWILLBY_EXTERNAL_MEMBER_CKB_RPC -ErrorAction SilentlyContinue
-  Start-LocalService 'pudge-app' 'build/server.js' 18904
+  if($Action -eq 'start-pudge-public-app'){
+   $public=Get-Content -LiteralPath (Join-Path $runtimeDirectory 'pudge-public-origin.json') -Raw | ConvertFrom-Json
+   $env:PORT='18914';$env:TWILLBY_ORIGIN=$public.origin;$env:BETTER_AUTH_URL=$public.origin;$env:BETTER_AUTH_SECRET=[IO.File]::ReadAllText((Economy-SecretFile 'pudgePublicAuthSecret')).Trim();$env:NODE_ENV='production';$env:TWILLBY_PUBLIC_ACCESS='explicit-testnet-only'
+   Start-LocalService 'pudge-public-app' 'build/server.js' 18914
+  }else{Start-LocalService 'pudge-app' 'build/server.js' 18904}
  }
 }

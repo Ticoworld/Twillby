@@ -2,8 +2,23 @@
 
 7 December 2026. Baseline `46abc5fb20e90e84c92f4c37a8aa9da4815cc159`.
 This focused work order supersedes the old broader 005B queue; overall status is
-INCOMPLETE. B1 is now implemented and isolated-devnet qualified. B2/B3 remain
-public-unqualified. The checkpoint below supersedes the historical progress notes.
+INCOMPLETE overall. B1 is implemented/isolated-devnet qualified; B2's principal
+journeys are now real public-Pudge qualified. B3 public access/media remains incomplete.
+The current checkpoint supersedes the historical progression below.
+
+## B2 public financial checkpoint
+
+[Exact public-Pudge report](TW-WO-005B-PUBLIC-PUDGE.md) and
+[sanitized native/accounting evidence](receipts/TW-WO-005B-public-pudge-r1.json):
+eight settled payments, one cancelled funded Review, 200 shannons actual forwarding
+fees, independently verified delivery and signed owner receipt. All five assigned
+journey types passed: sponsored account-free access; contribution reward; earning-funded
+personal resource; repeated metered Sessions/cap/Stop; accepted and cancelled Reviews
+with restored payer capacity. Final member balance is 90000 shannons; programme spent
+910200, reserved/task_reserved zero. Native account balance conservation and exact
+dispatch claims passed status-only audit. Scope remains local peer/media infrastructure
+on the actual public chain; public media and broad public-network reliability are not
+claimed. Financial source `01fece4`; cancellation qualifier `8376c5a`.
 
 ## Public Pudge infrastructure progression - 7 December
 

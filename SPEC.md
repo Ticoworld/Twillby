@@ -157,3 +157,15 @@ Final B1 confirmation also passed at clean published source
 `f796c70bcc26c6cbc06af856517bd0476a5c03c5`, including native peer balance snapshots,
 real fee-inclusive reward accounting and a fresh independently approved purchase.
 See the source-pinned r3 receipt linked from the 005B evidence. B2/B3 remain incomplete.
+
+**005B public-network progression:** B2's five financial journey types are now real
+Pudge-qualified at financial source `01fece47a6ba908077089859fee30bce57cb1a16`;
+the cancellation qualifier is `8376c5a` with unchanged application engine. Eight
+payments settled, one funded Review cancelled with payer capacity restored, and a
+two-hop reward charged actual forwarding fees. A separate sponsored guest had no
+payment account; the earning member bought a resource from actually received funds.
+Metered Sessions used real local LiveKit observation, capped units and Stop. See
+`docs/evidence/TW-WO-005B-PUBLIC-PUDGE.md` for hashes, balances, fees, fulfillment,
+failures, source versions and limits. This does not establish external media access,
+browser-owned signing, general public routing or production custody. B3 remains active
+and incomplete pending actual public access/media qualification and owner prerequisites.

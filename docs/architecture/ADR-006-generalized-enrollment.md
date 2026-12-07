@@ -73,3 +73,17 @@ reconciliation runtime; use separate Pudge application state. These public bound
 are implemented/mock-tested, not live public-qualified. The focused 005B supersedes
 the older broad queue; preserved receiving/recovery, expiry, review fairness,
 capital/routing/concurrency and consumer objectives remain active.
+
+B2 now has actual Pudge settlement evidence: eight paid invoices and one cancelled
+funded Review, with independent peer observations, exact claims, signed owner receipt,
+real forwarding fees and balance conservation. Fresh Pudge database roles cannot
+modify canonical authority or connect from the product into the owner's database.
+Native identities are retained; the official contract configuration is explicit.
+See `../evidence/TW-WO-005B-PUBLIC-PUDGE.md` for exact source versions and scope.
+
+For B3, public Session authorization/media-token issuance fails closed unless the
+approved authenticated provider reports a selected LiveKit Cloud WSS endpoint with
+successful credential observation. Local/unapproved endpoints are rejected before
+credential use. This readiness check is not public media/ICE qualification. The public
+preview marks unavailable Sessions while allowing independently fulfilled resources
+and Reviews; it never treats an operator's localhost authority as a remote wallet.

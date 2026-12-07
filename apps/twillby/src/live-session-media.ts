@@ -1,5 +1,6 @@
 import {AccessToken,RoomServiceClient,WebhookReceiver} from 'livekit-server-sdk';
 import {createHash} from 'node:crypto';
+import {publicMediaReady} from './public-media.js';
 import type {Pool} from 'pg';
 import type {MediaRooms,MediaParticipant} from './commercial-provider-service.js';
 
@@ -10,6 +11,7 @@ export class LiveSessionMedia implements MediaRooms {
   this.rooms=new RoomServiceClient(url.replace(/^ws/,'http'),key,secret);this.receiver=new WebhookReceiver(key,secret);
  }
  async ensure(name:string){await this.rooms.createRoom({name,maxParticipants:20,emptyTimeout:30,departureTimeout:10});}
+ async publicReady(){return publicMediaReady(this.url,()=>this.rooms.listRooms());}
  async participants(name:string):Promise<MediaParticipant[]>{
   try{return (await this.rooms.listParticipants(name)).map(item=>({identity:item.identity,sid:item.sid,state:item.state,tracks:item.tracks.map(track=>({muted:track.muted,type:track.type}))}));}
   catch(error){if((error as {code?:string}).code==='not_found')return [];throw error;}

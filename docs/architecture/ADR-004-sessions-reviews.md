@@ -70,3 +70,21 @@ range. Earlier ecosystem rejection decisions remain intact; no broad research wa
 restarted. The media feature loads separately from the main application.
 
 Qualification: [commerce checkpoint](../evidence/TW-WO-004-COMMERCE.md).
+
+
+## Public Pudge qualification and network-specific invoice policy
+
+On 7 December 2026, real public Pudge Sessions settled three capped metered units
+and a repeated Session stopped after one. A funded conditional Review delivered,
+accepted and settled; another cancelled and restored payer capacity. Actual LiveKit
+consumption used local WebRTC with synthetic browser audio, not public Cloud media.
+Exact evidence/source versions are in `../evidence/TW-WO-005B-PUBLIC-PUDGE.md`.
+
+Pinned RC2 public Pudge rejects final invoice deltas below 9600000 ms, unlike the
+accepted devnet setting. Invoice policy is now explicitly currency/network-specific.
+Human review deadlines remain at most 300 seconds with the same safety margin; a
+long TLC never extends acceptance or permits releasing an ambiguous liability. Native
+terminal state and independent peer confirmation still govern financial finalization.
+Natural funded-TLC expiry and review fairness/dispute policy remain unqualified active
+objectives. Initial policy mismatch and the qualifier's wrong decision value remain
+preserved in evidence. No historical hash/preimage was replayed or released.
