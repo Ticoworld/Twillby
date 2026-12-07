@@ -9,7 +9,7 @@ PUBLIC='ed25519/17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79
 POLICIES={'registration':'read("lsp"); write("lsp");',
  'observer':'read("node"); read("channels"); read("invoices"); read("payments");',
  'provisioner':'read("channels"); write("channels");',
- 'payer':'write("payments");'}
+ 'payer':'write("payments");','invoice-manager':'write("invoices");'}
 
 def rpc(method,params,credential=''):
  request=urllib.request.Request('http://127.0.0.1:18316',json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}).encode(),{'Content-Type':'application/json',**({'Authorization':'Bearer '+credential} if credential else {})})
