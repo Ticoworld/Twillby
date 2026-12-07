@@ -14,6 +14,12 @@ def rpc(port,role,method,params=None):
  return body['result']
 def save(path,record,new=False):
  with path.open('x' if new else 'w') as out:json.dump(record,out,indent=2);out.flush();os.fsync(out.fileno())
+def source_git(*args):
+ # This retained checkout is managed by Windows Git (CRLF conversion enabled in
+ # its global configuration). Use that exact Git/configuration for clean-source
+ # checks; Linux Git otherwise reports line-ending-only changes across baseline.
+ windows_repo=subprocess.check_output(['wslpath','-w',str(REPO)],text=True).strip()
+ return subprocess.check_output(['/mnt/c/Program Files/Git/cmd/git.exe','-C',windows_repo,*args],text=True).strip()
 def main():
  os.umask(0o077);parser=argparse.ArgumentParser();parser.add_argument('action',choices=['connect','open','accept','inspect']);parser.add_argument('--fresh-006a-provider-route',action='store_true');args=parser.parse_args()
  if not args.fresh_006a_provider_route:parser.error('Explicit fresh route required')
@@ -27,8 +33,8 @@ def main():
   if not any(p['pubkey']==right['pubkey'] for p in rpc(18614,'channel-operator','list_peers')['peers']):rpc(18614,'channel-operator','connect_peer',[{'address':right['addresses'][0]}])
   print(json.dumps({'network':'pudge-testnet','peerConnectionRequested':True,'fundingDispatched':False}));return
  if args.action in ('open','accept'):
-  assert not subprocess.check_output(['git','-C',str(REPO),'status','--porcelain'],text=True).strip(),'Committed source required'
-  commit=subprocess.check_output(['git','-C',str(REPO),'rev-parse','HEAD'],text=True).strip()
+  assert not source_git('status','--porcelain'),'Committed source required'
+  commit=source_git('rev-parse','HEAD')
  if args.action=='open':
   assert not path.exists(),'Opening already claimed; inspect without replay'
   assert not channels(18614,right['pubkey']) and not channels(18515,left['pubkey'])
