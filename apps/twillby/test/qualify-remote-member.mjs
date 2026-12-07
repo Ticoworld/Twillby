@@ -1,8 +1,9 @@
 // Actual HTTPS product + separate browser-held signer; fresh phases only.
 import {chromium} from 'playwright-core';import assert from 'node:assert/strict';import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';import {randomBytes} from 'node:crypto';import {execFileSync} from 'node:child_process';
 import {qualifyRemoteService} from './qualify-remote-service.mjs';
+import {qualifyRemoteWithdrawal} from './qualify-remote-withdrawal.mjs';
 if(!process.argv.includes('--qualify-fresh-remote-member'))throw Error('Explicit fresh remote member qualification required');
-const phase=process.argv.find(a=>a.startsWith('--phase='))?.slice(8)??'onboard';const servicePhases=['session-cap','session-stop','review-accept','review-cancel'];assert.ok(['onboard','opening','funding','opening-and-funding','earn','spending-setup','personal','recover-personal-nosend',...servicePhases].includes(phase));
+const phase=process.argv.find(a=>a.startsWith('--phase='))?.slice(8)??'onboard';const servicePhases=['session-cap','session-stop','review-accept','review-cancel'];assert.ok(['onboard','opening','funding','opening-and-funding','earn','spending-setup','personal','recover-personal-nosend','withdrawal',...servicePhases].includes(phase));
 const round=process.argv.find(a=>a.startsWith('--round='))?.slice(8)??'r1';assert.match(round,/^r[1-9][0-9]*$/);
 assert.equal(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),'','Committed source required');
 const privateRoot='../../.runtime/local/twillby-test-20261206/',recordPath='../../.runtime/transactions/TW-WO-006A-remote-member-'+round+'.json',credentialsPath=privateRoot+'wo006a-remote-member-'+round+'.private.json',profile='../../.runtime/state/wo006a-remote-member-'+round;
@@ -93,6 +94,7 @@ try{const page=await context.newPage(),navigation=await page.goto(origin);assert
   const connected=(await call(context,'/commerce/owner-connections')).find(c=>c.fiber_public_key===record.nativeRegistration.invoicePublicKey.replace(/^0x/,''));assert.equal(connected.account_id,record.spendingSetup.connection.account_id);assert.equal(connected.receipt_key,record.spendingSetup.connection.receipt_key);item.sameAccountAcrossCommunities=true;item.completed=true;item.confirmedAt=new Date().toISOString();save();console.log(JSON.stringify({phase:'personal',publicPudge:true,paymentHash:item.hash,amountShannons:'130000',feeShannons:BigInt(item.sender.fee).toString(),earnedFundsUsed:true,communityFundsUnchanged:true,independentProviderFulfillment:true,externalDeviceTested:false}));
  }
  if(servicePhases.includes(phase))await qualifyRemoteService({phase,record,prior,privateRoot,origin,context,page,wallet,credentials,call,save});
+ if(phase==='withdrawal')await qualifyRemoteWithdrawal({record,wallet,credentials,save});
  if(phase==='spending-setup'&&!record.spendingSetup?.completed){
   assert.equal(record.earning.completed,true);await call(context,'/member/account/refresh',{});record.spendingSetup??={sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()};save();
   await wallet.locator('#connectSpending').click();await wallet.locator('#status').filter({hasText:'Personal spending identity connected.'}).waitFor({timeout:45000});
