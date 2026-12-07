@@ -138,3 +138,17 @@ Generalized commerce reuses the Sessions/Reviews engine; historical fixed-resour
 reward adapters remain fallback paths. See `docs/evidence/TW-WO-005A.md` and ADR-006
 for exact financial evidence, failures and limitations. Overall SPEC remains partial;
 all TW-WO-005B work remains pending as assigned.
+
+**TW-WO-005B checkpoint - 7 December 2026:** B1 generalized rewards are implemented
+and real isolated-devnet qualified at `a9fbd0ae47ac5c35ded1f4f7a42501ef4997ade1`.
+A fresh member earned into an initially zero-spendable native account and purchased
+across independently enrolled communities. A further fresh reward/purchase captured
+all native peer balance deltas, including real forwarding fees. Unpaid claims remain
+separate from independently received funds; owner approval stays outside the product
+frontend. Exact hashes, fees, receipts, failures and capital limitations are in
+`docs/evidence/TW-WO-005B.md`. Explicit Pudge configuration and restricted public ingress
+are implemented; Pudge settlement and actual public HTTPS/media remain unqualified.
+Fresh public runtime provisioning awaits an operator step after automatic approval
+review rejected it. LiveKit Cloud and persistent ingress owner accounts are absent.
+Overall 005B is incomplete. The focused B1/B2/B3 order supersedes the former broad
+005B queue; preserved subsequent objectives remain active before the hackathon.

@@ -1,0 +1,1062 @@
+{
+  "observedAt": "2026-12-07T10:27:17.519Z",
+  "journey": {
+    "network": "isolated-devnet",
+    "sourceCommit": "a9fbd0ae47ac5c35ded1f4f7a42501ef4997ade1",
+    "startedAt": "2026-12-07T10:23:53.987Z",
+    "checks": [
+      "fresh contribution approved but unpaid did not increase native spendable balance",
+      "independent owner approval rejected purchase before earned funds increased capacity",
+      "programme-specific reward routed to exact verified account and independently Paid",
+      "native balance delta independently equals 200000 shannons earned",
+      "cross-community personal purchase consumed only earned funds and left 90000 shannons",
+      "both community budgets unchanged by personal purchase"
+    ],
+    "memberId": "168af14c-daed-4334-94e4-dc3000ee865c",
+    "account": {
+      "id": "7a198d13-36f2-422a-9548-150d8792b3b9",
+      "account_id": "3782349a-522f-4aad-9b6e-2226e0d232c8",
+      "endpoint": "http://127.0.0.1:18421",
+      "receipt_key": "MCowBQYDK2VwAyEALv8cvwOVEyvzv-OUDQHsqcMLwSkkLpBFjQv58brGprY",
+      "fiber_public_key": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+      "network": "isolated-devnet",
+      "state": "provisioning"
+    },
+    "joined": [
+      0,
+      1
+    ],
+    "initial": {
+      "local": "90000",
+      "inbound": "19999910000",
+      "channels": [
+        {
+          "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+          "public": true,
+          "local": "90000",
+          "remote": "9999910000",
+          "offered": "0",
+          "received": "0"
+        },
+        {
+          "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+          "public": false,
+          "local": "0",
+          "remote": "10000000000",
+          "offered": "0",
+          "received": "0"
+        }
+      ]
+    },
+    "lastUiNotice": "No product notice",
+    "failures": [
+      {
+        "at": "2026-12-07T10:24:25.066Z",
+        "message": "fetch failed"
+      },
+      {
+        "at": "2026-12-07T10:25:42.325Z",
+        "message": "Native list_channels rejected\n+ actual - expected\n\n+ {\n+   code: -32999,\n+   message: 'Unauthorized: Biscuit authorization timed out'\n+ }\n- undefined\n"
+      }
+    ],
+    "initialNative": {
+      "observedAt": "2026-12-07T10:26:24.671Z",
+      "nodes": [
+        {
+          "port": 18314,
+          "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+              "local": "10000000000",
+              "remote": "10000000000",
+              "offered": "100500000",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "9398889800",
+              "remote": "601110200",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18315,
+          "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "9999910000",
+              "remote": "90000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "10000000000",
+              "remote": "0",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+              "local": "710000",
+              "remote": "9999290000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "601110200",
+              "remote": "9398889800",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18420,
+          "publicKey": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "90000",
+              "remote": "9999910000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "0",
+              "remote": "10000000000",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        }
+      ]
+    },
+    "initialSummary": {
+      "accounts": [
+        {
+          "state": "ready",
+          "closure": null,
+          "network": "isolated-devnet",
+          "verifiedAt": "2026-12-07T11:09:19.366+01:00",
+          "accountKind": "external_fiber",
+          "controlVerifiedAt": "2026-12-07T11:08:53.288333+01:00",
+          "observedLocalShannons": "200000",
+          "inboundCapacityShannons": "19999800000"
+        }
+      ],
+      "rewards": {
+        "payout_pending_shannons": "0",
+        "approved_unpaid_shannons": "0",
+        "settled_lifetime_shannons": "200000",
+        "needs_reconciliation_shannons": "0"
+      },
+      "rewardPayoutEnabled": true
+    },
+    "task": {
+      "id": "0ad61f2e-8af1-4546-bd42-73834c4ffe6a",
+      "programme_id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+      "created_by": "a1c56fa3-0d3f-446c-9960-19b83d4e49bc",
+      "title": "Produce a reproducible earning-account verification guide",
+      "description": "Document the distinction between unpaid reward claims, independently received funds, on-chain reserves and actual off-chain purchase capacity. Include a concrete verification checklist.",
+      "reward_each": "200000",
+      "max_awards": 1,
+      "reward_budget": "200000",
+      "reserved_shannons": "0",
+      "approved_awards": 0,
+      "released_shannons": "0",
+      "state": "draft",
+      "closes_at": null,
+      "closed_at": null,
+      "created_at": "2026-12-07T10:26:24.725Z",
+      "updated_at": "2026-12-07T10:26:24.725Z"
+    },
+    "taskPublished": true,
+    "submission": {
+      "id": "e36a2c48-2435-4a74-95bc-fe2bf4d33ceb",
+      "task_id": "0ad61f2e-8af1-4546-bd42-73834c4ffe6a",
+      "member_id": "168af14c-daed-4334-94e4-dc3000ee865c",
+      "idempotency_key": "3eaf0a48-865c-4dea-acd7-428f1960e738",
+      "contribution": "Verification guide: record initial off-chain sender balance as zero, retain separately funded on-chain reserves, submit the artifact for organizer review, keep approved-unpaid reward outside spendable capacity, bind an exact receiving invoice, independently verify sender Success and receiver Paid, compare native balance deltas including routing fees, then approve a bounded cross-community resource purchase and verify both community budgets independently.",
+      "state": "submitted",
+      "reviewed_by": null,
+      "submitted_at": "2026-12-07T10:26:24.872Z",
+      "reviewed_at": null
+    },
+    "reward": {
+      "id": "1d3f8663-a460-4d7f-9373-a73d006a81c8",
+      "task_id": "0ad61f2e-8af1-4546-bd42-73834c4ffe6a",
+      "title": "Produce a reproducible earning-account verification guide",
+      "programme_id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+      "amount_shannons": "200000",
+      "state": "approved_unpaid",
+      "approved_at": "2026-12-07T10:26:24.891Z",
+      "paid_at": null,
+      "payout_attempt_id": null,
+      "payout_attempt_state": null
+    },
+    "approvedUnpaidSummary": {
+      "accounts": [
+        {
+          "state": "ready",
+          "closure": null,
+          "network": "isolated-devnet",
+          "verifiedAt": "2026-12-07T11:09:19.366+01:00",
+          "accountKind": "external_fiber",
+          "controlVerifiedAt": "2026-12-07T11:08:53.288333+01:00",
+          "observedLocalShannons": "200000",
+          "inboundCapacityShannons": "19999800000"
+        }
+      ],
+      "rewards": {
+        "payout_pending_shannons": "0",
+        "approved_unpaid_shannons": "200000",
+        "settled_lifetime_shannons": "200000",
+        "needs_reconciliation_shannons": "0"
+      },
+      "rewardPayoutEnabled": true
+    },
+    "offer": {
+      "id": "c58b77be-ac16-42c4-bf7a-a0ec35572686",
+      "programme_id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+      "profile_id": "29d50c6e-854f-4789-affe-60e7d9734d94",
+      "host_id": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+      "host_account_id": "470e35e8-cade-4768-b7af-8106bb62fd8b",
+      "kind": "resource",
+      "title": "Portable earnings: reproducible debugging field guide",
+      "brief": "A practical reusable debugging field guide sold across a separately enrolled community, paid from the member-owned earning account.",
+      "rate_shannons": "200000",
+      "unit_seconds": 30,
+      "max_units": 1,
+      "review_seconds": 90,
+      "outcome_authority": "requester",
+      "requirements": [],
+      "state": "draft",
+      "created_at": "2026-12-07T10:26:25.014Z",
+      "resource_id": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+    },
+    "preAgreement": "90e57e56-c4f4-4ff6-ac7a-d9ca1da782d2",
+    "prePurchaseBlocked": true,
+    "beforeRewardNative": {
+      "observedAt": "2026-12-07T10:26:26.983Z",
+      "nodes": [
+        {
+          "port": 18314,
+          "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+              "local": "10000000000",
+              "remote": "10000000000",
+              "offered": "100500000",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "9398889800",
+              "remote": "601110200",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18315,
+          "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "9999910000",
+              "remote": "90000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "10000000000",
+              "remote": "0",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+              "local": "710000",
+              "remote": "9999290000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "601110200",
+              "remote": "9398889800",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18420,
+          "publicKey": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "90000",
+              "remote": "9999910000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "0",
+              "remote": "10000000000",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        }
+      ]
+    },
+    "rewardInvoice": "fibd2000001pl5p06qmgjxgfw0pnm6vktrxvw5udxjzgag3xd58wywh4696zs60xpfndj5xng72nge00rpz49wllc95r4gz6s5gpd7d6sjqwhuvyejphv9wmxqp5y0s5q3pj74s2en5ascr3qehdywnl42zwkkjh3ss5c4sarr7m4gcls34a6n2c3hsqxc6wfxtegqrxteaectdl0ft4kvmg7u3sj4a0cp0cc7fejanvn74v7yn33qa9w0wg2qsstwtettg6z02qw20rpc796895lmg025j4ul4gfw2n0p5ukg3f9hr5hus7hap25uwpwv8tsqvky0h4enyhrwaht0sxk04g5u2atahncamgj7t8d7wf8p0s6wvs7xmkhsrzyzp6mf0rya8z8uec586w06j6g32e2tmm7d8dgzmvr67kspkhnt0p",
+    "rewardHash": "0x08f876c3b993ca8c025db597734e6b5d2cf9317b76bccad7312aeda8bfc0c41d",
+    "payoutKey": "37230e09-8d19-468b-afc2-c243763bba36",
+    "payout": {
+      "attemptId": "e0bb6111-3980-4fcb-bea3-228df612cd40",
+      "state": "dispatching"
+    },
+    "rewardSender": {
+      "payment_hash": "0x08f876c3b993ca8c025db597734e6b5d2cf9317b76bccad7312aeda8bfc0c41d",
+      "status": "Success",
+      "created_at": "0x1a2500a6167",
+      "last_updated_at": "0x1a2500a62c2",
+      "failed_error": null,
+      "fee": "0xc8",
+      "custom_records": null,
+      "routers": [
+        {
+          "nodes": [
+            {
+              "pubkey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+              "amount": "0x30e08",
+              "channel_outpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000"
+            },
+            {
+              "pubkey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+              "amount": "0x30d40",
+              "channel_outpoint": "0x9f3cb14042fa3ca7a0a0415863466e85aefaef7d0f44e97e8ced1584d399085a00000000"
+            },
+            {
+              "pubkey": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+              "amount": "0x30d40",
+              "channel_outpoint": "0x000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ]
+        }
+      ]
+    },
+    "rewardReceiver": {
+      "invoice_address": "fibd2000001pl5p06qmgjxgfw0pnm6vktrxvw5udxjzgag3xd58wywh4696zs60xpfndj5xng72nge00rpz49wllc95r4gz6s5gpd7d6sjqwhuvyejphv9wmxqp5y0s5q3pj74s2en5ascr3qehdywnl42zwkkjh3ss5c4sarr7m4gcls34a6n2c3hsqxc6wfxtegqrxteaectdl0ft4kvmg7u3sj4a0cp0cc7fejanvn74v7yn33qa9w0wg2qsstwtettg6z02qw20rpc796895lmg025j4ul4gfw2n0p5ukg3f9hr5hus7hap25uwpwv8tsqvky0h4enyhrwaht0sxk04g5u2atahncamgj7t8d7wf8p0s6wvs7xmkhsrzyzp6mf0rya8z8uec586w06j6g32e2tmm7d8dgzmvr67kspkhnt0p",
+      "invoice": {
+        "currency": "Fibd",
+        "amount": "0x30d40",
+        "signature": "0c16040f171519130417030e1d170b0f1006160f1508141c0a1d0b1d1713181d1b08121e0b070d1e0e0907010f101a0e0c101e061b16171003020402011a1b090f03041d0702071c191814071a0e0f1a121a08110a190a0b1b1b1e0d070d08021b0c031a1e161001",
+        "data": {
+          "timestamp": "0x1a2500a602f",
+          "payment_hash": "0x08f876c3b993ca8c025db597734e6b5d2cf9317b76bccad7312aeda8bfc0c41d",
+          "attrs": [
+            {
+              "description": "Twillby reward 1d3f8663-a460-4d7f-9373-a73d006a81c8"
+            },
+            {
+              "expiry_time": "0x258"
+            },
+            {
+              "feature": []
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x535"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c"
+            }
+          ]
+        }
+      },
+      "status": "Paid"
+    },
+    "afterReward": {
+      "local": "290000",
+      "inbound": "19999710000",
+      "channels": [
+        {
+          "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+          "public": true,
+          "local": "290000",
+          "remote": "9999710000",
+          "offered": "0",
+          "received": "0"
+        },
+        {
+          "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+          "public": false,
+          "local": "0",
+          "remote": "10000000000",
+          "offered": "0",
+          "received": "0"
+        }
+      ]
+    },
+    "afterRewardNative": {
+      "observedAt": "2026-12-07T10:26:28.037Z",
+      "nodes": [
+        {
+          "port": 18314,
+          "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+              "local": "10000000000",
+              "remote": "10000000000",
+              "offered": "100500000",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "9398689600",
+              "remote": "601310400",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18315,
+          "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "9999710000",
+              "remote": "290000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "10000000000",
+              "remote": "0",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+              "local": "710000",
+              "remote": "9999290000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "601310400",
+              "remote": "9398689600",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18420,
+          "publicKey": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "290000",
+              "remote": "9999710000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "0",
+              "remote": "10000000000",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        }
+      ]
+    },
+    "afterRewardSummary": {
+      "accounts": [
+        {
+          "state": "ready",
+          "closure": null,
+          "network": "isolated-devnet",
+          "verifiedAt": "2026-12-07T11:26:27.083+01:00",
+          "accountKind": "external_fiber",
+          "controlVerifiedAt": "2026-12-07T11:08:53.288333+01:00",
+          "observedLocalShannons": "90000",
+          "inboundCapacityShannons": "19999910000"
+        }
+      ],
+      "rewards": {
+        "payout_pending_shannons": "0",
+        "approved_unpaid_shannons": "0",
+        "settled_lifetime_shannons": "400000",
+        "needs_reconciliation_shannons": "0"
+      },
+      "rewardPayoutEnabled": true
+    },
+    "rewardSettled": true,
+    "beforePurchaseNative": {
+      "observedAt": "2026-12-07T10:26:28.111Z",
+      "nodes": [
+        {
+          "port": 18314,
+          "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+              "local": "10000000000",
+              "remote": "10000000000",
+              "offered": "100500000",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "9398689600",
+              "remote": "601310400",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18315,
+          "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "9999710000",
+              "remote": "290000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "10000000000",
+              "remote": "0",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+              "local": "710000",
+              "remote": "9999290000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "601310400",
+              "remote": "9398689600",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18420,
+          "publicKey": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "290000",
+              "remote": "9999710000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "0",
+              "remote": "10000000000",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        }
+      ]
+    },
+    "beforePurchaseBudgets": [
+      {
+        "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "510400",
+        "recent": [
+          {
+            "id": "1d3f8663-a460-4d7f-9373-a73d006a81c8",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T10:26:28.041Z"
+          },
+          {
+            "id": "90f618b1-4882-4674-813c-60e67d07cc26",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T10:08:59.599Z"
+          },
+          {
+            "id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+            "label": "A reproducible debugging field guide",
+            "amount": "110000",
+            "at": "2026-12-07T08:58:42.548Z"
+          }
+        ],
+        "observedAt": "2026-12-07T10:26:28.189Z"
+      },
+      {
+        "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "170000",
+        "recent": [
+          {
+            "id": "cba305f0-1749-4356-a825-0535fb09146f",
+            "label": "An evidence-based learning project checklist",
+            "amount": "170000",
+            "at": "2026-12-07T08:58:46.203Z"
+          }
+        ],
+        "observedAt": "2026-12-07T10:26:28.191Z"
+      }
+    ],
+    "purchase": "a86c60af-534d-410c-b8b1-66944a73b68d",
+    "purchaseUnit": {
+      "id": "a8718c44-3f15-4c29-847a-b73619392b1a",
+      "sequence": 1,
+      "input": {},
+      "amount_shannons": "200000",
+      "max_fee_shannons": "1000",
+      "state": "settled",
+      "payment_hash": "0x4118a78c78d3c119f8861c0559e91e82c4b0cccd6eeb8fec727b9fd7660330f5",
+      "received_at": null,
+      "outcome_deadline": null,
+      "decision": null,
+      "delivery": {
+        "title": "A reproducible debugging field guide",
+        "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3",
+        "markdown": "# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.",
+        "resourceId": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+      },
+      "provider_receipt": {
+        "state": "Paid",
+        "amount": "200000",
+        "currency": "Fibd",
+        "delivery": {
+          "title": "A reproducible debugging field guide",
+          "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3",
+          "markdown": "# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.",
+          "resourceId": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+        },
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Paid",
+          "receivedAt": null,
+          "tlcExpiries": [],
+          "pendingCount": 0,
+          "deliveryDigest": "159a95a42f781179d37679dcbd22ba4c234473a4a5132b8e8a877a3cc4daac49",
+          "outcomeDeadline": null,
+          "acknowledgedRemovalCount": 0
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0x4118a78c78d3c119f8861c0559e91e82c4b0cccd6eeb8fec727b9fd7660330f5"
+      },
+      "actual_fee_shannons": "0",
+      "created_at": "2026-12-07T10:26:29.472Z",
+      "finalized_at": "2026-12-07T10:26:31.965Z"
+    },
+    "purchaseSender": {
+      "payment_hash": "0x4118a78c78d3c119f8861c0559e91e82c4b0cccd6eeb8fec727b9fd7660330f5",
+      "status": "Success",
+      "created_at": "0x1a2500a6c14",
+      "last_updated_at": "0x1a2500a6c84",
+      "failed_error": null,
+      "fee": "0x0",
+      "custom_records": null,
+      "routers": [
+        {
+          "nodes": [
+            {
+              "pubkey": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+              "amount": "0x30d40",
+              "channel_outpoint": "0x9f3cb14042fa3ca7a0a0415863466e85aefaef7d0f44e97e8ced1584d399085a00000000"
+            },
+            {
+              "pubkey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+              "amount": "0x30d40",
+              "channel_outpoint": "0x000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ]
+        }
+      ]
+    },
+    "purchaseReceiver": {
+      "invoice_address": "fibd2000001pqqql5rjnw4pfedwxxcyayumvsjv9qfel9n3vjptvxjes67svw572arcqzug2pyfrpt3t7qx9gl05yvpvu8z5dm4tvmnld80q07hep3wkpgjdz4yrf56m8nc2ua4cstrc5dsegvtd8wshl0xlx4cknpsfewxa69q0pn000aym6twt6nqldg96gjz22l932l0znek55gxu0ve56af4alpxskdlsfjmtekxwmhrfrjk0rut2jxglr8ayazqh6mf8qdk9wmvlpzkejelg3f5txfjw5875j0j7umursga8qq9ewhu58f2qfpxe2ejpkvflnkqy73l44fax0wf0rxphspmh73eu4ryuc2t7d308xx09p8p8rtu4vtza8p7ad7ut3gfxpnn3wz0qxgy666xnttd98c32c0k03fnsuau99cqe53ps6",
+      "invoice": {
+        "currency": "Fibd",
+        "amount": "0x30d40",
+        "signature": "041e111f1515091d060f0e090f0306011710011b171e11191c1503041c180a0b1e0d110f0706060f0501070107030b1c150c0b021d07011e1d0d1e1c0b11080906011313110e020f000608041a1a1a06130b0b0d050718110a180f160f110913101c1d1c05051800",
+        "data": {
+          "timestamp": "0x1a2500a6b7e",
+          "payment_hash": "0x4118a78c78d3c119f8861c0559e91e82c4b0cccd6eeb8fec727b9fd7660330f5",
+          "attrs": [
+            {
+              "description": "Twillby resource a8718c44-3f15-4c29-847a-b73619392b1a"
+            },
+            {
+              "expiry_time": "0x258"
+            },
+            {
+              "feature": []
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c0"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6"
+            }
+          ]
+        }
+      },
+      "status": "Paid"
+    },
+    "afterPurchase": {
+      "local": "90000",
+      "inbound": "19999910000",
+      "channels": [
+        {
+          "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+          "public": true,
+          "local": "90000",
+          "remote": "9999910000",
+          "offered": "0",
+          "received": "0"
+        },
+        {
+          "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+          "public": false,
+          "local": "0",
+          "remote": "10000000000",
+          "offered": "0",
+          "received": "0"
+        }
+      ]
+    },
+    "afterPurchaseNative": {
+      "observedAt": "2026-12-07T10:26:31.892Z",
+      "nodes": [
+        {
+          "port": 18314,
+          "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+              "local": "10000000000",
+              "remote": "10000000000",
+              "offered": "100500000",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "9398689600",
+              "remote": "601310400",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18315,
+          "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "9999910000",
+              "remote": "90000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "10000000000",
+              "remote": "0",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x376e51db6ea157c0e226b76ae55dcd03d109895247acb8eda910893b6c618dc0",
+              "local": "710000",
+              "remote": "9999290000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+              "local": "601310400",
+              "remote": "9398689600",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        },
+        {
+          "port": 18420,
+          "publicKey": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+          "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+          "channels": [
+            {
+              "id": "0x22fc6f44d90c878198827dd718775eee7bf5346fc3ac07555cc9db25dc30d7be",
+              "local": "90000",
+              "remote": "9999910000",
+              "offered": "0",
+              "received": "0"
+            },
+            {
+              "id": "0x463f3e38d17be9825224ae145ebd96a5a8dd12af697fddc90da7fab694a0cc5a",
+              "local": "0",
+              "remote": "10000000000",
+              "offered": "0",
+              "received": "0"
+            }
+          ]
+        }
+      ]
+    },
+    "afterPurchaseBudgets": [
+      {
+        "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "510400",
+        "recent": [
+          {
+            "id": "1d3f8663-a460-4d7f-9373-a73d006a81c8",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T10:26:28.041Z"
+          },
+          {
+            "id": "90f618b1-4882-4674-813c-60e67d07cc26",
+            "label": "Contribution reward",
+            "amount": "200000",
+            "at": "2026-12-07T10:08:59.599Z"
+          },
+          {
+            "id": "a10e472c-3bfe-45af-8711-f3a2232ce93a",
+            "label": "A reproducible debugging field guide",
+            "amount": "110000",
+            "at": "2026-12-07T08:58:42.548Z"
+          }
+        ],
+        "observedAt": "2026-12-07T10:26:31.968Z"
+      },
+      {
+        "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+        "allocation": "100000000",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "170000",
+        "recent": [
+          {
+            "id": "cba305f0-1749-4356-a825-0535fb09146f",
+            "label": "An evidence-based learning project checklist",
+            "amount": "170000",
+            "at": "2026-12-07T08:58:46.203Z"
+          }
+        ],
+        "observedAt": "2026-12-07T10:26:31.968Z"
+      }
+    ],
+    "purchaseSettled": true
+  },
+  "audit": {
+    "nativeDeltas": [
+      {
+        "port": 18314,
+        "rewardDelta": "-200200",
+        "purchaseDelta": "0"
+      },
+      {
+        "port": 18315,
+        "rewardDelta": "200",
+        "purchaseDelta": "200000"
+      },
+      {
+        "port": 18420,
+        "rewardDelta": "200000",
+        "purchaseDelta": "-200000"
+      }
+    ],
+    "reward": {
+      "id": "1d3f8663-a460-4d7f-9373-a73d006a81c8",
+      "member_id": "168af14c-daed-4334-94e4-dc3000ee865c",
+      "state": "paid",
+      "amount_shannons": "200000"
+    },
+    "attempt": {
+      "id": "e0bb6111-3980-4fcb-bea3-228df612cd40",
+      "reference": "reward:1d3f8663-a460-4d7f-9373-a73d006a81c8:637ee3af-4cdd-4495-99b0-97ff1cb24115",
+      "destination": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+      "state": "settled",
+      "payment_hash": "0x08f876c3b993ca8c025db597734e6b5d2cf9317b76bccad7312aeda8bfc0c41d",
+      "amount_shannons": "200000",
+      "fee_shannons": "200",
+      "max_fee_shannons": "1000",
+      "evidence": {
+        "network": "isolated-devnet",
+        "receiver": {
+          "amount": "200000",
+          "status": "Paid",
+          "currency": "Fibd",
+          "observedAt": "2026-12-07T10:26:27.983Z",
+          "destination": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c"
+        },
+        "accountId": "3782349a-522f-4aad-9b6e-2226e0d232c8",
+        "paymentHash": "0x08f876c3b993ca8c025db597734e6b5d2cf9317b76bccad7312aeda8bfc0c41d"
+      },
+      "created_at": {},
+      "updated_at": {}
+    },
+    "claim": [
+      {
+        "physical_account_id": "ae269cf1-59f0-409c-af46-bb418bb17e4a",
+        "source_id": "e0bb6111-3980-4fcb-bea3-228df612cd40",
+        "state": "settled",
+        "payment_hash": "0x08f876c3b993ca8c025db597734e6b5d2cf9317b76bccad7312aeda8bfc0c41d",
+        "destination": "0264aaf0510519e94317184fb6fb8ba1d5b00a3c3a4bf9298f3631ef723e88f61c",
+        "amount": "200000",
+        "max_fee": "1000"
+      }
+    ],
+    "programmes": [
+      {
+        "id": "edd31006-be04-4571-9ac8-cb70a6b069bf",
+        "treasury_id": "2871ced6-0162-43df-8433-c0a1ef82f3f8",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "510400"
+      },
+      {
+        "id": "0705b1e7-cf8a-468a-8395-f23cb011728d",
+        "treasury_id": "6ad86771-1581-4d8c-98b8-2092ef49a110",
+        "reserved": "0",
+        "task_reserved": "0",
+        "spent": "170000"
+      }
+    ],
+    "unit": {
+      "id": "a8718c44-3f15-4c29-847a-b73619392b1a",
+      "agreement_id": "a86c60af-534d-410c-b8b1-66944a73b68d",
+      "sequence": 1,
+      "usage_id": "review:a86c60af-534d-410c-b8b1-66944a73b68d",
+      "usage_evidence": {
+        "id": "review:a86c60af-534d-410c-b8b1-66944a73b68d",
+        "evidence": {
+          "source": "Explicit funded review request"
+        },
+        "connected": true,
+        "observedAt": "2026-12-07T10:26:29.354Z",
+        "activeMilliseconds": 0
+      },
+      "input": {},
+      "amount_shannons": "200000",
+      "max_fee_shannons": "1000",
+      "state": "settled",
+      "invoice": "fibd2000001pqqql5rjnw4pfedwxxcyayumvsjv9qfel9n3vjptvxjes67svw572arcqzug2pyfrpt3t7qx9gl05yvpvu8z5dm4tvmnld80q07hep3wkpgjdz4yrf56m8nc2ua4cstrc5dsegvtd8wshl0xlx4cknpsfewxa69q0pn000aym6twt6nqldg96gjz22l932l0znek55gxu0ve56af4alpxskdlsfjmtekxwmhrfrjk0rut2jxglr8ayazqh6mf8qdk9wmvlpzkejelg3f5txfjw5875j0j7umursga8qq9ewhu58f2qfpxe2ejpkvflnkqy73l44fax0wf0rxphspmh73eu4ryuc2t7d308xx09p8p8rtu4vtza8p7ad7ut3gfxpnn3wz0qxgy666xnttd98c32c0k03fnsuau99cqe53ps6",
+      "payment_hash": "0x4118a78c78d3c119f8861c0559e91e82c4b0cccd6eeb8fec727b9fd7660330f5",
+      "invoice_expires_at": {},
+      "dispatch_before": {},
+      "received_at": null,
+      "outcome_deadline": null,
+      "decision": null,
+      "decision_by": null,
+      "decision_at": null,
+      "delivery": {
+        "title": "A reproducible debugging field guide",
+        "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3",
+        "markdown": "# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.",
+        "resourceId": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+      },
+      "provider_receipt": {
+        "state": "Paid",
+        "amount": "200000",
+        "currency": "Fibd",
+        "delivery": {
+          "title": "A reproducible debugging field guide",
+          "digest": "f46cda52646e69e1739e0bd55fa3c9d9598ea8f7b1488071e04c6f14530162c3",
+          "markdown": "# Reproducible debugging field guide\n\n1. Record the exact input, runtime version and observed output.\n2. Reduce the failure to a minimal example with one dependency boundary.\n3. Write a failing behavior test before changing the implementation.\n4. Change one cause, rerun the reproduction and the negative-input case.\n5. Share the fix with its remaining limitations and verification commands.",
+          "resourceId": "1d2f7439-3956-4b0f-af8d-c7ecc1d563a9"
+        },
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Paid",
+          "receivedAt": null,
+          "tlcExpiries": [],
+          "pendingCount": 0,
+          "deliveryDigest": "159a95a42f781179d37679dcbd22ba4c234473a4a5132b8e8a877a3cc4daac49",
+          "outcomeDeadline": null,
+          "acknowledgedRemovalCount": 0
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0x4118a78c78d3c119f8861c0559e91e82c4b0cccd6eeb8fec727b9fd7660330f5"
+      },
+      "actual_fee_shannons": "0",
+      "created_at": {},
+      "finalized_at": {},
+      "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6"
+    },
+    "signedOwnerOutcome": {
+      "state": "settled",
+      "fee": "0",
+      "evidence": {
+        "paymentHash": "0x4118a78c78d3c119f8861c0559e91e82c4b0cccd6eeb8fec727b9fd7660330f5",
+        "ownerReceipt": {
+          "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJyZWNlaXB0IiwiZGF0YSI6eyJhdXRob3JpemF0aW9uSWQiOiJhODZjNjBhZi01MzRkLTQxMGMtYjhiMS02Njk0NGE3M2I2OGQiLCJ1bml0SWQiOiJhODcxOGM0NC0zZjE1LTRjMjktODQ3YS1iNzM2MTkzOTJiMWEiLCJzZXF1ZW5jZSI6MSwicGF5bWVudEhhc2giOiIweDQxMThhNzhjNzhkM2MxMTlmODg2MWMwNTU5ZTkxZTgyYzRiMGNjY2Q2ZWViOGZlYzcyN2I5ZmQ3NjYwMzMwZjUiLCJhbW91bnQiOiIyMDAwMDAiLCJtYXhGZWUiOiIxMDAwIiwiZGVzdGluYXRpb24iOiIwMmJjYmQwZTBkODExZDEzMzYzYWYxZTU5OThmNTZlNzRlNmFhYjhhN2FhNDQwMDVlMWNlN2Q2OTZhNGQzZjEwZjYiLCJvd25lcktleSI6IjAyNjRhYWYwNTEwNTE5ZTk0MzE3MTg0ZmI2ZmI4YmExZDViMDBhM2MzYTRiZjkyOThmMzYzMWVmNzIzZTg4ZjYxYyIsImdlbmVzaXMiOiIweDk0YWNlNjFiMTEzNWNjZmVhZmU1OGFkZGZiZjU1YjkxMzVlNjYxZjc5Y2MxYzI0ZmU4OTdmNzZhZDgyNGVmMTkiLCJzdGF0ZSI6InNldHRsZWQiLCJmZWUiOiIwIiwiZXZpZGVuY2UiOnsicGF5bWVudEhhc2giOiIweDQxMThhNzhjNzhkM2MxMTlmODg2MWMwNTU5ZTkxZTgyYzRiMGNjY2Q2ZWViOGZlYzcyN2I5ZmQ3NjYwMzMwZjUifSwib2JzZXJ2ZWRBdCI6IjIwMjYtMTItMDdUMTA6Mjc6MTcuNTA3WiJ9fQ",
+          "signature": "6OYoKOpJi0Q2FF25KZumcy2EyPzDqv-7PYbCEZ8-NSRQP1aWmeVJ91cv8d8usX5LdhoR7CMBS3mjW6_lNelYDw"
+        }
+      }
+    },
+    "signedGrant": {
+      "payload": "eyJkb21haW4iOiJ0d2lsbGJ5LW93bmVyLWF1dGhvcml0eS12MSIsImtpbmQiOiJncmFudCIsImRhdGEiOnsiaWQiOiJhODZjNjBhZi01MzRkLTQxMGMtYjhiMS02Njk0NGE3M2I2OGQiLCJvcmlnaW4iOiJodHRwOi8vMTI3LjAuMC4xOjE4ODg0IiwibWVtYmVySWQiOiIxNjhhZjE0Yy1kYWVkLTQzMzQtOTRlNC1kYzMwMDBlZTg2NWMiLCJwcm92aWRlcktleSI6IjAyYmNiZDBlMGQ4MTFkMTMzNjNhZjFlNTk5OGY1NmU3NGU2YWFiOGE3YWE0NDAwNWUxY2U3ZDY5NmE0ZDNmMTBmNiIsImtpbmQiOiJyZXNvdXJjZSIsInJhdGUiOiIyMDAwMDAiLCJtYXhGZWUiOiIxMDAwIiwiY2FwIjoiMjAxMDAwIiwibWF4VW5pdHMiOjEsInVuaXRTZWNvbmRzIjozMCwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wN1QxMToyNjoyOC43MjlaIiwib3duZXJLZXkiOiIwMjY0YWFmMDUxMDUxOWU5NDMxNzE4NGZiNmZiOGJhMWQ1YjAwYTNjM2E0YmY5Mjk4ZjM2MzFlZjcyM2U4OGY2MWMiLCJnZW5lc2lzIjoiMHg5NGFjZTYxYjExMzVjY2ZlYWZlNThhZGRmYmY1NWI5MTM1ZTY2MWY3OWNjMWMyNGZlODk3Zjc2YWQ4MjRlZjE5IiwicmVjZWlwdEtleSI6Ik1Db3dCUVlESzJWd0F5RUFMdjhjdndPVkV5dnp2LU9VRFFIc3FjTUx3U2trTHBCRmpRdjU4YnJHcHJZIn19",
+      "signature": "I0M9LHAhzldKF2Mxzpi1p5UccF2xwfIFAMDSeCkm5fol9nanW8CIrMlkhhsGQdAy4egl9XcK1nCWJT5E16upCQ"
+    }
+  }
+}

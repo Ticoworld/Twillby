@@ -51,7 +51,7 @@ export function liveConfig(pool:Pool){
  const memberObserver=observerUrl&&observerTokenFile?new ExternalFiberAccountObserver(fiberRpc(observerUrl,readFileSync(observerTokenFile,'utf8').trim()),network==='explicit-devnet-only'?'isolated-devnet':'pudge-testnet',process.env.TWILLBY_EXTERNAL_MEMBER_CKB_RPC?fiberRpc(process.env.TWILLBY_EXTERNAL_MEMBER_CKB_RPC,'independent-read-only-chain'):undefined):null;
  const readiness=async()=>{if(!gatewayUrl)throw Error('Treasury authority cutover is not complete');return treasury.capacity();};
  const memberReadiness=async()=>{if(!memberTreasury||!gatewayUrl)throw Error('Member reward authority is not configured');return memberTreasury.capacity();};
- return {reference,ownerId:ownerIdValid?ownerId:undefined,ownerEmail:ownerEmailValid?normalizedOwnerEmail:undefined,network:network==='explicit-devnet-only'?'isolated devnet':'Pudge testnet',networkCode:network==='explicit-devnet-only'?'isolated-devnet' as const:'pudge-testnet' as const,provider,providerUrl:providerUrl.replace(/\/$/,''),providerKey:providerKey.toLowerCase(),fee,treasury,memberTreasury,memberObserver,personalProvider,readiness,memberReadiness};
+ return {genesis:selectedNetwork.genesis,reference,ownerId:ownerIdValid?ownerId:undefined,ownerEmail:ownerEmailValid?normalizedOwnerEmail:undefined,network:network==='explicit-devnet-only'?'isolated devnet':'Pudge testnet',networkCode:network==='explicit-devnet-only'?'isolated-devnet' as const:'pudge-testnet' as const,provider,providerUrl:providerUrl.replace(/\/$/,''),providerKey:providerKey.toLowerCase(),fee,treasury,memberTreasury,memberObserver,personalProvider,readiness,memberReadiness};
 }
 
 function normalize(value:string){return value.toLowerCase().replace(/^0x/,'');}

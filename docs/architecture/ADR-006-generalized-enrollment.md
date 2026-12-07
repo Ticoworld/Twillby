@@ -1,4 +1,4 @@
-# ADR-006 — Generalized enrollment and independent owner approval
+# ADR-006 â€” Generalized enrollment and independent owner approval
 
 7 December 2026. Implementation candidate; live integrated qualification pending.
 
@@ -56,3 +56,20 @@ receivers retain liabilities. Explicit Pudge configuration extends existing nati
 adapters and services without changing the accepted devnet fallback. Public ingress
 must preserve a separately controlled owner approval surface; remote localhost is
 not an account connection. Qualification is tracked in `../evidence/TW-WO-005B.md`.
+
+B1 earning/portability is now isolated-devnet qualified at `a9fbd0a`, with independent
+Paid reward invoices, exact physical claims and a fresh zero-spendable account. Real
+forwarding fees remain in programme spend. A fresh follow-up proves native peer deltas
+and preservation of unrelated historical holds. Manual HTTP order reconciliation also
+resolves its stored programme treasury rather than a global payer.
+
+Public ingress is a separate fixed-destination loopback process for product routes
+and named signed LiveKit webhooks. It never forwards generic RPC, owner authority or
+qualification endpoints. Exact HTTPS host/origin checks and verified Pudge capacity/
+admission plus durable recovery queues are required before listening. Public mode
+disables operator-local owner enrollment and reports remote independent approval
+unavailable. Existing local owner grants must retain their original origin/network
+reconciliation runtime; use separate Pudge application state. These public boundaries
+are implemented/mock-tested, not live public-qualified. The focused 005B supersedes
+the older broad queue; preserved receiving/recovery, expiry, review fairness,
+capital/routing/concurrency and consumer objectives remain active.

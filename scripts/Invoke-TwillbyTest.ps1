@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [ValidateSet('earned-audit-pinned','earned-audit-followup','earned-audit','earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
     [string] $Action
 )
 
@@ -155,6 +155,24 @@ switch ($Action) {
         $env:TWILLBY_TEST_APP_PASSWORD = Unprotect-ForCurrentUser $config.databaseApp
         Push-Location $appDirectory
         try { & node.exe 'test/provision-test-databases.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Disposable database bootstrap failed.' } }
+        finally { Pop-Location }
+    }
+    'earned-audit-pinned' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/audit-earned-portability.mjs' '--pinned-source-run-r3'; if ($LASTEXITCODE -ne 0) { throw 'Pinned source earnings audit failed.' } }
+        finally { Pop-Location }
+    }
+    'earned-audit-followup' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/audit-earned-portability.mjs' '--followup-balanced-evidence'; if ($LASTEXITCODE -ne 0) { throw 'Read-only follow-up earnings audit failed.' } }
+        finally { Pop-Location }
+    }
+    'earned-audit' {
+        Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
+        Push-Location $appDirectory
+        try { & node.exe 'test/audit-earned-portability.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Read-only earnings audit failed.' } }
         finally { Pop-Location }
     }
     'economy-audit' {

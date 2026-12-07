@@ -1,8 +1,93 @@
-# TW-WO-005B — generalized earnings and public Pudge
+# TW-WO-005B â€” generalized earnings and public Pudge
 
 7 December 2026. Baseline `46abc5fb20e90e84c92f4c37a8aa9da4815cc159`.
 This focused work order supersedes the old broader 005B queue; overall status is
-IN PROGRESS. No fresh financial PASS has yet been claimed.
+INCOMPLETE. B1 is now implemented and isolated-devnet qualified. B2/B3 remain
+public-unqualified. The checkpoint below supersedes the historical progress notes.
+
+## B1 financial checkpoint
+
+Exact financial source `a9fbd0ae47ac5c35ded1f4f7a42501ef4997ade1`; retained isolated
+CKB devnet and official Fiber v0.11.0-rc2. A fresh member joined both independently
+enrolled communities, submitted a verification guide and received organizer approval.
+Approved-unpaid 200000 shannons left native balance zero; independent owner approval
+rejected a purchase. Receipt of the reward then enabled a resource purchase in the
+other community, through the same member/account identity.
+
+| Payment | Actual native hash | Amount / fee, shannons | Sender / receiver | Native latency |
+| --- | --- | --- | --- | --- |
+| Reward 1 | `0x2aeaa7f63aca2c70333305d10aa9b23a04dc1c8400a3cde05e3ffbe7c72be023` | 200000 / 200 | Success / Paid | 561 ms |
+| Purchase 1 | `0x9a67fedcc10454278c5856a3170eaf2cbb7da8455700b350902cc224f0b8c5f4` | 110000 / 0 | Success / Paid | 108 ms |
+| Fresh reward 2 | `0x08f876c3b993ca8c025db597734e6b5d2cf9317b76bccad7312aeda8bfc0c41d` | 200000 / 200 | Success / Paid | 347 ms |
+| Purchase 2 | `0x4118a78c78d3c119f8861c0559e91e82c4b0cccd6eeb8fec727b9fd7660330f5` | 200000 / 0 | Success / Paid | 112 ms |
+
+Latency is native last_updated_at minus created_at, not browser checkout time or a
+load benchmark. 100000000 shannons = 1 CKB. Real two-hop rewards charged forwarding
+fees; direct purchases did not. Member balance: **0 -> 200000 -> 90000**, then
+**90000 -> 290000 -> 90000**. Purchase 2 also failed approval before its fresh reward.
+Both personal purchases left both community budgets unchanged.
+
+The first journey lacked every sender's starting native snapshot. The fresh follow-up
+captured all three participating peers rather than reconstructing invented balances:
+
+| Peer | Reward native balance delta | Purchase native balance delta |
+| --- | ---: | ---: |
+| Treasury 18314 | -200200 | 0 |
+| Provider/router 18315 | +200 | +200000 |
+| Member 18420 | +200000 | -200000 |
+
+Read-only audits verified a single settled physical claim per reward, matching receiver
+Paid evidence, actual fees, immutable grants and cryptographically verified fresh signed
+owner receipts. Approved-unpaid claims remained separate from native balances. Final
+programme reserved/task_reserved are zero; spends are 510400 and 170000, including
+400 reward fees. Native receiver outcomes and actual provider resource delivery are
+retained in [first journey/audit](receipts/TW-WO-005B-earned-devnet-r1.json) and
+[follow-up native snapshots/audit](receipts/TW-WO-005B-earned-devnet-r2.json).
+
+The 500 CKB on-chain bootstrap funded reserves/change, not initial off-chain capacity.
+Two channels each used 100 CKB member and 200 CKB provider contributions, yielding
+zero member / 100 CKB provider off-chain balance each. The private channel was invisible
+to the router; a separate public devnet channel enabled payout. Both remain preserved.
+This is capital-heavy, not capital-efficient onboarding. The account is operator-run
+external native infrastructure, not a browser-owned signer. Independent approval ran
+on separate origin 18421; first-party JavaScript received only bounded capabilities.
+
+Preserved failures: two checkbox-related browser timeouts; erroneous GET reconcile
+corrected to POST for the original hash; stale snapshot port; a read-only native Biscuit
+timeout; and an audit's overbroad all-channels-clear assertion. That assertion found
+the historical 100500000-shannon offered hold on channel
+`0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9`.
+All follow-up snapshots prove it unchanged. The audit now checks payment deltas and
+preservation of historical holds explicitly; no old preimage was released.
+
+## B2/B3 blockers and actual qualification boundary
+
+Automatic approval review rejected combined private Pudge relay startup and fresh
+native-node provisioning with only **blocked by policy**. That action was not retried
+through another tool. No fresh public nodes, faucet claims, channels or payments exist.
+The operator preparer is syntax-checked only, not executed. All five assigned public
+Pudge journeys remain unqualified. Devnet fees/latencies above are not Pudge evidence.
+The official faucet was inspected without claiming. Exact
+[operator steps](../operations/TW-WO-005B-OPERATOR-PREREQUISITES.md) are prepared.
+
+Owner confirmed no LiveKit Cloud or persistent ingress account exists. Cloud Build
+project/WSS/API credentials and persistent ngrok/Cloudflare setup are missing.
+Cloudflared 2026.12.0 was downloaded from its official release and SHA256 verified:
+`d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba`.
+No tunnel was started, administrative service exposed or paid resource purchased.
+
+Restricted ingress forwards only a fixed loopback product and named LiveKit webhook
+targets. Host/origin checks, private endpoint exclusions, bounded requests and header
+replacement pass local mock HTTP tests. Providers still verify actual LiveKit signatures.
+Startup requires live Pudge treasury readiness and both durable queues, not flags alone.
+Public mode hides operator-local owner endpoints and explains the unavailable remote
+independent approval boundary; it never tunnels broad owner approval. Actual public
+HTTPS auth, media/ICE, webhooks, remote approval and Fiber payments remain unqualified.
+The legacy manual order reconciliation endpoint now resolves its programme treasury;
+that correction and ingress safeguards postdate the financial source above.
+
+Validation: 50 unit tests pass; build/typecheck pass. Reward PostgreSQL integration
+previously passed with simulated outcomes. No test was disabled for PASS.
 
 ## Implemented candidate
 
