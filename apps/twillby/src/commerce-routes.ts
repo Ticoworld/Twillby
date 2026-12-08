@@ -25,7 +25,16 @@ export function commerceRoutes(pool:Pool,config:Configuration){
  const queue=()=>{const result=config.queue();if(!result)throw Error('Durable service recovery unavailable');return result;};
  const ownerEnabled=()=>Boolean(config.ownerEndpoints?.length&&config.decoder&&config.origin&&config.genesis);
  router.get('/programmes/:id/budget',route(async(req,res,user)=>{
-  const p=(await pool.query(`SELECT p.id,p.allocation,p.reserved,p.task_reserved,p.spent FROM programmes p JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2`,[req.params.id,user])).rows[0];if(!p)return res.status(404).json({error:'Programme unavailable'});
+  const p=(await pool.query(`
+   SELECT p.id,p.allocation,p.reserved,p.task_reserved,p.spent,
+    CASE WHEN m.role='organizer' THEN (
+     SELECT COALESCE(SUM(r.amount_shannons),0)::text
+     FROM tasks t JOIN member_rewards r ON r.task_id=t.id
+     WHERE t.programme_id=p.id AND r.state IN ('approved_unpaid','payout_pending','ambiguous')
+    ) END AS outstanding_reward_shannons
+   FROM programmes p JOIN memberships m ON m.community_id=p.community_id
+   WHERE p.id=$1 AND m.user_id=$2
+  `,[req.params.id,user])).rows[0];if(!p)return res.status(404).json({error:'Programme unavailable'});
   const recent=(await pool.query(`SELECT u.id,o.title AS label,(u.amount_shannons+u.actual_fee_shannons)::text AS amount,u.finalized_at AS at FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id JOIN commerce_offers o ON o.id=a.offer_id WHERE a.programme_id=$1 AND a.funding='sponsored' AND u.state='settled' UNION ALL SELECT r.id,'Contribution reward' AS label,r.amount_shannons::text,r.paid_at FROM member_rewards r JOIN tasks t ON t.id=r.task_id WHERE t.programme_id=$1 AND r.state='paid' ORDER BY at DESC LIMIT 12`,[p.id])).rows;
   return res.json({...p,recent,observedAt:new Date().toISOString()});
  }));
