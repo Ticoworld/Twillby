@@ -5,6 +5,8 @@ import {stopOwnerService} from '../owner-wallet-browser.js';
 import {ActivityPage} from './activity.js';
 import {Icon, Logo, Mark, Spot} from './art.js';
 import {AppProvider, Button, Empty, ErrorPanel, PageSkeleton, Skeletons, money, receiptPath, useApp, useAction, useTheme, type Member} from './core.js';
+import {Invite} from './invite.js';
+import {ConnectionBar, ErrorBoundary} from './resilience.js';
 import {Landing} from './landing.js';
 import {Communities, ContributionPage, Explore, Home, ServicePage} from './member-pages.js';
 import {Money} from './money-page.js';
@@ -39,7 +41,8 @@ function Shell({member}: {member: Member}) {
       <div className="roles" aria-label="Workspaces"><a href="/app/organizer" aria-current={section === 'organizer' ? 'page' : undefined}>Campaigns</a><a href="/app/provider" aria-current={section === 'provider' ? 'page' : undefined}>Expert</a></div></aside>
     <div className="main">
       <header className="top"><a href="/app" className="brand-m" aria-label="Twillby home"><Logo size={26} /></a><span className="grow" /><span className="tag" title="Test funds only"><i style={{background: 'var(--mint)'}} />Pudge testnet</span><Profile member={member} onSignOut={() => void signOut()} /></header>
-      <main>{!data ? (error ? <div className="page"><ErrorPanel message={error} retry={() => void refresh()} /></div> : <PageSkeleton />) : <Route member={member} seg={seg} />}</main>
+      <ConnectionBar stale={!!data && !!error} retry={() => void refresh()} />
+      <ErrorBoundary key={path}><main>{!data ? (error ? <div className="page"><ErrorPanel message={error} retry={() => void refresh()} /></div> : <PageSkeleton />) : <Route member={member} seg={seg} />}</main></ErrorBoundary>
     </div>
     <Capsule />
     <div className="dock">{nav('nav')}</div>
@@ -64,17 +67,6 @@ function Route({member, seg}: {member: Member; seg: string[]}) {
     return <Communities communityId={communityId} programmeId={programmeId} />;
   }
   return <Home member={member} />;
-}
-
-function Invite({token}: {token: string}) {
-  const {run, go, refresh} = useApp();
-  const [busy, act] = useAction(run);
-  return <div className="page"><div className="panel" style={{maxWidth: 520, margin: '40px auto', textAlign: 'center', padding: 32}}><div style={{width: 200, margin: '0 auto'}}><Spot name="community" /></div><h1>You have been invited</h1><p className="muted" style={{margin: '8px 0 20px'}}>Accept to join the community and see what it has on offer.</p>
-    <Button tone="primary" busy={busy} onClick={() => void act(async () => {
-      if (!invitationCode.test(token ?? '')) throw Error('This invitation link is not valid.');
-      const joined = await api<{communityId: string; programmeId: string}>('/invitations/' + token + '/join', 'POST', {});
-      await refresh(); go(programmePath(joined.communityId, joined.programmeId));
-    })}>{busy ? 'Joining…' : 'Accept invitation'}</Button></div></div>;
 }
 
 function Profile({member, onSignOut}: {member: Member; onSignOut: () => void}) {

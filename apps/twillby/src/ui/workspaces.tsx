@@ -4,7 +4,9 @@ import {ckbToShannons} from '../money.js';
 import type {ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
 import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
-import {CreateSheet} from './member-pages.js';
+import {CampaignWizard} from './campaign-wizard.js';
+import {ExpertDesk} from './expert-desk.js';
+import {OutcomeReport} from './outcome-report.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
 import {ActivityRow} from './widgets.js';
 
@@ -15,7 +17,7 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-const OTABS = [['overview', 'Campaign'], ['access', 'Recipients'], ['offers', 'Experts & services'], ['rewards', 'Rewards']] as const;
+const OTABS = [['overview', 'Campaign'], ['outcomes', 'Outcomes'], ['access', 'Recipients'], ['offers', 'Experts & services'], ['rewards', 'Rewards']] as const;
 export function Organizer() {
   const {data} = useApp();
   const d = data!;
@@ -24,18 +26,19 @@ export function Organizer() {
   const [sel, setSel] = useState(''), [tab, setTab] = useState<(typeof OTABS)[number][0]>('overview'), [create, setCreate] = useState(false);
   const view = views.find(v => v.programme.id === sel) ?? views[0];
   const {run, refresh} = useApp();
-  if (!orgs.length) return <div className="page"><div className="page-head"><h1>Activation campaigns</h1></div><Empty spot="community" title="No campaign yet"><p>Start one to fund expert help for users who are stuck, within a budget you control.</p><Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></Empty><CreateSheet open={create} onClose={() => setCreate(false)} /></div>;
+  if (!orgs.length) return <div className="page"><div className="page-head"><h1>Activation campaigns</h1></div><Empty spot="community" title="No campaign yet"><p>Start one to fund expert help for users who are stuck, within a budget you control.</p><Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></Empty><CampaignWizard open={create} onClose={() => setCreate(false)} /></div>;
   return <div className="page">
     <div className="page-head"><div><h1>Activation campaigns</h1><p>{orgs.map(o => o.name).join(', ')}</p></div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these communities'}, but no programme exists yet. Connect a treasury and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />
       <div className="workspace-tabs"><Segmented label="Campaign sections" value={tab} onChange={setTab} options={OTABS} /><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status}</span></div>
       {tab === 'overview' && <Overview view={view} orgs={orgs} />}
+      {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
       {tab === 'access' && <Access key={view.programme.id} view={view} />}
       {tab === 'offers' && <OrgOffers view={view} />}
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}
     </>}
-    <CreateSheet open={create} onClose={() => setCreate(false)} />
+    <CampaignWizard open={create} onClose={() => setCreate(false)} />
   </div>;
 }
 
@@ -147,26 +150,17 @@ export function Provider({member}: {member: Member}) {
   const profiles = useFetch(() => api<any[]>('/commerce/profiles'), []);
   const [sheet, setSheet] = useState(false);
   const enrolled = (profiles.value ?? []).length > 0;
-  const running = incoming.filter(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
-  const done = incoming.filter(({item}) => item.state === 'finished');
-  const settled = done.reduce((n, {item}) => n + BigInt(item.spent_shannons), 0n);
   const reload = async () => { await refresh(); await profiles.reload(); };
   return <div className="page">
     <div className="page-head"><h1>Expert workspace</h1><Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
-    <div className="split">
-      <div className="col" style={{gap: 22, minWidth: 0}}>
-        {running.length > 0 && <section><h2 style={{marginBottom: 10}}>Now</h2><div className="panel list" style={{padding: '4px 16px'}}>{running.map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
-        <section><h2 style={{marginBottom: 10}}>Your services</h2>
-          {profiles.loading ? <Skeletons rows={2} h={64} /> : !mineOffers.length ? <div className="stub-empty"><Icon name="plus" size={22} fill={false} /><b>{enrolled ? 'Publish your first service' : 'No services yet'}</b>{enrolled ? <Button tone="primary" small onClick={() => setSheet(true)}>New service</Button> : <small>Add a payout account to start</small>}</div> :
-            <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>
-        {done.length > 0 && <section><h2 style={{marginBottom: 10}}>Finished</h2><div className="panel list" style={{padding: '4px 16px'}}>{done.slice(0, 8).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
-      </div>
-      <aside className="side">
-        <div className="ledger"><Amount value={String(settled)} className="" /><p>settled to you · {done.length} {done.length === 1 ? 'job' : 'jobs'}</p></div>
-        <div className="panel"><div className="row between"><b>Payout account</b><span className={'status ' + (enrolled ? 'on' : 'wait')}>{enrolled ? 'Verified' : 'Not added'}</span></div>
-          {enrolled && <p className="small muted" style={{margin: '6px 0 0'}}>{(profiles.value ?? []).map(p => p.name).join(', ')}</p>}
-          <ProviderEnroll run={run} refresh={reload} open={!enrolled && !profiles.loading} label={enrolled ? 'Add another' : 'Add payout account'} /></div>
-      </aside>
+    <ExpertDesk cases={incoming} />
+    <div className="bench" style={{marginTop: 28}}>
+      <section><h2 style={{marginBottom: 10}}>Your services</h2>
+        {profiles.loading ? <Skeletons rows={2} h={64} /> : !mineOffers.length ? <div className="stub-empty"><Icon name="plus" size={22} fill={false} /><b>{enrolled ? 'Publish your first service' : 'No services yet'}</b>{enrolled ? <Button tone="primary" small onClick={() => setSheet(true)}>New service</Button> : <small>Add a payout account to start</small>}</div> :
+          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>
+      <section><div className="panel"><div className="row between"><b>Payout account</b><span className={'status ' + (enrolled ? 'on' : 'wait')}>{enrolled ? 'Verified' : 'Not added'}</span></div>
+        {enrolled && <p className="small muted" style={{margin: '6px 0 0'}}>{(profiles.value ?? []).map(p => p.name).join(', ')}</p>}
+        <ProviderEnroll run={run} refresh={reload} open={!enrolled && !profiles.loading} label={enrolled ? 'Add another' : 'Add payout account'} /></div></section>
     </div>
     <PublishSheet open={sheet} onClose={() => setSheet(false)} profiles={profiles.value ?? []} views={views} />
   </div>;

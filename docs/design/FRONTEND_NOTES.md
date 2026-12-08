@@ -43,6 +43,44 @@ Same visual identity (weave, colour = meaning), new information architecture and
 - Not done in the UI (needs backend, see contracts 6–9): campaign editor fields (expiry, per-user cap, approved-provider list,
   milestone), funded-vs-allocated liquidity split, expert availability, external-tool checkout screen.
 
+## v4 — complete activation journeys (from `2af05fa`)
+Everything below is frontend-only. Journeys whose backend contract is still being built sit behind feature flags
+(`src/ui/features.ts`): on automatically with fixtures, on in production only via `?features=a,b`, localStorage
+`twillby:features`, or `VITE_TWILLBY_FEATURES`. Default OFF, so real users never meet a step that cannot be saved.
+
+| Journey | Where | Uses today's API | Behind flag |
+|---|---|---|---|
+| Campaign creation (goal → budget → experts → review → activate) | `campaign-wizard.tsx` | create community, programme, publish, approve offers, invitation | per-person allowance, expiry, milestone (`campaignPlan`, saved per device) |
+| Invitation onboarding | `invite.tsx` | `POST /invitations/:token/join`, sponsorships | none; shows an honest "access is being set up" state until an allowance exists |
+| Blocker intake | `blocker.tsx` (Home sheet, checkout) | none | `blockerIntake`: sent as `blocker` on `POST /commerce/agreements` |
+| Expert desk (case list, brief, trail, earnings) | `expert-desk.tsx` | activity, `GET /commerce/agreements/:id` | brief and outcome appear when the API returns them |
+| Resolution confirmation + sponsor outcome report | `activity.tsx`, `outcome-report.tsx` | none | `outcomes` (or auto-on when the API returns an `outcome` key) |
+| External checkout + progress stepper | `external-checkout.tsx` | agreements, `planner-return` (unchanged) | none |
+| Failure and recovery | `resilience.tsx` | n/a | none |
+
+State rules: nothing is marked paid/settled/resolved client-side. A failed payment never offers a return to the other app.
+Reporting shows "Not yet available" rather than 0 when no outcomes exist. Per-device campaign plans are labelled as such.
+
+### Contracts needed from Codex (frontend is ready to switch over)
+10. **Campaign** object: `objective`, `milestone`, `per_member_allowance`, `member_cap`, `expires_after_days`, `approved_offer_ids`,
+    and `POST /programmes/:id/plan`. The wizard then drops the device-only save (`campaign.ts` is the single adapter).
+11. **Automatic authorization on invite join**: `POST /invitations/:token/join` response should include the granted
+    `allowance`, `expires_at` and `sponsor_name`, so the arrival screen shows them without a second fetch.
+    Optionally `GET /invitations/:token` (public preview: sponsor, objective, allowance) for the pre-accept screen.
+12. **Blocker** on agreement create/read: `{area,title,detail,tried,urgency}`; visible only to the member, the expert and the sponsor.
+    Activity rows should expose `blocker_title` and `outcome`.
+13. **Outcome**: `POST /commerce/agreements/:id/outcome {outcome:'resolved'|'unresolved', note?}`, member-only, idempotent.
+14. **Reporting**: per-campaign aggregate (requested, finished, resolved, unresolved, awaiting, paid by outcome) so the report need not
+    derive from activity rows, plus recipient display names or stable pseudonyms for the case list.
+15. **External checkout**: `external_app` (name/origin) on the agreement or planner challenge, so the page can name the requesting app
+    instead of using the referrer. Return endpoint should reject unsettled agreements (the UI already refuses to offer it).
+
+## Verification (v4)
+`node test/ui-flows.mjs` drives nine workflows at desktop (1360) and mobile (390) with assertions and per-step screenshots in
+`docs/evidence/screenshots/flows/`: campaign, invite→brief→expert→checkout→session, expert desk, resolution, sponsor report,
+external checkout, external payment failure (no return), degraded API / offline recovery, invalid invitation.
+Not verified: live API, real LiveKit media, wallet popups, keyboard/screen-reader audit.
+
 ## Experience changes
 - Landing: one idea, role switcher driving the animated weave, public preview cards, sign-up in a sheet.
 - Home: pass + ledger, "worth a look" (de-duplicated, sponsored first), tickets for ways to earn, communities rail.

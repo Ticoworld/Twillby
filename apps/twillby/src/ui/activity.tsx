@@ -11,12 +11,16 @@ const Doc = lazy(() => import('./doc.js'));
 const readForm = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
 const unitState = (s: string) => s === 'settled' ? 'Paid' : s === 'failed' ? 'Not charged' : s === 'held' ? 'Funds held' : 'Being checked';
 
+import {BlockerCard} from './blocker.js';
+import {ExternalProgress} from './external-checkout.js';
+import {feature} from './features.js';
+
 /** One agreement: a live Session, a conditional Review, or a purchased resource. */
 export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeView; id: string; member: Member; stopOnLeave?: boolean}) {
   const {run, refresh, data} = useApp();
   const role = view.community.role, programmeId = view.programme.id, memberId = member.id;
   const [agreement, setAgreement] = useState<any>(null), [media, setMedia] = useState<any>(null), [notes, setNotes] = useState(''), [loadError, setLoadError] = useState(false);
-  const [plannerError, setPlannerError] = useState(false);
+  const [plannerError, setPlannerError] = useState(false), [note, setNote] = useState('');
   const [busy, act] = useAction(run);
   const plannerChallenge = sessionStorage.getItem('twillby:planner:' + id);
   const stopped = useRef(false), consenting = useRef(false), renewing = useRef(false), current = useRef<any>(null);
@@ -100,13 +104,14 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   const statusTag = terminal ? (agreement.state === 'failed' ? <span className="tag rose">Not completed</span> : <span className="tag mint">Finished</span>)
     : agreement.state === 'stopping' ? <span className="tag sun">Checking payments</span> : agreement.state === 'authorized' ? <span className="tag">Ready</span> : <span className="tag rose live"><i />Live</span>;
 
-  return <div className="page">{crumbs}
+  return <div className="page">{plannerChallenge ? <ExternalProgress agreement={agreement} error={plannerError} onRetry={() => void returnToPlanner()} onCheck={() => void load().catch(() => {})} /> : crumbs}
     <div className="row wrap between" style={{marginBottom: 18}}>
       <div><div className="row wrap" style={{marginBottom: 8}}>{statusTag}<span className={'pay ' + (sponsored ? 'sponsored' : 'personal')}>{sponsored ? 'Community-paid' : 'Your funds'}</span>{host && <span className="tag violet">Provider view</span>}</div><h1>{agreement.title}</h1></div>
     </div>
 
     <div className="cockpit">
       <div className="col" style={{gap: 18}}>
+        {agreement.blocker && <BlockerCard b={agreement.blocker} who={host ? 'Their blocker' : undefined} />}
         {/* live session stage */}
         {kind === 'session' && !terminal && <div className="stage-live">
           <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />Charging per block</span>}</div>
@@ -164,11 +169,15 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
           <p className="tiny faint">Settlement does not prove the quality of human work.</p>
         </div>}
 
-        {terminal && <div className="panel" style={{textAlign: 'center'}}><Spot name={agreement.state === 'failed' ? 'error' : 'success'} /><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px auto 0', maxWidth: '40ch'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by your community.' : '.'}</>}</p>{plannerChallenge && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}</div>}
-        {terminal && agreement.state === 'finished' && kind !== 'resource' && 'outcome' in agreement && <div className="panel outcome">
+        {terminal && <div className="panel" style={{textAlign: 'center'}}><Spot name={agreement.state === 'failed' ? 'error' : 'success'} /><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px auto 0', maxWidth: '40ch'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by your community.' : '.'}</>}</p>{plannerChallenge && agreement.state === 'finished' && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
+          {plannerChallenge && agreement.state === 'failed' && <a className="btn soft" style={{marginTop: 14}} href="/app">Close</a>}</div>}
+        {terminal && agreement.state === 'finished' && kind !== 'resource' && (feature('outcomes') || 'outcome' in agreement) && <div className="panel outcome">
           <h2>Did this get you unstuck?</h2>
-          {agreement.outcome ? <p className="muted">Marked <b>{agreement.outcome === 'resolved' ? 'resolved' : 'not yet'}</b></p> :
-            isMember ? <><div className="row wrap"><Button tone="mint" busy={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'resolved'}); await load(); })}>Yes, resolved</Button><Button tone="line" busy={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'unresolved'}); await load(); })}>Not yet</Button></div></> : <p className="muted">Awaiting member</p>}
+          {agreement.outcome ? <p className="muted">Marked <b>{agreement.outcome === 'resolved' ? 'resolved' : 'not yet'}</b>. {agreement.outcome === 'unresolved' && 'Your sponsor can see it is still open.'}</p> :
+            isMember ? <><div className="choose2">
+                <button type="button" disabled={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'resolved'}); await load(); })}><Icon name="check" size={22} /><b>Yes, solved</b><small>I can move on</small></button>
+                <button type="button" disabled={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'unresolved', ...(note.trim() ? {note: note.trim()} : {})}); await load(); })}><Icon name="alert" size={22} /><b>Not yet</b><small>Still stuck</small></button></div>
+              <label className="field"><span className="small muted">If not yet, what is still stuck? (optional)</span><input value={note} onChange={e => setNote(e.target.value)} maxLength={300} /></label></> : <p className="muted">Awaiting member</p>}
         </div>}
         {plannerError && <div className="notice warn"><span>We could not hand you back automatically.</span><button className="link" onClick={() => void returnToPlanner()}>Try again</button></div>}
       </div>
@@ -179,6 +188,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         {!!agreement.units?.length && <div><h3 style={{marginBottom: 12}}>Receipts</h3>
           {agreement.units.map((u: any) => <div className="receipt" key={u.id}>
             <div className="row between"><b>{kind === 'session' ? 'Block ' + u.sequence : kind === 'resource' ? 'Resource' : 'Review'}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span></div>
+            {!['settled', 'failed', 'held'].includes(u.state) && <p className="small muted" style={{marginTop: 6}}>Payment pending. We keep checking; nothing is retried for you. <button className="link" onClick={() => void load().catch(() => {})}>Check now</button></p>}
             <div className="num" style={{fontSize: '1.2rem', marginTop: 4}}>{money(u.amount_shannons)}</div>
             {u.delivery?.markdown && <div style={{marginTop: 12}}><Suspense fallback={<Skeletons rows={1} h={60} />}><Doc body={u.delivery.markdown} /></Suspense><a className="btn soft small" style={{marginTop: 10}} download={'twillby-' + u.id + '.md'} href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(u.delivery.markdown)}>Download</a></div>}
             <details style={{marginTop: 10}}><summary className="small link" style={{cursor: 'pointer'}}>Payment details</summary>

@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {api} from '../api.js';
 import {invitationCode, programmePath} from '../consumer-routes.js';
 import type {Offer, ProgrammeView} from '../consumer-data.js';
@@ -7,6 +7,9 @@ import {Art, Icon, Mark, Spot, useTilt} from './art.js';
 import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
 import {ActivityRow, ExpertRow, OfferCard, Ticket} from './widgets.js';
+import {BlockerCard, BlockerForm, HelpSheet, blockerReady, emptyBlocker, loadDraft, saveDraft, type Blocker} from './blocker.js';
+import {feature} from './features.js';
+import {ExternalCheckout} from './external-checkout.js';
 
 /* ───────── shared: join / create ───────── */
 export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -60,9 +63,9 @@ function CommunityCover({id, name, role, offers, earn}: {id: string; name: strin
 
 /* ───────── Home ───────── */
 export function Home({member}: {member: Member}) {
-  const {data, views, mine, live, go} = useApp();
+  const {data, views, mine, live, go, run, refresh} = useApp();
   const earn = useEarnings();
-  const [join, setJoin] = useState(false);
+  const [join, setJoin] = useState(false), [help, setHelp] = useState(false);
   const d = data!;
   const name = firstName(member.display_name);
   const found = useMemo(() => listings(views, d), [views, d]);
@@ -71,6 +74,8 @@ export function Home({member}: {member: Member}) {
   const allowance = d.access.reduce((s, g) => { const left = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); return s + (left > 0n ? left : 0n); }, 0n);
   const tasks = views.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})))
     .sort((a, b) => Number(!!a.task.my_submission_state) - Number(!!b.task.my_submission_state));
+  const ask = feature('outcomes') || mine.some(({item}) => 'outcome' in (item as object)) ? mine.find(({item}) => item.state === 'finished' && item.member_id === member.id && item.funding === 'sponsored' && item.title !== '' && (item as {outcome?: string | null}).outcome === null) : undefined;
+  const [nb, nact] = useAction(run);
   const inflight = mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
   const unpaid = earn.summary ? BigInt(earn.summary.rewards.approved_unpaid_shannons) + BigInt(earn.summary.rewards.payout_pending_shannons) : 0n;
   const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session');
@@ -85,6 +90,8 @@ export function Home({member}: {member: Member}) {
         <span className="pulse" aria-hidden="true" />
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{money(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
+      {ask && <div className="nudge"><span className="grow"><b>Did the expert get you unstuck?</b><small>{(ask.item as {blocker_title?: string}).blocker_title || ask.item.title}</small></span>
+        <Button tone="mint" small busy={nb} onClick={() => void nact(async () => { await api('/commerce/agreements/' + ask.item.id + '/outcome', 'POST', {outcome: 'resolved'}); await refresh(); })}>Yes</Button><Button tone="line" small busy={nb} onClick={() => void nact(async () => { await api('/commerce/agreements/' + ask.item.id + '/outcome', 'POST', {outcome: 'unresolved'}); await refresh(); })}>Not yet</Button></div>}
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
           {sessions.length > 0 && <section className="section" style={{marginTop: 0}}><header><h2>Talk to an expert</h2><a href="/app/explore">Find help</a></header>
@@ -98,7 +105,7 @@ export function Home({member}: {member: Member}) {
         <aside className="side">
           <div className="pass"><span className="mark"><Mark size={30} /></span>
             {allowance > 0n ? <><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>{sponsors.length === 1 ? 'Sponsored by ' + sponsors[0] : 'Sponsored access'}</span><Amount value={String(allowance)} className="" /><p>to use on help</p>
-              {helpNow && <a className="btn sun" href={servicePath(helpNow.view, helpNow.offer.id)}><Icon name="live" size={18} fill={false} />Get live help</a>}</>
+              {helpNow && (feature('blockerIntake') ? <button className="btn sun" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get live help</button> : <a className="btn sun" href={servicePath(helpNow.view, helpNow.offer.id)}><Icon name="live" size={18} fill={false} />Get live help</a>)}</>
               : <><span className="display" style={{fontSize: '1.7rem'}}>No access yet</span><p>Use a sponsor invitation</p></>}
           </div>
           {(earn.loading || (earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n) && <div className="ledger">
@@ -114,6 +121,7 @@ export function Home({member}: {member: Member}) {
       </div>
       {views.some(v => v.degraded) && <p className="notice warn" style={{marginTop: 22}}>Some programmes did not load completely. Pull to refresh in a moment.</p>}
       <JoinSheet open={join} onClose={() => setJoin(false)} />
+      {feature('blockerIntake') && <HelpSheet open={help} onClose={() => setHelp(false)} />}
     </>}
   </div>;
 }
@@ -199,7 +207,9 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const allow = allowanceFor(d, offer);
   const existing = view.activity.find(a => a.offer_id === offer.id && a.member_id === member.id && ['authorized', 'active', 'stopping'].includes(a.state));
   const own = offer.host_id === member.id;
+  const external = /^[A-Za-z0-9_-]{43}$/.test(new URLSearchParams(location.search).get('planner') ?? '');
   const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
+  if (external && !existing && !own) return <ExternalCheckout {...{view, offer, member, rememberPlanner}} />;
   return <div className="page">
     <Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], [offer.title]]} />
     <div className="cockpit">
@@ -234,6 +244,20 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   </div>;
 }
 
+/** Create (or resume) the spending authorization. The idempotency key is persisted so a retry can never double-authorize. */
+export async function authorize({view, offer, member, funding, cap, blocker, rememberPlanner, go, refresh, close}: {view: ProgrammeView; offer: Offer; member: Member; funding: 'sponsored' | 'personal'; cap: string; blocker?: Blocker; rememberPlanner: (id: string) => void; go: (p: string) => void; refresh: () => Promise<void>; close?: () => void}) {
+  const key = 'twillby:commerce-authorization:' + offer.id + ':' + member.id;
+  let saved = JSON.parse(localStorage.getItem(key) || 'null');
+  if (saved && view.activity.some(a => a.idempotency_key === saved.key && ['finished', 'failed'].includes(a.state))) saved = null;
+  if (saved && (saved.cap !== cap || saved.funding !== funding)) throw Error('Check the earlier authorization before changing the funding or limit.');
+  if (!saved) { saved = {key: crypto.randomUUID(), cap, funding}; localStorage.setItem(key, JSON.stringify(saved)); }
+  const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, confirm: true, ...(blocker ? {blocker} : {})});
+  rememberPlanner(agreement.id); saveDraft(null);
+  close?.(); go(receiptPath(view, agreement.id));
+  if (offer.kind === 'resource' && funding === 'sponsored') await api('/commerce/agreements/' + agreement.id + '/start', 'POST', {});
+  void refresh();
+}
+
 function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: boolean; onClose: () => void; view: ProgrammeView; offer: Offer; member: Member; rememberPlanner: (id: string) => void}) {
   const {data, run, go, refresh} = useApp();
   const d = data!;
@@ -242,6 +266,10 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
   const sponsoredOk = sponsoredFor(d, offer);
   const [funding, setFunding] = useState<'sponsored' | 'personal'>(sponsoredOk ? 'sponsored' : 'personal');
   const [units, setUnits] = useState(1);
+  const needsBrief = feature('blockerIntake') && offer.kind !== 'resource';
+  const [brief, setBrief] = useState<Blocker>(() => loadDraft() ?? emptyBlocker());
+  const [phase, setPhase] = useState<'brief' | 'pay'>(() => needsBrief && !blockerReady(loadDraft() ?? emptyBlocker()) ? 'brief' : 'pay');
+  useEffect(() => { if (open) setPhase(needsBrief && !blockerReady(loadDraft() ?? emptyBlocker()) ? 'brief' : 'pay'); }, [open]);
   const charge = BigInt(offer.rate_shannons) + fee;
   const cap = String(charge * BigInt(units));
   const covering = d.access.some(g => g.offer_id === offer.id && BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved) >= BigInt(cap));
@@ -250,20 +278,13 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); if (blocked) return;
     void act(async () => {
-      const key = 'twillby:commerce-authorization:' + offer.id + ':' + member.id;
-      let saved = JSON.parse(localStorage.getItem(key) || 'null');
-      if (saved && view.activity.some(a => a.idempotency_key === saved.key && ['finished', 'failed'].includes(a.state))) saved = null;
-      if (saved && (saved.cap !== cap || saved.funding !== funding)) throw Error('Check the earlier authorization before changing the funding or limit.');
-      if (!saved) { saved = {key: crypto.randomUUID(), cap, funding}; localStorage.setItem(key, JSON.stringify(saved)); }
-      const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, confirm: true});
-      rememberPlanner(agreement.id);
-      onClose(); go(receiptPath(view, agreement.id));
-      if (offer.kind === 'resource' && funding === 'sponsored') await api('/commerce/agreements/' + agreement.id + '/start', 'POST', {});
-      void refresh();
+      await authorize({view, offer, member, funding, cap, blocker: needsBrief && blockerReady(brief) ? brief : undefined, rememberPlanner, go, refresh, close: onClose});
     });
   };
+  if (phase === 'brief') return <Sheet open={open} onClose={onClose} title="What are you stuck on?"><BlockerForm value={brief} onChange={v => { setBrief(v); saveDraft(v); }} /><Button tone="primary" block disabled={!blockerReady(brief)} onClick={() => setPhase('pay')}>Continue</Button></Sheet>;
   return <Sheet open={open} onClose={onClose} title={offer.title}>
     <form className="form" onSubmit={submit}>
+      {needsBrief && blockerReady(brief) && <div className="brief-chip"><span className="grow"><small>Your brief</small><b>{brief.title}</b></span><button type="button" className="link small" onClick={() => setPhase('brief')}>Edit</button></div>}
       <div className="choice" role="radiogroup" aria-label="Who pays">
         <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => setFunding('sponsored')} /><span className="sw sponsored" /><span className="grow"><b>Community sponsorship</b><br /><small className="muted">{sponsoredOk ? `${money(String(allowanceFor(d, offer).left))} left, paid by ${view.community.name}` : 'Not sponsored for you'}</small></span></label>
         <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady} onChange={() => setFunding('personal')} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
