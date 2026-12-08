@@ -9,7 +9,7 @@ import {authorizeCommerce,commitCommerceUnit,consentCommerce,decideReview,expire
 import {startCommerceWorker,tickCommerce} from '../build/commerce-worker.js';
 import {commerceRoutes} from '../build/commerce-routes.js';
 
-const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||process.env.PGDATABASE!=='twillby_activation_test';
+const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||!['twillby_activation_test','twillby_wo009_activation_test'].includes(process.env.PGDATABASE);
 const time=ms=>new Date(Date.now()+ms).toISOString();
 const terms=(offers,spendingLimit='330')=>({spendingLimit,expiresAt:time(60000),allowanceExpiresAt:time(120000),offers});
 const issue=(f,input)=>issueActivationInvite(f.pool,f.organizer,f.programme,input);

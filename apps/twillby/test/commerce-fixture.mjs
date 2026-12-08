@@ -7,10 +7,12 @@ import {AuthorizedTreasury} from '../build/authorized-treasury.js';
 import {CommercialProviderService} from '../build/commercial-provider-service.js';
 import {PreimageVault} from '../build/preimage-vault.js';
 
-export async function commerceFixture(kind='session'){
- const databases={twillby_integration_test:'twillby_integration_provider_test',twillby_activation_test:'twillby_activation_provider_test'};
+export async function commerceFixture(kind='session',network='isolated-devnet'){
+ const databases={twillby_integration_test:'twillby_integration_provider_test',twillby_activation_test:'twillby_activation_provider_test',twillby_wo009_activation_test:'twillby_wo009_provider_test'};
  const database=process.env.PGDATABASE;
  if(!Object.hasOwn(databases,database)||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable commerce fixture required');
+ if(!['isolated-devnet','pudge-testnet'].includes(network))throw Error('Invalid simulated network');
+ const currency=network==='pudge-testnet'?'Fibt':'Fibd';
  const pool=new pg.Pool(),providerDb=new pg.Pool({database:databases[database]}),registry=await pool.connect();
  await migrateCommerceProvider(providerDb);
  const names=['organizer','member','host','community','treasury','physical','programme','providerId','profile','account','offer','grant'];
@@ -23,8 +25,8 @@ export async function commerceFixture(kind='session'){
  await pool.query("INSERT INTO treasury_accounts(id,community_id,custody_description,adapter_reference,physical_account_id) VALUES($1,$2,'Disposable fixture',$3,$4)",[f.treasury,f.community,f.treasury,f.physical]);
  await pool.query("INSERT INTO programmes(id,community_id,treasury_id,name,status,allocation) VALUES($1,$2,$3,'Commercial programme','published',1000)",[f.programme,f.community,f.treasury]);
  await pool.query("INSERT INTO providers VALUES($1,'Independent fixture provider','http://127.0.0.1:19999')",[f.providerId]);
- await pool.query("INSERT INTO commerce_provider_profiles(id,provider_id,endpoint,destination,network,enabled) VALUES($1,$2,$3,$4,'isolated-devnet',true)",[f.profile,f.providerId,'http://127.0.0.1:19999/'+f.profile,f.destination]);
- await pool.query(`INSERT INTO member_payment_accounts(id,member_id,network,fiber_public_key,state,control_verified_at,verification_evidence) VALUES($1,$2,'isolated-devnet',$3,'provisioning',now(),'{"source":"explicit test fixture, not control qualification"}')`,[f.account,f.host,f.destination]);
+ await pool.query("INSERT INTO commerce_provider_profiles(id,provider_id,endpoint,destination,network,enabled) VALUES($1,$2,$3,$4,$5,true)",[f.profile,f.providerId,'http://127.0.0.1:19999/'+f.profile,f.destination,network]);
+ await pool.query(`INSERT INTO member_payment_accounts(id,member_id,network,fiber_public_key,state,control_verified_at,verification_evidence) VALUES($1,$2,$4,$3,'provisioning',now(),'{"source":"explicit test fixture, not control qualification"}')`,[f.account,f.host,f.destination,network]);
  if(kind==='resource')await providerDb.query('INSERT INTO provider_digital_resources(id,host_identity,title,markdown,digest) VALUES($1,$2,$3,$4,$5)',[f.resource,f.host,'Debugging checklist','A useful debugging checklist: record inputs, isolate dependencies, reproduce failures, and verify a focused fix.',createHash('sha256').update('resource-fixture').digest('hex')]);
  await pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements,state,resource_id) VALUES($1,$2,$3,$4,$5,$6,'Practical working session','Reproduce a problem and document its verification and next steps.',100,5,$7,90,'requester','["Actionable steps","Verification plan"]','published',$8)`,[f.offer,f.programme,f.profile,f.host,f.account,kind,kind!=='session'?1:3,f.resource??null]);
  await pool.query("INSERT INTO commerce_sponsorships(id,offer_id,member_id,spending_limit,expires_at) VALUES($1,$2,$3,1000,now()+interval '1 day')",[f.grant,f.offer,f.member]);
@@ -37,7 +39,7 @@ export async function commerceFixture(kind='session'){
   if(method==='new_invoice'){
    const paymentHash=input.payment_hash??'0x'+createHash('sha256').update(Buffer.from(input.payment_preimage.slice(2),'hex')).digest('hex');
    const encoded='fixture-'+paymentHash;
-   const result={invoice_address:encoded,status:'Open',invoice:{currency:'Fibd',amount:input.amount,signature:'explicit-fixture',data:{payment_hash:paymentHash,timestamp:'0x'+Date.now().toString(16),attrs:[{description:input.description},{payee_public_key:f.destination},{expiry_time:input.expiry},{final_htlc_minimum_expiry_delta:input.final_expiry_delta}]}}};native.set(paymentHash,{...result,held:Boolean(input.payment_hash),sent:false});return result;
+   const result={invoice_address:encoded,status:'Open',invoice:{currency,amount:input.amount,signature:'explicit-fixture',data:{payment_hash:paymentHash,timestamp:'0x'+Date.now().toString(16),attrs:[{description:input.description},{payee_public_key:f.destination},{expiry_time:input.expiry},{final_htlc_minimum_expiry_delta:input.final_expiry_delta}]}}};native.set(paymentHash,{...result,held:Boolean(input.payment_hash),sent:false});return result;
   }
   if(method==='get_invoice'){const item=native.get(input.payment_hash);if(!item)throw Error('Fixture invoice missing');return item;}
   if(method==='list_channels')return {channels:[{pending_tlcs:[...native.values()].filter(item=>item.status==='Received').map(item=>({payment_hash:item.invoice.data.payment_hash,expiry:'0x'+(Date.now()+660000).toString(16)}))}]};
@@ -46,7 +48,7 @@ export async function commerceFixture(kind='session'){
   throw Error('Unexpected fixture RPC');
  };
  const media={ensure:async()=>{},participants:async()=>[{identity:f.host,sid:'host',state:2,tracks:[{muted:false,type:0}]},{identity:f.member,sid:'member',state:2,tracks:[]}],close:async()=>{}};
- const service=new CommercialProviderService(providerDb,rpc,new PreimageVault(randomBytes(32)),media,f.destination,'Fibd');
+ const service=new CommercialProviderService(providerDb,rpc,new PreimageVault(randomBytes(32)),media,f.destination,currency);
  const adapter={capacity:async()=>({available:'1000',reserved:'0',observedAt:new Date().toISOString()}),decodeInvoice:async(encoded)=>{const item=[...native.values()].find(row=>row.invoice_address===encoded);if(!item)throw Error('Unknown fixture invoice');return {description:item.invoice.data.attrs.find(a=>a.description!==undefined)?.description,paymentHash:item.invoice.data.payment_hash,destination:f.destination,asset:'CKB',amount:BigInt(item.invoice.amount).toString(),expiresAt:new Date(Number(BigInt(item.invoice.data.timestamp))+600000).toISOString()};},payAuthorized:async input=>{sends++;const item=native.get(input.paymentHash);item.sent=true;item.status=item.held?'Received':'Paid';return {state:'ambiguous',evidence:{paymentHash:input.paymentHash}};},reconcile:async(_reference,paymentHash)=>{const item=native.get(paymentHash);return item?.status==='Paid'?{state:'settled',fee:'2',evidence:{paymentHash}}:item?.status==='Cancelled'?{state:'failed',evidence:{paymentHash}}:{state:'pending',evidence:{paymentHash}};}};
  const treasury=new AuthorizedTreasury(adapter,pool,registry,identity,f.physical);
  const provider={prepare:async(agreement,unit,offer)=>{const serviceKind=offer.kind??kind;await service.agreement({id:agreement.id,kind:serviceKind,hostIdentity:f.host,memberIdentity:f.member,rate:agreement.rate_shannons,unitSeconds:agreement.unit_seconds,maxUnits:agreement.max_units,reviewSeconds:90,authority:'requester',requirements:['Actionable steps','Verification plan'],resourceId:offer.resource_id??f.resource});if(serviceKind==='session')await providerDb.query('UPDATE provider_commerce_agreements SET active_milliseconds=15000 WHERE id=$1',[agreement.id]);return service.prepare({id:unit.id,agreementId:agreement.id,sequence:unit.sequence,amount:unit.amount_shannons,input:unit.input});},inspect:id=>service.inspect(id),usage:async()=>({id:randomUUID(),observedAt:new Date().toISOString(),activeMilliseconds:0,connected:true,evidence:{fixture:true}}),decide:(id,decision,authority)=>service.decide(id,decision,authority),stop:id=>service.stop(id)};

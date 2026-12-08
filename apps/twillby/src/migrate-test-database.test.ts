@@ -3,7 +3,24 @@ import {readdir,readFile} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {configuredDatabaseName,unwrapMigrationTransaction} from './migrate-test-database.js';
+import {createHash} from 'node:crypto';
+import {configuredDatabaseName,matchesAppliedMigration,unwrapMigrationTransaction} from './migrate-test-database.js';
+
+test('retained fee checksum matches only the reconstructed historical bytes',async()=>{
+  const raw=await readFile(new URL('../sql/003_fees.sql',import.meta.url),'utf8');
+  const retained='06cbb93b10d1bd67e92f4eed7d1adc561117af22a9a4ca373b4a33b9fb0d527c';
+  assert.equal(matchesAppliedMigration('003_fees.sql',raw,retained),true);
+  assert.equal(matchesAppliedMigration('003_fees.sql',raw.replace('DEFAULT 0','DEFAULT 1'),retained),false);
+  assert.equal(matchesAppliedMigration('036_customer_activation.sql',raw,retained),false);
+});
+
+test('line ending compatibility is limited to reviewed historical files',()=>{
+  const text='SELECT 1;\n';
+  const crlf=createHash('sha256').update('SELECT 1;\r\n').digest('hex');
+  assert.equal(matchesAppliedMigration('006_better_auth.sql',text,crlf),true);
+  assert.equal(matchesAppliedMigration('006_better_auth.sql','SELECT 2;\n',crlf),false);
+  assert.equal(matchesAppliedMigration('036_customer_activation.sql',text,crlf),false);
+});
 
 test('migration transaction wrapper is stripped for the runner-owned transaction',()=>{
   assert.equal(unwrapMigrationTransaction('\nBEGIN;\nCREATE TABLE sample(id int);\nCOMMIT;\n'),'CREATE TABLE sample(id int);');
