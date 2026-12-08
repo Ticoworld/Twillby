@@ -2,6 +2,28 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {biscuitRuntime} from './biscuit-runtime.js';
 import {authorizeRpcCapability} from './rpc-capabilities.js';
+test('renewed observer retains the original issuer, gateway audience and read-only scope',async()=>{
+ const runtime=await biscuitRuntime(),keys=new runtime.KeyPair(0);
+ const privateKey=keys.getPrivateKey(),publicKey=keys.getPublicKey();
+ const now=new Date('2026-12-08T21:00:00Z');
+ const issue=(expiry:string)=>{
+  const builder=new runtime.BiscuitBuilder();
+  builder.addCode(`read("payments"); check if time($time), $time <= ${expiry};`);
+  const base=builder.build(privateKey);
+  const block=new runtime.BlockBuilder();
+  block.addCode('check if audience("twillby-treasury-gateway");');
+  try{return base.appendBlock(block);}finally{base.free();}
+ };
+ const expired=issue('2026-12-08T20:59:59Z'),renewed=issue('2026-12-09T09:00:00Z');
+ try{
+  const issuer=publicKey.toString();
+  await assert.rejects(authorizeRpcCapability(issuer,expired.toBase64(),'observe','get_payment',now));
+  await authorizeRpcCapability(issuer,renewed.toBase64(),'observe','get_payment',now);
+  await assert.rejects(authorizeRpcCapability(issuer,renewed.toBase64(),'payment','send_payment_with_router',now));
+  await assert.rejects(authorizeRpcCapability(issuer,renewed.toBase64(),'observe','list_channels',now));
+  await assert.rejects(authorizeRpcCapability(issuer,renewed.toBase64(),'observe','get_payment',new Date('2026-12-09T09:00:01Z')));
+ }finally{renewed.free();expired.free();publicKey.free();privateKey.free();keys.free();}
+});
 test('official Biscuit verification separates observation, payment, invoice and admin authority',async()=>{
  const runtime=await biscuitRuntime(),keys=new runtime.KeyPair(0),privateKey=keys.getPrivateKey(),publicKey=keys.getPublicKey();
  const encodedPublic=publicKey.toString();

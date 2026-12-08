@@ -21,6 +21,10 @@ export async function reserve(pool: Pool, memberId: string, passId: string, offe
     const duplicate=await client.query('SELECT * FROM orders WHERE member_id=$1 AND idempotency_key=$2',[memberId,key]);
     if (duplicate.rowCount) { const o=duplicate.rows[0]; if(o.pass_id!==passId || o.offering_id!==offeringId || o.max_fee!==BigInt(maxFee).toString()) throw new Error('Idempotency key already used for a different request'); await client.query('COMMIT'); return o; }
     const x=result.rows[0], amount=BigInt(x.price);
+    // Legacy orders retain their original accounting, but a new legacy order
+    // cannot bypass the approved offer list for a shared allowance.
+    if ((await client.query('SELECT 1 FROM customer_allowances WHERE programme_id=$1 AND member_id=$2',
+      [x.programme_id,memberId])).rowCount) throw new Error('Pass is not valid for this service');
     if (x.status !== 'published' || !x.active || x.revoked_at || new Date(x.expires_at).getTime() <= Date.now() || x.destination !== x.pass_destination || x.asset !== x.pass_asset || amount > BigInt(x.max_price)) throw new Error('Pass is not valid for this service');
     if (amount + BigInt(x.pass_reserved) + BigInt(x.pass_spent) > BigInt(x.spending_limit) || amount + BigInt(maxFee) + BigInt(x.programme_reserved) + BigInt(x.programme_spent) + BigInt(x.programme_task_reserved) > BigInt(x.allocation)) throw new Error('Sponsored limit exceeded');
     const held=await client.query('SELECT COALESCE(SUM(reserved+task_reserved),0)::text AS total FROM programmes WHERE treasury_id=$1',[x.treasury_id]);

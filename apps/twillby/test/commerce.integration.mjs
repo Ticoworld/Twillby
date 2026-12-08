@@ -6,7 +6,7 @@ import {commerceFixture} from './commerce-fixture.mjs';
 import {revokeCommerceSponsorship,expireCommerceSponsorship,authorizeCommerce,consentCommerce,commitCommerceUnit,bindCommerceInvoice,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,decideReview} from '../build/commerce-engine.js';
 import {tickCommerce} from '../build/commerce-worker.js';
 import {LiveSessionMedia} from '../build/live-session-media.js';
-const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&process.env.PGDATABASE==='twillby_integration_test';
+const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&['twillby_integration_test','twillby_activation_test','twillby_wo009_activation_test'].includes(process.env.PGDATABASE);
 // Await the proof before crossing the engine boundary, like the HTTP caller.
 async function authorize(f,key=randomUUID(),cap='315'){return authorizeCommerce(f.pool,f.member,{offerId:f.offer,funding:'sponsored',cap,maxFee:'5',key},await f.treasury.capacity(),f.queue);}
 const deps=f=>({treasury:f.treasury,provider:()=>f.provider});
@@ -84,7 +84,7 @@ test('failed or expired review outcome cancels without preimage release and rest
  }finally{await f.cleanup();}
 });
 
-test('authenticated webhooks deduplicate, reject altered bodies, and never replace authoritative media measurement',{skip:!eligible},async()=>{
+test('authenticated webhooks deduplicate, reject altered bodies, and never replace authoritative media measurement',{skip:!eligible},async(t)=>{
  const f=await commerceFixture();let eventId;
  try{
   const a=await authorize(f);await consentCommerce(f.pool,f.member,a.id);await prepared(f,a);
@@ -95,9 +95,11 @@ test('authenticated webhooks deduplicate, reject altered bodies, and never repla
   await assert.rejects(media.webhook(raw.replace('participant_left','participant_joined'),encoded));await assert.rejects(media.webhook(raw,'invalid'));
   assert.equal((await f.providerDb.query('SELECT active_milliseconds FROM provider_commerce_agreements WHERE id=$1',[a.id])).rows[0].active_milliseconds,'0');
   const first=await f.service.usage(a.id);assert.equal(first.activeMilliseconds,0);
-  await f.providerDb.query("UPDATE provider_commerce_agreements SET last_observed_at=now()-interval '1 second',last_connected=true WHERE id=$1",[a.id]);
-  const second=await f.service.usage(a.id);assert.ok(second.activeMilliseconds>=900&&second.activeMilliseconds<3000);
-  await f.providerDb.query("UPDATE provider_commerce_agreements SET last_observed_at=now()-interval '10 seconds' WHERE id=$1",[a.id]);
+  const sampleTime=Date.now();
+  t.mock.method(Date,'now',()=>sampleTime);
+  await f.providerDb.query('UPDATE provider_commerce_agreements SET last_observed_at=$2,last_connected=true WHERE id=$1',[a.id,new Date(sampleTime-1000)]);
+  const second=await f.service.usage(a.id);assert.equal(second.activeMilliseconds,1000);
+  await f.providerDb.query('UPDATE provider_commerce_agreements SET last_observed_at=$2 WHERE id=$1',[a.id,new Date(sampleTime-10000)]);
   const gap=await f.service.usage(a.id);assert.equal(gap.activeMilliseconds,second.activeMilliseconds,'missed snapshot intervals cannot fabricate service consumption');
   f.media.participants=async()=>[];const disconnected=await f.service.usage(a.id);assert.equal(disconnected.connected,false);
  }finally{if(eventId)await f.providerDb.query('DELETE FROM provider_media_events WHERE id=$1',[eventId]);await f.cleanup();}

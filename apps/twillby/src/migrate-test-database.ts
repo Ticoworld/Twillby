@@ -6,6 +6,25 @@ import pg,{type Pool} from 'pg';
 import {isDisposableTestDatabaseName} from './test-database-guard.js';
 
 const migrationName=/^\d{3}_[a-z0-9_]+\.sql$/i;
+const historicalLineEndings=new Set([
+  '006_better_auth.sql','007_tasks_and_member_rewards.sql','008_auth_legacy_account_ids.sql',
+  '009_reward_payout_safety.sql','024_treasury_enrollment.sql','025_provider_enrollment.sql',
+  '026_digital_resources.sql','027_enrollment_bindings.sql','028_browser_owner_approval.sql',
+  '029_browser_wallet_enrollment.sql','030_browser_product_admission.sql',
+  '031_browser_wallet_provisioning.sql','032_browser_opening_reconciliation.sql',
+  '033_browser_opening_response_recovery.sql','034_browser_wallet_generations.sql',
+]);
+const sha256=(source:string)=>createHash('sha256').update(source).digest('hex');
+
+export function matchesAppliedMigration(name:string,source:string,stored:string):boolean {
+  if(sha256(source)===stored)return true;
+  const lf=source.replace(/\r\n/g,'\n');
+  if(historicalLineEndings.has(name))return [lf,lf.replace(/\n/g,'\r\n')].some(bytes=>sha256(bytes)===stored);
+  // The retained fee migration has LF between statements and CRLF at EOF.
+  return name==='003_fees.sql'
+    && stored==='06cbb93b10d1bd67e92f4eed7d1adc561117af22a9a4ca373b4a33b9fb0d527c'
+    && sha256(lf.replace(/\n$/,'\r\n'))===stored;
+}
 
 export function unwrapMigrationTransaction(sql:string):string {
   const lines=sql.trim().split(/\r?\n/);
@@ -48,10 +67,10 @@ export async function applyTestMigrations(pool:Pool,databaseName:string,director
 
     for(const name of files){
       const raw=await readFile(join(directory,name),'utf8');
-      const checksum=createHash('sha256').update(raw).digest('hex');
+      const checksum=sha256(raw);
       const previous=await client.query<{sha256:string}>('SELECT sha256 FROM twillby_schema_migrations WHERE name=$1',[name]);
       if(previous.rowCount){
-        if(previous.rows[0].sha256.trim()!==checksum)throw new Error(`Applied migration checksum changed: ${name}`);
+        if(!matchesAppliedMigration(name,raw,previous.rows[0].sha256.trim()))throw new Error(`Applied migration checksum changed: ${name}`);
         alreadyApplied.push(name);
         continue;
       }
