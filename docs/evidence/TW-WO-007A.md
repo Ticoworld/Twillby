@@ -38,3 +38,12 @@ The existing readiness endpoint refreshed the treasury for the one-off
 publication. The candidate now refreshes the authorized treasury through
 its gateway before creating a programme draft. The canonical database
 checks still decide whether the write can proceed.
+
+The candidate can display published listing metadata before sign-in when
+TWILLBY_PUBLIC_PREVIEW_PROGRAMME names an explicitly selected programme.
+For Workshop Commons the selected ID is c2942535-2aff-4bfc-addf-9646e4e9c653.
+The read-only projection was checked against Pudge PostgreSQL. It emits
+titles, descriptions, service types and displayed prices. Programme activity,
+membership, sponsorship and checkout still use authenticated routes.
+Live organizer and provider workspace reads rendered at desktop and mobile
+sizes respectively. Workspace mutations on the candidate remain unqualified.

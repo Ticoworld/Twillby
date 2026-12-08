@@ -127,6 +127,21 @@ app.get('/api/qualification/test-database',route(async(_req,res)=>{
 }));
 app.post('/api/logout',route(async(req,res)=>{const t=tokenFrom(req); if(t) await pool.query('DELETE FROM sessions WHERE token_hash=$1',[hash(t)]); res.clearCookie('session',{httpOnly:true,sameSite:'strict',secure:process.env.TWILLBY_SECURE_COOKIE==='1',path:'/'}); return res.json({ok:true});}));
 app.get('/api/me',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT id,display_name FROM users WHERE id=$1',[req.userId]); res.json(r.rows[0]);}));
+app.get('/api/preview',route(async(_req,res)=>{
+ const programmeId=process.env.TWILLBY_PUBLIC_PREVIEW_PROGRAMME;
+ if(!programmeId||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(programmeId)))return res.status(404).json({error:'Public preview unavailable'});
+ const preview=(await pool.query(`
+   SELECT p.name, COALESCE((
+    SELECT jsonb_agg(jsonb_build_object('title',o.title,'brief',o.brief,'kind',o.kind,
+      'amount',o.rate_shannons::text,'unitSeconds',o.unit_seconds) ORDER BY o.created_at DESC)
+    FROM commerce_offers o
+    JOIN commerce_provider_profiles pr ON pr.id=o.profile_id AND pr.enabled
+    WHERE o.programme_id=p.id AND o.state='published'
+   ),'[]'::jsonb) AS offers
+   FROM programmes p WHERE p.id=$1 AND p.status='published'
+ `,[programmeId])).rows[0];
+ return preview?res.json(preview):res.status(404).json({error:'Public preview unavailable'});
+}));
 app.get('/api/communities',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT c.id,c.name,m.role FROM communities c JOIN memberships m ON m.community_id=c.id WHERE m.user_id=$1 ORDER BY c.name',[req.userId]); res.json(r.rows);}));
 app.post('/api/communities',requireAuth,route(async(req,res)=>{const name=clean(req.body.name), id=randomUUID(), client=await pool.connect(); try{await client.query('BEGIN'); await client.query('INSERT INTO communities VALUES($1,$2,$3)',[id,name,req.userId]); await client.query("INSERT INTO memberships VALUES($1,$2,'organizer')",[id,req.userId]); await client.query('COMMIT');}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();} res.status(201).json({id,name});}));
 async function organizer(user:string,community:string){const r=await pool.query("SELECT 1 FROM memberships WHERE user_id=$1 AND community_id=$2 AND role='organizer'",[user,community]); if(!r.rowCount) throw new Error('Organizer access required');}

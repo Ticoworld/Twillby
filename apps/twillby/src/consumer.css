@@ -81,3 +81,4 @@
 .c-content>header{height:auto}
 .c-shell .c-list a:hover,.c-shell .c-community-list a:hover{background:#fff6f0}
 .c-reward-actions{padding:0 16px 14px}.c-reward-actions summary{cursor:pointer;color:var(--c-accent);font-weight:700}.c-reward-actions form{max-width:560px}
+.c-public-preview{max-width:1280px;margin:58px auto 0;scroll-margin-top:18px}.c-public-preview>h2{font-size:clamp(26px,4vw,44px);margin-bottom:4px}.c-public-preview>p{margin-bottom:20px;color:var(--c-muted)}.c-public-preview footer{margin-top:auto}.c-pitch-links{flex-wrap:wrap}

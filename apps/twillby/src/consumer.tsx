@@ -39,6 +39,8 @@ function Landing({onAuth,path}:{onAuth:(m:Member)=>void;path:string}) {
   const [signIn,setSignIn]=useState(false);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  const [preview,setPreview]=useState<{name:string;offers:{title:string;brief:string;kind:Offer['kind'];amount:string;unitSeconds:number}[]}>();
+  useEffect(()=>{void api<typeof preview>('/preview').then(setPreview).catch(()=>{});},[]);
   async function authenticate(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const credentials=Object.fromEntries(new FormData(event.currentTarget));
@@ -55,7 +57,7 @@ function Landing({onAuth,path}:{onAuth:(m:Member)=>void;path:string}) {
       <section className="c-pitch">
         <h1>Give your community its own economy.</h1>
         <p>Fund useful work, sponsor access to services, and let members earn and spend across communities.</p>
-        <div className="c-pitch-links"><a className="c-button" href="#entry">Get started</a><span>Pudge testnet preview</span></div>
+        <div className="c-pitch-links"><a className="c-button" href="#entry">Get started</a>{preview&&<a href="#preview">Explore the preview</a>}<span>Pudge testnet preview</span></div>
         <div className="c-preview"><Art kind="session"/><Art kind="resource"/><Art kind="task"/></div>
         <dl><div><dt>Organizers</dt><dd>Fund work and sponsor access for your members.</dd></div><div><dt>Members</dt><dd>Find useful help and choose work you want to do.</dd></div><div><dt>Providers</dt><dd>Offer your time, feedback or digital resources.</dd></div></dl>
       </section>
@@ -69,6 +71,14 @@ function Landing({onAuth,path}:{onAuth:(m:Member)=>void;path:string}) {
         {error&&<p role="alert">{error}</p>}
       </form>
     </div>
+    {preview&&preview.offers.length>0&&<section id="preview" className="c-public-preview" aria-label="Public programme preview">
+      <h2>{preview.name}</h2><p>Preview the programme offerings. Sign in and join the community to request a service.</p>
+      <div className="c-cards">{preview.offers.map(offer=><article className="c-offer" key={offer.kind+'-'+offer.title}>
+        <Art kind={offer.kind}/>
+        <div className="c-offer-body"><div className="c-meta">{kinds[offer.kind]}</div><h3>{offer.title}</h3><p>{offer.brief}</p>
+        <footer><strong>{money(offer.amount)}{offer.kind==='session'&&<small> / {offer.unitSeconds}s</small>}</strong><a href="#entry">Sign in to join <span aria-hidden="true">↗</span></a></footer></div>
+      </article>)}</div>
+    </section>}
   </main>;
 }
 
