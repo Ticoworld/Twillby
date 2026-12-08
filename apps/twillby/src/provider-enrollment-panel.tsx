@@ -1,7 +1,0 @@
-import React,{useEffect,useState} from 'react';
-import {api} from './api.js';
-export default function ProviderEnrollmentPanel({run,refresh}:{run:(fn:()=>Promise<void>)=>Promise<void>;refresh:()=>Promise<void>}){
- const [transports,setTransports]=useState<any[]>([]),[accounts,setAccounts]=useState<any[]>([]);
- useEffect(()=>{void Promise.all([api<any[]>('/commerce/provider-transports'),api<any[]>('/commerce/provider-accounts')]).then(([t,a])=>{setTransports(t);setAccounts(a);}).catch(()=>{});},[]);
- return <details><summary>Enroll as a service provider</summary><p>Your operator first approves an authenticated service transport. Enrollment verifies its native destination using a fresh signed invoice and matches your verified receiving account. This verification invoice must never be paid.</p>{!accounts.length?<p>Verify your receiving account in Tasks &amp; rewards before enrollment.</p>:<form onSubmit={event=>{event.preventDefault();const d=Object.fromEntries(new FormData(event.currentTarget));run(async()=>{await api('/commerce/provider-enrollments','POST',d);await refresh();});}}><label>Provider name<input name="name" maxLength={120} required/></label><label>Approved service transport<select name="transportId">{transports.map(t=><option key={t.id} value={t.id}>{t.id} · {t.destination}</option>)}</select></label><label>Your verified receiving account<select name="accountId">{accounts.map(a=><option key={a.id} value={a.id}>{a.network} · {a.fiber_public_key}</option>)}</select></label><button>Verify and enroll provider</button></form>}</details>;
-}

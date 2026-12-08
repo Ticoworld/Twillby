@@ -1,0 +1,297 @@
+import React, {useMemo, useState} from 'react';
+import {api} from '../api.js';
+import {invitationCode, programmePath} from '../consumer-routes.js';
+import type {Offer, ProgrammeView} from '../consumer-data.js';
+import type {CommunityTask} from '../consumer-data.js';
+import {Art, Icon, Mark, Spot, useTilt} from './art.js';
+import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, sponsoredFor, useApp, useAction, type Member} from './core.js';
+import {useEarnings} from './earnings.js';
+import {ActivityRow, OfferCard, Ticket} from './widgets.js';
+
+/* ───────── shared: join / create ───────── */
+export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void}) {
+  const {run, go, refresh} = useApp();
+  const [code, setCode] = useState('');
+  const [busy, act] = useAction(run);
+  return <Sheet open={open} onClose={onClose} title="Join with an invitation">
+    <form className="form" onSubmit={e => { e.preventDefault(); void act(async () => {
+      const token = code.trim().split('/').filter(Boolean).at(-1) ?? '';
+      if (!invitationCode.test(token)) throw Error('That does not look like an invitation link or code.');
+      const joined = await api<{communityId: string; programmeId: string}>('/invitations/' + token + '/join', 'POST', {});
+      await refresh(); onClose(); go(programmePath(joined.communityId, joined.programmeId));
+    }); }}>
+      <label className="field">Invitation link or code<input value={code} onChange={e => setCode(e.target.value)} autoFocus required placeholder="Paste it here" /></label>
+      <Button tone="primary" busy={busy} block>{busy ? 'Joining…' : 'Join community'}</Button>
+    </form>
+  </Sheet>;
+}
+export function CreateSheet({open, onClose}: {open: boolean; onClose: () => void}) {
+  const {run, go, refresh} = useApp();
+  const [busy, act] = useAction(run);
+  return <Sheet open={open} onClose={onClose} title="Start a community">
+    <form className="form" onSubmit={e => { e.preventDefault(); const name = new FormData(e.currentTarget).get('name'); void act(async () => {
+      const c = await api<{id: string}>('/communities', 'POST', {name}); await refresh(); onClose(); go('/app/communities/' + c.id);
+    }); }}>
+      <label className="field">Community name<input name="name" required maxLength={80} autoFocus placeholder="e.g. Builders Guild" /></label>
+      <p className="small muted">You will be the organizer. Funding, programmes and rewards come next, whenever you are ready.</p>
+      <Button tone="primary" busy={busy} block>{busy ? 'Creating…' : 'Create community'}</Button>
+    </form>
+  </Sheet>;
+}
+
+function Welcome() {
+  const [join, setJoin] = useState(false), [create, setCreate] = useState(false);
+  return <div className="panel" style={{textAlign: 'center', padding: '34px 20px'}}>
+    <div style={{width: 200, margin: '0 auto'}}><Spot name="community" /></div>
+    <h2 style={{fontSize: '1.5rem'}}>Find your people</h2>
+    <p className="muted" style={{maxWidth: '40ch', margin: '8px auto 20px'}}>Communities share services, sponsor access and reward contributions. Join with an invitation or start your own.</p>
+    <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => setJoin(true)}><Icon name="gift" size={18} fill={false} />I have an invitation</Button><Button tone="soft" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Start a community</Button></div>
+    <JoinSheet open={join} onClose={() => setJoin(false)} /><CreateSheet open={create} onClose={() => setCreate(false)} />
+  </div>;
+}
+
+function CommunityCover({id, name, role, offers, earn}: {id: string; name: string; role: string; offers: number; earn: number}) {
+  const tilt = useTilt<HTMLAnchorElement>();
+  return <a ref={tilt.ref} onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave} href={'/app/communities/' + id} className="card mini" aria-label={name}>
+    <Art seed={id} kind="community" hero /><span className="badge tag">{role === 'organizer' ? 'You organize' : 'Member'}</span>
+    <div className="body"><h3>{name}</h3><p className="small">{offers} {offers === 1 ? 'service' : 'services'} · {earn} to earn</p></div>
+  </a>;
+}
+
+/* ───────── Home ───────── */
+export function Home({member}: {member: Member}) {
+  const {data, views, mine, live, go} = useApp();
+  const earn = useEarnings();
+  const [join, setJoin] = useState(false);
+  const d = data!;
+  const name = firstName(member.display_name);
+  const found = useMemo(() => listings(views, d), [views, d]);
+  const shown = found.filter(l => !l.fixture);
+  const sponsoredFirst = [...shown].sort((a, b) => Number(sponsoredFor(d, b.offer)) - Number(sponsoredFor(d, a.offer)));
+  const allowance = d.access.reduce((s, g) => { const left = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); return s + (left > 0n ? left : 0n); }, 0n);
+  const tasks = views.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})))
+    .sort((a, b) => Number(!!a.task.my_submission_state) - Number(!!b.task.my_submission_state));
+  const inflight = mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
+  const unpaid = earn.summary ? BigInt(earn.summary.rewards.approved_unpaid_shannons) + BigInt(earn.summary.rewards.payout_pending_shannons) : 0n;
+  return <div className="page">
+    <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
+    {d.communities.length === 0 ? <Welcome /> : <>
+      {inflight && <a className="tile violet" href={receiptPath(inflight.view, inflight.item.id)} style={{minHeight: 0, marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 14}}>
+        <span className="dot" style={{background: 'rgba(255,255,255,.18)', color: '#fff'}}><Icon name="live" size={22} /></span>
+        <span className="grow"><b className="display">{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Continue'}: {inflight.item.title}</b><br /><span className="hint">{inflight.item.state === 'authorized' ? 'Authorized, nothing has been charged yet' : <>Spent so far <b>{money(inflight.item.spent_shannons)}</b></>}</span></span><Icon name="chevron" fill={false} />
+      </a>}
+      <div className="hello">
+        <div className="pass"><span className="mark"><Mark size={30} /></span>
+          {allowance > 0n ? <><Amount value={String(allowance)} className="" /><p>set aside for you by your communities. They pay providers directly, so this is never money in your account.</p></>
+            : <><span className="display" style={{fontSize: '1.7rem'}}>Nothing set aside yet</span><p>When a community sponsors a service for you, it shows up here. You can browse everything in the meantime.</p></>}
+        </div>
+        <div className="ledger">
+          {earn.loading ? <div className="skel" style={{height: 44}} /> : earn.error && !earn.summary ? <><span className="display" style={{fontSize: '1.4rem'}}>Earnings unavailable</span><p>We could not load them just now.</p></> : <>
+            <Amount value={earn.summary?.rewards.settled_lifetime_shannons ?? '0'} className="" />
+            <p>{earn.summary?.rewards.settled_lifetime_shannons !== '0' ? 'earned and settled. Yours to keep and spend.' : 'Contribute to start earning. No account setup needed first.'}</p>
+            {unpaid > 0n && <div className="unpaid"><span>Approved, on its way</span><b className="num" style={{color: 'var(--ink)'}}>{money(String(unpaid))}</b></div>}</>}
+        </div>
+      </div>
+
+      {sponsoredFirst.length > 0 && <section className="section"><header><h2>Worth a look</h2><a href="/app/explore">Explore all</a></header>
+        <div className="grid">{sponsoredFirst.slice(0, 5).map((l, i) => <OfferCard key={l.key} l={l} data={d} feature={i === 0} i={i} />)}</div></section>}
+
+      {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2><a href="/app/explore">More</a></header>
+        <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.slice(0, 4).map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+
+      <section className="section"><header><h2>Your communities</h2><a href="/app/communities">Manage</a></header>
+        <div className="rail-scroll">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published').length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}
+          <button className="card mini" style={{justifyContent: 'center', alignItems: 'center', border: '2px dashed var(--line-2)', background: 'transparent', boxShadow: 'none', minHeight: 170, cursor: 'pointer'}} onClick={() => setJoin(true)}><Icon name="plus" size={28} fill={false} /><b>Join another</b></button>
+        </div></section>
+
+      {mine.length > 0 && <section className="section"><header><h2>Recent</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mine.slice(0, 5).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
+      {views.some(v => v.degraded) && <p className="notice warn" style={{marginTop: 22}}>Some programmes did not load completely. Pull to refresh in a moment.</p>}
+      <JoinSheet open={join} onClose={() => setJoin(false)} />
+    </>}
+  </div>;
+}
+
+/* ───────── Explore ───────── */
+const FILTERS = [['all', 'Everything'], ['session', 'Live sessions'], ['review', 'Reviews'], ['resource', 'Resources'], ['task', 'Earn']] as const;
+export function Explore() {
+  const {views, data} = useApp();
+  const d = data!;
+  const [q, setQ] = useState(''), [kind, setKind] = useState<(typeof FILTERS)[number][0]>('all'), [fixtures, setFixtures] = useState(false);
+  const needle = q.trim().toLowerCase();
+  const hit = (...v: (string | undefined)[]) => !needle || v.some(x => x?.toLowerCase().includes(needle));
+  const all = useMemo(() => listings(views, d).filter(l => (kind === 'all' || kind === l.offer.kind) && hit(l.offer.title, l.offer.brief, l.offer.host, l.view.community.name)), [views, d, kind, needle]);
+  const real = all.filter(l => !l.fixture), tests = all.filter(l => l.fixture);
+  const rows = fixtures ? [...real, ...tests] : real;
+  const tasks = views.flatMap(v => v.tasks.filter(t => (kind === 'all' || kind === 'task') && (t.state === 'published' || t.my_submission_state) && !fixtureLike(t) && hit(t.title, t.description, v.community.name)).map(task => ({v, task})));
+  const none = !rows.length && !tasks.length;
+  return <div className="page">
+    <div className="page-head"><h1>Explore</h1></div>
+    <div className="row wrap" style={{marginBottom: 22}}>
+      <label className="search"><Icon name="search" size={20} fill={false} /><span className="sr">Search</span><input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search sessions, reviews, resources, rewards" /></label>
+      <Segmented label="Filter by type" value={kind} onChange={setKind} options={FILTERS} />
+    </div>
+    {views.length === 0 ? <Welcome /> : none ? <Empty spot="search" title={needle || kind !== 'all' ? 'Nothing matches yet' : 'Nothing published yet'}><p>{needle || kind !== 'all' ? 'Try a different word or switch the filter.' : 'When your communities publish services and rewards, they appear here.'}</p>{(needle || kind !== 'all') && <Button tone="soft" onClick={() => { setQ(''); setKind('all'); }}>Clear filters</Button>}</Empty> : <>
+      {rows.length > 0 && <div className="grid" key={kind + needle + fixtures}>{rows.map((l, i) => <OfferCard key={l.key} l={l} data={d} feature={i === 0 && kind === 'all' && !needle} i={i} />)}</div>}
+      {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+    </>}
+    {tests.length > 0 && <p style={{textAlign: 'center', marginTop: 28}}><button className="link small" onClick={() => setFixtures(!fixtures)}>{fixtures ? 'Hide' : 'Show'} {tests.length} test {tests.length === 1 ? 'listing' : 'listings'}</button></p>}
+  </div>;
+}
+
+/* ───────── Communities ───────── */
+export function Communities({communityId, programmeId}: {communityId?: string; programmeId?: string}) {
+  const {data, views, member} = useApp();
+  const d = data!;
+  const [join, setJoin] = useState(false), [create, setCreate] = useState(false);
+  const community = d.communities.find(c => c.id === communityId);
+  if (!communityId) return <div className="page">
+    <div className="page-head"><h1>Communities</h1><div className="row"><Button tone="soft" small onClick={() => setJoin(true)}><Icon name="gift" size={16} fill={false} />Join</Button><Button tone="primary" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />Start</Button></div></div>
+    {d.communities.length === 0 ? <Welcome /> : <div className="grid">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published').length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}</div>}
+    <JoinSheet open={join} onClose={() => setJoin(false)} /><CreateSheet open={create} onClose={() => setCreate(false)} />
+  </div>;
+  const all = d.programmes.filter(v => v.community.id === communityId);
+  const programme = all.find(v => v.programme.id === programmeId);
+  if (!community || (programmeId && !programme)) return <div className="page"><Empty spot="offline" title="This community is not available"><p>The link may need an invitation, or you may not be a member.</p><a className="btn soft" href="/app/communities">Your communities</a></Empty></div>;
+  const scoped = views.filter(v => v.community.id === communityId && (!programmeId || v.programme.id === programmeId));
+  const found = listings(scoped, d).filter(l => !l.fixture);
+  const tasks = scoped.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})));
+  const mineHere = scoped.flatMap(v => v.activity.filter(a => a.member_id === member.id).map(item => ({view: v, item})));
+  const organizer = community.role === 'organizer';
+  const left = scoped.flatMap(v => v.offers).reduce((s, o) => s + allowanceFor(d, o).left, 0n);
+  return <div className="page">
+    <Crumbs items={[['Communities', '/app/communities'], [community.name]]} />
+    <div className="card" style={{marginBottom: 20}}><Art seed={community.id} kind="community" hero ratio="21/7" />
+      <div className="body" style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14}}>
+        <div className="grow"><h1>{programme?.programme.name ?? community.name}</h1><p className="muted" style={{display: 'block'}}>{programme ? community.name : `${found.length} services · ${tasks.length} ways to earn`}</p></div>
+        {organizer && <a className="btn primary small" href="/app/organizer"><Icon name="store" size={16} fill={false} />Manage</a>}
+      </div></div>
+    {!programmeId && all.filter(v => v.programme.status === 'published').length > 1 && <div className="chips" style={{marginBottom: 18}}>{all.filter(v => v.programme.status === 'published').map(v => <a key={v.programme.id} className="chip" href={base(v)}>{v.programme.name}</a>)}</div>}
+    {left > 0n && <p className="notice warn" style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{money(String(left))} sponsored</b> for you here. The community pays the provider; this is not money in your account.</span></p>}
+    {found.length === 0 && tasks.length === 0 ? (organizer ? <Empty spot="community" title="Nothing published yet"><p>Publish a programme, a service or a funded task so members have something to do.</p><a className="btn primary" href="/app/organizer">Open organizer workspace</a></Empty> : <Empty spot="community" title="Nothing here yet"><p>Your organizer has not published services or rewards. They will show up here.</p></Empty>) : <>
+      {found.length > 0 && <div className="grid">{found.map((l, i) => <OfferCard key={l.key} l={l} data={d} feature={i === 0 && found.length > 2} i={i} />)}</div>}
+      {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+      {mineHere.length > 0 && <section className="section"><header><h2>Your activity here</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mineHere.slice(0, 6).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
+    </>}
+  </div>;
+}
+
+/* ───────── Service detail + checkout ───────── */
+const HOW: Record<string, [string, string][]> = {
+  session: [['check', 'Authorize a spending limit'], ['live', 'Join live, charged per block'], ['stop', 'Stop any time']],
+  review: [['check', 'Funds are held, not spent'], ['review', 'The provider delivers a review'], ['receipt', 'Pay only if it is accepted']],
+  resource: [['check', 'Payment is verified'], ['resource', 'Delivered instantly'], ['receipt', 'Keep the receipt']],
+};
+export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: Offer; member: Member}) {
+  const {data, go} = useApp();
+  const d = data!;
+  const [sheet, setSheet] = useState(false);
+  const info = kindInfo[offer.kind];
+  const allow = allowanceFor(d, offer);
+  const existing = view.activity.find(a => a.offer_id === offer.id && a.member_id === member.id && ['authorized', 'active', 'stopping'].includes(a.state));
+  const own = offer.host_id === member.id;
+  const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
+  return <div className="page">
+    <Crumbs items={[['Communities', '/app/communities'], [view.community.name, base(view)], [offer.title]]} />
+    <div className="cockpit">
+      <div className="col" style={{gap: 20}}>
+        <div className="card" style={{boxShadow: 'var(--shadow-2)'}}><Art seed={offer.id} kind={offer.kind} vt="hero-art" ratio="16/8" /></div>
+        <div>
+          <div className="row wrap" style={{marginBottom: 10}}><span className="tag violet"><Icon name={info.icon} size={14} fill={false} />{info.label}</span>{allow.covers && <span className="tag sun">Community pays</span>}</div>
+          <h1>{offer.title}</h1>
+          <p style={{marginTop: 10, fontSize: '1.05rem', color: 'var(--ink-2)', whiteSpace: 'pre-line'}}>{offer.brief}</p>
+          <div className="row" style={{marginTop: 14}}><span className="avatar">{offer.host.slice(0, 1).toUpperCase()}</span><span><b>{offer.host}</b><br /><small className="faint">in {view.community.name}</small></span></div>
+        </div>
+        <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))'}}>{HOW[offer.kind].map(([icon, text], i) => <div key={text} className="panel flat row"><span className="dot"><Icon name={icon} size={20} /></span><span><span className="tiny faint">Step {i + 1}</span><br /><b className="small">{text}</b></span></div>)}</div>
+        {offer.kind === 'review' && <p className="notice"><Icon name="clock" size={20} /><span>Review window: <b>{offer.review_seconds} seconds</b> after funds are held. {offer.outcome_authority === 'requester' ? 'You decide whether to accept the result.' : offer.outcome_authority === 'organizer' ? 'The organizer decides whether to accept it.' : 'The published checklist decides.'}</span></p>}
+        {offer.requirements?.length > 0 && <details className="more"><summary>What is included</summary><ul style={{margin: 0, paddingLeft: 20}}>{offer.requirements.map((l, i) => <li key={i}>{l}</li>)}</ul></details>}
+      </div>
+      <aside className="panel" style={{position: 'sticky', top: 84}}>
+        <div className="num" style={{fontSize: '2rem', margin: '0 0 2px'}}>{money(offer.rate_shannons)}</div>
+        <p className="muted small" style={{marginBottom: 14}}>{offer.kind === 'session' ? `per ${offer.unit_seconds}-second block, only while it runs` : offer.kind === 'review' ? 'per review, released on acceptance' : 'one-time purchase'}</p>
+        {existing ? <a className="btn primary block" href={receiptPath(view, existing.id)} onClick={() => rememberPlanner(existing.id)}>Continue {info.label.toLowerCase()}</a>
+          : offer.available === false ? <p className="notice warn" role="status"><Icon name="alert" size={20} />{offer.availabilityReason ?? 'This service is not available right now.'}</p>
+          : own ? <p className="notice">This is your own offer. Manage it in your <a className="link" href="/app/provider">provider workspace</a>.</p>
+          : allow.covers || d.personalReady ? <>
+              {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>Your community pays.</b> {money(String(allow.left))} sponsored allowance left.</span></p>
+                : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
+              <Button tone="primary" block onClick={() => setSheet(true)}>{info.verb}</Button></>
+          : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>Ask an organizer to sponsor this service for you, or set up your own account to pay.</span></p><a className="btn soft block" href="/app/wallet">Set up my account</a></div>}
+        <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before anything is authorized.'}</p>
+      </aside>
+    </div>
+    <Checkout open={sheet} onClose={() => setSheet(false)} {...{view, offer, member, rememberPlanner}} />
+  </div>;
+}
+
+function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: boolean; onClose: () => void; view: ProgrammeView; offer: Offer; member: Member; rememberPlanner: (id: string) => void}) {
+  const {data, run, go, refresh} = useApp();
+  const d = data!;
+  const fee = BigInt(d.status.maxFeeShannons);
+  const [busy, act] = useAction(run);
+  const sponsoredOk = sponsoredFor(d, offer);
+  const [funding, setFunding] = useState<'sponsored' | 'personal'>(sponsoredOk ? 'sponsored' : 'personal');
+  const [units, setUnits] = useState(1);
+  const charge = BigInt(offer.rate_shannons) + fee;
+  const cap = String(charge * BigInt(units));
+  const covering = d.access.some(g => g.offer_id === offer.id && BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved) >= BigInt(cap));
+  const blocked = funding === 'sponsored' ? !covering : !d.personalReady;
+  const maxFit = funding === 'sponsored' ? Math.max(1, Math.min(offer.max_units, Number(allowanceFor(d, offer).left / charge))) : offer.max_units;
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault(); if (blocked) return;
+    void act(async () => {
+      const key = 'twillby:commerce-authorization:' + offer.id + ':' + member.id;
+      let saved = JSON.parse(localStorage.getItem(key) || 'null');
+      if (saved && view.activity.some(a => a.idempotency_key === saved.key && ['finished', 'failed'].includes(a.state))) saved = null;
+      if (saved && (saved.cap !== cap || saved.funding !== funding)) throw Error('Check the earlier authorization before changing the funding or limit.');
+      if (!saved) { saved = {key: crypto.randomUUID(), cap, funding}; localStorage.setItem(key, JSON.stringify(saved)); }
+      const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, confirm: true});
+      rememberPlanner(agreement.id);
+      onClose(); go(receiptPath(view, agreement.id));
+      if (offer.kind === 'resource' && funding === 'sponsored') await api('/commerce/agreements/' + agreement.id + '/start', 'POST', {});
+      void refresh();
+    });
+  };
+  return <Sheet open={open} onClose={onClose} title={offer.title}>
+    <form className="form" onSubmit={submit}>
+      <div className="choice" role="radiogroup" aria-label="Who pays">
+        <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => setFunding('sponsored')} /><span className="sw sponsored" /><span className="grow"><b>Community sponsorship</b><br /><small className="muted">{sponsoredOk ? `${money(String(allowanceFor(d, offer).left))} left, paid by ${view.community.name}` : 'Not sponsored for you'}</small></span></label>
+        <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady} onChange={() => setFunding('personal')} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
+      </div>
+      {offer.kind === 'session' && <div><div className="stepper">
+        <button type="button" aria-label="Fewer blocks" disabled={units <= 1} onClick={() => setUnits(u => Math.max(1, u - 1))}>−</button>
+        <div className="v"><b>{units} {units === 1 ? 'block' : 'blocks'}</b><small className="muted">up to {units * offer.unit_seconds} seconds</small></div>
+        <button type="button" aria-label="More blocks" disabled={units >= Math.min(offer.max_units, maxFit)} onClick={() => setUnits(u => Math.min(offer.max_units, u + 1))}>+</button>
+      </div><p className="small faint" style={{marginTop: 8}}>You only pay for blocks that actually run.</p></div>}
+      <div className="panel flat row between"><span className="muted">Spending limit, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>
+      {funding === 'sponsored' && !covering && <p className="notice warn" role="status">Choose a shorter session to fit your sponsorship.</p>}
+      <Button tone="primary" block busy={busy} disabled={blocked}>{busy ? 'Authorizing…' : offer.kind === 'resource' && funding === 'sponsored' ? 'Get resource' : 'Authorize and continue'}</Button>
+      <p className="tiny faint" style={{textAlign: 'center'}}>Nothing is charged until the service runs.{funding === 'sponsored' ? ' Unused allowance stays with the community.' : ''}</p>
+    </form>
+  </Sheet>;
+}
+
+/* ───────── Contribution ───────── */
+export function ContributionPage({task, view, member}: {task: CommunityTask; view: ProgrammeView; member: Member}) {
+  const {run, refresh, toast} = useApp();
+  const [busy, act] = useAction(run);
+  const active = task.state === 'published' && (!task.closes_at || Date.parse(task.closes_at) > Date.now()) && task.approved_awards < task.max_awards;
+  const step = task.my_reward_state === 'paid' ? 4 : task.my_reward_state === 'approved_unpaid' ? 3 : task.my_submission_state === 'submitted' ? 2 : task.my_submission_state ? 2 : 1;
+  const rejected = task.my_submission_state === 'rejected';
+  const steps: [string, string][] = [['Submit your work', 'No wallet needed'], ['Organizer reviews', 'You will see the decision here'], ['Reward approved', 'Promised, not yet in your account'], ['Reward received', 'Settled, and yours to keep']];
+  return <div className="page"><Crumbs items={[['Communities', '/app/communities'], [view.community.name, base(view)], [task.title]]} />
+    <div className="cockpit">
+      <div className="col" style={{gap: 18}}>
+        <div className="ticket" style={{minHeight: 150}}><div className="stub" style={{width: 150}}><span className="num" style={{fontSize: '2rem'}}>{money(task.reward_each).replace(' CKB', '')}</span><small>CKB per approved contribution</small></div>
+          <div className="info"><span className="tag mint" style={{alignSelf: 'flex-start'}}><Icon name="task" size={14} fill={false} />Funded contribution</span><h1 style={{fontSize: '1.5rem'}}>{task.title}</h1><span className="small faint">{view.community.name} · {task.max_awards - task.approved_awards} of {task.max_awards} rewards left</span></div></div>
+        <div><h2>The brief</h2><p style={{marginTop: 8, whiteSpace: 'pre-line', color: 'var(--ink-2)'}}>{task.description}</p></div>
+        {task.my_submission_state ? <p className={'notice ' + (rejected ? 'bad' : 'good')} role="status"><Icon name={rejected ? 'alert' : 'check'} size={20} /><span>{task.my_reward_state === 'paid' ? 'Reward received. It is yours.' : task.my_reward_state === 'approved_unpaid' ? 'Approved. Your payout appears in Money once it settles; until then it is not spendable.' : rejected ? 'This contribution was not accepted.' : 'Submitted. The organizer will review it.'}</span></p>
+          : active && view.community.role === 'member' ? <form className="form panel" onSubmit={e => { e.preventDefault(); if (busy) return; const work = String(new FormData(e.currentTarget).get('work')); void act(async () => {
+              const key = 'twillby:submission:' + task.id + ':' + member.id; const idempotencyKey = localStorage.getItem(key) ?? crypto.randomUUID(); localStorage.setItem(key, idempotencyKey);
+              await api('/tasks/' + task.id + '/submissions', 'POST', {idempotencyKey, contribution: work}); await refresh(); toast('Submitted. The organizer will review it.');
+            }); }}><label className="field">Your contribution<textarea name="work" required minLength={20} maxLength={10000} rows={7} placeholder="What did you do, and what is the useful result?" /><small>At least 20 characters.</small></label><Button tone="primary" busy={busy}>{busy ? 'Submitting…' : 'Submit contribution'}</Button></form>
+          : <p className="notice">{view.community.role === 'organizer' ? 'You organize this community. Review submissions in the organizer workspace.' : 'This opportunity is not accepting new submissions.'}</p>}
+      </div>
+      <aside className="panel"><h3 style={{marginBottom: 16}}>How you get paid</h3>
+        <ol className="steps" style={{margin: 0, padding: 0}}>{steps.map(([t, s], i) => <li key={t} className={rejected && i === 1 ? 'bad' : i + 1 < step ? 'done' : i + 1 === step ? 'now' : ''}>{t}<small>{s}</small></li>)}</ol></aside>
+    </div></div>;
+}

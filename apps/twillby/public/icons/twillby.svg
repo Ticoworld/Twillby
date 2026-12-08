@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="30" fill="#173d32"/>
-  <path d="M64 19 72 54 107 64 72 74 64 109 56 74 21 64 56 54Z" fill="#d1ec9c"/>
-  <circle cx="64" cy="64" r="9" fill="#173d32"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#12111a"/><g transform="translate(24 24) scale(2.4)"><defs><clipPath id="a"><rect y="0" width="30" height="8" rx="4"/></clipPath><clipPath id="b"><rect y="11" width="30" height="8" rx="4"/></clipPath><clipPath id="c"><rect y="22" width="30" height="8" rx="4"/></clipPath></defs><rect y="0" width="30" height="8" rx="4" fill="#3a33f0"/><rect y="11" width="30" height="8" rx="4" fill="#5a54ff"/><rect y="22" width="30" height="8" rx="4" fill="#3a33f0"/><rect x="0" width="8" height="30" rx="4" fill="#e3a008"/><rect x="11" width="8" height="30" rx="4" fill="#0f9b76"/><rect x="22" width="8" height="30" rx="4" fill="#e3a008"/><rect x="10.5" y="0" width="9" height="8" fill="#3a33f0" clip-path="url(#a)"/><rect x="-.5" y="11" width="9" height="8" fill="#5a54ff" clip-path="url(#b)"/><rect x="21.5" y="11" width="9" height="8" fill="#5a54ff" clip-path="url(#b)"/><rect x="10.5" y="22" width="9" height="8" fill="#3a33f0" clip-path="url(#c)"/></g></svg>

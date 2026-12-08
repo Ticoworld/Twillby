@@ -1,0 +1,16 @@
+/* Tailwind v4 as a utilities layer only. No preflight: base styles come from ui.css so nothing is reset twice.
+   Design tokens are exposed to utilities, e.g. `bg-sun text-ink rounded-card font-display`. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@theme inline {
+  --color-violet: var(--violet); --color-violet-soft: var(--violet-soft);
+  --color-sun: var(--sun); --color-sun-soft: var(--sun-soft);
+  --color-mint: var(--mint); --color-mint-soft: var(--mint-soft);
+  --color-rose: var(--rose); --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-ink-3: var(--ink-3);
+  --color-surface: var(--surface); --color-surface-2: var(--surface-2); --color-canvas: var(--bg); --color-line: var(--line);
+  --font-display: var(--display); --font-sans: var(--text);
+  --radius-card: var(--r-l); --radius-sheet: var(--r-xl);
+  --shadow-soft: var(--shadow-1); --shadow-lift: var(--shadow-2);
+}
