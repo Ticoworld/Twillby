@@ -42,21 +42,30 @@ export function referenceApp(config) {
   const twillby = new URL(config.twillby).origin;
   if (!origin.startsWith('https://') || !twillby.startsWith('https://') ||
       !opaque.test(config.sponsorSecret) || !opaque.test(config.cookieKey) ||
+      (config.legacySponsorSecret && !opaque.test(config.legacySponsorSecret)) ||
       !Array.isArray(config.accessCodes) || !config.accessCodes.length ||
       config.accessCodes.some(code => !opaque.test(code))) throw Error('Invalid reference app configuration');
   const mac = value => createHmac('sha256', config.cookieKey).update(value).digest('base64url');
   const cases = new Map(config.accessCodes.map(code => [mac('access:'+code), mac('case:'+code)]));
   const allowed = new Set(cases.values());
   const equal = (left,right) => left.length===right.length && timingSafeEqual(Buffer.from(left),Buffer.from(right));
-  async function sponsor(path,body) {
+  async function sponsor(path,body,credential=config.sponsorSecret) {
     const response = await fetch(twillby+'/api/sponsor-integrations/handoff'+path,{
       method:'POST', redirect:'error', signal:AbortSignal.timeout(9000),
-      headers:{authorization:'Bearer '+config.sponsorSecret,'content-type':'application/json'},
+      headers:{authorization:'Bearer '+credential,'content-type':'application/json'},
       body:JSON.stringify(body),
     });
     if(path==='/status' && response.status===404)return null;
     if(!response.ok)throw Error('Sponsored help is temporarily unavailable');
     return response.json();
+  }
+
+  async function supportStatus(requestKey) {
+    const body={requestKey};
+    const current=await sponsor('/status',body);
+    if(current)return {progress:current,credential:config.sponsorSecret};
+    const legacy=config.legacySponsorSecret?await sponsor('/status',body,config.legacySponsorSecret):null;
+    return {progress:legacy,credential:legacy?config.legacySponsorSecret:config.sponsorSecret};
   }
 
   return createServer(async (req,res) => {
@@ -83,8 +92,8 @@ export function referenceApp(config) {
           if(key)res.setHeader('Set-Cookie','__Host-relay='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
           notice=key?'Your sponsored test access is ready.':'This tester code is unavailable.';
         }else if(path==='/help' && key){
-          const prior=await sponsor('/status',{requestKey:key});
-          const handoff=await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE});
+          const {progress:prior,credential}=await supportStatus(key);
+          const handoff=await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE},credential);
           const target=new URL(handoff.url);
           if(target.origin!==twillby || !/^\/app\/join\/[A-Za-z0-9_-]{43}$/.test(target.pathname))throw Error('Unexpected handoff URL');
           res.writeHead(303,{Location:target.href});
@@ -109,7 +118,7 @@ export function referenceApp(config) {
       }else if(req.method!=='GET'|| !['/','/resume'].includes(path)){res.writeHead(404);return res.end();}
     }catch{notice='Twillby is temporarily unavailable. Retry this action to recover the same request.';}
     if(key && req.method==='GET') {
-      try{progress=await sponsor('/status',{requestKey:key});}
+      try{({progress}=await supportStatus(key));}
       catch{notice='Support status is temporarily unavailable. You can still run the inventory replay.';}
     }
     const status=progress?(progress.accepted?'Sponsored access accepted':progress.closed?'Invitation closed':'Invitation issued'):'';
