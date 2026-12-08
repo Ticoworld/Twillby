@@ -21,7 +21,7 @@ import {prepareRewardPayout,dispatchRewardPayout,reconcileRewardPayout} from './
 import {readFileSync} from 'node:fs';
 import {plannerConfig} from './planner-return.js';
 import {commerceRoutes} from './commerce-routes.js';
-import {redeemActivationInvite} from './customer-activation.js';
+import {activationInvitePreview,redeemActivationInvite} from './customer-activation.js';
 import {CommercialProviderClient} from './commerce-provider-client.js';
 import {startCommerceWorker} from './commerce-worker.js';
 import type {CommerceQueue} from './commerce-engine.js';
@@ -114,7 +114,11 @@ if(commercialEnabled){
  const personalTreasury=ownerEndpoints.length?async(agreement:any,unit:any)=>{const owner=await ownerFundingContext(pool,agreement.id,ownerOrigin,ownerGenesis,true);return owner.client.adapter(agreement.id,owner.dispatchToken,owner.observationToken,unit,live.treasury);}:undefined;
  const plannerFile=process.env.TWILLBY_PLANNER_RETURN_CONFIG;
  const planner=plannerFile?JSON.parse(readFileSync(plannerFile,'utf8')):undefined;
- app.use('/api/commerce',requireAuth,commerceRoutes(pool,{planner:planner?plannerConfig({...planner,key:Buffer.from(readFileSync(planner.keyFile,'utf8').trim(),'base64')}):undefined,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:configured.map((item,index)=>({id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:commercialNetwork.code,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT o.programme_id, p.destination FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity(String(o.destination).replace(/^0x/, '').toLowerCase());},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop}));
+ const programmeCapacity=async(id:string)=>{
+  const treasury=await enrolledTreasuries.resolve(id,'task')??await programmeTreasury(id);
+  return treasury.capacity();
+ };
+ app.use('/api/commerce',requireAuth,commerceRoutes(pool,{planner:planner?plannerConfig({...planner,key:Buffer.from(readFileSync(planner.keyFile,'utf8').trim(),'base64')}):undefined,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:configured.map((item,index)=>({id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:commercialNetwork.code,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,programmeCapacity,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT o.programme_id, p.destination FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity(String(o.destination).replace(/^0x/, '').toLowerCase());},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop}));
  ensureCommercialWorker=async()=>{
   if(commercialQueue)return;
   try{commercialQueue=await startCommerceWorker(pool,{treasury:live.treasury,treasuryFor:programmeTreasury,provider,personalTreasury,personalStop});console.info('Commercial reconciliation ready');}
@@ -202,6 +206,13 @@ app.post('/api/member/reward-payouts/:id/reconcile',requireAuth,route(async(req,
  return res.json(await reconcileRewardPayout(pool,funding.treasury,String(req.params.id),req.userId!));
 }));
 app.post('/api/programmes/:id/invitations',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT community_id FROM programmes WHERE id=$1',[req.params.id]); if(!r.rowCount)return res.status(404).json({error:'Programme not found'}); await organizer(req.userId!,r.rows[0].community_id); const token=randomBytes(32).toString('base64url'); await pool.query("INSERT INTO invitations(id,programme_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[randomUUID(),req.params.id,hash(token)]); return res.status(201).json({token,expiresIn:'7 days'});}));
+app.get('/api/invitations/:token',route(async(req,res)=>{
+ res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+ const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers),query:{disableRefresh:true}});
+ const preview=await activationInvitePreview(pool,String(req.params.token),session?.user.id);
+ if(!preview)return res.status(404).json({error:'Invitation preview unavailable'});
+ return res.json(preview);
+}));
 app.post('/api/invitations/:token/join',requireAuth,route(async(req,res)=>{
  try{return res.json(await redeemActivationInvite(pool,req.userId!,String(req.params.token)));}
  catch(error){

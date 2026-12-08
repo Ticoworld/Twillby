@@ -31,6 +31,26 @@ function limit(value:unknown):string{
 }
 const digest=(token:string)=>createHash('sha256').update(token).digest('hex');
 
+export async function activationInvitePreview(pool:Pool,token:string,viewerId?:string){
+ if(!/^[A-Za-z0-9_-]{43}$/.test(token))return undefined;
+ return (await pool.query(`
+  SELECT c.name AS sponsor_name,p.name AS programme_name,s.spending_limit,i.expires_at,
+    s.expires_at AS allowance_expires_at,ms.definition AS milestone_definition
+  FROM invitations i
+  JOIN activation_invitation_policies s ON s.invitation_id=i.id
+  JOIN programmes p ON p.id=i.programme_id
+  JOIN communities c ON c.id=p.community_id
+  JOIN activation_milestones ms ON ms.id=p.activation_milestone_id
+  WHERE i.token_hash=$1 AND i.used_by IS NULL AND p.status='published'
+    AND i.expires_at>clock_timestamp() AND s.expires_at>clock_timestamp()
+    AND s.revoked_at IS NULL AND (s.recipient_id IS NULL OR s.recipient_id=$2)
+    AND NOT EXISTS (
+      SELECT 1 FROM activation_invitation_offers terms JOIN commerce_offers o ON o.id=terms.offer_id
+      JOIN commerce_provider_profiles pr ON pr.id=o.profile_id
+      WHERE terms.invitation_id=i.id AND (o.state<>'published' OR NOT pr.enabled)
+    )`,[digest(token),viewerId??null])).rows[0];
+}
+
 async function organizer(db:Pick<Pool,'query'>,user:string,programme:string){
  const role=await db.query(`SELECT 1 FROM programmes p JOIN memberships m ON m.community_id=p.community_id
   WHERE p.id=$1 AND m.user_id=$2 AND m.role='organizer'`,[programme,user]);
@@ -148,6 +168,7 @@ export async function activationAccess(pool:Pool,user:string,programme:string){
    WHERE p.id=$1 AND m.user_id=$2`,[activationId(programme),user])).rows[0];
  if(!p)throw Error('Activation campaign unavailable');
  const allowances=(await pool.query(`SELECT a.id,a.member_id,a.spending_limit,a.reserved,a.spent,a.expires_at,a.revoked_at,
+   CASE WHEN $4='organizer' THEN u.display_name END AS member_display_name,
    CASE WHEN $3='published' AND a.revoked_at IS NULL AND a.expires_at>clock_timestamp()
     THEN a.spending_limit-a.reserved-a.spent ELSE 0 END AS remaining,
    COALESCE((SELECT jsonb_agg(jsonb_build_object('offer_id',s.offer_id,'spending_limit',s.spending_limit::text,
@@ -155,7 +176,8 @@ export async function activationAccess(pool:Pool,user:string,programme:string){
      'eligible',(s.revoked_at IS NULL AND s.expires_at>clock_timestamp() AND o.state='published' AND pr.enabled))
      ORDER BY s.offer_id) FROM commerce_sponsorships s JOIN commerce_offers o ON o.id=s.offer_id
      JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE s.allowance_id=a.id),'[]'::jsonb) AS offers
-   FROM customer_allowances a WHERE a.programme_id=$1 AND ($4='organizer' OR a.member_id=$2) ORDER BY a.id`,
+   FROM customer_allowances a JOIN users u ON u.id=a.member_id
+   WHERE a.programme_id=$1 AND ($4='organizer' OR a.member_id=$2) ORDER BY a.id`,
    [programme,user,p.status,p.role])).rows;
  const invitations=p.role==='organizer'?(await pool.query(`SELECT i.id,i.expires_at,i.used_by,s.spending_limit,
    s.expires_at AS allowance_expires_at,s.recipient_id,s.revoked_at

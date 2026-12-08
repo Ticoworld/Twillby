@@ -84,6 +84,14 @@ test('walletless Session and separate HTTPS Planner checkout share permission an
   const outbound=new URL(checkout.headers.get('location'));
   assert.equal(outbound.origin,productOrigin);
   const challenge=outbound.searchParams.get('planner');
+  const plannerRequest=outbound.searchParams.get('planner_request');
+  const contextPath='/commerce/external-checkout/context';
+  const context={offerId:f.offer,challenge,plannerRequest};
+  const verified=await call(contextPath,{body:context,status:200});
+  assert.deepEqual(verified.external_app,{name:'Workshop Planner',origin:plannerConfig.origin});
+  await call(contextPath,{body:{...context,plannerRequest:plannerRequest.replace(/^./,'!')},status:404});
+  await call(contextPath,{body:{...context,offerId:session},status:404});
+  await call(contextPath,{body:{...context,challenge:'a'.repeat(43)},status:404});
   const b=await authorize(f.offer);
   const returnPath='/commerce/agreements/'+b.id+'/planner-return';
   await call(returnPath,{body:{challenge},status:409});
@@ -115,6 +123,10 @@ test('walletless Session and separate HTTPS Planner checkout share permission an
   assert.equal((await call(campaign+'/metrics',{user:f.organizer})).cost_per_confirmed_resolution_shannons,'204.00');
   await call(outcomes,{user:f.organizer,body:{kind:'milestone',status:'achieved',evidence:'Observed the first successful API call.'}});
   assert.equal((await call(campaign+'/metrics',{user:f.organizer})).blockers_with_achieved_milestone,'1');
+  const [record]=await call(campaign+'/blockers');
+  assert.deepEqual(record.assistance.map(row=>row.id),[a.id,b.id]);
+  assert.ok(record.milestone_id);
+  assert.ok(record.outcomes.every(event=>Number.isFinite(Date.parse(event.created_at))));
  }finally{
   await Promise.all([productServer,plannerServer].filter(Boolean).map(server=>new Promise(resolve=>server.close(resolve))));
   await f.cleanup();

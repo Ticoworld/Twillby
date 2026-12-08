@@ -15,24 +15,44 @@ export function plannerConfig(input: { origin: string; offerId: string; resource
   return input;
 }
 
-function authenticate(config: PlannerConfig, body: string) {
-  return createHmac('sha256', config.key).update('twillby:planner-return:v1\0').update(body).digest();
+function authenticate(config: PlannerConfig, body: string, purpose: 'return' | 'request') {
+  return createHmac('sha256', config.key).update('twillby:planner-' + purpose + ':v1\0').update(body).digest();
+}
+
+export function plannerRequest(config: PlannerConfig, challenge: string, now = Date.now()) {
+  const body = Buffer.from(JSON.stringify({
+    challenge, origin: config.origin, offerId: config.offerId, resourceId: config.resourceId,
+    expires: now + 15 * 60_000,
+  })).toString('base64url');
+  return body + '.' + authenticate(config, body, 'request').toString('base64url');
+}
+
+export function verifyPlannerRequest(config: PlannerConfig, token: unknown, challenge: unknown, now = Date.now()) {
+  const value = verifiedContext(config, token, challenge, 'request', now, 15 * 60_000);
+  if (!value) return undefined;
+  return { external_app: { name: 'Workshop Planner', origin: config.origin }, expires_at: new Date(value.expires).toISOString() };
 }
 
 export function plannerReturn(config: PlannerConfig, purchase: PlannerPurchase, now = Date.now()) {
   const body = Buffer.from(JSON.stringify({ ...purchase, origin: config.origin, expires: now + 90_000 })).toString('base64url');
-  return new URL('/#purchase=' + body + '.' + authenticate(config, body).toString('base64url'), config.origin).href;
+  return new URL('/#purchase=' + body + '.' + authenticate(config, body, 'return').toString('base64url'), config.origin).href;
 }
 
-export function verifyPlannerReturn(config: PlannerConfig, token: unknown, challenge: unknown, now = Date.now()): PlannerPurchase | undefined {
+function verifiedContext(config: PlannerConfig, token: unknown, challenge: unknown, purpose: 'return' | 'request', now: number, lifetime: number) {
   if (typeof token !== 'string' || token.length > 1024 || !isPlannerChallenge(challenge)) return;
   const [body, signature, extra] = token.split('.');
   if (extra !== undefined || !/^[A-Za-z0-9_-]+$/.test(body) || !opaque.test(signature ?? '')) return;
   const proof = Buffer.from(signature, 'base64url');
-  if (!timingSafeEqual(authenticate(config, body), proof)) return;
+  if (proof.length !== 32 || !timingSafeEqual(authenticate(config, body, purpose), proof)) return;
   const value = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
   if (value.origin !== config.origin || value.challenge !== challenge || value.offerId !== config.offerId ||
-      value.resourceId !== config.resourceId || !uuid.test(value.unitId) || !hash.test(value.paymentHash) ||
-      !Number.isSafeInteger(value.expires) || value.expires <= now || value.expires > now + 90_000) return;
+      value.resourceId !== config.resourceId ||
+      !Number.isSafeInteger(value.expires) || value.expires <= now || value.expires > now + lifetime) return;
+  return value;
+}
+
+export function verifyPlannerReturn(config: PlannerConfig, token: unknown, challenge: unknown, now = Date.now()): PlannerPurchase | undefined {
+  const value = verifiedContext(config, token, challenge, 'return', now, 90_000);
+  if (!value || !uuid.test(value.unitId) || !hash.test(value.paymentHash)) return undefined;
   return value;
 }

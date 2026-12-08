@@ -1,6 +1,6 @@
 import express from 'express';
 import { resolve } from 'node:path';
-import { plannerChallenge, verifyPlannerReturn, type PlannerConfig } from './planner-return.js';
+import { plannerChallenge, plannerRequest, verifyPlannerReturn, type PlannerConfig } from './planner-return.js';
 
 export function externalPlanner(options: {
   assets: string;
@@ -26,6 +26,7 @@ export function externalPlanner(options: {
     res.cookie('__Host-planner', challenge, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 3_600_000 });
     const destination = new URL(options.checkout);
     destination.searchParams.set('planner', challenge);
+    destination.searchParams.set('planner_request', plannerRequest(options.planner, challenge));
     return res.redirect(303, destination.href);
   });
   app.post('/api/redeem', async (req, res) => {

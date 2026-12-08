@@ -3,8 +3,8 @@ import type {CommerceProvider,CommercialReceipt,UsageProof} from './commerce-eng
 /** Operator-approved provider endpoint; browser input never selects an RPC URL. */
 export class CommercialProviderClient implements CommerceProvider {
  constructor(private url:string,private credential:string){const parsed=new URL(url);if(parsed.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(parsed.hostname)||credential.length<32)throw Error('Invalid commercial provider configuration');this.url=url.replace(/\/$/,'');}
- async request<T=any>(path:string,body?:unknown):Promise<T>{
-  const response=await fetch(this.url+path,{method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+this.credential,...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000),redirect:'error'});
+ async request<T=any>(path:string,body?:unknown,timeoutMs=15000):Promise<T>{
+  const response=await fetch(this.url+path,{method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+this.credential,...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(timeoutMs),redirect:'error'});
   if(!response.ok)throw Error('Independent service provider unavailable');return await response.json() as T;
  }
  async ensure(agreement:any,offer:any){return this.request('/agreements',{id:agreement.id,kind:offer.kind,hostIdentity:offer.host_id,memberIdentity:agreement.member_id,rate:agreement.rate_shannons,unitSeconds:agreement.unit_seconds,maxUnits:agreement.max_units,reviewSeconds:offer.review_seconds,authority:offer.outcome_authority,requirements:offer.requirements,resourceId:offer.resource_id});}

@@ -6,11 +6,11 @@ import {revokeCommerceSponsorship,authorizeCommerce,commitCommerceUnit,consentCo
 import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
-import {isPlannerChallenge,plannerReturn,type PlannerConfig} from './planner-return.js';
+import {isPlannerChallenge,plannerReturn,verifyPlannerRequest,type PlannerConfig} from './planner-return.js';
 import {activationAccess,activationId,issueActivationInvite,revokeActivationInvite,revokeCustomerAllowance} from './customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from './activation-outcomes.js';
 type UserRequest=Request&{userId?:string};
-type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>Promise<{available:string;reserved:string;observedAt:string}>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
+type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>ReturnType<TreasuryAdapter['capacity']>;programmeCapacity?:(programmeId:string)=>ReturnType<TreasuryAdapter['capacity']>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
 const text=(value:unknown,max:number)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid commercial input');return value.trim();};
 const money=(value:unknown)=>{const result=text(value,19);if(!/^[1-9]\d*$/.test(result)||BigInt(result)>9223372036854775807n)throw Error('Invalid commercial amount');return result;};
 export function commerceRoutes(pool:Pool,config:Configuration & {planner?:PlannerConfig}){
@@ -27,8 +27,29 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    return res.status(message==='Organizer access required'||message==='Responsible provider required'||message==='Outcome authority required'?403:safe?409:503).json({error:safe?message:'Service temporarily unavailable. Your original request and receipt are preserved.'});
   }
  };
- const mediaCache=new Map<string,{ready:boolean;until:number}>();
- const sessionReady=async(offerId:string)=>{if(!config.publicPreview)return true;const old=mediaCache.get(offerId);if(old&&old.until>Date.now())return old.ready;let ready=false;try{const profile=(await pool.query('SELECT p.* FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1 AND p.enabled',[offerId])).rows[0];if(profile){const info=await config.provider(profile).request('/profile');ready=info.publicMediaReady===true&&info.destination===profile.destination&&info.network===profile.network;}}catch{}mediaCache.set(offerId,{ready,until:Date.now()+5000});return ready;};
+ type Availability={availability:'reachable'|'unavailable'|'disabled';public_media_ready:boolean|null;checked_at:string|null};
+ const providerCache=new Map<string,{result:Promise<Availability>;until:number}>();
+ const providerAvailability=async(profileId:string):Promise<Availability>=>{
+  const profile=(await pool.query('SELECT endpoint,destination,network,enabled FROM commerce_provider_profiles WHERE id=$1',[profileId])).rows[0];
+  if(!profile?.enabled)return {availability:'disabled',public_media_ready:null,checked_at:null};
+  const cached=providerCache.get(profileId);
+  if(cached&&cached.until>Date.now())return cached.result;
+  const result=(async():Promise<Availability>=>{
+   try{
+    const info=await config.provider(profile).request('/profile',undefined,2000);
+    if(info.destination===profile.destination&&info.network===profile.network)
+     return {availability:'reachable',public_media_ready:info.publicMediaReady===true,checked_at:new Date().toISOString()};
+   }catch{}
+   return {availability:'unavailable',public_media_ready:null,checked_at:new Date().toISOString()};
+  })();
+  providerCache.set(profileId,{result,until:Date.now()+5000});
+  return result;
+ };
+ const sessionReady=async(offerId:string)=>{
+  if(!config.publicPreview)return true;
+  const offer=(await pool.query('SELECT profile_id FROM commerce_offers WHERE id=$1',[offerId])).rows[0];
+  return !!offer&&(await providerAvailability(offer.profile_id)).public_media_ready===true;
+ };
  const queue=()=>{const result=config.queue();if(!result)throw Error('Durable service recovery unavailable');return result;};
  const ownerEnabled=()=>Boolean(config.ownerEndpoints?.length&&config.decoder&&config.origin&&config.genesis);
  router.get('/programmes/:id/activation',route(async(req,res,user)=>res.json(await activationAccess(pool,user,String(req.params.id)))));
@@ -43,7 +64,10 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.get('/programmes/:id/activation/metrics',route(async(req,res,user)=>res.json(await activationMetrics(pool,user,String(req.params.id)))));
  router.get('/programmes/:id/budget',route(async(req,res,user)=>{
   const p=(await pool.query(`
-   SELECT p.id,p.allocation,p.reserved,p.task_reserved,p.spent,
+   SELECT p.id,p.allocation,p.reserved,p.task_reserved,p.spent,m.role,
+    (p.reserved+p.task_reserved)::text AS reserved_total,
+    (p.allocation-p.reserved-p.task_reserved-p.spent)::text AS uncommitted_allocation,
+    CASE WHEN m.role='organizer' THEN activation_unreserved_permissions(p.id)::text END AS unreserved_permissions,
     CASE WHEN m.role='organizer' THEN (
      SELECT COALESCE(SUM(r.amount_shannons),0)::text
      FROM tasks t JOIN member_rewards r ON r.task_id=t.id
@@ -53,7 +77,18 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    WHERE p.id=$1 AND m.user_id=$2
   `,[req.params.id,user])).rows[0];if(!p)return res.status(404).json({error:'Programme unavailable'});
   const recent=(await pool.query(`SELECT u.id,o.title AS label,(u.amount_shannons+u.actual_fee_shannons)::text AS amount,u.finalized_at AS at FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id JOIN commerce_offers o ON o.id=a.offer_id WHERE a.programme_id=$1 AND a.funding='sponsored' AND u.state='settled' UNION ALL SELECT r.id,'Contribution reward' AS label,r.amount_shannons::text,r.paid_at FROM member_rewards r JOIN tasks t ON t.id=r.task_id WHERE t.programme_id=$1 AND r.state='paid' ORDER BY at DESC LIMIT 12`,[p.id])).rows;
-  return res.json({...p,recent,observedAt:new Date().toISOString()});
+  const {role,...budget}=p;
+  let liquidity=null;
+  if(role==='organizer'&&config.programmeCapacity){
+   try{
+    const current=await config.programmeCapacity(p.id);
+    const age=Date.now()-Date.parse(current.observedAt);
+    if(/^\d+$/.test(current.available)&&age>=-2000&&age<=15000)liquidity=current;
+   }catch{}
+  }
+  return res.json({...budget,allocated:p.allocation,settled:p.spent,
+   funded_liquidity:liquidity?.available??null,funded_liquidity_observed_at:liquidity?.observedAt??null,
+   recent,observedAt:new Date().toISOString()});
  }));
  const ownerConsent=async(agreement:any,proof:any)=>{if(agreement.funding==='personal'){if(!ownerEnabled())throw Error('Personal service payments are not qualified');const context=await ownerFundingContext(pool,agreement.id,config.origin!,config.genesis!);context.client.verifyConsent(proof,agreement.id);}};
  router.get('/owner-endpoints',route(async(_req,res)=>res.json(ownerEnabled()&&!config.publicPreview?config.ownerEndpoints?.filter(x=>x!==config.browserOwnerEndpoint):[])));
@@ -71,8 +106,18 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   const profile=(await pool.query('SELECT p.* FROM commerce_provider_profiles p JOIN commerce_provider_enrollments e ON e.profile_id=p.id WHERE p.id=$1 AND e.owner_id=$2 AND p.enabled',[req.body.profileId,user])).rows[0];if(!profile)throw Error('Responsible provider required');
   return res.status(201).json(await config.provider(profile).request('/resources',{host:user,title:text(req.body.title,120),markdown:text(req.body.markdown,48000)}));
  }));
- router.get('/profiles',route(async(_req,res,user)=>res.json((await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows)));
- router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await Promise.all((await listCommerceOffers(pool,user,String(req.params.id))).map(async offer=>({...offer,...(offer.kind==='session'&&!await sessionReady(offer.id)?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})}))))));
+ router.get('/profiles',route(async(_req,res,user)=>{
+  const profiles=(await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows;
+  return res.json(await Promise.all(profiles.map(async profile=>({...profile,...await providerAvailability(profile.id)}))));
+ }));
+ router.get('/programmes/:id/offers',route(async(req,res,user)=>{
+  const offers=await listCommerceOffers(pool,user,String(req.params.id));
+  return res.json(await Promise.all(offers.map(async offer=>{
+   const provider_availability=await providerAvailability(offer.profile_id);
+   const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
+   return {...offer,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
+  })));
+ }));
  router.post('/offers',route(async(req,res,user)=>res.status(201).json(await createCommerceOffer(pool,user,{programmeId:text(req.body.programmeId,36),profileId:text(req.body.profileId,36),hostAccountId:text(req.body.hostAccountId,36),kind:req.body.kind,resourceId:req.body.resourceId,title:text(req.body.title,120),brief:text(req.body.brief,12000),rate:money(req.body.rate),unitSeconds:req.body.unitSeconds,maxUnits:req.body.maxUnits,reviewSeconds:req.body.reviewSeconds,authority:req.body.authority,requirements:req.body.requirements}))));
  router.post('/offers/:id/publish',route(async(req,res,user)=>res.json(await publishCommerceOffer(pool,user,String(req.params.id)))));
  router.post('/offers/:id/sponsorships',route(async(req,res,user)=>{
@@ -104,6 +149,19 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   return res.status(201).json(await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:money(req.body.cap),maxFee:config.fee,key:text(req.body.key,128),blockerId},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue()));
  }));
  router.get('/agreements/:id',route(async(req,res,user)=>res.json(await getCommerceAgreement(pool,user,String(req.params.id)))));
+ router.post('/external-checkout/context',route(async(req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  const planner=config.planner;
+  const context=planner&&req.body?.offerId===planner.offerId
+    ?verifyPlannerRequest(planner,req.body.plannerRequest,req.body.challenge):undefined;
+  if(!context||!planner)return res.status(404).json({error:'External checkout context unavailable'});
+  const offer=await pool.query(`SELECT 1 FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id
+   JOIN memberships m ON m.community_id=p.community_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id
+   WHERE o.id=$1 AND o.resource_id=$2 AND o.kind='resource' AND o.state='published'
+    AND pr.enabled AND p.status='published' AND m.user_id=$3`,[planner.offerId,planner.resourceId,user]);
+  if(!offer.rowCount)return res.status(404).json({error:'External checkout context unavailable'});
+  return res.json({...context,offer_id:planner.offerId});
+ }));
  router.post('/agreements/:id/planner-return',route(async(req,res,user)=>{
   const challenge=req.body?.challenge, planner=config.planner;
   if(!planner||!isPlannerChallenge(challenge))return res.sendStatus(404);
