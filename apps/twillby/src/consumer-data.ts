@@ -53,9 +53,9 @@ export async function consumerData() {
     }),
   ));
   // The shared allowance is canonical: read it per programme where this person holds a grant, never sum per-service grants.
-  const grantOffers = new Set(access.map(a=>a.offer_id));
+  // Read for every published programme (not only where a grant is still active) so a withdrawn or expired allowance stays visible.
   const activation:Record<string,Activation> = {};
-  await Promise.all(programmes.filter(v=>v.programme.status==='published' && v.offers.some(o=>grantOffers.has(o.id))).map(async v=>{
+  await Promise.all(programmes.filter(v=>v.programme.status==='published').map(async v=>{
     try { activation[v.programme.id] = await api<Activation>('/commerce/programmes/'+v.programme.id+'/activation'); } catch { /* falls back to per-service grants */ }
   }));
   return {communities,programmes,status,access,activation,personalReady:status.personalFundingReady&&connections.length>0};

@@ -14,6 +14,7 @@ const unitState = (s: string) => s === 'settled' ? 'Paid' : s === 'failed' ? 'No
 import {BlockerCard} from './blocker.js';
 import {ExternalProgress} from './external-checkout.js';
 import {AgreementOutcome} from './problems.js';
+import {issueTitle} from './activation.js';
 
 /** One agreement: a live Session, a conditional Review, or a purchased resource. */
 export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeView; id: string; member: Member; stopOnLeave?: boolean}) {
@@ -106,12 +107,13 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
 
   return <div className="page">{plannerChallenge ? <ExternalProgress agreement={agreement} error={plannerError} onRetry={() => void returnToPlanner()} onCheck={() => void load().catch(() => {})} /> : crumbs}
     <div className="row wrap between" style={{marginBottom: 18}}>
-      <div><div className="row wrap" style={{marginBottom: 8}}>{statusTag}<span className={'pay ' + (sponsored ? 'sponsored' : 'personal')}>{sponsored ? 'Community-paid' : 'Your funds'}</span>{host && <span className="tag violet">Provider view</span>}</div><h1>{agreement.title}</h1></div>
+      <div><div className="row wrap" style={{marginBottom: 8}}>{statusTag}<span className={'pay ' + (sponsored ? 'sponsored' : 'personal')}>{sponsored ? 'Paid by ' + view.community.name : 'Your funds'}</span>{host && <span className="tag violet">Provider view</span>}</div><h1>{agreement.title}</h1></div>
     </div>
 
     <div className="cockpit">
       <div className="col" style={{gap: 18}}>
         {agreement.blocker && <BlockerCard issue={agreement.blocker.issue} ticket={agreement.blocker.ticket_reference} who={host ? 'Their problem' : undefined} />}
+        {terminal && agreement.state === 'finished' && agreement.blocker && isMember && <AgreementOutcome blockerId={agreement.blocker.id} programmeId={programmeId} />}
         {/* live session stage */}
         {kind === 'session' && !terminal && <div className="stage-live">
           <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />Charging per block</span>}</div>
@@ -141,12 +143,12 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
 
         {/* review */}
         {kind === 'review' && isMember && agreement.state === 'authorized' && <form className="panel form" onSubmit={e => { const v = readForm(e); void act(async () => { await beginConsent(v); }); }}>
-          <h2>Send your review brief</h2>
-          <label className="field">Work type<select name="kind"><option value="code">Code</option><option value="design">Design</option><option value="document">Document</option><option value="learning">Learning assignment</option></select></label>
-          <label className="field">Title<input name="title" required maxLength={200} /></label>
-          <label className="field">Your work<textarea name="body" rows={9} minLength={40} maxLength={12000} required /></label>
-          <label className="field">What should the provider help you resolve?<textarea name="question" rows={3} required maxLength={2000} /></label>
-          <p className="small muted">Work begins after the provider confirms your payment is held. The agreed authority decides whether the delivery is accepted.</p>
+          <h2>What should the expert look at?</h2>
+          <label className="field">Paste the config, code or logs<textarea name="body" rows={9} minLength={40} maxLength={12000} required placeholder="At least a few lines. Remove keys, passwords and tokens first." /><small>The expert reviews this against the problem you described.</small></label>
+          <div className="two"><label className="field">Title<input name="title" required maxLength={200} defaultValue={agreement.blocker ? issueTitle(agreement.blocker.issue) : ''} /></label>
+            <label className="field">Type<select name="kind"><option value="code">Code or config</option><option value="document">Document</option><option value="design">Design</option><option value="learning">Learning assignment</option></select></label></div>
+          <label className="field">What should they help you resolve?<textarea name="question" rows={3} required maxLength={2000} defaultValue={agreement.blocker?.issue ?? ''} /></label>
+          <p className="small muted">The expert starts once your sponsor's payment is held. You decide whether to accept the review; they are paid only if you do.</p>
           <Button tone="primary" busy={busy}>Submit funded request</Button></form>}
         {kind === 'review' && unit && <div className="panel col">
           <ol className="steps" style={{margin: 0, padding: 0}}>
@@ -171,13 +173,12 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
 
         {terminal && <div className="panel" style={{textAlign: 'center'}}><Spot name={agreement.state === 'failed' ? 'error' : 'success'} /><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px auto 0', maxWidth: '40ch'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by your community.' : '.'}</>}</p>{plannerChallenge && agreement.state === 'finished' && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
           {plannerChallenge && agreement.state === 'failed' && <a className="btn soft" style={{marginTop: 14}} href="/app">Close</a>}</div>}
-        {terminal && agreement.state === 'finished' && agreement.blocker && isMember && <AgreementOutcome blockerId={agreement.blocker.id} programmeId={programmeId} />}
         {plannerError && <div className="notice warn"><span>We could not hand you back automatically.</span><button className="link" onClick={() => void returnToPlanner()}>Try again</button></div>}
       </div>
 
       <aside className="col" style={{gap: 16}}>
         {kind !== 'session' && <div className="panel"><div className="eyebrow">Spending limit</div><div className="num" style={{fontSize: '1.6rem'}}>{money(String(cap))}</div><div className="small muted">Spent <b>{money(String(spent))}</b>{!terminal && <> · {sponsored ? 'reserved' : 'authorized'} {money(agreement.reserved_shannons)}</>}</div></div>}
-        <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? 'Paid from the community treasury. No personal payment channel is needed.' : 'Paid from your independently controlled account. This limit is permission to spend, not a balance.'}</span></div>
+        <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? view.community.name + ' pays the expert. You pay nothing and need no account.' : 'Paid from your independently controlled account. This limit is permission to spend, not a balance.'}</span></div>
         {!!agreement.units?.length && <div><h3 style={{marginBottom: 12}}>Receipts</h3>
           {agreement.units.map((u: any) => <div className="receipt" key={u.id}>
             <div className="row between"><b>{kind === 'session' ? 'Block ' + u.sequence : kind === 'resource' ? 'Resource' : 'Review'}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span></div>

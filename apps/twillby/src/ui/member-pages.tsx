@@ -183,7 +183,7 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
         {organizer && <a className="btn primary small" href="/app/organizer"><Icon name="store" size={16} fill={false} />Manage</a>}
       </div></div>
     {!programmeId && all.filter(v => v.programme.status === 'published').length > 1 && <div className="chips" style={{marginBottom: 18}}>{all.filter(v => v.programme.status === 'published').map(v => <a key={v.programme.id} className="chip" href={base(v)}>{v.programme.name}</a>)}</div>}
-    {left > 0n && <p className="notice warn" style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{money(String(left))} sponsored</b> for you here. The community pays the provider; this is not money in your account.</span></p>}
+    {left > 0n && <p className="notice warn" style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{money(String(left))} sponsored</b> for you here. {community.name} pays the expert; it is not money in your account.</span></p>}
     {found.length === 0 && tasks.length === 0 ? (organizer ? <Empty spot="community" title="Nothing published yet"><p>Publish a programme, a service or a funded task so members have something to do.</p><a className="btn primary" href="/app/organizer">Open organizer workspace</a></Empty> : <Empty spot="community" title="Nothing here yet"><p>Your organizer has not published services or rewards. They will show up here.</p></Empty>) : <>
       {found.length > 0 && <div className="grid">{found.map((l, i) => <OfferCard key={l.key} l={l} data={d} feature={i === 0 && found.length > 2} i={i} />)}</div>}
       {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
@@ -215,7 +215,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
       <div className="col" style={{gap: 20}}>
         <div className="card" style={{boxShadow: 'var(--shadow-2)'}}><Art seed={offer.id} kind={offer.kind} vt="hero-art" ratio="21/8" /></div>
         <div>
-          <div className="row wrap" style={{marginBottom: 10}}><span className="tag violet"><Icon name={info.icon} size={14} fill={false} />{info.label}</span>{allow.covers && <span className="tag sun">Community pays</span>}</div>
+          <div className="row wrap" style={{marginBottom: 10}}><span className="tag violet"><Icon name={info.icon} size={14} fill={false} />{info.label}</span>{allow.covers && <span className="tag sun">{view.community.name} pays</span>}</div>
           <h1>{offer.title}</h1>
           <p style={{marginTop: 10, fontSize: '1.05rem', color: 'var(--ink-2)', whiteSpace: 'pre-line'}}>{offer.brief}</p>
           <div className="row" style={{marginTop: 14}}><span className="avatar">{offer.host.slice(0, 1).toUpperCase()}</span><span><b>{offer.host}</b><br /><small className="faint">in {view.community.name}</small></span></div>
@@ -231,7 +231,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
           : offer.available === false ? <p className="notice warn" role="status"><Icon name="alert" size={20} />{offer.availabilityReason ?? 'This service is not available right now.'}</p>
           : own ? <p className="notice">This is your own offer. Manage it in your <a className="link" href="/app/provider">provider workspace</a>.</p>
           : allow.covers || d.personalReady ? <>
-              {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>Your community pays.</b> {money(String(allow.pool))} left in your allowance.</span></p>
+              {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>{view.community.name} pays.</b> {money(String(allow.pool))} left in your allowance.</span></p>
                 : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
               <Button tone="primary" block onClick={() => setSheet(true)}>{info.verb}</Button></>
           : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>Ask an organizer to sponsor this service for you, or set up your own account to pay.</span></p><a className="btn soft block" href="/app/wallet">Set up my account</a></div>}
@@ -308,7 +308,7 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
       <div className="panel flat row between"><span className="muted">Spending limit, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>
       {funding === 'sponsored' && !covering && <p className="notice warn" role="status">Choose a shorter session to fit your sponsorship.</p>}
       <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Authorizing…' : offer.kind === 'resource' && funding === 'sponsored' ? 'Get resource' : 'Authorize and continue'}</Button>
-      <p className="tiny faint" style={{textAlign: 'center'}}>Nothing is charged until the service runs.{funding === 'sponsored' ? ' Unused allowance stays with your sponsor.' : ''}</p>
+      <p className="tiny faint" style={{textAlign: 'center'}}>{offer.kind === 'review' ? 'Funds are held and paid only if you accept the review.' : offer.kind === 'resource' ? 'You are charged once, when it is delivered.' : 'Nothing is charged until the session runs.'}{funding === 'sponsored' ? ' Unused allowance stays with your sponsor.' : ''}</p>
     </form>
   </Sheet>;
 }

@@ -151,12 +151,12 @@ export function Budget({id}: {id: string}) {
   if (!b.value) return b.loading ? <div className="skel" style={{height: 150}} /> : null;
   const v = b.value;
   const allocation = BigInt(v.allocation);
-  return <div className="panel" aria-label="Live programme allocation">
-    <div className="row between wrap"><div className="row" style={{alignItems: 'baseline', gap: 8}}><Amount value={v.allocation} className="" /><span className="muted">allocated to this programme</span></div>
-      <span className="tag faint" role="status">{b.error ? 'Update delayed · last verified ledger' : 'Live · ' + new Date(v.observedAt).toLocaleTimeString()}</span></div>
+  return <div className="panel" aria-label="Campaign budget">
+    <div className="row between wrap"><div className="row" style={{alignItems: 'baseline', gap: 8}}><Amount value={v.allocation} className="" /><span className="muted">campaign budget</span></div>
+      <span className="tag faint" role="status">{b.error ? 'Update delayed' : 'Updated ' + new Date(v.observedAt).toLocaleTimeString()}</span></div>
     <div style={{marginTop: 14}}><BudgetBar allocation={allocation} spent={BigInt(v.spent)} held={BigInt(v.reserved)} tasks={BigInt(v.task_reserved)} /></div>
-    {v.outstanding_reward_shannons != null && BigInt(v.outstanding_reward_shannons) > 0n && <p className="notice" style={{marginTop: 12}}><b>{money(v.outstanding_reward_shannons)}</b> in approved rewards awaiting confirmed payout.</p>}
-    <p className="tiny faint" style={{marginTop: 12}}>Allocation is a spending limit, separate from available payment liquidity. Personal purchases come from members' own accounts and do not reduce it.</p>
-    {!!v.recent?.length && <details className="more" style={{marginTop: 12}}><summary>Recent spending</summary>{v.recent.map((r: any) => <div className="item" key={r.id}><span className="grow">{r.label}<br /><small>{new Date(r.at).toLocaleString()}</small></span><b className="num">{money(r.amount)}</b></div>)}</details>}
+    {v.outstanding_reward_shannons != null && BigInt(v.outstanding_reward_shannons) > 0n && <p className="notice" style={{marginTop: 12}}><b>{money(v.outstanding_reward_shannons)}</b> in approved rewards not yet paid out.</p>}
+    <p className="tiny faint" style={{marginTop: 12}}>The budget is your spending limit. Each payment also checks that your funding account can cover it. Customers who pay from their own account do not use it.</p>
+    {!!v.recent?.length && <details className="more" style={{marginTop: 12}}><summary>Recent payments</summary>{v.recent.map((r: any) => <div className="item" key={r.id}><span className="grow">{r.label}<br /><small>{new Date(r.at).toLocaleString()}</small></span><b className="num">{money(r.amount)}</b></div>)}</details>}
   </div>;
 }

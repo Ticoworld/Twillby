@@ -19,7 +19,7 @@ export function OfferCard({l, data, feature, mini, i = 0}: {l: Listing; data: Co
         <p>{offer.brief}</p>
         <div className="foot">
           <span className="price">{money(offer.rate_shannons)}{offer.kind === 'session' && <small> / {offer.unit_seconds}s</small>}</span>
-          {sponsored && <span className="pay sponsored">Community pays</span>}
+          {sponsored && <span className="pay sponsored">{view.community.name} pays</span>}
         </div>
       </div>
     </a>
@@ -51,7 +51,7 @@ export function ActivityRow({view, item}: {view: ProgrammeView; item: Activity})
     <a className="item" href={receiptPath(view, item.id)}>
       <span className={'dot ' + (personal ? 'mint' : 'sun')}><Icon name={state === 'finished' ? 'check' : state === 'failed' ? 'alert' : 'clock'} size={20} /></span>
       <span className="grow"><b>{item.title}</b><small>{statusText(state)} · {new Date(item.created_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</small></span>
-      <span className="col" style={{alignItems: 'flex-end', gap: 2}}><span className="num">{money(item.spent_shannons)}</span><span className={'pay ' + (personal ? 'personal' : 'sponsored')}>{personal ? 'You' : 'Community'}</span></span>
+      <span className="col" style={{alignItems: 'flex-end', gap: 2}}><span className="num">{money(item.spent_shannons)}</span><span className={'pay ' + (personal ? 'personal' : 'sponsored')}>{personal ? 'You' : view.community.name}</span></span>
     </a>
   );
 }
@@ -60,10 +60,10 @@ export function ActivityRow({view, item}: {view: ProgrammeView; item: Activity})
 export function BudgetBar({allocation, spent, held, tasks}: {allocation: bigint; spent: bigint; held: bigint; tasks: bigint}) {
   const free = allocation - spent - held - tasks;
   const pct = (v: bigint) => (allocation > 0n ? Number((v > 0n ? v : 0n) * 10000n / allocation) / 100 : 0);
-  const parts = [['Paid out', spent, 'var(--violet)'], ['In flight', held, 'var(--sun)'], ['Promised rewards', tasks, 'var(--mint)'], ['Still available', free, 'var(--surface-2)']] as const;
+  const parts = [['Paid to experts', spent, 'var(--violet)'], ['Held for work in progress', held, 'var(--sun)'], ['Reserved for rewards', tasks, 'var(--mint)'], ['Left to use', free, 'var(--surface-2)']] as const;
   return <>
     <div className="bar" role="img" aria-label={parts.map(([n, v]) => `${n}: ${money(String(v > 0n ? v : 0n))}`).join('. ')}>{parts.map(([n, v, c]) => <i key={n} style={{width: pct(v) + '%', background: c}} />)}</div>
-    <div className="legend" style={{marginTop: 10}}>{parts.map(([n, v, c]) => <span key={n}><i style={{background: c, boxShadow: n === 'Still available' ? 'inset 0 0 0 1px var(--line-2)' : undefined}} />{n} <b className="num" style={{color: 'var(--ink)'}}>{money(String(v > 0n ? v : 0n))}</b></span>)}</div>
+    <div className="legend" style={{marginTop: 10}}>{parts.map(([n, v, c]) => <span key={n}><i style={{background: c, boxShadow: n === 'Left to use' ? 'inset 0 0 0 1px var(--line-2)' : undefined}} />{n} <b className="num" style={{color: 'var(--ink)'}}>{money(String(v > 0n ? v : 0n))}</b></span>)}</div>
   </>;
 }
 
