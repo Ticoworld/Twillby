@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import express from 'express';
 import {commerceFixture} from './commerce-fixture.mjs';
-import {activationAccess,activationInvitePreview,issueActivationInvite,redeemActivationInvite,revokeActivationInvite,revokeCustomerAllowance} from '../build/customer-activation.js';
+import {activationAccess,activationInvitePreview,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,redeemActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,sponsorHandoff} from '../build/customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from '../build/activation-outcomes.js';
 import {authorizeCommerce,commitCommerceUnit,consentCommerce,decideReview,expireCommerceSponsorship,getCommerceAgreement,revokeCommerceSponsorship,stopCommerce} from '../build/commerce-engine.js';
 import {startCommerceWorker,tickCommerce} from '../build/commerce-worker.js';
@@ -40,6 +40,28 @@ async function start(f,a,input={}){
  return commitCommerceUnit(f.pool,a.id,f.proof(),input,f.queue);
 }
 
+test('a sponsor backend issues an idempotent handoff under fixed campaign limits', {skip}, async()=>{
+ const f=await commerceFixture();
+ try {
+  await define(f);
+  const terms={name:'Example support',spendingLimit:'600',offers:[{offerId:f.offer}]};
+  await assert.rejects(createSponsorIntegration(f.pool,f.member,f.programme,terms),/Organizer/);
+  const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,terms);
+  const requestKey=randomUUID();
+  const [first,retry]=await Promise.all([
+   sponsorHandoff(f.pool,integration.secret,requestKey),
+   sponsorHandoff(f.pool,integration.secret,requestKey),
+  ]);
+  assert.deepEqual(first,retry);
+  assert.equal((await activationInvitePreview(f.pool,first.token)).spending_limit,'600');
+  await assert.rejects(sponsorHandoff(f.pool,integration.secret,randomUUID()),/allocation/);
+  await redeemActivationInvite(f.pool,f.member,first.token);
+  assert.equal((await allowance(f)).remaining,'600');
+  await revokeSponsorIntegration(f.pool,f.organizer,f.programme,integration.id);
+  await assert.rejects(sponsorHandoff(f.pool,integration.secret,requestKey),/credential/);
+ }finally{await f.cleanup();}
+});
+
 test('restricted invite redemption is atomic, single-use and walletless', {skip}, async()=>{
  const f=await commerceFixture();
  try{
@@ -75,6 +97,35 @@ test('restricted invite redemption is atomic, single-use and walletless', {skip}
   assert.equal(await activationInvitePreview(f.pool,another.token),undefined);
   await assert.rejects(redeemActivationInvite(f.pool,f.member,another.token),/invalid or used/);
   assert.equal((await authorize(f,f.offer)).allowance_id,results[0].allowanceId);
+ }finally{await f.cleanup();}
+});
+
+test('top-up reserves campaign headroom and expired renewal preserves earlier terms', {skip}, async()=>{
+ const f=await commerceFixture('resource');
+ try{
+  await define(f);
+  const invite=await issue(f,terms([{offerId:f.offer}],'105'));
+  const {allowanceId}=await redeemActivationInvite(f.pool,f.member,invite.token);
+  const adjust=input=>adjustCustomerAllowance(f.pool,f.organizer,allowanceId,input);
+  const key=randomUUID(),topUp={kind:'top_up',amount:'105',key};
+  const [one,two]=await Promise.all([adjust(topUp),adjust(topUp)]);
+  assert.deepEqual(one,two);
+  await assert.rejects(adjust({...topUp,amount:'106'}),/key reused/);
+  await assert.rejects(adjust({...topUp,amount:'900',key:randomUUID()}),/allocation/);
+  const a=await authorize(f,f.offer,'210');
+  await start(f,a);
+  await tick(f,a.id);
+  const expired=time(-1000);
+  await f.pool.query('UPDATE commerce_sponsorships SET expires_at=$2 WHERE allowance_id=$1',[allowanceId,expired]);
+  await f.pool.query('UPDATE customer_allowances SET expires_at=$2 WHERE id=$1',[allowanceId,expired]);
+  const renewal=await adjust({kind:'renew',amount:'105',expiresAt:time(86400000),key:randomUUID()});
+  assert.equal(renewal.spent,'102');
+  assert.equal(renewal.spending_limit,'207');
+  const next=await authorize(f,f.offer);
+  assert.notEqual(next.sponsorship_id,a.sponsorship_id);
+  assert.equal((await allowance(f)).offers.length,1);
+  await revokeCustomerAllowance(f.pool,f.organizer,allowanceId,f.queue);
+  await assert.rejects(adjust({kind:'top_up',amount:'1',key:randomUUID()}),/cannot be adjusted/);
  }finally{await f.cleanup();}
 });
 

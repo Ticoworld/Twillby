@@ -7,7 +7,7 @@ import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
 import {isPlannerChallenge,plannerReturn,verifyPlannerRequest,type PlannerConfig} from './planner-return.js';
-import {activationAccess,activationId,issueActivationInvite,revokeActivationInvite,revokeCustomerAllowance} from './customer-activation.js';
+import {activationAccess,activationId,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration} from './customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from './activation-outcomes.js';
 type UserRequest=Request&{userId?:string};
 type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>ReturnType<TreasuryAdapter['capacity']>;programmeCapacity?:(programmeId:string)=>ReturnType<TreasuryAdapter['capacity']>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
@@ -20,6 +20,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   catch(error){
    const message=error instanceof Error?error.message:'';
    if(message==='Invalid activation input')return res.status(400).json({error:message});
+   if(message==='Allowance adjustment key reused'||message==='Customer allowance cannot be adjusted')return res.status(409).json({error:message});
    if(message==='Activation outcome authority required')return res.status(403).json({error:message});
    if(['Activation campaign unavailable','Activation invitation unavailable','Customer allowance unavailable','Activation blocker unavailable','Activation agreement link unavailable'].includes(message))return res.status(404).json({error:message});
    if(['Activation offers unavailable','Customer allowance unavailable or exhausted','Revoke the redeemed customer allowance','Treasury capacity exceeded'].includes(message))return res.status(409).json({error:message});
@@ -55,8 +56,17 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.get('/programmes/:id/activation',route(async(req,res,user)=>res.json(await activationAccess(pool,user,String(req.params.id)))));
  router.post('/programmes/:id/activation/milestone',route(async(req,res,user)=>res.status(201).json(await defineMilestone(pool,user,String(req.params.id),req.body?.definition))));
  router.post('/programmes/:id/activation/invitations',route(async(req,res,user)=>res.status(201).json(await issueActivationInvite(pool,user,String(req.params.id),req.body))));
+ router.post('/programmes/:id/activation/integrations',route(async(req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  return res.status(201).json(await createSponsorIntegration(pool,user,String(req.params.id),req.body));
+ }));
+ router.post('/programmes/:id/activation/integrations/:integration/revoke',route(async(req,res,user)=>{
+  const revoked=await revokeSponsorIntegration(pool,user,String(req.params.id),String(req.params.integration));
+  return revoked?res.json(revoked):res.status(404).json({error:'Sponsor integration unavailable'});
+ }));
  router.post('/activation/invitations/:id/revoke',route(async(req,res,user)=>res.json(await revokeActivationInvite(pool,user,String(req.params.id)))));
  router.post('/activation/allowances/:id/revoke',route(async(req,res,user)=>res.json(await revokeCustomerAllowance(pool,user,String(req.params.id),queue()))));
+ router.post('/activation/allowances/:id/adjustments',route(async(req,res,user)=>res.json(await adjustCustomerAllowance(pool,user,String(req.params.id),req.body))));
  router.get('/programmes/:id/activation/blockers',route(async(req,res,user)=>res.json(await programmeBlockers(pool,user,String(req.params.id)))));
  router.post('/programmes/:id/activation/blockers',route(async(req,res,user)=>res.status(201).json(await createBlocker(pool,user,String(req.params.id),req.body))));
  router.post('/activation/blockers/:id/agreements',route(async(req,res,user)=>res.json(await linkActivationAgreement(pool,user,String(req.params.id),activationId(req.body?.agreementId)))));

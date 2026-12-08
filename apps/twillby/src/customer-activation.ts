@@ -1,4 +1,4 @@
-import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import {createHash,createHmac,randomBytes,randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
 import type {CommerceQueue} from './commerce-engine.js';
 
@@ -57,7 +57,23 @@ async function organizer(db:Pick<Pool,'query'>,user:string,programme:string){
  if(!role.rowCount)throw Error('Organizer access required');
 }
 
-export async function issueActivationInvite(pool:Pool,user:string,programme:string,input:any){
+export function issueActivationInvite(pool:Pool,user:string,programme:string,input:unknown){
+ return activationTransaction(pool,client=>issueInvite(client,user,programme,input));
+}
+
+function offerTerms(input:any,cap:string){
+ if(!Array.isArray(input)||!input.length||input.length>100)throw Error('Invalid activation input');
+ const offers=new Map<string,string|null>();
+ for(const entry of input){
+  const offer=activationId(entry?.offerId);
+  const offerLimit=entry.spendingLimit==null?null:limit(entry.spendingLimit);
+  if(offers.has(offer)||(offerLimit!==null&&BigInt(offerLimit)>BigInt(cap)))throw Error('Invalid activation input');
+  offers.set(offer,offerLimit);
+ }
+ return offers;
+}
+
+async function issueInvite(client:PoolClient,user:string,programme:string,input:any,token=randomBytes(32).toString('base64url')){
  programme=activationId(programme);
  const cap=limit(input?.spendingLimit);
  const expires=new Date(description(input.expiresAt,40));
@@ -65,15 +81,7 @@ export async function issueActivationInvite(pool:Pool,user:string,programme:stri
  const recipient=input.recipientId==null?null:activationId(input.recipientId);
  if(!Number.isFinite(+expires)||!Number.isFinite(+allowanceExpires)||+allowanceExpires<+expires
     ||+expires<=Date.now()||+expires>Date.now()+7*86400000)throw Error('Invalid activation input');
- if(!Array.isArray(input.offers)||!input.offers.length||input.offers.length>100)throw Error('Invalid activation input');
- const offers=new Map<string,string|null>();
- for(const entry of input.offers){
-  const offer=activationId(entry?.offerId);
-  const offerLimit=entry.spendingLimit==null?null:limit(entry.spendingLimit);
-  if(offers.has(offer)||(offerLimit!==null&&BigInt(offerLimit)>BigInt(cap)))throw Error('Invalid activation input');
-  offers.set(offer,offerLimit);
- }
- return activationTransaction(pool,async client=>{
+ const offers=offerTerms(input.offers,cap);
   await organizer(client,user,programme);
   const p=(await client.query(`SELECT p.status,p.activation_milestone_id,t.physical_account_id,
     (p.allocation::numeric-p.reserved-p.task_reserved-p.spent)::text AS available
@@ -87,7 +95,7 @@ export async function issueActivationInvite(pool:Pool,user:string,programme:stri
   if(valid.rowCount!==offers.size)throw Error('Activation offers unavailable');
   const headroom=(await client.query('SELECT activation_unreserved_permissions($1)::text AS promised',[programme])).rows[0].promised;
   if(BigInt(cap)+BigInt(headroom)>BigInt(p.available))throw Error('Programme allocation exceeded');
-  const invitationId=randomUUID(),token=randomBytes(32).toString('base64url');
+  const invitationId=randomUUID();
   await client.query('INSERT INTO invitations(id,programme_id,token_hash,expires_at) VALUES($1,$2,$3,$4)',[invitationId,programme,digest(token),expires]);
   await client.query(`INSERT INTO activation_invitation_policies(invitation_id,spending_limit,expires_at,recipient_id)
     VALUES($1,$2,$3,$4)`,[invitationId,cap,allowanceExpires,recipient]);
@@ -95,6 +103,54 @@ export async function issueActivationInvite(pool:Pool,user:string,programme:stri
     SELECT $1,offer,cap FROM unnest($2::uuid[],$3::bigint[]) terms(offer,cap)`,
     [invitationId,[...offers.keys()],[...offers.values()]]);
   return {invitationId,token,expiresAt:expires,allowanceExpiresAt:allowanceExpires};
+}
+
+export function createSponsorIntegration(pool:Pool,user:string,programme:string,input:any){
+ programme=activationId(programme);
+ const name=description(input?.name,120),cap=limit(input?.spendingLimit);
+ const offers=[...offerTerms(input.offers,cap)].map(([offerId,spendingLimit])=>({offerId,spendingLimit}));
+ return activationTransaction(pool,async client=>{
+  await organizer(client,user,programme);
+  const eligible=await client.query(`SELECT o.id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id
+   JOIN treasury_accounts t ON t.id=p.treasury_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id
+   WHERE p.id=$1 AND o.id=ANY($2::uuid[]) AND p.status='published' AND p.activation_milestone_id IS NOT NULL
+    AND t.physical_account_id IS NOT NULL AND o.state='published' AND pr.enabled`,[programme,offers.map(o=>o.offerId)]);
+  if(eligible.rowCount!==offers.length)throw Error('Activation offers unavailable');
+  const secret=randomBytes(32).toString('base64url');
+  const integration=(await client.query(`INSERT INTO sponsor_integrations
+   (id,programme_id,organizer_id,name,secret_hash,spending_limit,offer_terms,expires_at)
+   VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '30 days') RETURNING id,name,expires_at`,
+   [randomUUID(),programme,user,name,digest(secret),cap,JSON.stringify(offers)])).rows[0];
+  return {...integration,secret};
+ });
+}
+
+export function revokeSponsorIntegration(pool:Pool,user:string,programme:string,id:string){
+ return activationTransaction(pool,async client=>{
+  await organizer(client,user,activationId(programme));
+  return (await client.query(`UPDATE sponsor_integrations SET revoked_at=COALESCE(revoked_at,clock_timestamp())
+   WHERE id=$1 AND programme_id=$2 RETURNING id,revoked_at`,[activationId(id),programme])).rows[0];
+ });
+}
+
+export function sponsorHandoff(pool:Pool,secret:string,requestKey:unknown){
+ if(!/^[A-Za-z0-9_-]{43}$/.test(secret))throw Error('Sponsor credential unavailable');
+ if(typeof requestKey!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(requestKey))throw Error('Invalid activation input');
+ return activationTransaction(pool,async client=>{
+  const row=(await client.query(`SELECT * FROM sponsor_integrations WHERE secret_hash=$1
+   AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE`,[digest(secret)])).rows[0];
+  if(!row)throw Error('Sponsor credential unavailable');
+  await organizer(client,row.organizer_id,row.programme_id);
+  const token=createHmac('sha256',secret).update('twillby-sponsor-handoff:v1:'+requestKey).digest('base64url');
+  const existing=(await client.query(`SELECT i.id AS "invitationId",i.expires_at AS "expiresAt",s.expires_at AS "allowanceExpiresAt"
+   FROM invitations i JOIN activation_invitation_policies s ON s.invitation_id=i.id
+   WHERE i.programme_id=$1 AND i.token_hash=$2`,[row.programme_id,digest(token)])).rows[0];
+  if(existing)return {...existing,token};
+  const now=Date.now();
+  return issueInvite(client,row.organizer_id,row.programme_id,{
+   spendingLimit:row.spending_limit,offers:row.offer_terms,
+   expiresAt:new Date(now+30*60_000).toISOString(),allowanceExpiresAt:new Date(now+7*86400000).toISOString(),
+  },token);
  });
 }
 
@@ -161,6 +217,61 @@ export async function revokeCustomerAllowance(pool:Pool,user:string,id:string,qu
  });
 }
 
+export function adjustCustomerAllowance(pool:Pool,user:string,id:string,input:any){
+ id=activationId(id);
+ const kind=input?.kind;
+ if(kind!=='top_up'&&kind!=='renew')throw Error('Invalid activation input');
+ const amount=limit(input?.amount);
+ const key=description(input?.key,128);
+ const expiry=kind==='renew'?new Date(description(input.expiresAt,40)):null;
+ if(expiry&&!Number.isFinite(+expiry))throw Error('Invalid activation input');
+ const terms={kind,amount,expiresAt:expiry?.toISOString()??null};
+ return activationTransaction(pool,async client=>{
+  const campaign=(await client.query(`SELECT p.id,p.status,(p.allocation::numeric-p.spent-p.reserved-p.task_reserved)::text AS headroom
+   FROM customer_allowances a JOIN programmes p ON p.id=a.programme_id WHERE a.id=$1 FOR UPDATE OF p`,[id])).rows[0];
+  if(!campaign)throw Error('Customer allowance unavailable');
+  await organizer(client,user,campaign.id);
+  const allowance=(await client.query('SELECT * FROM customer_allowances WHERE id=$1 FOR UPDATE',[id])).rows[0];
+  const previous=(await client.query('SELECT terms,result FROM customer_allowance_adjustments WHERE allowance_id=$1 AND request_key=$2',[id,key])).rows[0];
+  if(previous){
+   if(previous.terms.kind!==kind||previous.terms.amount!==amount||previous.terms.expiresAt!==terms.expiresAt)throw Error('Allowance adjustment key reused');
+   return previous.result;
+  }
+  const now=Date.now();
+  if(campaign.status!=='published'||allowance.revoked_at)throw Error('Customer allowance cannot be adjusted');
+  if(kind==='top_up'&&+allowance.expires_at<=now||expiry&&(+allowance.expires_at>now||+expiry<=now||+expiry>now+30*86400000||allowance.reserved!=='0'))
+   throw Error('Customer allowance cannot be adjusted');
+  const promises=(await client.query('SELECT activation_unreserved_permissions($1)::text AS amount',[campaign.id])).rows[0].amount;
+  if(BigInt(amount)+BigInt(promises)>BigInt(campaign.headroom))throw Error('Programme allocation exceeded');
+  if(expiry){
+   // Old grants keep their original expiry, including grants on unfinished agreements.
+   const grants=await client.query(`SELECT s.offer_id,terms.spending_limit FROM commerce_sponsorships s
+    JOIN commerce_offers o ON o.id=s.offer_id JOIN commerce_provider_profiles p ON p.id=o.profile_id
+    JOIN activation_invitation_offers terms ON terms.invitation_id=$3 AND terms.offer_id=s.offer_id
+    WHERE s.allowance_id=$1 AND s.expires_at=$2 AND s.revoked_at IS NULL
+      AND o.state='published' AND p.enabled`,[id,allowance.expires_at,allowance.invitation_id]);
+   if(!grants.rowCount)throw Error('Activation offers unavailable');
+   for(const grant of grants.rows)await client.query(`INSERT INTO commerce_sponsorships
+    (id,offer_id,member_id,spending_limit,expires_at,allowance_id)
+    VALUES($1,$2,$3,LEAST($4::bigint,$5::bigint),$6,$7)`,
+    [randomUUID(),grant.offer_id,allowance.member_id,amount,grant.spending_limit??amount,expiry,id]);
+  }
+  const newLimit=BigInt(expiry?allowance.spent:allowance.spending_limit)+BigInt(amount);
+  if(newLimit>9223372036854775807n)throw Error('Invalid activation input');
+  if(!expiry)await client.query(`UPDATE commerce_sponsorships s SET spending_limit=s.spending_limit+$1
+   FROM activation_invitation_offers terms
+   WHERE s.allowance_id=$2 AND s.expires_at=$3 AND s.revoked_at IS NULL
+    AND terms.invitation_id=$4 AND terms.offer_id=s.offer_id AND terms.spending_limit IS NULL`,
+   [amount,id,allowance.expires_at,allowance.invitation_id]);
+  const result=(await client.query(`UPDATE customer_allowances SET spending_limit=$2,expires_at=COALESCE($3,expires_at)
+   WHERE id=$1 RETURNING id,spending_limit,reserved,spent,expires_at`,[id,newLimit.toString(),expiry])).rows[0];
+  const serialized={...result,expires_at:result.expires_at.toISOString()};
+  await client.query(`INSERT INTO customer_allowance_adjustments(allowance_id,request_key,organizer_id,terms,result)
+   VALUES($1,$2,$3,$4,$5)`,[id,key,user,JSON.stringify(terms),JSON.stringify(serialized)]);
+  return serialized;
+ });
+}
+
 export async function activationAccess(pool:Pool,user:string,programme:string){
  const p=(await pool.query(`SELECT p.status,m.role,ms.id AS milestone_id,ms.definition AS milestone_definition
    FROM programmes p JOIN memberships m ON m.community_id=p.community_id
@@ -175,7 +286,7 @@ export async function activationAccess(pool:Pool,user:string,programme:string){
      'reserved',s.reserved::text,'spent',s.spent::text,'revoked_at',s.revoked_at,
      'eligible',(s.revoked_at IS NULL AND s.expires_at>clock_timestamp() AND o.state='published' AND pr.enabled))
      ORDER BY s.offer_id) FROM commerce_sponsorships s JOIN commerce_offers o ON o.id=s.offer_id
-     JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE s.allowance_id=a.id),'[]'::jsonb) AS offers
+     JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE s.allowance_id=a.id AND s.expires_at=a.expires_at),'[]'::jsonb) AS offers
    FROM customer_allowances a JOIN users u ON u.id=a.member_id
    WHERE a.programme_id=$1 AND ($4='organizer' OR a.member_id=$2) ORDER BY a.id`,
    [programme,user,p.status,p.role])).rows;
