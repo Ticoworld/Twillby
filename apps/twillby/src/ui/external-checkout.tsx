@@ -1,0 +1,48 @@
+import React from 'react';
+import type {Offer, ProgrammeView} from '../consumer-data.js';
+import {Icon, Mark} from './art.js';
+import {Button, allowanceFor, kindInfo, money, useApp, useAction, type Member} from './core.js';
+import {authorize} from './member-pages.js';
+
+/** Another application asked to buy a service with the same sponsored access. This page shows exactly what will be charged,
+ *  who pays, and what is left, then hands the result back. Nothing here grants access: only a verified settlement does. */
+export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: ProgrammeView; offer: Offer; member: Member; rememberPlanner: (id: string) => void}) {
+  const {data, run, go, refresh} = useApp();
+  const d = data!;
+  const [busy, act] = useAction(run);
+  const fee = BigInt(d.status.maxFeeShannons);
+  const charge = BigInt(offer.rate_shannons) + fee;
+  const allow = allowanceFor(d, offer);
+  const funding: 'sponsored' | 'personal' = allow.covers ? 'sponsored' : 'personal';
+  const blocked = funding === 'personal' && !d.personalReady;
+  const from = (() => { try { return document.referrer ? new URL(document.referrer).hostname : ''; } catch { return ''; } })();
+  const after = allow.covers ? allow.left - charge : null;
+  return <div className="page narrow"><div className="xco">
+    <div className="xco-link" aria-hidden="true"><span className="app">{from ? from.slice(0, 1).toUpperCase() : '↗'}</span><i /><span className="app tw"><Mark size={28} /></span></div>
+    <h1>{from ? from : 'Another app'} is asking to buy this</h1>
+    <dl className="xco-rows">
+      <div><dt>Service</dt><dd>{offer.title}<small>{kindInfo[offer.kind].label} · {offer.host}</small></dd></div>
+      <div><dt>Charge</dt><dd className="num">{money(String(charge))}<small>{fee > 0n ? 'includes up to ' + money(String(fee)) + ' network fee' : 'exact, one time'}</small></dd></div>
+      <div><dt>Paid by</dt><dd>{allow.covers ? view.community.name : 'Your own account'}<small>{allow.covers ? 'Sponsored access. Nothing leaves your account.' : 'Not covered by sponsored access'}</small></dd></div>
+      {after !== null && <div><dt>Left after</dt><dd className="num">{money(String(after > 0n ? after : 0n))}</dd></div>}
+    </dl>
+    {blocked ? <div className="notice warn" role="status"><Icon name="alert" size={20} /><span>This isn't covered by your sponsored access, and you have no personal account set up.</span></div> : null}
+    <Button tone="primary" block busy={busy} disabled={blocked} onClick={() => void act(async () => authorize({view, offer, member, funding, cap: String(charge), rememberPlanner, go, refresh}))}>{busy ? 'Approving…' : 'Approve purchase'}</Button>
+    <p className="tiny faint" style={{textAlign: 'center'}}>Access is granted by the app only after payment is confirmed.</p>
+    <a className="link small" href="/app" style={{textAlign: 'center'}}>Cancel</a>
+  </div></div>;
+}
+
+const STEPS = ['Approved', 'Payment pending', 'Settled', 'Access granted'] as const;
+/** Progress for a purchase that began in another app. Driven only by the agreement state read back from the server. */
+export function ExternalProgress({agreement, error, onRetry, onCheck}: {agreement: any; error: boolean; onRetry: () => void; onCheck: () => void}) {
+  const settled = agreement.units?.some((u: any) => u.state === 'settled');
+  const failed = agreement.state === 'failed';
+  const at = failed ? 1 : agreement.state === 'finished' && settled ? (error ? 2 : 3) : agreement.state === 'authorized' ? 0 : 1;
+  return <div className={'xprog' + (failed ? ' bad' : '')} role="status" aria-live="polite">
+    <ol>{STEPS.map((s, i) => <li key={s} className={failed && i === at ? 'bad' : i < at ? 'done' : i === at ? 'now' : ''}><span>{i < at ? <Icon name="check" size={14} /> : failed && i === at ? <Icon name="alert" size={14} /> : i === at && at < 3 ? <i className="spin" /> : i + 1}</span>{s}</li>)}</ol>
+    {failed && <p><b>The payment did not go through.</b> Nothing was granted and nothing was charged to you. <button className="link" onClick={onCheck}>Check status again</button></p>}
+    {error && !failed && <p><b>Payment settled, but we could not hand you back.</b> Your receipt is below. <button className="link" onClick={onRetry}>Try again</button></p>}
+    {!failed && !error && at === 3 && <p>Returning you to the app…</p>}
+  </div>;
+}

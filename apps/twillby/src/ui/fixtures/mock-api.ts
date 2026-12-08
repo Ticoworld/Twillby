@@ -80,6 +80,8 @@ export function installFixtures(scenario: string) {
     }, 3000);
   };
 
+  const apiFail = new URLSearchParams(location.search).get('apifail') === '1';
+  const failPay = new URLSearchParams(location.search).get('failpay') === '1';
   const real = window.fetch.bind(window);
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
   window.fetch = async (input, init) => {
@@ -106,6 +108,7 @@ export function installFixtures(scenario: string) {
     if (p === '/commerce/owner-connections') return reply(scenario === 'member' ? [{id: 'c1', state: 'ready', network: 'pudge-testnet', fiber_public_key: '02ab…fixture'}] : []);
     if (p === '/commerce/owner-endpoints') return reply([]);
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/offers$/))) return reply(offers[m[1]] ?? []);
+    if (apiFail && /^\/commerce\/programmes\/[^/]+\/activity$/.test(p)) return reply({error: 'Upstream unavailable'}, 500);
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activity$/))) return reply(activity[m[1]] ?? []);
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/budget$/))) return reply({allocation: shannons(0.5), spent: shannons(0.0032), reserved: shannons(0.0001), task_reserved: shannons(0.2), outstanding_reward_shannons: '5000000', observedAt: new Date().toISOString(), recent: [{id: 'r1', label: 'Resource purchase · sponsored', at: new Date().toISOString(), amount: '150000'}]});
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/sponsorships$/))) return reply([{id: 's1', title: 'Turn an idea into a workshop', display_name: 'Chidi', spending_limit: '1200000', reserved: '0', spent: '300000', revoked_at: null, expires_at: new Date(Date.now() + 3600000).toISOString()}]);
@@ -118,6 +121,7 @@ export function installFixtures(scenario: string) {
     if (p === '/commerce/profiles') return reply(scenario === 'provider' ? [{id: 'pf1', name: 'Northlight Studio', host_account_id: 'h1'}] : []);
     if (p === '/commerce/provider-transports' || p === '/commerce/provider-accounts') return reply([]);
     if ((m = p.match(/^\/tasks\/([^/]+)\/submissions$/))) return method === 'POST' ? reply({ok: true}) : reply([{id: 'sub1', display_name: 'Chidi', contribution: 'Found 3 keyboard traps in the agenda editor and drafted fixes.', state: 'submitted', reward_state: null}]);
+    if ((m = p.match(/^\/commerce\/agreements\/([^/]+)\/planner-return$/))) return failPay || !agreements[m[1]] ? reply({error: 'Return is not available'}, 409) : reply({url: location.origin + '/app?fixture=' + scenario + '&returned=1'});
     if (p === '/commerce/agreements' && method === 'POST') {
       const offer = Object.values(offers).flat().find((o: any) => o.id === body.offerId) as Json;
       const prog = Object.keys(offers).find(k => (offers[k] as Json[]).some(o => o.id === offer.id))!;
@@ -128,6 +132,7 @@ export function installFixtures(scenario: string) {
       const a = agreements[m[1]]; if (!a) return reply({error: 'Not found'}, 404);
       if (m[2] === 'start') {
         if (a.kind === 'session') { a.state = 'active'; tick(a); }
+        else if (a.kind === 'resource' && failPay) { a.state = 'failed'; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'failed', amount_shannons: a.cap_shannons}]; }
         else if (a.kind === 'resource') { a.state = 'finished'; a.spent_shannons = a.cap_shannons; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'settled', amount_shannons: a.cap_shannons, actual_fee_shannons: '0', payment_hash: '0x5b…fixture', provider_receipt: true, delivery: {markdown: doc}}]; }
         else { a.state = 'active'; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'held', amount_shannons: a.cap_shannons, input: body, outcome_deadline: new Date(Date.now() + 90000).toISOString()}]; }
         sync(a); return reply(a);

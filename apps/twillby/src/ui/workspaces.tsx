@@ -150,9 +150,6 @@ export function Provider({member}: {member: Member}) {
   const profiles = useFetch(() => api<any[]>('/commerce/profiles'), []);
   const [sheet, setSheet] = useState(false);
   const enrolled = (profiles.value ?? []).length > 0;
-  const running = incoming.filter(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
-  const done = incoming.filter(({item}) => item.state === 'finished');
-  const settled = done.reduce((n, {item}) => n + BigInt(item.spent_shannons), 0n);
   const reload = async () => { await refresh(); await profiles.reload(); };
   return <div className="page">
     <div className="page-head"><h1>Expert workspace</h1><Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>

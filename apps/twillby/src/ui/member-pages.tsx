@@ -9,6 +9,7 @@ import {useEarnings} from './earnings.js';
 import {ActivityRow, ExpertRow, OfferCard, Ticket} from './widgets.js';
 import {BlockerCard, BlockerForm, HelpSheet, blockerReady, emptyBlocker, loadDraft, saveDraft, type Blocker} from './blocker.js';
 import {feature} from './features.js';
+import {ExternalCheckout} from './external-checkout.js';
 
 /* ───────── shared: join / create ───────── */
 export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -206,7 +207,9 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const allow = allowanceFor(d, offer);
   const existing = view.activity.find(a => a.offer_id === offer.id && a.member_id === member.id && ['authorized', 'active', 'stopping'].includes(a.state));
   const own = offer.host_id === member.id;
+  const external = /^[A-Za-z0-9_-]{43}$/.test(new URLSearchParams(location.search).get('planner') ?? '');
   const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
+  if (external && !existing && !own) return <ExternalCheckout {...{view, offer, member, rememberPlanner}} />;
   return <div className="page">
     <Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], [offer.title]]} />
     <div className="cockpit">
@@ -241,6 +244,20 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   </div>;
 }
 
+/** Create (or resume) the spending authorization. The idempotency key is persisted so a retry can never double-authorize. */
+export async function authorize({view, offer, member, funding, cap, blocker, rememberPlanner, go, refresh, close}: {view: ProgrammeView; offer: Offer; member: Member; funding: 'sponsored' | 'personal'; cap: string; blocker?: Blocker; rememberPlanner: (id: string) => void; go: (p: string) => void; refresh: () => Promise<void>; close?: () => void}) {
+  const key = 'twillby:commerce-authorization:' + offer.id + ':' + member.id;
+  let saved = JSON.parse(localStorage.getItem(key) || 'null');
+  if (saved && view.activity.some(a => a.idempotency_key === saved.key && ['finished', 'failed'].includes(a.state))) saved = null;
+  if (saved && (saved.cap !== cap || saved.funding !== funding)) throw Error('Check the earlier authorization before changing the funding or limit.');
+  if (!saved) { saved = {key: crypto.randomUUID(), cap, funding}; localStorage.setItem(key, JSON.stringify(saved)); }
+  const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, confirm: true, ...(blocker ? {blocker} : {})});
+  rememberPlanner(agreement.id); saveDraft(null);
+  close?.(); go(receiptPath(view, agreement.id));
+  if (offer.kind === 'resource' && funding === 'sponsored') await api('/commerce/agreements/' + agreement.id + '/start', 'POST', {});
+  void refresh();
+}
+
 function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: boolean; onClose: () => void; view: ProgrammeView; offer: Offer; member: Member; rememberPlanner: (id: string) => void}) {
   const {data, run, go, refresh} = useApp();
   const d = data!;
@@ -261,16 +278,7 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); if (blocked) return;
     void act(async () => {
-      const key = 'twillby:commerce-authorization:' + offer.id + ':' + member.id;
-      let saved = JSON.parse(localStorage.getItem(key) || 'null');
-      if (saved && view.activity.some(a => a.idempotency_key === saved.key && ['finished', 'failed'].includes(a.state))) saved = null;
-      if (saved && (saved.cap !== cap || saved.funding !== funding)) throw Error('Check the earlier authorization before changing the funding or limit.');
-      if (!saved) { saved = {key: crypto.randomUUID(), cap, funding}; localStorage.setItem(key, JSON.stringify(saved)); }
-      const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, confirm: true, ...(needsBrief && blockerReady(brief) ? {blocker: brief} : {})});
-      rememberPlanner(agreement.id); saveDraft(null);
-      onClose(); go(receiptPath(view, agreement.id));
-      if (offer.kind === 'resource' && funding === 'sponsored') await api('/commerce/agreements/' + agreement.id + '/start', 'POST', {});
-      void refresh();
+      await authorize({view, offer, member, funding, cap, blocker: needsBrief && blockerReady(brief) ? brief : undefined, rememberPlanner, go, refresh, close: onClose});
     });
   };
   if (phase === 'brief') return <Sheet open={open} onClose={onClose} title="What are you stuck on?"><BlockerForm value={brief} onChange={v => { setBrief(v); saveDraft(v); }} /><Button tone="primary" block disabled={!blockerReady(brief)} onClick={() => setPhase('pay')}>Continue</Button></Sheet>;

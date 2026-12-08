@@ -678,3 +678,30 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
 .choose2 small{color:var(--ink-3)}
 .nudge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;margin-bottom:18px;border-radius:var(--r-l);background:var(--surface);box-shadow:0 0 0 2px var(--mint)}
 .nudge small{display:block;color:var(--ink-3)}
+
+/* ═════ v4: external checkout ═════ */
+.xco{display:flex;flex-direction:column;gap:18px;padding:clamp(20px,4vw,36px);margin:clamp(8px,4vw,40px) auto;max-width:520px;border-radius:var(--r-xl);background:var(--surface);box-shadow:0 0 0 1px var(--line),var(--shadow-2);animation:rise .5s var(--ease) both}
+.xco h1{font-size:1.6rem;line-height:1.15;text-align:center}
+.xco-link{display:flex;align-items:center;justify-content:center;gap:0}
+.xco-link .app{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--surface-2);font-family:var(--display);font-weight:800;font-size:1.3rem}
+.xco-link .tw{background:var(--ink);color:#fff}
+.xco-link i{width:64px;height:4px;border-radius:4px;background:repeating-linear-gradient(90deg,var(--sun) 0 10px,transparent 10px 16px);animation:march 1s linear infinite}
+@keyframes march{to{background-position:16px 0}}
+.xco-rows{margin:0;display:flex;flex-direction:column}
+.xco-rows>div{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px dashed var(--line-2)}
+.xco-rows dt{color:var(--ink-3)}.xco-rows dd{margin:0;text-align:right;font-weight:700}
+.xco-rows small{display:block;font-weight:500;color:var(--ink-3)}
+.xprog{padding:18px 20px;border-radius:var(--r-l);background:var(--surface);box-shadow:0 0 0 1px var(--line);margin-bottom:18px}
+.xprog ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.xprog li{display:flex;flex-direction:column;gap:8px;font-size:.82rem;font-weight:650;color:var(--ink-3);position:relative}
+.xprog li span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);font-size:.8rem}
+.xprog li.done,.xprog li.now{color:var(--ink)}.xprog li.done span{background:var(--mint);color:#fff}.xprog li.now span{background:var(--sun)}
+.xprog li.bad span{background:var(--rose,#e11d48);color:#fff}
+.xprog li:not(:last-child)::after{content:"";position:absolute;left:36px;right:-4px;top:13px;height:2px;background:var(--line-2)}
+.xprog li.done:not(:last-child)::after{background:var(--mint)}
+.xprog p{margin:14px 0 0}
+@media (max-width:520px){.xprog li{font-size:.72rem}.xprog li:not(:last-child)::after{left:32px}}
+
+/* connection strip */
+.conn{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 16px;background:var(--sun);color:#241a02;font-size:.88rem;font-weight:650;position:sticky;top:0;z-index:30}
+.conn .link{color:inherit;text-decoration:underline}

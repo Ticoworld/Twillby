@@ -79,6 +79,34 @@ const flows = {
     await p.getByRole('button', {name: 'Not resolved', exact: true}).click();
     await p.getByText('Webhook signature mismatch').waitFor(); await s('filtered');
   },
+  async external(p, s) {
+    const ch = 'b'.repeat(43);
+    await p.goto(`${origin}${prog}/services/${C}32?fixture=member&planner=${ch}`);
+    await p.getByRole('heading', {name: /is asking to buy this/}).waitFor();
+    await p.getByText(/Sponsored access/).waitFor(); await s('approve');
+    await p.getByRole('button', {name: 'Approve purchase'}).click();
+    await p.waitForURL(/returned=1/, {timeout: 15000});
+    await s('returned');
+  },
+  async 'external-failure'(p, s) {
+    const ch = 'c'.repeat(43);
+    await p.goto(`${origin}${prog}/services/${C}32?fixture=member&failpay=1&planner=${ch}`);
+    await p.getByRole('button', {name: 'Approve purchase'}).click();
+    await p.getByText('The payment did not go through.').waitFor({timeout: 10000}); await s('failed');
+    if (p.url().includes('returned=1')) throw Error('must not return to the app after a failed payment');
+  },
+  async recovery(p, s) {
+    await p.goto(`${origin}/app?fixture=member&apifail=1`);
+    await p.getByText(/did not load completely/).waitFor(); await s('degraded');
+    await p.goto(`${origin}/app?fixture=member`);
+    await p.getByText(/Good (morning|afternoon|evening)|Still up/).waitFor();
+    await p.context().setOffline(true);
+    await p.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await p.getByText(/You are offline/).waitFor(); await s('offline');
+    await p.context().setOffline(false);
+    await p.evaluate(() => window.dispatchEvent(new Event('online')));
+    await p.getByText(/You are offline/).waitFor({state: 'detached'}); await s('back-online');
+  },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
     await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');
