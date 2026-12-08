@@ -62,21 +62,31 @@ export function AgreementPanel(props:Props&{id:string;onChange:()=>Promise<void>
  const [agreement,setAgreement]=useState<any>(null),[media,setMedia]=useState<any>(null),[notes,setNotes]=useState(''),[loadError,setLoadError]=useState(false);
  const plannerChallenge=sessionStorage.getItem('twillby:planner:'+props.id);
  const [plannerError,setPlannerError]=useState(false);
+ const returning=useRef(false);
  async function returnToPlanner(){
+  if(!plannerChallenge||returning.current)return;
+  returning.current=true;
   try{
    const {url}=await api<{url:string}>('/commerce/agreements/'+props.id+'/planner-return','POST',{challenge:plannerChallenge});
    location.assign(url);
-  }catch{setPlannerError(true);}
+  }catch{returning.current=false;setPlannerError(true);}
  }
+ const plannerReady=Boolean(agreement?.state==='finished'&&agreement.units?.some((item:any)=>item.state==='settled'));
  useEffect(()=>{
-  if(plannerChallenge&&agreement?.state==='finished'&&agreement.units?.some((item:any)=>item.state==='settled'))void returnToPlanner();
- },[agreement?.state]);
+  if(plannerReady&&plannerChallenge)void returnToPlanner();
+ },[props.id,plannerReady,plannerChallenge]);
  const stopped=useRef(false),consenting=useRef(false),renewing=useRef(false),current=useRef<any>(null);
  const load=async()=>{const result=await api<any>('/commerce/agreements/'+props.id);if(result.programme_id!==props.programmeId)throw Error('Agreement is unavailable in this programme.');current.current=result;setAgreement(result);setLoadError(false);if(['stopping','finished','failed'].includes(result.state)){stopped.current=true;consenting.current=false;setMedia(null);sessionStorage.removeItem('twillby:commerce-consent:'+props.id);}return result;};
  const stop=async()=>{stopped.current=true;consenting.current=false;setMedia(null);sessionStorage.removeItem('twillby:commerce-consent:'+props.id);const outcomes=await Promise.allSettled([stopOwnerService(current.current),api('/commerce/agreements/'+props.id+'/stop','POST',{})]);for(const outcome of outcomes)if(outcome.status==='rejected')throw outcome.reason;await load();await props.onChange();await props.refresh();};
  useEffect(()=>{
+  current.current=null;
   stopped.current=false;consenting.current=sessionStorage.getItem('twillby:commerce-consent:'+props.id)==='yes';setMedia(null);void load().catch(()=>setLoadError(true));
-  const timer=setInterval(()=>void load().catch(()=>{}),1000);
+  let loading=false;
+  const timer=setInterval(()=>{
+   if(loading||['finished','failed'].includes(current.current?.state))return;
+   loading=true;
+   void load().catch(()=>{}).finally(()=>{loading=false;});
+  },1000);
   const consent=setInterval(()=>{if(consenting.current&&!renewing.current&&!stopped.current&&current.current?.member_id===props.memberId){renewing.current=true;void ownerServiceConsent(current.current).then(body=>{if(!stopped.current)return api('/commerce/agreements/'+props.id+'/consent','POST',body);}).catch(()=>{stopped.current=true;consenting.current=false;setMedia(null);}).finally(()=>{renewing.current=false;});}},750);
   const leave=()=>{if(consenting.current&&!stopped.current){stopped.current=true;consenting.current=false;sessionStorage.removeItem('twillby:commerce-consent:'+props.id);void stopOwnerService(current.current).catch(()=>{});navigator.sendBeacon('/api/commerce/agreements/'+props.id+'/stop',new Blob(['{}'],{type:'application/json'}));}};
   window.addEventListener('pagehide',leave);return()=>{clearInterval(timer);clearInterval(consent);window.removeEventListener('pagehide',leave);if(props.stopOnLeave&&current.current?.kind==='session')leave();};

@@ -4,7 +4,7 @@ import {signerActor} from './signer-actor.mjs';
 import {hostedMemberChannel} from './hosted-member-channel.mjs';
 import {hostedMemberOwner} from './hosted-member-owner.mjs';
 const $=id=>document.getElementById(id),encoder=new TextEncoder(),hex=b=>'0x'+Array.from(b,x=>x.toString(16).padStart(2,'0')).join(''),b64=b=>btoa(String.fromCharCode(...b)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-const marker='twillby.member-wallet.database.v2';let config,signer,vault,dbName,tail=Promise.resolve(),pending=new Map(),busy=false,ownerRequest,cancellationHash,memberFundingAvailable=false;
+const marker='twillby.member-wallet.database.v2';let config,signer,vault,dbName,tail=Promise.resolve(),pending=new Map(),busy=false,ownerRequest,cancellationHash,memberFundingAvailable=false,resumableOpening=false;
 const unb64=value=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
 const action=fn=>{const next=tail.then(async()=>{busy=true;try{return await fn();}finally{busy=false;}});tail=next.catch(error=>{$('status').textContent=error.message||(typeof error==='string'?error:'Account operation unavailable. Retain the current identity.');});return tail;};
 const status=text=>$('status').textContent=text;
@@ -12,7 +12,8 @@ function buttons(){$('withdrawalKey').hidden=!signer||!(vault?.withdrawal?.confi
 function memberFundingButtons(){
  const active=Boolean(signer&&vault?.fundingMode==='member'&&vault.opening);
  $('memberFunding').hidden=!signer||!config?.provisioningEnabled||(!active&&!memberFundingAvailable);
- $('provisionMember').hidden=Boolean(vault?.opening);
+ $('provisionMember').hidden=Boolean(vault?.opening)||resumableOpening||Boolean(vault?.openingIntent);
+ $('resumeOpening').hidden=!signer||Boolean(vault?.opening)||!(resumableOpening||vault?.openingIntent);
  $('memberFundingTransaction').hidden=!active;
  $('fundChannel').hidden=active;
  const ready=active&&vault.openingExitRecorded&&!vault.fundingAttempted;
@@ -70,6 +71,7 @@ async function unlock(){
  });
  show();
  status('Account unlocked. Your existing identity is retained.');
+ if(vault.enrollmentReceipt)await refresh();
 }
 async function connect(){
  if(!vault.enrollmentReceipt){const requestId=hex(crypto.getRandomValues(new Uint8Array(32))),proposal={rootPublicKey:signer.identityPublicKey,requestId,receiptKey:vault.receiptPublic,exitScript:vault.exitScript},issued=await productRequest('admission',proposal),a=issued.admission;
@@ -99,10 +101,11 @@ async function refresh(){
    await save();
   }
   memberFundingAvailable=Boolean(approval.memberFundingLock);
+  resumableOpening=Boolean(approval.opening_request);
   buttons();
  }
  const result=JSON.parse(await window.twillbyRpc('fiber','list_channels',JSON.stringify([{include_closed:true}]),signer.tenantTokenForTransport()));if(result.error)throw Error('Channel observation unavailable.');const channels=result.result?.channels;if(!Array.isArray(channels))throw Error('Channel observation invalid.');const ready=channels.filter(c=>c.state?.state_name==='ChannelReady'&&c.enabled&&!c.funding_udt_type_script&&!unresolvedChannelTlcs(c.pending_tlcs).length);$('readiness').textContent=ready.length?`Ready channels: ${ready.length}. Inbound capacity: ${ready.reduce((n,c)=>n+BigInt(c.remote_balance),0n)} shannons. Spending balance: ${ready.reduce((n,c)=>n+BigInt(c.local_balance),0n)} shannons. These are native channel observations; product reward claims are separate.`:'Channel provisioning is still required. Sponsored participation remains available.';}
-async function lock(){memberFundingAvailable=false;await signer?.close();signer=undefined;vault=undefined;lockSignerStore(dbName);$('phrase').value='';show();status('Account locked.');}
+async function lock(){memberFundingAvailable=false;resumableOpening=false;await signer?.close();signer=undefined;vault=undefined;lockSignerStore(dbName);$('phrase').value='';show();status('Account locked.');}
 function exportExitKey(){
  if(!signer||!(vault?.withdrawal?.confirmedAt||vault?.withdrawalHistory?.length))throw Error('Unlock the wallet with a confirmed withdrawal first.');
  const key=vault.exitSecret;
@@ -119,6 +122,10 @@ const createReceivingInvoice=async()=>{const amount=$('receiveAmount').value.tri
 function renderServices(){const container=$('approvedServices');container.replaceChildren();for(const [id,item] of Object.entries(vault?.grants||{})){const article=document.createElement('article'),label=document.createElement('p'),button=document.createElement('button');label.textContent=item.terms.kind+' · '+item.terms.providerKey+' · cap '+item.terms.cap+' shannons · '+(item.stopped?'Stopped':'Approved until '+item.terms.expiresAt);button.textContent='Stop this service';button.disabled=item.stopped;button.addEventListener('click',()=>{owner.block(id);void action(()=>owner.stop(id));});article.append(label,button);container.append(article);}}
 const owner=hostedMemberOwner({separateStatus:true,vault:()=>vault,config:()=>config,save,channel,rpc:tenantRpc,paymentAbsent:async hash=>{if(!/^0x[0-9a-f]{64}$/.test(hash))return false;const body=JSON.parse(await window.twillbyRpc('fiber','get_payment',JSON.stringify([{payment_hash:hash}]),signer.tenantTokenForTransport()));return body.error?.data?.missingPaymentHash===hash;},owner:(operation,value)=>post('/api/owner/'+signer.tenantId+'/'+operation,value,signer.tenantTokenForTransport()),signPayload,decodeInvoice:invoice=>JSON.parse(decodeSignedInvoice(invoice,config.currency.toLowerCase(),Date.now())),onChange:renderServices});
 window.addEventListener('message',event=>{if(!config||event.origin!==config.productOrigin||event.source!==window.opener||event.data?.type!=='owner-request'||!/^[-0-9a-f]{36}$/.test(event.data.nonce)||event.data.path!=='/authorize'||JSON.stringify(event.data).length>24000||ownerRequest)return;ownerRequest=event.data;$('ownerTerms').textContent=JSON.stringify({network:config.network,...event.data.body?.terms},null,2);$('ownerReview').hidden=false;buttons();});
+window.addEventListener('message',event=>{
+ if(config&&event.origin===config.productOrigin&&event.source===window.opener&&event.data?.type==='owner-ready-query')
+  event.source.postMessage({type:'owner-ready'},event.origin);
+});
 const ownerReply=(result,error)=>{const request=ownerRequest;ownerRequest=undefined;$('ownerReview').hidden=true;buttons();if(request)window.opener?.postMessage({type:'owner-result',nonce:request.nonce,...(error?{error:true}:{result})},config.productOrigin);};
 $('approveOwner').addEventListener('click',()=>action(async()=>{try{if(!ownerRequest)throw Error('Exact service approval unavailable');const result=await owner.approve(ownerRequest.body?.terms);ownerReply(result,false);status('Exact service approved. Keep this wallet unlocked and use Stop here at any time.');}catch(error){ownerReply(undefined,true);throw error;}}));
 $('declineOwner').addEventListener('click',()=>ownerReply(undefined,true));
@@ -138,7 +145,7 @@ async function submitMemberFunding(){
  if(!file||file.size>24_000)throw Error('Select the signed funding transaction JSON.');
  await channel.fund(JSON.parse(await file.text()));
 }
-for(const [id,fn]of Object.entries({create,unlock,connect,refresh,lock,provision:()=>channel.open(),fundChannel:()=>channel.fund(),provisionMember:()=>channel.open('member'),downloadFunding,submitMemberFunding,approveSignature:()=>channel.approve(),withdraw:()=>channel.requestWithdrawal(),replaceChannel:async()=>{await channel.retire();await refresh();show();},approveCancellation:()=>channel.approveCancellation(cancellationHash),exportExitKey,receiveInvoice:createReceivingInvoice}))$(id).addEventListener('click',()=>action(fn));
+for(const [id,fn]of Object.entries({create,unlock,connect,refresh,lock,provision:()=>channel.open(),fundChannel:()=>channel.fund(),provisionMember:()=>channel.open('member'),resumeOpening:()=>channel.open(),downloadFunding,submitMemberFunding,approveSignature:()=>channel.approve(),withdraw:()=>channel.requestWithdrawal(),replaceChannel:async()=>{await channel.retire();await refresh();show();},approveCancellation:()=>channel.approveCancellation(cancellationHash),exportExitKey,receiveInvoice:createReceivingInvoice}))$(id).addEventListener('click',()=>action(fn));
 setInterval(()=>{if(signer&&vault?.opening&&!busy)void action(async()=>{await channel.poll();if(config.ownerApprovalEnabled&&vault.ownerConnected)await owner.tick();});},1000);
 let statusPolling=false;
 setInterval(()=>{

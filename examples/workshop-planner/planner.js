@@ -38,26 +38,41 @@ document.querySelector('#download').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
 
-const redeem = document.querySelector('#redeem');
-redeem.addEventListener('submit', async event => {
-  event.preventDefault();
+const purchase = new URLSearchParams(location.hash.slice(1)).get('purchase');
+if (purchase) {
+  history.replaceState(null, '', location.pathname + location.search);
   const status = document.querySelector('#receipt-status');
   const purchased = document.querySelector('#purchased');
-  const button = redeem.querySelector('button');
-  purchased.hidden = true;
-  status.textContent = 'Checking payment with the providerâ€¦';
-  button.disabled = true;
-  try {
-    const response = await fetch('/api/redeem', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename: redeem.elements.receipt.files[0].name }),
-    });
-    const receipt = await response.json();
-    if (!response.ok) throw Error(receipt.error);
-    purchased.querySelector('h2').textContent = receipt.title;
-    purchased.querySelector('pre').textContent = receipt.markdown;
-    purchased.hidden = false;
-    status.textContent = 'Payment verified. Your kit is ready.';
-  } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = false; }
-});
+  const retry = document.querySelector('#retry-receipt');
+
+  async function redeemPurchase() {
+    retry.hidden = true;
+    const started = performance.now();
+    status.textContent = 'Checking payment with the provider…';
+    try {
+      const response = await fetch('/api/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ purchase }),
+      });
+      const receipt = await response.json();
+      if (!response.ok) {
+        if (response.status === 403) {
+          status.textContent = 'Open your purchase receipt in Twillby to return with a fresh link.';
+          return;
+        }
+        throw Error(receipt.error || 'Payment verification is unavailable.');
+      }
+      purchased.querySelector('h2').textContent = receipt.title;
+      purchased.querySelector('pre').textContent = receipt.markdown;
+      purchased.hidden = false;
+      status.textContent = 'Payment verified. Your kit is ready.';
+      performance.measure('twillby.planner.delivery', { start: started, end: performance.now() });
+    } catch {
+      status.textContent = 'The kit is still locked. Check the original payment again.';
+      retry.hidden = false;
+    }
+  }
+  retry.addEventListener('click', redeemPurchase);
+  void redeemPurchase();
+}
