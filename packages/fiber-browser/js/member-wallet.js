@@ -86,6 +86,11 @@ async function connect(){
 async function refresh(){
  if(config?.provisioningEnabled&&vault.enrollmentReceipt){
   const approval=await post(`/api/provision/${signer.tenantId}/status`,{},signer.tenantTokenForTransport());
+  if(approval.state==='funding_claimed'&&approval.channel_id===vault.opening?.channel_id&&
+     approval.funding_tx_hash===vault.fundingAnchor?.tx_hash&&!vault.fundingAttempted){
+   vault.fundingAttempted=true;
+   await save();
+  }
   const abandoned=approval.abandonedChannelId;
   if(abandoned&&abandoned===vault.opening?.channel_id&&!vault.fundingAttempted){
    vault.abandonedOpenings??=[];
