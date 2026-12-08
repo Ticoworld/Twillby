@@ -29,7 +29,7 @@ const flows = {
     await p.getByRole('button', {name: 'Continue'}).click();
     await p.getByRole('button', {name: 'Open campaign'}).click();
     await p.getByRole('heading', {name: 'Your campaign is open'}).waitFor({timeout: 8000});
-    await p.getByText('Approve experts').first().waitFor();
+    await p.getByText('Invite an expert').first().waitFor();
     await s('live');
   },
   async 'invite-customer'(p, s) {
@@ -61,6 +61,17 @@ const flows = {
     await p.getByRole('button', {name: 'Accept sponsored access'}).waitFor(); await s('demo');
     await p.getByRole('button', {name: 'Revoke'}).first().click();
     await p.getByText('Revoked').first().waitFor();
+  },
+  async 'invite-expert'(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=organizer`);
+    await p.getByRole('button', {name: 'Experts & services'}).click();
+    await p.getByRole('heading', {name: 'Invite an expert'}).waitFor();
+    await p.getByRole('button', {name: 'Create expert link'}).click();
+    if (!(await p.getByLabel('Expert invitation link').inputValue()).includes('as=expert')) throw Error('no expert link'); await s('link');
+    await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite&as=expert`);
+    await p.getByRole('heading', {name: /invited to help customers get unstuck/}).waitFor(); await s('arrive');
+    await p.getByRole('button', {name: 'Accept invitation'}).click();
+    await p.getByRole('link', {name: 'Set up my expert profile'}).waitFor(); await s('joined');
   },
   async 'top-up'(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
@@ -123,11 +134,11 @@ const flows = {
     await p.getByText(/1 confirmed by you/).waitFor(); await s('report');
     await p.getByRole('button', {name: 'To review', exact: true}).click();
     await p.getByRole('button', {name: /API key rejected in production/}).click();
-    await p.getByText('You have not reported yet').or(p.getByText('You reported it resolved')).first().waitFor();
+    await p.getByText('Has not reported yet').or(p.getByText('Says it is resolved')).first().waitFor();
     await p.getByLabel('Evidence').first().fill('Reproduced the fix on a clean environment.');
     await s('review');
     await p.getByRole('button', {name: 'Record'}).first().click();
-    await p.getByText(/Sponsor confirmed it is resolved/).waitFor({timeout: 6000}); await s('confirmed');
+    await p.getByText(/You confirmed it is resolved/).waitFor({timeout: 6000}); await s('confirmed');
   },
   async external(p, s) {
     const ch = 'b'.repeat(43);

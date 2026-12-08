@@ -51,7 +51,7 @@ export function Money() {
           {BigInt(al.reserved) > 0n && <p className="tiny faint" style={{marginTop: 6}}>{money(al.reserved)} held for work in progress</p>}
           {milestone && <p className="tiny faint" style={{marginTop: 6}}>Goal: {milestone.definition}</p>}</div>; })}
       {grants.map(({g, offer}) => { const lim = BigInt(g.spending_limit), left = lim - BigInt(g.spent) - BigInt(g.reserved);
-        return <div className="panel" key={g.offer_id}><span className="pay sponsored">Community-paid pass</span><h3 style={{margin: '6px 0 10px'}}>{offer!.title}</h3>
+        return <div className="panel" key={g.offer_id}><span className="pay sponsored">Sponsor-paid pass</span><h3 style={{margin: '6px 0 10px'}}>{offer!.title}</h3>
           <div className="bar"><i style={{width: (lim > 0n ? Number((left > 0n ? left : 0n) * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left > 0n ? left : 0n))}</b> left</span><span>of {money(g.spending_limit)}</span></div></div>; })}</div></section>}
 
     <section className="section"><header><h2>Activity</h2></header>
@@ -59,7 +59,7 @@ export function Money() {
 
       </div>
       <aside className="side">
-    <section className="section"><header><h2>Earnings</h2>{s && <span className="small muted">Earned so far <b className="num">{money(s.rewards.settled_lifetime_shannons)}</b></span>}</header>
+    {(earn.loading || earn.error || earn.rewards.length > 0 || (s && (BigInt(s.rewards.settled_lifetime_shannons) > 0n || BigInt(s.rewards.approved_unpaid_shannons) > 0n))) && <section className="section"><header><h2>Earnings</h2>{s && <span className="small muted">Earned so far <b className="num">{money(s.rewards.settled_lifetime_shannons)}</b></span>}</header>
       {earn.loading ? <Skeletons rows={2} h={74} /> : earn.error && !s ? <ErrorPanel message="Earnings could not be loaded right now." retry={() => void reload()} /> : <>
         {s && (BigInt(s.rewards.approved_unpaid_shannons) > 0n || pendingN > 0n) && <div className="panel flat row wrap" style={{marginBottom: 12, outline: '2px dashed var(--sun)', outlineOffset: -2, background: 'transparent'}}>
           <div className="grow"><span className="pay unpaid">Approved, not yet yours</span><div className="num" style={{fontSize: '1.4rem'}}>{money(s.rewards.approved_unpaid_shannons)}</div></div>
@@ -73,7 +73,7 @@ export function Money() {
           </div>; })}</div>}
         {s?.accounts.filter(a => a.closure).map((a, i) => <p key={i} className="notice good" style={{marginTop: 12}}><Icon name="check" size={20} />Verified withdrawal · {money(a.closure!.returnedShannons)}</p>)}
       </>}
-    </section>
+    </section>}
 
       </aside>
     </div>

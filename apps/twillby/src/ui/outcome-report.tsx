@@ -38,7 +38,7 @@ function CaseSheet({view, blocker, who, milestone, onClose, reload}: {view: Prog
           <div className="panel list" style={{padding: '4px 16px'}}>{b.assistance.map(a => <div className="item" key={a.id}>
             <span className="dot"><Icon name={kindInfo[a.kind].icon} size={20} /></span><span className="grow"><b>{a.title}</b><small>{statusText(a.state)}{a.has_delivery ? ' · delivered' : ''}</small></span><span className="num">{money(a.spent_shannons)}</span></div>)}</div>}
         {b.assistance.length > 0 && <p className="small muted" style={{marginTop: 8}}>Spent <b className="num">{money(String(spentOn(b)))}</b>{heldOn(b) > 0n && <> · held <b className="num">{money(String(heldOn(b)))}</b></>}</p>}</section>
-      <section><h3 className="sh-h">What each side says</h3><Verdicts b={b} /></section>
+      <section><h3 className="sh-h">What each side says</h3><Verdicts b={b} viewer="sponsor" /></section>
       <Confirm reload={reload} blocker={b} kind="resolution" title="Is the problem resolved?" hint="What you checked, e.g. reproduced the fix" options={[['resolved', 'Resolved'], ['unresolved', 'Not resolved']]} />
       {milestone && <Confirm reload={reload} blocker={b} kind="milestone" title="Did they reach the goal?" hint="What you observed, e.g. first live request in production" options={[['achieved', 'Goal reached'], ['not_achieved', 'Not reached']]} />}
       {milestone && <p className="small muted">Goal when this was filed: {b.milestone_definition ?? milestone}</p>}

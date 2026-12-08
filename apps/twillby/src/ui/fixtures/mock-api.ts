@@ -220,6 +220,7 @@ export function installFixtures(scenario: string) {
       if (m[2] === 'media-token') return reply({url: '', token: ''});
       return reply(a);
     }
+    if ((m = p.match(/^\/programmes\/([^/]+)\/invitations$/)) && method === 'POST') return reply({token: 'E'.repeat(43), expiresIn: '7 days'}, 201);
     if ((m = p.match(/^\/invitations\/([^/]+)$/)) && method === 'GET') {
       const inv = invitations.find(x => x.token === m![1]);
       if (!inv && scenario !== 'invite') return reply({error: 'Invitation preview unavailable'}, 404);

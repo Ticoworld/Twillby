@@ -25,32 +25,18 @@ export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void})
       await refresh(); onClose(); go(programmePath(joined.communityId, joined.programmeId));
     }); }}>
       <label className="field">Invitation link or code<input value={code} onChange={e => setCode(e.target.value)} autoFocus required placeholder="Paste it here" /></label>
-      <Button tone="primary" busy={busy} block>{busy ? 'Joining…' : 'Join community'}</Button>
+      <Button tone="primary" busy={busy} block>{busy ? 'Joining…' : 'Accept invitation'}</Button>
     </form>
   </Sheet>;
 }
-export function CreateSheet({open, onClose}: {open: boolean; onClose: () => void}) {
-  const {run, go, refresh} = useApp();
-  const [busy, act] = useAction(run);
-  return <Sheet open={open} onClose={onClose} title="Start a community">
-    <form className="form" onSubmit={e => { e.preventDefault(); const name = new FormData(e.currentTarget).get('name'); void act(async () => {
-      const c = await api<{id: string}>('/communities', 'POST', {name}); await refresh(); onClose(); go('/app/communities/' + c.id);
-    }); }}>
-      <label className="field">Community name<input name="name" required maxLength={80} autoFocus placeholder="e.g. Builders Guild" /></label>
-      <p className="small muted">You will be the organizer. Funding, programmes and rewards come next, whenever you are ready.</p>
-      <Button tone="primary" busy={busy} block>{busy ? 'Creating…' : 'Create community'}</Button>
-    </form>
-  </Sheet>;
-}
-
 function Welcome() {
-  const [join, setJoin] = useState(false), [create, setCreate] = useState(false);
+  const [join, setJoin] = useState(false);
   return <div className="panel" style={{textAlign: 'center', padding: '34px 20px'}}>
     <div style={{width: 200, margin: '0 auto'}}><Spot name="community" /></div>
     <h2 style={{fontSize: '1.5rem'}}>Get sponsored help</h2>
     <p className="muted" style={{maxWidth: '40ch', margin: '8px auto 20px'}}>A sponsor can fund expert help for you. Use their invitation, or start a campaign of your own.</p>
-    <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => setJoin(true)}><Icon name="gift" size={18} fill={false} />Use an invitation</Button><Button tone="soft" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Start a campaign</Button></div>
-    <JoinSheet open={join} onClose={() => setJoin(false)} /><CreateSheet open={create} onClose={() => setCreate(false)} />
+    <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => setJoin(true)}><Icon name="gift" size={18} fill={false} />Use an invitation</Button><a className="btn soft" href="/app/organizer"><Icon name="plus" size={18} fill={false} />Start a campaign</a></div>
+    <JoinSheet open={join} onClose={() => setJoin(false)} />
   </div>;
 }
 
@@ -105,7 +91,11 @@ export function Home({member}: {member: Member}) {
           <div className="pass"><span className="mark"><Mark size={30} /></span>
             {allowance > 0n ? <><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>{sponsors.length === 1 ? 'Sponsored by ' + sponsors[0] : 'Sponsored access'}</span><Amount value={String(allowance)} className="" /><p>to use on help</p>
               {helpNow && <button className="btn sun" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get live help</button>}</>
-              : <><span className="display" style={{fontSize: '1.7rem'}}>No access yet</span><p>Use a sponsor invitation</p></>}
+              : (() => {
+                // An ended allowance is a different situation from never having one: say who ended it and what to do.
+                const ended = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, name: d.programmes.find(v => v.programme.id === pid)?.community.name ?? 'Your sponsor'}))).find(x => x.al.revoked_at || Date.parse(x.al.expires_at) <= Date.now());
+                return ended ? <><span className="display" style={{fontSize: '1.7rem'}}>{ended.al.revoked_at ? 'Allowance withdrawn' : 'Allowance ended'}</span><p>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
+                  : <><span className="display" style={{fontSize: '1.7rem'}}>No access yet</span><p>Use a sponsor invitation</p></>; })()}
           </div>
           {(earn.loading || (earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n) && <div className="ledger">
             {earn.loading ? <div className="skel" style={{height: 44}} /> : <>
@@ -159,16 +149,16 @@ export function Explore() {
 export function Communities({communityId, programmeId}: {communityId?: string; programmeId?: string}) {
   const {data, views, member} = useApp();
   const d = data!;
-  const [join, setJoin] = useState(false), [create, setCreate] = useState(false);
+  const [join, setJoin] = useState(false);
   const community = d.communities.find(c => c.id === communityId);
   if (!communityId) return <div className="page">
-    <div className="page-head"><h1>Sponsors</h1><div className="row"><Button tone="soft" small onClick={() => setJoin(true)}><Icon name="gift" size={16} fill={false} />Join</Button><Button tone="primary" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />Start</Button></div></div>
+    <div className="page-head"><h1>Sponsors</h1><div className="row"><Button tone="soft" small onClick={() => setJoin(true)}><Icon name="gift" size={16} fill={false} />Join</Button><a className="btn primary small" href="/app/organizer"><Icon name="plus" size={16} fill={false} />Start a campaign</a></div></div>
     {d.communities.length === 0 ? <Welcome /> : <div className="grid">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published').length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}</div>}
-    <JoinSheet open={join} onClose={() => setJoin(false)} /><CreateSheet open={create} onClose={() => setCreate(false)} />
+    <JoinSheet open={join} onClose={() => setJoin(false)} />
   </div>;
   const all = d.programmes.filter(v => v.community.id === communityId);
   const programme = all.find(v => v.programme.id === programmeId);
-  if (!community || (programmeId && !programme)) return <div className="page"><Empty spot="offline" title="This community is not available"><p>The link may need an invitation, or you may not be a member.</p><a className="btn soft" href="/app/communities">Your communities</a></Empty></div>;
+  if (!community || (programmeId && !programme)) return <div className="page"><Empty spot="offline" title="This sponsor page is not available"><p>The link may need an invitation, or you may not be a member.</p><a className="btn soft" href="/app/communities">Your communities</a></Empty></div>;
   const scoped = views.filter(v => v.community.id === communityId && (!programmeId || v.programme.id === programmeId));
   const found = listings(scoped, d).filter(l => !l.fixture);
   const tasks = scoped.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})));

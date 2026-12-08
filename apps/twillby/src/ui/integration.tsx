@@ -37,7 +37,7 @@ r = requests.post(
 )
 r.raise_for_status()
 return redirect(r.json()["url"])  # send the customer here`;
-  return `curl -X POST ${url} \\
+  return `${secret ? 'export TWILLBY_KEY=' + secret + String.fromCharCode(10, 10) : ''}curl -X POST ${url} \\
   -H "Authorization: Bearer $TWILLBY_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"requestKey":"ticket-48213-attempt-1"}'
@@ -54,6 +54,7 @@ export function Integration({view}: {view: ProgrammeView}) {
   const offers = view.offers.filter(o => o.state === 'published');
   const [name, setName] = useState('My product');
   const [limit, setLimit] = useState('');
+  const [back, setBack] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [secret, setSecret] = useState('');
@@ -70,7 +71,7 @@ export function Integration({view}: {view: ProgrammeView}) {
   const create = () => act(async () => {
     setError('');
     try {
-      const r = await activationApi.createIntegration(pid, {name: name.trim(), spendingLimit: ckbToShannons(limit.trim()), offers: chosen.map(offerId => ({offerId}))});
+      const r = await activationApi.createIntegration(pid, {name: name.trim(), spendingLimit: ckbToShannons(limit.trim()), ...(back.trim() ? {returnUrl: back.trim()} : {}), offers: chosen.map(offerId => ({offerId}))});
       setSecret(r.secret);
       const next = [{id: r.id, name: r.name, expires_at: r.expires_at}, ...keys]; setKeys(next); saveKeys(pid, next);
     } catch (e) { setError(explain((e as Error).message) || (e as Error).message); }
@@ -86,6 +87,7 @@ export function Integration({view}: {view: ProgrammeView}) {
     <header className="integ-h"><span className="eyebrow">Inside your product</span><h2>Offer funded help where customers get stuck</h2>
       <p className="muted">When a customer hits a blocker in your app, your server asks Twillby for a private link. They land here with an allowance already attached. You pay only for help that is delivered, inside the budget you set.</p></header>
 
+    <ol className="preflight" aria-label="Before you start">{([['Campaign is active', view.programme.status === 'published', 'Campaign tab'], ['Activation goal is set', !!milestone, 'Campaign tab'], ['At least one expert is approved', offers.length > 0, 'Experts & services tab']] as const).map(([t, ok, where]) => <li key={t} className={ok ? 'ok' : ''}><span aria-hidden="true">{ok ? <Icon name="check" size={14} /> : null}</span><b>{t}</b>{!ok && <small>Do this on the {where}</small>}</li>)}</ol>
     {!ready && <p className="notice" role="status"><Icon name="alert" size={18} /><span>{!milestone ? 'Set an activation goal on the Campaign tab. ' : ''}{offers.length === 0 ? 'Approve at least one expert under Experts & services. ' : ''}You can create a key once both are in place.</span></p>}
 
     <div className="integ-grid">
@@ -99,6 +101,7 @@ export function Integration({view}: {view: ProgrammeView}) {
                   <div className="row wrap" style={{gap: 12}}>
                     <label className="field" style={{flex: '1 1 180px'}}>Name<input value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></label>
                     <label className="field" style={{flex: '1 1 140px'}}>Per request (CKB)<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /><small>Each customer request gets this much.</small></label></div>
+                  <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={back} onChange={e => setBack(e.target.value)} placeholder="https://yourproduct.com/resume" pattern="https://[^?#]*" /><small>After help is delivered, Twillby shows a "Return to your product" button. HTTPS only, no query string.</small></label>
                   {offers.length > 1 && <fieldset className="pick"><legend>Experts a customer can use</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>}
                   {error && <p className="notice bad" role="alert">{error}</p>}
                   <div><Button tone="primary" busy={busy} disabled={!ready || !amount || !name.trim() || chosen.length === 0}>Create key</Button></div></form>}

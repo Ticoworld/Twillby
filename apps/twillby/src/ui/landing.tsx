@@ -9,6 +9,7 @@ type Preview = {name: string; offers: {title: string; brief: string; kind: keyof
 
 export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => void}) {
   const invited = path.includes('/join/');
+  const expert = invited && location.search.includes('as=expert');
   const [open, setOpen] = useState(false);
   const [signIn, setSignIn] = useState(false);
   const [preview, setPreview] = useState<Preview>();
@@ -23,8 +24,8 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
       <div className="bar-top"><Logo /><Button tone="soft" small onClick={() => start(true)}>Sign in</Button></div>
       <section className="hero">
         <div>
-          {invited && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />{offer ? offer.sponsor_name + ' invited you' : 'A sponsor has invited you to get help'}</p>}
-          {offer ? <>
+          {invited && !expert && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />{offer ? offer.sponsor_name + ' invited you' : 'A sponsor has invited you to get help'}</p>}
+          {expert ? <><h1>You are invited to help customers get unstuck.</h1><p className="lede">Create an account to accept. You publish a service, the sponsor approves it, and you are paid directly for delivered work.</p></> : offer ? <>
             <h1>{offer.sponsor_name} will pay an expert to get you unstuck.</h1>
             <p className="lede">{money(offer.spending_limit)} is set aside for you{offer.milestone_definition ? <>. The goal: <b>{offer.milestone_definition}</b></> : ''}. You never pay, and there is nothing to fund.</p>
             <p className="small muted">Available until {new Date(offer.expires_at).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})}. Once you join, the allowance lasts until {new Date(offer.allowance_expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}.</p></>
@@ -35,7 +36,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
           <h1>Don't lose customers because <em>they're stuck.</em></h1>
           <p className="lede">Fund expert help for users who get stuck. Pay only for what is delivered.</p></>}
           <div className="row wrap">
-            <Button tone="primary" onClick={() => start(false)}>{invited ? 'Accept sponsored access' : 'Create a campaign'}</Button>
+            <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : invited ? 'Accept sponsored access' : 'Create a campaign'}</Button>
             <Button tone="line" onClick={() => start(true)}>{invited ? 'I have an account' : 'Access sponsored help'}</Button>
           </div>
                   </div>

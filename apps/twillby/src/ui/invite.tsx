@@ -18,6 +18,7 @@ export function Invite({token}: {token: string}) {
   const [error, setError] = useState('');
   const [help, setHelp] = useState(false);
   const valid = invitationCode.test(token ?? '');
+  const asExpert = new URLSearchParams(location.search).get('as') === 'expert';
   const [pv, setPv] = useState<InvitePreview | null>();
   useEffect(() => { if (valid) void invitePreview(token).then(setPv); }, [token, valid]);
 
@@ -41,6 +42,11 @@ export function Invite({token}: {token: string}) {
     <p className="muted">{valid ? error : 'It may be incomplete. Ask your sponsor to send it again.'}</p>
     <div className="row wrap" style={{justifyContent: 'center'}}>{valid && !/not valid|already have/.test(error) && <Button tone="primary" busy={busy} onClick={() => void accept()}>Try again</Button>}<a className="btn soft" href="/app">Go home</a></div></div></div>;
 
+  if (joined && asExpert) return <div className="page narrow"><div className="invite-card"><Spot name="success" />
+    <span className="eyebrow">You're in</span><h1>{view?.community.name ?? 'This campaign'} invited you as an expert</h1>
+    <p className="muted">Set up your expert profile, then publish a service. {view?.community.name ?? 'The sponsor'} reviews it and, once approved, customers can use it and the sponsor pays you directly.</p>
+    <div className="row wrap" style={{justifyContent: 'center'}}><a className="btn primary" href="/app/provider">Set up my expert profile</a><a className="btn soft" href="/app">Not now</a></div></div></div>;
+
   if (joined) return <div className="page"><div className="arrive">
     <div className="arrive-main"><span className="eyebrow">You're in</span>
       <h1>{view?.community.name ?? 'Sponsored help'}</h1>
@@ -50,11 +56,16 @@ export function Invite({token}: {token: string}) {
       <div className="row wrap">
         {left > 0n && scoped.some(l => l.offer.kind !== 'resource') && <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button>}
         <Button tone="line" onClick={() => go(view ? base(view) : '/app')}>Look around</Button></div>
-      {shared?.return_url && <p><a className="link" href={shared.return_url} rel="noreferrer">Return to your product</a></p>}
+      {shared?.return_url && <p><a className="link" href={shared.return_url} rel="noreferrer">Back to {new URL(shared.return_url).hostname} when you are done</a></p>}
     </div>
     <div className="arrive-side"><h2>{shared?.return_url ? 'Sponsored services' : 'Experts you can use'}</h2>{scoped.length === 0 ? <p className="muted">{shared?.return_url ? 'No services are available under this allowance.' : 'Your sponsor is still approving experts.'}</p> : <div className="experts one">{scoped.map((l, i) => <ExpertRow key={l.key} l={l} data={data!} i={i} />)}</div>}</div>
     <HelpSheet open={help} onClose={() => setHelp(false)} />
   </div></div>;
+
+  if (asExpert) return <div className="page narrow"><div className="invite-card"><Spot name="community" />
+    <span className="eyebrow">Expert invitation</span><h1>You are invited to help customers get unstuck</h1>
+    <p className="muted">Accept to join the campaign. You then publish a service, the sponsor approves it, and you are paid directly for delivered work.</p>
+    <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept invitation'}</Button></div></div>;
 
   return <div className="page"><div className="invite-hero">
     <div><span className="eyebrow">Sponsored access</span><h1>{pv ? pv.sponsor_name + ' set aside expert help for you.' : 'Someone set aside expert help for you.'}</h1>

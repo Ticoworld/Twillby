@@ -36,7 +36,7 @@ export const activationApi = {
   /** Organizer: add budget to an active allowance, or renew an expired one. The key makes a retry safe. */
   adjust: (id: string, body: {kind: 'top_up' | 'renew'; amount: string; key: string; expiresAt?: string}) => api<unknown>('/commerce/activation/allowances/' + id + '/adjustments', 'POST', body).then(changed),
   budget: (programme: string) => api<Budget>('/commerce/programmes/' + programme + '/budget'),
-  createIntegration: (programme: string, body: {name: string; spendingLimit: string; offers: {offerId: string; spendingLimit?: string}[]}) =>
+  createIntegration: (programme: string, body: {name: string; spendingLimit: string; returnUrl?: string; offers: {offerId: string; spendingLimit?: string}[]}) =>
     api<{id: string; name: string; expires_at: string; secret: string}>(root(programme) + '/integrations', 'POST', body),
   revokeIntegration: (programme: string, id: string) => api(root(programme) + '/integrations/' + id + '/revoke', 'POST', {}),
 };

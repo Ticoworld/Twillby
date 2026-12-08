@@ -117,7 +117,7 @@ for (const size of only) {
     await sp.getByRole('button', {name: /Sign-in loops after redirect/}).click(); await sp.shot('case');
     await sp.getByLabel('Evidence').first().fill('Reproduced the sign-in after the fix.');
     await sp.getByRole('button', {name: 'Record'}).first().click();
-    await sp.getByText('Sponsor confirmed it is resolved').waitFor({timeout: 10000});
+    await sp.getByText('You confirmed it is resolved').waitFor({timeout: 10000});
     await sp.reload(); await sp.getByRole('button', {name: 'Outcomes'}).click();
     await sp.getByText(/1 confirmed by you/).waitFor({timeout: 15000}); await sp.shot('metrics');
     await cu.reload(); await cu.getByText('Sponsor confirmed it is resolved').first().waitFor(); await cu.shot('persisted');

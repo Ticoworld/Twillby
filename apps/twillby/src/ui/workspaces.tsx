@@ -102,12 +102,27 @@ function Access({view}: {view: ProgrammeView}) {
   </div>;
 }
 
+/** Organizer: a private link for an expert. They join, publish a service, and it waits here for approval. */
+function InviteExpert({view}: {view: ProgrammeView}) {
+  const {run, toast} = useApp();
+  const [busy, act] = useAction(run);
+  const [url, setUrl] = useState('');
+  const make = () => act(async () => { const r = await api<{token: string}>('/programmes/' + view.programme.id + '/invitations', 'POST', {}); setUrl(new URL('/app/join/' + r.token + '?as=expert', location.origin).href); });
+  return <div className="panel col"><h2>Invite an expert</h2>
+    <ol className="small muted" style={{margin: 0, paddingLeft: 18, display: 'grid', gap: 4}}><li>Send them a private link (valid for 7 days).</li><li>They sign up and set up an expert profile.</li><li>They publish a service. It appears here for your approval.</li></ol>
+    {url ? <div className="row"><input className="input" readOnly value={url} onFocus={e => e.currentTarget.select()} aria-label="Expert invitation link" /><Button tone="primary" small onClick={() => { void navigator.clipboard?.writeText(url); toast('Link copied'); }}><Icon name="copy" size={16} fill={false} />Copy</Button></div>
+      : <div><Button tone="soft" small busy={busy} disabled={view.programme.status !== 'published'} onClick={() => void make()}>Create expert link</Button></div>}
+    {view.programme.status !== 'published' && <small className="muted">Activate the campaign first.</small>}
+  </div>;
+}
+
 function OrgOffers({view}: {view: ProgrammeView}) {
   const {run, refresh} = useApp();
   const [busy, act] = useAction(run);
   const drafts = view.offers.filter(o => o.state === 'draft'), live = view.offers.filter(o => o.state === 'published');
-  if (!view.offers.length) return <Empty spot="community" title="No approved experts yet"><p>Experts publish services here for your approval. Once approved, recipients can use them and you can fund them.</p><a className="btn soft" href="/app/provider">Open expert workspace</a></Empty>;
+  if (!view.offers.length) return <div className="col" style={{gap: 18}}><Empty spot="community" title="Choose who helps your customers"><p>Experts publish services to your campaign and you approve them. Invite the people you trust, or offer a service yourself from the expert desk.</p><a className="btn soft" href="/app/provider">Offer a service myself</a></Empty><InviteExpert view={view} /></div>;
   return <div className="col" style={{gap: 18}}>
+    <InviteExpert view={view} />
     {drafts.length > 0 && <div className="panel"><h2>Waiting for your approval</h2><div className="list">{drafts.map(o => <div className="item" key={o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {o.host} · {money(o.rate_shannons)}</small></span><Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api('/commerce/offers/' + o.id + '/publish', 'POST', {}); await refresh(); })}>Approve and publish</Button></div>)}</div></div>}
     <div className="panel"><h2>Approved</h2>{live.length ? <div className="list">{live.map(o => <a className="item" key={o.id} href={'/app/communities/' + view.community.id + '/programmes/' + view.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {o.host}</small></span><span className="num">{money(o.rate_shannons)}</span></a>)}</div> : <p className="muted">None published yet.</p>}</div>
   </div>;

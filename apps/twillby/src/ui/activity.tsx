@@ -111,7 +111,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   return <div className="page">{plannerChallenge ? <ExternalProgress agreement={agreement} error={plannerError} onRetry={() => void returnToPlanner()} onCheck={() => void load().catch(() => {})} /> : crumbs}
     <div className="row wrap between" style={{marginBottom: 18}}>
       <div><div className="row wrap" style={{marginBottom: 8}}>{statusTag}<span className={'pay ' + (sponsored ? 'sponsored' : 'personal')}>{sponsored ? 'Paid by ' + view.community.name : 'Your funds'}</span>{host && <span className="tag violet">Provider view</span>}</div><h1>{agreement.title}</h1></div>
-      {terminal && returnUrl && <a className="btn soft" href={returnUrl} rel="noreferrer">Return to your product</a>}
+      {terminal && returnUrl && <a className="btn primary" href={returnUrl} rel="noreferrer">Back to {new URL(returnUrl).hostname}</a>}
     </div>
 
     <div className="cockpit">

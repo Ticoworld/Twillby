@@ -37,7 +37,7 @@ function Shell({member}: {member: Member}) {
     {NAV.map(([label, url, icon], i) => <a key={url} href={url} aria-current={i === active ? 'page' : undefined}><Icon name={icon} size={22} fill={i === active} /><span>{label}</span></a>)}
   </nav>;
   return <div className="shell">
-    <aside className="rail"><a href="/app" aria-label="Twillby home" className="brand"><Mark size={34} /></a>{nav('nav')}<div className="spacer" />
+    <aside className="rail" aria-label="Twillby"><a href="/app" aria-label="Twillby home" className="brand"><Mark size={34} /></a>{nav('nav')}<div className="spacer" />
       <div className="roles" aria-label="Workspaces"><a href="/app/organizer" aria-current={section === 'organizer' ? 'page' : undefined}>Campaigns</a><a href="/app/provider" aria-current={section === 'provider' ? 'page' : undefined}>Expert</a></div></aside>
     <div className="main">
       <header className="top"><a href="/app" className="brand-m" aria-label="Twillby home"><Logo size={26} /></a><span className="grow" /><span className="tag" title="Test funds only"><i style={{background: 'var(--mint)'}} />Pudge testnet</span><Profile member={member} onSignOut={() => void signOut()} /><nav className="ws-bar" aria-label="Workspaces">{([['Me', '/app', section !== 'organizer' && section !== 'provider'], ['Campaigns', '/app/organizer', section === 'organizer'], ['Expert desk', '/app/provider', section === 'provider']] as const).map(([label, url, on]) => <a key={url} href={url} aria-current={on ? 'page' : undefined}>{label}</a>)}</nav></header>

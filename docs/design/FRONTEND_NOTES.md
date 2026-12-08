@@ -195,3 +195,20 @@ Adopted in the frontend (all verified on the real PostgreSQL stack, desktop and 
 3. **Migrations 037/038 need explicit grants** for the app role (`sponsor_integrations`, `customer_allowance_adjustments`); I granted them by hand in my local database.
 4. Handoff for a customer who already holds an allowance returns an invitation that cannot be redeemed (`Customer already has a campaign allowance`). A clear 409 at handoff time, or top-up of the existing allowance, would let the product show the right message.
 5. Final main integration and the deployment are Codex's, as agreed. The branch is `feat/consumer-ui-craft`.
+
+## v5.3 — founder first-run, three distinct outcome facts, accessibility, Relay return
+
+Merged Codex `4ecb191` (Relay, `return_url`, handoff status). Verified on the real PostgreSQL stack (desktop + mobile): `ui-real`, `ui-real-edge`, `ui-real-integration` all PASS; 15 fixture workflows PASS; `test/a11y.mjs` (axe-core, light + dark, desktop + mobile, 10 screens) reports no serious findings after fixing real contrast failures (`--ink-3`, dark links, error red), landmark labels and heading order.
+
+- **Outcome facts are separate.** Customer report, sponsor confirmation and activation goal each have their own row and source label, worded for the viewer (customer vs sponsor). The goal row reads "not recorded yet" until a goal observation exists.
+- **Founder onboarding.** Campaign wizard ends in four concrete next steps. Experts & services now starts with "Choose who helps your customers" and an "Invite an expert" panel (plain programme invitation, `?as=expert`): the expert sees an expert-specific invitation and arrival, then the expert desk. "Your product" has a pre-flight checklist, optional return URL, and curl pre-filled with the new key.
+- **Return to product.** `return_url` shows as "Back to {host}" on the receipt and the arrival screen. Verified in the browser with a placeholder HTTPS URL.
+- **Allowance states.** Home says "Allowance withdrawn / ended" and who to ask, instead of "No access yet".
+- **Legacy distractions removed from the main path:** "Start a community" and "Join community" replaced by "Start a campaign" and "Accept invitation"; empty Earnings panel hidden; "Community-paid pass" now "Sponsor-paid pass".
+
+### Requests for Codex (Relay flagship)
+1. **Server-verified milestone.** The UI has a "Goal" fact but only the sponsor can record it today. Please expose a verified observation (for example `kind: 'milestone'` with `verified_by: 'sponsor_server'` and the integration id, written when the sponsor's server posts a signed completion), so the UI can label "Verified by your product" differently from a sponsor's manual note. The UI will render it as soon as the field exists.
+2. **Handoff status in the dashboard.** `POST …/handoff/status` is bearer-only. An organizer-authenticated read (per integration: requests, accepted, paid, confirmed) would let "Your product" show live funnel numbers.
+3. **List integrations** (still needed) and return `return_url` on them.
+4. **Relay in-product rescue:** Relay's page needs only `examples/workshop-planner/rescue.js`'s pattern; Relay already implements the server side. Please confirm the Relay UI shows the Twillby sponsor name and amount before redirecting.
+5. Deployment and main integration stay with Codex. Local databases need migrations 037–039 plus grants on `sponsor_integrations` and `customer_allowance_adjustments` for the app role.

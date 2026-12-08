@@ -26,7 +26,7 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
       <div><b className="num">{done}</b><small>{done === 1 ? 'case finished' : 'cases finished'}</small></div></div>
     {cases.length === 0 ? <div className="desk-empty"><Spot name="activity" /><b>No cases yet</b><small>When a recipient picks you, their problem shows up here.</small></div> :
       <div className="desk">
-        <nav className="desk-list" aria-label="Cases list">{groups.map(([name, list]) => list.length > 0 && <div key={name}><h3>{name} <span>{list.length}</span></h3>
+        <nav className="desk-list" aria-label="Cases list">{groups.map(([name, list]) => list.length > 0 && <div key={name}><h3 aria-level={2}>{name} <span>{list.length}</span></h3>
           {list.map(c => <button key={c.item.id} className={'case' + (current?.item.id === c.item.id ? ' on' : '')} onClick={() => setSel(c.item.id)} aria-current={current?.item.id === c.item.id}>
             <span className={'sd ' + c.item.state} aria-hidden="true" /><span className="grow"><b>{c.item.title}</b><small>{statusText(c.item.state)} · {ago(c.item.created_at)}</small></span>
           </button>)}</div>)}</nav>

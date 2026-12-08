@@ -7,12 +7,17 @@ import {Button, Sheet, kindInfo, money, receiptPath, statusText, useAction, useA
 const when = (iso?: string) => iso ? new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : '';
 
 /** Two separate facts: what the customer reported, and what the sponsor confirmed. Neither implies the other. */
-export function Verdicts({b, compact}: {b: Pick<Blocker, 'outcomes'>; compact?: boolean}) {
+/** Three separate facts, each with its own source: what the customer says, what the sponsor confirmed, and whether the activation goal was reached. */
+export function Verdicts({b, compact, viewer = 'customer'}: {b: Pick<Blocker, 'outcomes'>; compact?: boolean; viewer?: 'customer' | 'sponsor'}) {
   const r = resolution(b);
-  const you = r.customer === 'resolved' ? ['good', 'You reported it resolved'] : r.customer === 'unresolved' ? ['warn', 'You reported it is not resolved'] : ['wait', 'You have not reported yet'];
-  const sp = r.sponsor === 'resolved' ? ['good', 'Sponsor confirmed it is resolved'] : r.sponsor === 'unresolved' ? ['warn', 'Sponsor does not consider it resolved'] : ['wait', 'Waiting for the sponsor to review'];
+  const me = viewer === 'customer';
+  const rows: [string, string, string, string][] = [
+    [me ? 'You' : 'Customer', r.customer === 'resolved' ? 'good' : r.customer === 'unresolved' ? 'warn' : 'wait', r.customer === 'resolved' ? (me ? 'You reported it resolved' : 'Says it is resolved') : r.customer === 'unresolved' ? (me ? 'You reported it is not resolved' : 'Says it is not resolved') : (me ? 'You have not reported yet' : 'Has not reported yet'), 'Customer'],
+    ['Sponsor', r.sponsor === 'resolved' ? 'good' : r.sponsor === 'unresolved' ? 'warn' : 'wait', r.sponsor === 'resolved' ? (me ? 'Sponsor confirmed it is resolved' : 'You confirmed it is resolved') : r.sponsor === 'unresolved' ? (me ? 'Sponsor does not consider it resolved' : 'You do not consider it resolved') : (me ? 'Waiting for the sponsor to review' : 'Waiting for you to review'), 'Sponsor'],
+    ['Activation', r.milestone === 'achieved' ? 'good' : r.milestone === 'not_achieved' ? 'warn' : 'wait', r.milestone === 'achieved' ? 'Activation goal reached' : r.milestone === 'not_achieved' ? 'Activation goal not reached' : 'Activation goal not recorded yet', 'Goal'],
+  ];
   return <ul className={'verdicts' + (compact ? ' compact' : '')}>
-    {[you, sp].map(([tone, text]) => <li key={text} className={tone}><span className="vd" aria-hidden="true">{tone === 'good' ? <Icon name="check" size={14} /> : tone === 'warn' ? <Icon name="alert" size={14} /> : null}</span>{text}</li>)}
+    {rows.map(([, tone, text, source]) => <li key={source} className={tone}><span className="vd" aria-hidden="true">{tone === 'good' ? <Icon name="check" size={14} /> : tone === 'warn' ? <Icon name="alert" size={14} /> : null}</span><span className="grow">{text}</span><small className="src">{source}</small></li>)}
   </ul>;
 }
 

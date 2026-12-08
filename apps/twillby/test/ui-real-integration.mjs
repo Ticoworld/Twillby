@@ -35,6 +35,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await sp.getByText('Free to promise').waitFor({timeout: 15000}); await sp.shot('budget');
     await sp.getByRole('button', {name: 'Your product'}).click();
     await sp.getByLabel(/Per request/).fill('0.000002');
+    await sp.getByLabel(/Where should customers return/).fill('https://relay.example.test/resume');
     await sp.getByRole('button', {name: 'Create key'}).click();
     await sp.getByText('Copy your key now. It is shown once.').waitFor({timeout: 15000});
     const secret = (await sp.locator('.secret code').innerText()).trim();
@@ -59,7 +60,8 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await c.getByRole('button', {name: 'Accept sponsored access'}).first().waitFor({timeout: 20000});
     await c.getByRole('heading', {name: /set aside expert help for you/}).waitFor();
     await c.getByRole('button', {name: 'Accept sponsored access'}).first().click();
-    await c.getByText("You're in").waitFor({timeout: 15000}); await c.shot('joined');
+    await c.getByText("You're in").waitFor({timeout: 15000});
+    await c.getByRole('link', {name: /Back to relay.example.test/}).waitFor({timeout: 10000}); await c.shot('joined');
     console.log('PASS customer-join', size);
     /* sponsor sees the customer by name, tops the allowance up, then revokes the key */
     await sp.goto(`${origin}/app/organizer`); await sp.getByRole('button', {name: 'Recipients'}).click();
@@ -69,6 +71,18 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await sp.locator('form').getByRole('button', {name: 'Add budget'}).click();
     await sp.getByText('Budget added').waitFor({timeout: 15000}); await sp.shot('topped-up');
     console.log('PASS top-up', size);
+    /* expert onboarding: the sponsor creates an expert link, a new person joins as an expert */
+    await sp.getByRole('button', {name: 'Experts & services'}).click();
+    await sp.getByRole('button', {name: 'Create expert link'}).click();
+    const expertUrl = await sp.getByLabel('Expert invitation link').inputValue(); await sp.shot('expert-link');
+    const x = await open(size, 'expert');
+    await x.goto(expertUrl); await x.getByRole('heading', {name: /invited to help customers get unstuck/}).waitFor({timeout: 15000});
+    await x.getByRole('button', {name: 'Accept invitation'}).click();
+    await x.getByLabel('Your name').fill('Expert Person'); await x.getByLabel('Email').fill(`expert-${size}-${Date.now()}@test.invalid`); await x.getByLabel('Password').fill(info.password);
+    await x.locator('form').getByRole('button', {name: 'Create account', exact: true}).click();
+    await x.getByRole('button', {name: 'Accept invitation'}).first().waitFor({timeout: 20000}); await x.getByRole('button', {name: 'Accept invitation'}).first().click();
+    await x.getByRole('link', {name: 'Set up my expert profile'}).waitFor({timeout: 15000}); await x.shot('expert-joined');
+    console.log('PASS expert-invite', size);
     await sp.getByRole('button', {name: 'Your product'}).click();
     await sp.getByRole('button', {name: 'Revoke'}).first().click(); await sp.getByText('Key revoked').waitFor();
     if ((await handoff(secret, 'ticket-' + Date.now() + '-attempt-2')).status !== 401) throw Error('revoked key must be refused');
