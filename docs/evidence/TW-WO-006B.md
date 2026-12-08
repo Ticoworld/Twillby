@@ -68,6 +68,23 @@ webhook destination requires a LiveKit Cloud project administrator. Keep the
 legacy destination during qualification and verify a signed event recorded by
 the provider under the stable route.
 
+A fresh member joined an existing programme and bought a sponsored resource
+over the persistent product origin without a payment account. The first attempt
+was rejected before dispatch because the cap omitted part of the configured fee
+allowance. The second used a 120,000-shannon cap. Actual settlement was 110,000
+shannons with zero fee. Native sender Success, provider Paid, delivered resource
+and zero remaining programme reservation agreed. Native sender duration was
+156 ms. Application unit creation to finalization was about 7 seconds.
+Payment hash `0xd174458f9f1e8aa3ea434560ce1172d3009cccc8bf39ad67d3a4204034987e75`.
+Qualification used deployed application code from `54f869b`.
+
+An independent browser profile on the same workstation also enrolled a fresh
+unfunded wallet via the persistent product and wallet origins. Product account
+binding, native tenant registration, scoped channel listing and same-profile
+reload passed. Native listed zero channels. The legacy product and wallet each
+recovered with renewed scoped credentials at their original URLs. This run
+did not activate a second funded browser channel.
+
 ## Subsidy and current lifecycle
 
 New sponsored openings require a broker-side protected `sponsorAdmission`
@@ -138,7 +155,7 @@ funding path. FiberContinuity's published scope is whole-node cold restoration
 with zero active channels. Twillby's remote signer requires separate active
 state continuity guarantees. See [FiberContinuity's project scope](https://talk.nervos.org/t/spark-program-fibercontinuity-browser-based-fiber-node-backup-and-recovery/11396).
 
-Independent-device participation, persistent-origin financial qualification,
+Independent-device participation, persistent-origin personal financial qualification,
 member-funded opening, funded-channel restoration, rollback detection,
 unilateral exit, watchtower and live lost dispatch remain open. Use protected
 fresh state for financial resilience testing.
