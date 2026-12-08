@@ -154,6 +154,37 @@ inputs use locks controlled separately by the member and LSP. The signing
 handoff received no signed transaction. Independent Pudge RPC showed both
 inputs live and no funding transaction.
 
+### Faucet-funded qualification
+
+An independently controlled local CKB signer received a 10,000 CKB Pudge
+faucet output. The funding transaction used only that plain member input and
+one LSP input. The local signer verified the member witness before the broker
+accepted the exact transaction. The member contributed 100 CKB and paid
+464 shannons. The channel locked 300 CKB and the total opening fee was
+710 shannons. The original UTXO Global attempts remain archived.
+
+Pudge committed funding transaction
+`0x088dd86e6b51fd63ad59a27255742cad0418a168ba5085cb72b9026ec5502a1c`.
+The channel reached ChannelReady with zero initial spendable balance. The
+treasury then paid an independent receiving invoice for 0.02 CKB, with a
+10,000-shannon sender fee. The wallet reported Paid, 0.02 CKB in spendable
+balance and zero in-flight transfers. The payment hash was
+`0xbff6da0627d3a2c3f74d32125dd4517b9e4ac6493a8c0797c7ac3f9c5249df1b`.
+
+The browser automation reset lost the test wallet's unlock phrase. Opening the
+wallet from the released consumer app then required that phrase. The encrypted
+profile and funded channel are retained. Personal spending, cooperative
+withdrawal and a replacement after funded closure remain unqualified for this
+account. The local funding signer controls its on-chain change separately.
+
+For consumer onboarding, sponsored access is available on the public release
+before account activation. A candidate self-funded path is a wallet transfer to
+a dedicated member-controlled CKB address with single-lock inputs, followed by
+exact partial signing of the reviewed Fiber opening under that member's control.
+The member would still pay the channel reserve and opening fee. The transfer
+would add a chain confirmation and its own fee. Browser control of the funding
+address and safe recovery need qualification before release of that flow.
+
 ## Performance and recovery
 
 The retained public wallet module took 1,980 ms to download and initialize in

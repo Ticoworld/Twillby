@@ -96,3 +96,11 @@ The native treasury reported Success and the provider reported Paid for
 200,000 shannons with zero fee. The final agreement had zero reserved.
 The payment hash is
 0x1f47f7a3b33f0bb55090925ea60de4924f038b54d0fc9112a50ee64dec9c24f6.
+
+## Stable consumer release
+
+The application and restricted ingress were reloaded with the consumer release
+on the stable application origin. Real HTTPS returned 200 for the landing,
+Explore, Wallet and public programme preview. The ingress returned 404 for
+private RPC and wallet paths. The signed-in test account opened the released
+Wallet. The previous frontend is retained as a local rollback artifact.
