@@ -88,3 +88,11 @@ A mobile member submitted a workshop accessibility checklist. The desktop
 organizer approved the 0.05 CKB reward. The contribution and wallet both showed
 the unpaid obligation. This run involved local browser contexts and protected
 test accounts.
+
+A mobile member requested a Review of a first-time workshop outline.
+The desktop provider received the brief after the payment entered Held,
+submitted feedback and next steps, and the member accepted the delivery.
+The native treasury reported Success and the provider reported Paid for
+200,000 shannons with zero fee. The final agreement had zero reserved.
+The payment hash is
+0x1f47f7a3b33f0bb55090925ea60de4924f038b54d0fc9112a50ee64dec9c24f6.
