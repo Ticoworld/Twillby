@@ -397,3 +397,48 @@ native Fiber account with an announced route and the existing verified
 external-account integration. That alternative has distinct key custody
 and cooperative close procedures and still needs qualification for the
 external Planner journey.
+
+### Browser signer qualification and Pudge channel
+
+An isolated devnet payout from the dedicated payer reached a fresh
+browser-controlled Hosted LSP receiver. The payer had exactly one ready
+channel and no pending openings. The browser inspected and authorized
+commitment and revocation requests. It verified independent claimability
+before releasing the preimage. The final payer state was Success, the
+receiver invoice was Paid and the member had 2,000,000 spendable shannons.
+The fee was 10,000 shannons and the settled member channel had no pending
+TLCs. The payment hash was
+`0xaa9c6c7371c35c0e3358a9e93b3b117209608d7600036aec63427bd89ae2a41f`.
+
+The receiver observed its pending TLC expire at December 10, 2026,
+03:26:09 UTC. This was approximately 36 hours after dispatch, within
+the three-day sender cap and the seven-day signer limit. The signer
+and preimage stayed in the browser. A loopback test relay forwarded
+tenant RPC for the fresh qualification origin, which was outside the
+retained devnet origin allowlist. No native authorization was bypassed.
+
+The Pudge treasury moved 270 CKB from a verified live plain treasury
+cell to the fresh payer. The top-up committed as
+`0x1790147ac72dd14613e4378cf62377e15d8f97666db1aeb253455d08ea476877`
+with a 500-shannon chain fee. The payer and LSP each supplied 200 CKB
+to the new private channel. Its funding output is index zero of
+`0x464e155b971c0c3b72a84113d9d96711614db5c06dc7a3028e8e2b43809cba5`.
+The payer reported ChannelReady, clean 100 CKB spendable liquidity and
+exactly one channel. The authority registry admitted its physical
+identity into the same canonical Pudge database as the commerce route.
+
+A rolled-back PostgreSQL transaction bound a draft reward programme to
+the new payer in the existing sponsored community. The reward
+reservation increased its community's aggregate task reserve by
+2,000,000 shannons. All pre-existing programme balances matched their
+starting values. This verifies the accounting structure with two physical
+accounts and one ledger. A live two-route community payout still needs
+qualification.
+
+The local command policy blocked starting the separate reward gateway.
+A fresh Pudge browser profile enrolled successfully, and activation
+remains pending an approved member-funding lock in the wallet broker.
+The live contribution and reward payout, personal Planner purchase,
+cooperative withdrawal and repeat activation remain unqualified.
+The existing sponsored channel was still ready with no pending TLCs,
+and the original unresolved transfer remained in flight.
