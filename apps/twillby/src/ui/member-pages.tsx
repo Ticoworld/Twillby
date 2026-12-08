@@ -100,6 +100,7 @@ export function Home({member}: {member: Member}) {
           {sessions.length + reviews.length + tools.length === 0 && <Empty spot="search" title="No help yet" />}
           {tasks.length > 0 && <section className="section"><header><h2>Earn while you are here</h2><a href="/app/explore">More</a></header>
             <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.slice(0, 4).map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+          <nav className="workspaces" aria-label="Workspaces"><a href="/app/organizer"><Icon name="store" size={20} /><span>Campaigns<small>Fund help for customers</small></span></a><a href="/app/provider"><Icon name="bolt" size={20} /><span>Expert desk<small>Deliver help, get paid</small></span></a></nav>
         </div>
         <aside className="side">
           <div className="pass"><span className="mark"><Mark size={30} /></span>
