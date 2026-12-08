@@ -37,7 +37,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   if(cached&&cached.until>Date.now())return cached.result;
   const result=(async():Promise<Availability>=>{
    try{
-    const info=await config.provider(profile).request('/profile',undefined,2000);
+    const info=await config.provider(profile).request('/profile',undefined,5000);
     if(info.destination===profile.destination&&info.network===profile.network)
      return {availability:'reachable',public_media_ready:info.publicMediaReady===true,checked_at:new Date().toISOString()};
    }catch{}
