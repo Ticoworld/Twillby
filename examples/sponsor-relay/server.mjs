@@ -30,8 +30,8 @@ export function referenceApp(config) {
 
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
-    res.setHeader('Referrer-Policy','no-referrer');
-    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Referrer-Policy','same-origin');
+    res.setHeader('Content-Security-Policy',`default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${twillby}; frame-ancestors 'none'; base-uri 'none'`);
     res.setHeader('X-Content-Type-Options','nosniff');
     const path = new URL(req.url,origin).pathname;
     if (req.method === 'GET' && path === '/health') { res.writeHead(200);return res.end('ok'); }
