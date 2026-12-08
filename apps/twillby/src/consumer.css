@@ -89,3 +89,5 @@
 .c-detail h1,.c-readable h1{font-size:clamp(25px,3vw,37px)}.c-detail .c-offer-art{border-radius:8px;margin-bottom:12px}
 @media(max-width:510px){.c-offer{display:grid;grid-template-columns:minmax(0,1fr)}.c-offer:has(>.c-offer-art){grid-template-columns:82px minmax(0,1fr);align-items:start}.c-offer>.c-offer-art{width:70px;height:58px;margin:12px 0 0 10px;border-radius:7px}.c-offer-body{padding:11px 12px}.c-offer h3{margin:4px 0;font-size:17px}.c-offer p{-webkit-line-clamp:2;margin-bottom:6px}.c-offer footer{padding-top:0}.c-host{margin-bottom:5px}.c-offer .c-avatar{display:none}.c-main{padding-top:17px}}
 .c-member-action{display:flex;justify-content:space-between;gap:10px;align-items:center}.c-panel>.c-form{max-width:560px}
+.c-wallet-amounts h2{font-size:1rem;margin:0 0 8px}
+.c-wallet-amounts p{margin:6px 0 0;font-size:.875rem}

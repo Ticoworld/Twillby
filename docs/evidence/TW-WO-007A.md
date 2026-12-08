@@ -46,7 +46,7 @@ The read-only projection was checked against Pudge PostgreSQL. It emits
 titles, descriptions, service types and displayed prices. Programme activity,
 membership, sponsorship and checkout still use authenticated routes.
 Live organizer and provider workspace reads rendered at desktop and mobile
-sizes respectively. Workspace mutations on the candidate remain unqualified.
+sizes respectively. Candidate workspace writes are recorded below.
 
 ## Sponsored checkout and provider publishing
 
@@ -67,3 +67,24 @@ The candidate removes decorative arrows, repeats community names less
 often, and presents compact cards with visual samples of the actual
 Workshop Commons deliverables. Other offers can appear without an image.
 The stable application still serves the existing release.
+
+## Workshop Session and contribution
+
+A desktop organizer sponsored the Workshop Commons Session through the
+candidate. A desktop host shared synthetic audio over LiveKit Cloud and saved
+workshop notes. A 390-pixel member browser received the audio and stopped after
+one settled unit. Join to first observed settlement took 38.4 seconds,
+including the metered interval. The native treasury reported Success and the
+independent provider reported Paid for 100,000 shannons with zero fee. The
+finished agreement released its remaining reservation. The payment hash is
+0x36ec2f5b5f0867d1d019f8f2095520ac616e27879c6b1e62a6211ee999c2ee51.
+
+The first Session was stopped with zero charges when notes were submitted
+before the host room finished opening. The candidate server now ensures the
+provider agreement before accepting notes. The paid run saved notes after the
+host room opened using the existing live API.
+
+A mobile member submitted a workshop accessibility checklist. The desktop
+organizer approved the 0.05 CKB reward. The contribution and wallet both showed
+the unpaid obligation. This run involved local browser contexts and protected
+test accounts.

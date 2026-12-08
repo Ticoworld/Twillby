@@ -109,7 +109,11 @@ export function commerceRoutes(pool:Pool,config:Configuration){
  }));
  router.post('/agreements/:id/notes',route(async(req,res,user)=>{
   const agreement=await getCommerceAgreement(pool,user,String(req.params.id));if(agreement.host_id!==user)throw Error('Responsible provider required');
-  return res.json(await config.provider(agreement).request('/agreements/'+agreement.id+'/notes',{host:user,notes:text(req.body.notes,12000)}));
+  if(agreement.kind!=='session'||['stopping','finished','failed'].includes(agreement.state))throw Error('Session is closed to new notes');
+  const notes=text(req.body.notes,12000);
+  const provider=config.provider(agreement);
+  await provider.ensure(agreement,agreement);
+  return res.json(await provider.request('/agreements/'+agreement.id+'/notes',{host:user,notes}));
  }));
  router.post('/units/:id/delivery',route(async(req,res,user)=>{
   const row=(await pool.query('SELECT agreement_id FROM commerce_units WHERE id=$1',[req.params.id])).rows[0];if(!row)throw Error('Commercial agreement not found');

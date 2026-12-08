@@ -189,11 +189,12 @@ function Wallet({run,activity}:{run:Run;activity:{view:ProgrammeView;item:Activi
   }
   useEffect(()=>{void load().catch(()=>setError('Could not load your wallet.'));},[]);
   const current=summary?.accounts.find(a=>a.state==='ready'&&a.network==='pudge-testnet');
+  const pendingRewards=summary?BigInt(summary.rewards.payout_pending_shannons)+BigInt(summary.rewards.needs_reconciliation_shannons):0n;
   return <><PageHeading title="Wallet" />{error&&<p role="alert">{error}</p>}
-    <div className="c-wallet-grid"><section className="c-panel"><h2>Personal funds</h2><strong className="c-balance">{current?.observedLocalShannons!=null?money(current.observedLocalShannons):'Balance unavailable'}</strong>
-      <p>{current?.verifiedAt?'Last verified '+new Date(current.verifiedAt).toLocaleString():'Refresh an active account to verify its balance.'}</p>
-      <button type="button" className="c-text" onClick={()=>void run(async()=>{if(current)await api('/member/account/refresh','POST',{});await load();})}>Refresh wallet</button></section>
-      <section className="c-panel"><h2>Approved rewards awaiting payout</h2><strong className="c-balance">{summary?money(summary.rewards.approved_unpaid_shannons):'—'}</strong><p>These rewards become spendable after payment is confirmed.</p>{summary&&<p>Pending or being checked <strong>{money(String(BigInt(summary.rewards.payout_pending_shannons)+BigInt(summary.rewards.needs_reconciliation_shannons)))}</strong></p>}</section></div>
+    <div className="c-wallet-grid c-wallet-amounts"><section className="c-panel"><h2>Personal funds</h2><strong className="c-balance">{current?.observedLocalShannons!=null?money(current.observedLocalShannons):'Balance unavailable'}</strong>
+      {current?.verifiedAt&&<p>Verified {new Date(current.verifiedAt).toLocaleString()}</p>}
+      {current&&<button type="button" className="c-text" onClick={()=>void run(async()=>{await api('/member/account/refresh','POST',{});await load();})}>Refresh balance</button>}</section>
+      <section className="c-panel"><h2>Approved, unpaid</h2><strong className="c-balance">{summary?money(summary.rewards.approved_unpaid_shannons):'—'}</strong><p>Available to spend after payout.</p>{pendingRewards>0n&&<p>Payments being checked <strong>{money(String(pendingRewards))}</strong></p>}</section></div>
     <BrowserAccountPanel onChange={load}/>
     <section className="c-section"><h2>Earnings and withdrawals</h2>
     {rewards.length>0?<ul className="c-list">{rewards.map(reward=><li key={reward.id}><div className="c-list-static"><div><b>{reward.title}</b><small>{{paid:'Received',approved_unpaid:'Approved · awaiting payment',payout_pending:'Payment pending',ambiguous:'Checking payment'}[reward.state]??reward.state}</small></div><span>{money(reward.amount_shannons)}</span></div>
