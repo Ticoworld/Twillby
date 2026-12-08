@@ -34,7 +34,7 @@ export class BrowserWalletProvisioning{
   try{await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['wallet-provisioning:'+this.lspKey]);enrollment=(await client.query("SELECT id,admission FROM browser_wallet_enrollments WHERE tenant_id=$1 AND state='registered' FOR UPDATE",[tenant])).rows[0];
    if(!enrollment||!sameScript(request.shutdown_script,enrollment.admission.exitScript))throw Error('Registered member exit destination differs');
    const sponsored=sameScript(request.funding_lock_script,this.sponsorLock);
-   const prior=(await client.query('SELECT *,request=$2::jsonb AS exact FROM browser_wallet_provisionings WHERE enrollment_id=$1 AND verified_close_hash IS NULL',[enrollment.id,JSON.stringify(request)])).rows[0];
+   const prior=(await client.query('SELECT *,request=$2::jsonb AS exact FROM browser_wallet_provisionings WHERE enrollment_id=$1 AND verified_close_hash IS NULL AND abandoned_at IS NULL',[enrollment.id,JSON.stringify(request)])).rows[0];
    if(prior){if(!prior.exact||!prior.result)throw Error('Original channel opening needs reconciliation; do not repeat it');await client.query('COMMIT');return prior.result;}
    generation=Number((await client.query('SELECT COALESCE(max(generation),0)+1 AS next FROM browser_wallet_provisionings WHERE enrollment_id=$1',[enrollment.id])).rows[0].next);
    if(sponsored&&generation>1)throw Error('A replacement channel must use member funding');
@@ -45,7 +45,7 @@ export class BrowserWalletProvisioning{
    if(sponsored&&!this.approvedEnrollments.has(enrollment.id))throw Error('This enrollment has no organizer subsidy approval');
    if(!sponsored&&!sameScript(request.funding_lock_script,this.memberFundingLocks[enrollment.id]))throw Error('Member-funded activation has no LSP admission');
    const counts=(await client.query(
-    "SELECT count(*) FILTER (WHERE verified_close_hash IS NULL) AS total,count(*) FILTER (WHERE request->'funding_lock_script'=$2::jsonb) AS sponsored FROM browser_wallet_provisionings WHERE lsp_key=$1",
+    "SELECT count(*) FILTER (WHERE verified_close_hash IS NULL AND abandoned_at IS NULL) AS total,count(*) FILTER (WHERE request->'funding_lock_script'=$2::jsonb) AS sponsored FROM browser_wallet_provisionings WHERE lsp_key=$1",
     [this.lspKey,JSON.stringify(this.sponsorLock)]
    )).rows[0];
    if(BigInt(counts.total)>=BigInt(this.maxMembers)||sponsored&&(BigInt(counts.sponsored)+1n)*maximumSponsorDebit>this.sponsorBudget)throw Error('Authorized infrastructure enrollment budget exhausted');
@@ -65,18 +65,19 @@ export class BrowserWalletProvisioning{
   catch{await this.pool.query("UPDATE browser_wallet_provisionings SET state='ambiguous' WHERE enrollment_id=$1 AND generation=$2 AND state='opening'",[enrollment.id,generation]);throw Error('Original native opening needs reconciliation; do not create another');}
  }
  async status(tenant:string){
-  const row=(await this.pool.query("SELECT state,channel_id,signed_funding_tx,funding_tx_hash,CASE WHEN request->'funding_lock_script'=$2::jsonb THEN 'sponsored' ELSE 'member' END AS funding_mode FROM browser_wallet_provisionings WHERE tenant_id=$1 AND verified_close_hash IS NULL",[tenant,JSON.stringify(this.sponsorLock)])).rows[0];
+  const row=(await this.pool.query("SELECT state,channel_id,signed_funding_tx,funding_tx_hash,CASE WHEN request->'funding_lock_script'=$2::jsonb THEN 'sponsored' ELSE 'member' END AS funding_mode FROM browser_wallet_provisionings WHERE tenant_id=$1 AND verified_close_hash IS NULL AND abandoned_at IS NULL",[tenant,JSON.stringify(this.sponsorLock)])).rows[0];
   if(row)return row;
   const enrollment=(await this.pool.query("SELECT id FROM browser_wallet_enrollments WHERE tenant_id=$1 AND state='registered'",[tenant])).rows[0];
-  return {state:'not-requested',sponsorApproved:Boolean(enrollment&&this.approvedEnrollments.has(enrollment.id)&&!(await this.pool.query('SELECT 1 FROM browser_wallet_provisionings WHERE enrollment_id=$1 LIMIT 1',[enrollment.id])).rowCount),memberFundingLock:enrollment?this.memberFundingLocks[enrollment.id]:undefined};
+  const abandoned=(await this.pool.query('SELECT channel_id FROM browser_wallet_provisionings WHERE tenant_id=$1 AND abandoned_at IS NOT NULL ORDER BY generation DESC LIMIT 1',[tenant])).rows[0];
+  return {state:'not-requested',abandonedChannelId:abandoned?.channel_id,sponsorApproved:Boolean(enrollment&&this.approvedEnrollments.has(enrollment.id)&&!(await this.pool.query('SELECT 1 FROM browser_wallet_provisionings WHERE enrollment_id=$1 LIMIT 1',[enrollment.id])).rowCount),memberFundingLock:enrollment?this.memberFundingLocks[enrollment.id]:undefined};
  }
  async ready(tenant:string,message:any){
   if(!message||typeof message.payload!=='string'||message.payload.length>8000||!/^[A-Za-z0-9_-]{86}$/.test(message.signature))throw Error('Signed member opening-exit verification required');
-  const row=(await this.pool.query('SELECT p.channel_id,p.member_exit_ready,e.admission FROM browser_wallet_provisionings p JOIN browser_wallet_enrollments e ON e.id=p.enrollment_id WHERE p.tenant_id=$1 AND p.verified_close_hash IS NULL',[tenant])).rows[0];
+  const row=(await this.pool.query('SELECT p.channel_id,p.member_exit_ready,e.admission FROM browser_wallet_provisionings p JOIN browser_wallet_enrollments e ON e.id=p.enrollment_id WHERE p.tenant_id=$1 AND p.verified_close_hash IS NULL AND abandoned_at IS NULL',[tenant])).rows[0];
   if(!row||!verify(null,Buffer.from(message.payload),createPublicKey({key:Buffer.from(row.admission.receiptKey,'base64url'),format:'der',type:'spki'}),Buffer.from(message.signature,'base64url')))throw Error('Opening-exit member signature rejected');
   const data=JSON.parse(Buffer.from(message.payload,'base64url').toString());if(data.domain!=='twillby-member-opening-exit-v1'||data.tenantId!==tenant||data.channelId!==row.channel_id||!hash.test(data.fundingTxHash)||data.localExitVerified!==true||data.localVersion!==1||Object.keys(data).sort().join(',')!=='channelId,domain,fundingTxHash,localExitVerified,localVersion,tenantId')throw Error('Member opening-exit verification differs');
   if(row.member_exit_ready?.payload===message.payload&&row.member_exit_ready?.signature===message.signature)return {recorded:true};
-  const saved=await this.pool.query("UPDATE browser_wallet_provisionings SET member_exit_ready=$2 WHERE tenant_id=$1 AND state='acknowledged' AND (member_exit_ready IS NULL OR member_exit_ready=$2::jsonb) RETURNING channel_id",[tenant,JSON.stringify(message)]);if(!saved.rowCount)throw Error('Opening exit verification already bound or funding progressed');return {recorded:true};
+  const saved=await this.pool.query("UPDATE browser_wallet_provisionings SET member_exit_ready=$2 WHERE tenant_id=$1 AND state='acknowledged' AND abandoned_at IS NULL AND (member_exit_ready IS NULL OR member_exit_ready=$2::jsonb) RETURNING channel_id",[tenant,JSON.stringify(message)]);if(!saved.rowCount)throw Error('Opening exit verification already bound or funding progressed');return {recorded:true};
  }
  async retire(tenant:string,input:any,credential:string){
   if(!this.chain||!hash.test(input?.channelId)||!hash.test(input?.closingHash))throw Error('Exact channel and closing transaction required');
@@ -97,7 +98,7 @@ export class BrowserWalletProvisioning{
    BigInt(prev.index)!==0n||!tx.outputs?.some((output:any)=>!output.type&&sameScript(output.lock,row.admission.exitScript)))throw Error('Independently committed closure could not be verified');
   const update=await this.pool.query(`UPDATE browser_wallet_provisionings SET verified_close_hash=$3
    WHERE tenant_id=$1 AND channel_id=$2 AND state='funding_claimed'
-   AND (verified_close_hash IS NULL OR verified_close_hash=$3)`,[tenant,input.channelId,input.closingHash]);
+   AND (verified_close_hash IS NULL AND abandoned_at IS NULL OR verified_close_hash=$3)`,[tenant,input.channelId,input.closingHash]);
   if(!update.rowCount)throw Error('Original closure must be reconciled');
   return {retired:true};
  }
@@ -112,7 +113,7 @@ export class BrowserWalletProvisioning{
    // hash of the original transaction. Native validation checks the witnesses.
    const memberFunding=(await client.query(`SELECT p.member_exit_ready FROM browser_wallet_provisionings p
     WHERE p.tenant_id=$1 AND p.channel_id=$2
-     AND p.state='acknowledged' AND p.member_exit_ready IS NOT NULL
+     AND p.state='acknowledged' AND p.abandoned_at IS NULL AND p.member_exit_ready IS NOT NULL
      AND p.request->'funding_lock_script'<>$4::jsonb
      AND p.request->'funding_lock_script'=($5::jsonb -> p.enrollment_id::text)
      AND jsonb_typeof($3::jsonb->'witnesses')='array' AND $3::jsonb->'witnesses'<>p.result->'unsigned_funding_tx'->'witnesses'

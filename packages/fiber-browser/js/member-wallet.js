@@ -84,8 +84,15 @@ async function connect(){
  }
  await productRequest('connect',{receipt:vault.enrollmentReceipt,memberSignature:vault.memberSignature});status('Identity connected. Funding and receiving readiness still need verification.');await refresh();}
 async function refresh(){
- if(config?.provisioningEnabled&&vault.enrollmentReceipt&&!vault.opening){
+ if(config?.provisioningEnabled&&vault.enrollmentReceipt){
   const approval=await post(`/api/provision/${signer.tenantId}/status`,{},signer.tenantTokenForTransport());
+  const abandoned=approval.abandonedChannelId;
+  if(abandoned&&abandoned===vault.opening?.channel_id&&!vault.fundingAttempted){
+   vault.abandonedOpenings??=[];
+   vault.abandonedOpenings.push(vault.opening);
+   for(const key of ['opening','fundingMode','fundingAnchor','openingExitRecorded'])delete vault[key];
+   await save();
+  }
   memberFundingAvailable=Boolean(approval.memberFundingLock);
   buttons();
  }
