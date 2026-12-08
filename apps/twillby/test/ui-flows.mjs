@@ -53,6 +53,18 @@ const flows = {
     await p.getByRole('button', {name: 'Authorize and continue'}).click();
     await p.waitForURL(/activity/); await p.getByText('Sign-in loops after redirect').first().waitFor(); await s('session');
   },
+  async expert(p, s, size) {
+    await p.goto(`${origin}/app/provider?fixture=provider`);
+    await p.getByText('Sign-in loops after redirect').first().waitFor();
+    if (size === 'mobile') await p.getByRole('button', {name: /Sign-in loops after redirect/}).click();
+    await p.getByText('Their blocker').first().waitFor(); await s('active-case');
+    if (size === 'mobile') await p.keyboard.press('Escape');
+    await p.getByRole('button', {name: /Deploy fails on build step/}).click();
+    await p.getByText('Build container runs out of memory').first().waitFor(); await s('requested-case');
+    if (size === 'mobile') await p.keyboard.press('Escape');
+    await p.getByRole('button', {name: /API key rejected in production/}).click();
+    await p.getByText('Confirmed resolved').first().waitFor(); await s('finished-case');
+  },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
     await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');
