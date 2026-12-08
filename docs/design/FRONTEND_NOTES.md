@@ -158,3 +158,21 @@ Production build verified to contain no fixture chunk.
 8. Programme budget: split `allocated`, `funded_liquidity` (verified), `reserved`, `settled` so the UI can distinguish allocation from liquidity (plan §5 P0).
 9. Provider profiles: optional `availability` / `accepting_requests`; external checkout: a scoped, short-lived purchase request
    status endpoint so a dedicated checkout screen can show service, exact charge, source of funds and receipt/retry state.
+
+## v5.1 — qualification against the real PostgreSQL-backed API
+
+Journeys run with fixtures disabled (`apps/twillby/test/ui-real.mjs`, `ui-real-edge.mjs`; stack launched by `test/real-api-restart.sh`, isolated loopback Postgres + simulated provider). Desktop 1360 and mobile 390 both PASS:
+sponsor goal → funded invitation → customer sign-up/join → problem + ticket → authorised review linked by `blockerId` → brief → expert delivers → customer reports resolved → sponsor confirms → metrics persist after reload. Edge: single-use link reuse, external checkout approval, sponsor withdrawal (customer sees "Withdrawn by your sponsor", help blocked).
+
+Frontend change from this pass: the allowance is now read for every published programme, so withdrawn/expired allowances stay visible and never count as spendable.
+
+### Requests for Codex
+1. Recipient display names for organizers (invitations/allowances only expose ids).
+2. Public invitation preview (sponsor, amount, goal) before sign-in.
+3. `external_app` on the planner challenge so external-checkout return can be labelled.
+4. Confirm `assistance[].id` is the agreement id.
+5. Revoked allowances: keep returning them to the member via `GET …/activation` (the UI now relies on it).
+6. `.gitattributes` `*.sql eol=lf` — the retained-fee checksum test fails on Windows with autocrlf.
+7. Test fixture hard-codes provider port 19999; make it configurable.
+8. Auth rate limit is DB-backed, so restarts do not reset it; `TWILLBY_TEST_DISABLE_AUTH_RATE_LIMIT=1` is used by the launcher.
+9. Document invitation preconditions (programme allocation, approved offers).

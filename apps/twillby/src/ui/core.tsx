@@ -210,6 +210,8 @@ export function allowanceFor(data: ConsumerData, offer: Offer) {
   const shared = sharedAllowance(data, offer.id);
   if (shared) {
     const entry = shared.allowance.offers.find(o => o.offer_id === offer.id);
+    const gone = shared.allowance.revoked_at ? 'Withdrawn by your sponsor' : Date.parse(shared.allowance.expires_at) <= Date.now() ? 'Your allowance has expired' : '';
+    if (gone) return {left: 0n, pool: 0n, shared: shared.allowance, milestone: shared.milestone, covers: false, reason: gone};
     const own = entry && !entry.revoked_at ? pos(BigInt(entry.spending_limit) - BigInt(entry.spent) - BigInt(entry.reserved)) : 0n;
     const pool = BigInt(shared.allowance.remaining);
     const left = own < pool ? own : pool;
@@ -226,7 +228,7 @@ export function sharedAllowance(data: ConsumerData, offerId: string) {
 /** One number for "sponsored for you": the largest remaining shared allowance, or legacy grants when none exists. */
 export function sponsoredTotal(data: ConsumerData) {
   let total = 0n; const seen = new Set<string>();
-  for (const [pid, act] of Object.entries(data.activation)) { const a = act.allowances[0]; if (a) { seen.add(pid); total += BigInt(a.remaining); } }
+  for (const [pid, act] of Object.entries(data.activation)) { const a = act.allowances[0]; if (a) { seen.add(pid); if (!a.revoked_at && Date.parse(a.expires_at) > Date.now()) total += BigInt(a.remaining); } }
   for (const g of data.access) { const v = data.programmes.find(x => x.offers.some(o => o.id === g.offer_id)); if (v && seen.has(v.programme.id)) continue; const l = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); if (l > 0n) total += l; }
   return total;
 }

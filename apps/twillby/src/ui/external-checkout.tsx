@@ -23,10 +23,10 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
     <dl className="xco-rows">
       <div><dt>Service</dt><dd>{offer.title}<small>{kindInfo[offer.kind].label} · {offer.host}</small></dd></div>
       <div><dt>Charge</dt><dd className="num">{money(String(charge))}<small>{fee > 0n ? 'includes up to ' + money(String(fee)) + ' network fee' : 'exact, one time'}</small></dd></div>
-      <div><dt>Paid by</dt><dd>{allow.covers ? view.community.name : 'Your own account'}<small>{allow.covers ? 'Sponsored access. Nothing leaves your account.' : 'Not covered by sponsored access'}</small></dd></div>
+      <div><dt>Paid by</dt><dd>{allow.covers ? view.community.name : 'Your own account'}<small>{allow.covers ? 'Sponsored access. Nothing leaves your account.' : allow.reason || 'Not covered by sponsored access'}</small></dd></div>
       {after !== null && <div><dt>Left after</dt><dd className="num">{money(String(after > 0n ? after : 0n))}</dd></div>}
     </dl>
-    {blocked ? <div className="notice warn" role="status"><Icon name="alert" size={20} /><span>This isn't covered by your sponsored access, and you have no personal account set up.</span></div> : null}
+    {blocked ? <div className="notice warn" role="status"><Icon name="alert" size={20} /><span>{allow.reason ? allow.reason + '. ' : 'This is not covered by your sponsored access. '}You have no personal account to pay with instead.</span></div> : null}
     <Button tone="primary" block busy={busy} disabled={blocked} onClick={() => void act(async () => authorize({view, offer, member, funding, cap: String(charge), rememberPlanner, go, refresh}))}>{busy ? 'Approving…' : 'Approve purchase'}</Button>
     <p className="tiny faint" style={{textAlign: 'center'}}>Access is granted by the app only after payment is confirmed.</p>
     <a className="link small" href="/app" style={{textAlign: 'center'}}>Cancel</a>

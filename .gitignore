@@ -10,3 +10,4 @@ packages/fiber-browser/pkg/
 
 apps/twillby/build/
 apps/twillby/dist/
+test/.real-api-fixture.mjs

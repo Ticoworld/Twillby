@@ -35,7 +35,7 @@ export function Invite({token}: {token: string}) {
   if (!valid || error) return <div className="page narrow"><div className="invite-card"><Spot name={error ? 'error' : 'offline'} />
     <h1>{valid ? 'We could not use this invitation' : 'This link is not valid'}</h1>
     <p className="muted">{valid ? error : 'It may be incomplete. Ask your sponsor to send it again.'}</p>
-    <div className="row wrap" style={{justifyContent: 'center'}}>{valid && <Button tone="primary" busy={busy} onClick={() => void accept()}>Try again</Button>}<a className="btn soft" href="/app">Go home</a></div></div></div>;
+    <div className="row wrap" style={{justifyContent: 'center'}}>{valid && !/not valid|already have/.test(error) && <Button tone="primary" busy={busy} onClick={() => void accept()}>Try again</Button>}<a className="btn soft" href="/app">Go home</a></div></div></div>;
 
   if (joined) return <div className="page"><div className="arrive">
     <div className="arrive-main"><span className="eyebrow">You're in</span>

@@ -730,3 +730,8 @@ small.good{color:var(--mint-ink)}
 .rp-plan .eyebrow{margin-right:10px}
 .pick .unit.mini{margin-left:auto}
 @media (max-width:520px){.pick{flex-wrap:wrap}.pick .unit.mini{flex-basis:100%;width:auto;margin-left:64px}}
+
+/* v5.1: mobile home — the allowance pass spans the column; workspace links for people who run campaigns or sell help */
+@media (max-width:1099px){.split>.side>.pass,.split>.side .pass{align-self:stretch;width:100%}}
+.workspaces{display:none}
+@media (max-width:1179px){.workspaces{display:flex;gap:8px;margin-top:6px}.workspaces a{flex:1;display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);font-weight:650;font-size:.9rem}.workspaces small{display:block;font-weight:500;color:var(--ink-3);font-size:.76rem}}
