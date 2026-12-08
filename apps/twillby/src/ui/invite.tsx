@@ -1,0 +1,58 @@
+import React, {useMemo, useState} from 'react';
+import {api} from '../api.js';
+import {invitationCode} from '../consumer-routes.js';
+import {Icon, Mark, Spot} from './art.js';
+import {HelpSheet} from './blocker.js';
+import {Amount, Button, allowanceFor, base, listings, servicePath, useApp, useAction} from './core.js';
+import {feature} from './features.js';
+import {ExpertRow} from './widgets.js';
+
+const STEPS = [['edit', 'Describe the problem'], ['people', 'Pick an expert'], ['check', 'Get unstuck']] as const;
+
+/** Invitation onboarding: understand the offer before accepting, then see exactly what was granted. */
+export function Invite({token}: {token: string}) {
+  const {data, views, run, refresh, go} = useApp();
+  const [busy, act] = useAction(run);
+  const [joined, setJoined] = useState<{communityId: string; programmeId: string} | null>(null);
+  const [error, setError] = useState('');
+  const [help, setHelp] = useState(false);
+  const valid = invitationCode.test(token ?? '');
+
+  const view = joined && views.find(v => v.community.id === joined.communityId && v.programme.id === joined.programmeId);
+  const scoped = useMemo(() => view ? listings([view], data!).filter(l => !l.fixture && l.offer.kind !== 'resource') : [], [view, data]);
+  const left = view ? view.offers.reduce((s, o) => { const a = allowanceFor(data!, o).left; return a > s ? a : s; }, 0n) : 0n;
+
+  const accept = () => act(async () => {
+    setError('');
+    try {
+      const r = await api<{communityId: string; programmeId: string}>('/invitations/' + token + '/join', 'POST', {});
+      await refresh(); setJoined(r);
+    } catch (e) { setError((e as Error).message || 'This invitation could not be used.'); }
+  });
+
+  if (!valid || error) return <div className="page narrow"><div className="invite-card"><Spot name={error ? 'error' : 'offline'} />
+    <h1>{valid ? 'We could not use this invitation' : 'This link is not valid'}</h1>
+    <p className="muted">{valid ? error : 'It may be incomplete. Ask your sponsor to send it again.'}</p>
+    <div className="row wrap" style={{justifyContent: 'center'}}>{valid && <Button tone="primary" busy={busy} onClick={() => void accept()}>Try again</Button>}<a className="btn soft" href="/app">Go home</a></div></div></div>;
+
+  if (joined) return <div className="page"><div className="arrive">
+    <div className="arrive-main"><span className="eyebrow">You're in</span>
+      <h1>{view?.community.name ?? 'Sponsored help'}</h1>
+      {left > 0n ? <div className="pass big"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored for you</span><Amount value={String(left)} className="" /><p>Your sponsor pays the expert. You pay nothing.</p></div>
+        : <div className="pass pending"><span className="mark"><Mark size={30} /></span><span className="display" style={{fontSize: '1.6rem'}}>Access is being set up</span><p>Your sponsor hasn't released your allowance yet. It appears here and on Home the moment it does.</p></div>}
+      <div className="row wrap">
+        {left > 0n && scoped.length > 0 && (feature('blockerIntake') ? <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button> : <a className="btn primary" href={servicePath(scoped[0].view, scoped[0].offer.id)}>Get help now</a>)}
+        <Button tone="line" onClick={() => go(view ? base(view) : '/app')}>Look around</Button></div>
+    </div>
+    <div className="arrive-side"><h2>Experts you can use</h2>{scoped.length === 0 ? <p className="muted">Your sponsor is still approving experts.</p> : <div className="experts one">{scoped.map((l, i) => <ExpertRow key={l.key} l={l} data={data!} i={i} />)}</div>}</div>
+    {feature('blockerIntake') && <HelpSheet open={help} onClose={() => setHelp(false)} />}
+  </div></div>;
+
+  return <div className="page"><div className="invite-hero">
+    <div><span className="eyebrow">Sponsored access</span><h1>Someone set aside expert help for you.</h1>
+      <p className="lede">Your sponsor pays. You pick the expert, set the limit and stop any time.</p>
+      <ol className="steps3">{STEPS.map(([icon, t], i) => <li key={t} style={{['--i' as string]: i}}><span><Icon name={icon} size={20} fill={false} /></span>{t}</li>)}</ol>
+      <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept sponsored access'}</Button></div>
+    <div className="pass big" aria-hidden="true"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Your sponsored access</span><span className="display" style={{fontSize: '2.4rem'}}>Ready for you</span><p>Revealed once you accept</p></div>
+  </div></div>;
+}

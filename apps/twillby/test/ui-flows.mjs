@@ -35,6 +35,28 @@ const flows = {
     if (!(await p.getByLabel('Invitation link').inputValue()).includes('/app/join/')) throw Error('no invite link');
     await s('live');
   },
+  async invite(p, s) {
+    await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
+    await p.getByRole('heading', {name: /set aside expert help/}).waitFor(); await s('preview');
+    await p.getByRole('button', {name: 'Accept sponsored access'}).click();
+    await p.getByText("You're in").waitFor(); await p.getByText(/Sponsored for you/).waitFor(); await s('arrived');
+    await p.getByRole('button', {name: 'Get help now'}).click();
+    await p.getByRole('button', {name: 'Sign-in'}).click();
+    await p.getByLabel('In one line').fill('Sign-in loops after redirect');
+    await p.getByLabel('What happens').fill('After the OAuth callback the app returns to the login page.');
+    await s('brief');
+    await p.getByRole('button', {name: 'Choose an expert'}).click();
+    await s('pick');
+    await p.getByRole('button', {name: /Northlight Studio.*Turn an idea/}).click();
+    await p.getByRole('button', {name: /Join session|Start/}).first().click();
+    await p.getByText('Your brief').first().waitFor(); await s('checkout');
+    await p.getByRole('button', {name: 'Authorize and continue'}).click();
+    await p.waitForURL(/activity/); await p.getByText('Sign-in loops after redirect').first().waitFor(); await s('session');
+  },
+  async 'invalid-invite'(p, s) {
+    await p.goto(`${origin}/app/join/short?fixture=member`);
+    await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');
+  },
 };
 
 const only = process.env.FLOW?.split(',');

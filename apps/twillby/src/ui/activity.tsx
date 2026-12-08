@@ -11,6 +11,8 @@ const Doc = lazy(() => import('./doc.js'));
 const readForm = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
 const unitState = (s: string) => s === 'settled' ? 'Paid' : s === 'failed' ? 'Not charged' : s === 'held' ? 'Funds held' : 'Being checked';
 
+import {BlockerCard} from './blocker.js';
+
 /** One agreement: a live Session, a conditional Review, or a purchased resource. */
 export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeView; id: string; member: Member; stopOnLeave?: boolean}) {
   const {run, refresh, data} = useApp();
@@ -107,6 +109,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
 
     <div className="cockpit">
       <div className="col" style={{gap: 18}}>
+        {agreement.blocker && <BlockerCard b={agreement.blocker} who={host ? 'Their blocker' : undefined} />}
         {/* live session stage */}
         {kind === 'session' && !terminal && <div className="stage-live">
           <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />Charging per block</span>}</div>

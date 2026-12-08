@@ -41,7 +41,7 @@ export function installFixtures(scenario: string) {
       {id: uuid(41), title: 'Translate the kit into your language', description: 'Translate and sanity-check the planning kit for your community.', reward_each: '8000000', max_awards: 3, approved_awards: 0, state: 'published', closes_at: null, submission_count: '0', my_submission_state: 'submitted', my_reward_state: null, my_reward_amount: null}],
     [uuid(22)]: [], [uuid(21)]: [],
   };
-  const accessAll: Json[] = fresh ? [] : [{offer_id: uuid(30), spending_limit: '1200000', reserved: '0', spent: '0'}, {offer_id: uuid(32), spending_limit: '300000', reserved: '0', spent: '150000'}, {offer_id: uuid(35), spending_limit: '150000', reserved: '0', spent: '0'}];
+  const accessAll: Json[] = scenario === 'new' || scenario === 'campaign' ? [] : [{offer_id: uuid(30), spending_limit: '1200000', reserved: '0', spent: '0'}, {offer_id: uuid(32), spending_limit: '300000', reserved: '0', spent: '150000'}, {offer_id: uuid(35), spending_limit: '150000', reserved: '0', spent: '0'}];
   const agreements: Json = {};
   const activity: Json = {[uuid(20)]: [] as Json[], [uuid(21)]: [], [uuid(22)]: []};
   if (scenario === 'member' || scenario === 'organizer') {
