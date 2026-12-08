@@ -3,7 +3,7 @@ import {api} from '../api.js';
 import {ckbToShannons} from '../money.js';
 import type {ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
-import {Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
+import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
 import {CreateSheet} from './member-pages.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
 import {ActivityRow} from './widgets.js';
@@ -146,13 +146,27 @@ export function Provider({member}: {member: Member}) {
   const incoming = views.flatMap(v => v.activity.filter(a => a.host_id === member.id).map(item => ({view: v, item}))).sort((a, b) => Date.parse(b.item.created_at) - Date.parse(a.item.created_at));
   const profiles = useFetch(() => api<any[]>('/commerce/profiles'), []);
   const [sheet, setSheet] = useState(false);
+  const enrolled = (profiles.value ?? []).length > 0;
+  const running = incoming.filter(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
+  const done = incoming.filter(({item}) => item.state === 'finished');
+  const settled = done.reduce((n, {item}) => n + BigInt(item.spent_shannons), 0n);
+  const reload = async () => { await refresh(); await profiles.reload(); };
   return <div className="page">
-    <div className="page-head"><div><h1>Expert workspace</h1></div><Button tone="primary" small onClick={() => setSheet(true)} disabled={!(profiles.value ?? []).length} title={(profiles.value ?? []).length ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />Publish</Button></div>
-    <div className="col" style={{gap: 18}}>
-      {!(profiles.value ?? []).length && !profiles.loading && <div className="panel"><h2>Add a payout account</h2><p className="muted" style={{margin: '4px 0 12px'}}>Needed before you can publish.</p><ProviderEnroll run={run} refresh={async () => { await refresh(); await profiles.reload(); }} /></div>}
-      <section><h2 style={{marginBottom: 10}}>Active work</h2>{!incoming.length ? <p className="muted">Requests from recipients appear here.</p> : <div className="panel list" style={{padding: '4px 16px'}}>{incoming.map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div>}</section>
-      <section><h2 style={{marginBottom: 10}}>Your services</h2>{!mineOffers.length ? <p className="muted">Nothing published yet.</p> : <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className={'tag ' + (o.state === 'published' ? 'mint' : 'sun')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>
-      {(profiles.value ?? []).length > 0 && <ProviderEnroll run={run} refresh={async () => { await refresh(); await profiles.reload(); }} />}
+    <div className="page-head"><h1>Expert workspace</h1><Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
+    <div className="split">
+      <div className="col" style={{gap: 22, minWidth: 0}}>
+        {running.length > 0 && <section><h2 style={{marginBottom: 10}}>Now</h2><div className="panel list" style={{padding: '4px 16px'}}>{running.map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
+        <section><h2 style={{marginBottom: 10}}>Your services</h2>
+          {profiles.loading ? <Skeletons rows={2} h={64} /> : !mineOffers.length ? <div className="stub-empty"><Icon name="plus" size={22} fill={false} /><b>{enrolled ? 'Publish your first service' : 'No services yet'}</b>{enrolled ? <Button tone="primary" small onClick={() => setSheet(true)}>New service</Button> : <small>Add a payout account to start</small>}</div> :
+            <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>
+        {done.length > 0 && <section><h2 style={{marginBottom: 10}}>Finished</h2><div className="panel list" style={{padding: '4px 16px'}}>{done.slice(0, 8).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
+      </div>
+      <aside className="side">
+        <div className="ledger"><Amount value={String(settled)} className="" /><p>settled to you · {done.length} {done.length === 1 ? 'job' : 'jobs'}</p></div>
+        <div className="panel"><div className="row between"><b>Payout account</b><span className={'status ' + (enrolled ? 'on' : 'wait')}>{enrolled ? 'Verified' : 'Not added'}</span></div>
+          {enrolled && <p className="small muted" style={{margin: '6px 0 0'}}>{(profiles.value ?? []).map(p => p.name).join(', ')}</p>}
+          <ProviderEnroll run={run} refresh={reload} open={!enrolled && !profiles.loading} label={enrolled ? 'Add another' : 'Add payout account'} /></div>
+      </aside>
     </div>
     <PublishSheet open={sheet} onClose={() => setSheet(false)} profiles={profiles.value ?? []} views={views} />
   </div>;

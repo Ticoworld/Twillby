@@ -130,13 +130,13 @@ export function TreasuryPanel({communityId, run, refresh}: {communityId: string;
 }
 
 /* Provider enrollment. */
-export function ProviderEnroll({run, refresh}: {run: Run; refresh: () => Promise<void>}) {
+export function ProviderEnroll({run, refresh, open, label = 'Enroll as a provider'}: {run: Run; refresh: () => Promise<void>; open?: boolean; label?: string}) {
   const f = useFetch(async () => { const [t, a] = await Promise.all([api<any[]>('/commerce/provider-transports'), api<any[]>('/commerce/provider-accounts')]); return {t, a}; }, []);
   const [busy, act] = useAction(run);
   const t = f.value?.t ?? [], a = f.value?.a ?? [];
-  return <details className="more"><summary>Enroll as a provider</summary>
-    <p className="small muted">Your operator approves a service transport. Enrollment verifies its destination with a fresh signed invoice and matches your verified receiving account. That invoice must never be paid.</p>
-    {!a.length ? <p className="notice" style={{marginTop: 10}}>Verify a receiving account in Money first, then come back to enroll.</p> :
+  return <details className="more" open={open}><summary>{label}</summary>
+    <p className="small muted">Verification uses a signed invoice that must never be paid.</p>
+    {!a.length ? <p className="notice" style={{marginTop: 10}}>Verify a receiving account in Funds first, then come back.</p> :
       <form className="form" style={{marginTop: 10}} onSubmit={e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); void act(async () => { await api('/commerce/provider-enrollments', 'POST', d); await refresh(); await f.reload(); }); }}>
         <label className="field">Provider name<input name="name" maxLength={120} required /></label>
         <label className="field">Approved service transport<select name="transportId">{t.map(x => <option key={x.id} value={x.id}>{x.id} · {x.destination}</option>)}</select></label>

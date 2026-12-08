@@ -137,9 +137,12 @@ export function Explore() {
       <label className="search"><Icon name="search" size={20} fill={false} /><span className="sr">Search</span><input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search experts, reviews, tools" /></label>
       <Segmented label="Filter by type" value={kind} onChange={setKind} options={FILTERS} />
     </div>
-    {views.length === 0 ? <Welcome /> : none ? <Empty spot="search" title={needle || kind !== 'all' ? 'Nothing matches yet' : 'Nothing published yet'}><p>{needle || kind !== 'all' ? 'Try a different word or switch the filter.' : 'When your communities publish services and rewards, they appear here.'}</p>{(needle || kind !== 'all') && <Button tone="soft" onClick={() => { setQ(''); setKind('all'); }}>Clear filters</Button>}</Empty> : <>
-      {rows.length > 0 && <div className="grid" key={kind + needle + fixtures}>{rows.map((l, i) => <OfferCard key={l.key} l={l} data={d} feature={i === 0 && kind === 'all' && !needle} i={i} />)}</div>}
-      {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+    {views.length === 0 ? <Welcome /> : none ? <Empty spot="search" title={needle || kind !== 'all' ? 'No match' : 'Nothing here yet'}>{(needle || kind !== 'all') && <Button tone="soft" onClick={() => { setQ(''); setKind('all'); }}>Clear filters</Button>}</Empty> : <>
+      {(() => { const live = rows.filter(l => l.offer.kind === 'session'), other = rows.filter(l => l.offer.kind !== 'session'); return <div key={kind + needle + fixtures}>
+        {live.length > 0 && <section className="section" style={{marginTop: 0}}>{kind === 'all' && <header><h2>Live help</h2></header>}<div className="experts">{live.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
+        {other.length > 0 && <section className="section">{kind === 'all' && live.length > 0 && <header><h2>Reviews, tools & guides</h2></header>}<div className="grid">{other.map((l, i) => <OfferCard key={l.key} l={l} data={d} i={i} />)}</div></section>}
+      </div>; })()}
+      {tasks.length > 0 && <section className="section"><header><h2>Earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
     </>}
     {tests.length > 0 && <p style={{textAlign: 'center', marginTop: 28}}><button className="link small" onClick={() => setFixtures(!fixtures)}>{fixtures ? 'Hide' : 'Show'} {tests.length} test {tests.length === 1 ? 'listing' : 'listings'}</button></p>}
   </div>;
