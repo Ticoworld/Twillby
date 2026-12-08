@@ -44,6 +44,37 @@ const flows = {
     if (!(await p.getByLabel('Invitation link').inputValue()).includes('/app/join/')) throw Error('no invite link');
     await s('link');
   },
+  async integration(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=organizer`);
+    await p.getByRole('button', {name: 'Your product'}).click();
+    await p.getByRole('heading', {name: 'Offer funded help where customers get stuck'}).waitFor();
+    await s('setup');
+    await p.getByLabel(/Per request/).fill('0.00002');
+    await p.getByRole('button', {name: 'Create key'}).click();
+    await p.getByText('Copy your key now. It is shown once.').waitFor();
+    await p.getByRole('button', {name: 'I have stored it'}).click();
+    await p.getByRole('button', {name: 'Node'}).click();
+    await p.getByText(/process.env.TWILLBY_KEY/).waitFor();
+    await p.getByRole('button', {name: /Get expert help, paid by/}).click();
+    await p.getByText('POST /api/sponsor-integrations/handoff').waitFor();
+    await p.getByRole('button', {name: 'Redirect the customer'}).click();
+    await p.getByRole('button', {name: 'Accept sponsored access'}).waitFor(); await s('demo');
+    await p.getByRole('button', {name: 'Revoke'}).first().click();
+    await p.getByText('Revoked').first().waitFor();
+  },
+  async 'top-up'(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=organizer`);
+    await p.getByRole('button', {name: 'Recipients'}).click();
+    await p.getByText('Mara Lindqvist').first().waitFor();
+    await p.getByRole('button', {name: 'Add budget'}).first().click();
+    await p.getByLabel('Add (CKB)').fill('0.00001');
+    await p.locator('form').getByRole('button', {name: 'Add budget'}).click();
+    await p.getByText('Budget added').waitFor(); await s('added');
+  },
+  async 'invite-preview'(p, s) {
+    await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
+    await p.getByRole('heading', {name: /Builders Guild set aside expert help for you/}).waitFor(); await s('preview');
+  },
   async invite(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
     await p.getByRole('heading', {name: /set aside expert help/}).waitFor(); await s('preview');

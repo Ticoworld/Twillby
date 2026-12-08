@@ -155,6 +155,13 @@ export function Budget({id}: {id: string}) {
     <div className="row between wrap"><div className="row" style={{alignItems: 'baseline', gap: 8}}><Amount value={v.allocation} className="" /><span className="muted">campaign budget</span></div>
       <span className="tag faint" role="status">{b.error ? 'Update delayed' : 'Updated ' + new Date(v.observedAt).toLocaleTimeString()}</span></div>
     <div style={{marginTop: 14}}><BudgetBar allocation={allocation} spent={BigInt(v.spent)} held={BigInt(v.reserved)} tasks={BigInt(v.task_reserved)} /></div>
+    {v.uncommitted_allocation != null && (() => {
+      const promised = BigInt(v.unreserved_permissions ?? '0'), uncommitted = BigInt(v.uncommitted_allocation), free = uncommitted > promised ? uncommitted - promised : 0n;
+      if (v.unreserved_permissions == null) return null;
+      const rows: [string, string, string][] = [['Promised to customers', v.unreserved_permissions, 'Allowances not yet used'], ['Free to promise', String(free), 'Safe to put into new invitations']];
+      return <dl className="breakdown" style={{marginTop: 14}}>{rows.map(([k, val, hint]) => <div key={k}><dt>{k}{hint && <small>{hint}</small>}</dt><dd className="num">{money(val)}</dd></div>)}</dl>;
+    })()}
+    {v.funded_liquidity != null && v.uncommitted_allocation != null && BigInt(v.funded_liquidity) < BigInt(v.uncommitted_allocation) && <p className="notice" role="status" style={{marginTop: 12}}>Your funding account can cover {money(v.funded_liquidity)} right now, less than the budget left. Add funds before inviting more customers.</p>}
     {v.outstanding_reward_shannons != null && BigInt(v.outstanding_reward_shannons) > 0n && <p className="notice" style={{marginTop: 12}}><b>{money(v.outstanding_reward_shannons)}</b> in approved rewards not yet paid out.</p>}
     <p className="tiny faint" style={{marginTop: 12}}>The budget is your spending limit. Each payment also checks that your funding account can cover it. Customers who pay from their own account do not use it.</p>
     {!!v.recent?.length && <details className="more" style={{marginTop: 12}}><summary>Recent payments</summary>{v.recent.map((r: any) => <div className="item" key={r.id}><span className="grow">{r.label}<br /><small>{new Date(r.at).toLocaleString()}</small></span><b className="num">{money(r.amount)}</b></div>)}</details>}

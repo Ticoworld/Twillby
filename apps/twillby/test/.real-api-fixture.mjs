@@ -61,6 +61,7 @@ export async function commerceFixture(kind='session',network='isolated-devnet'){
   await pool.query('DELETE FROM activation_blocker_agreements WHERE agreement_id=ANY($1::uuid[])',[ids]);
   await pool.query('DELETE FROM commerce_units WHERE agreement_id=ANY($1::uuid[])',[ids]);await pool.query('DELETE FROM commerce_agreements WHERE programme_id=$1',[f.programme]);
   await pool.query('DELETE FROM commerce_sponsorships WHERE offer_id IN (SELECT id FROM commerce_offers WHERE programme_id=$1)',[f.programme]);
+  await pool.query('DELETE FROM customer_allowance_adjustments WHERE allowance_id IN (SELECT id FROM customer_allowances WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM customer_allowances WHERE programme_id=$1',[f.programme]);
   await pool.query('DELETE FROM activation_invitation_offers WHERE invitation_id IN (SELECT id FROM invitations WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM activation_invitation_policies WHERE invitation_id IN (SELECT id FROM invitations WHERE programme_id=$1)',[f.programme]);
@@ -69,6 +70,7 @@ export async function commerceFixture(kind='session',network='isolated-devnet'){
   await pool.query('DELETE FROM activation_blockers WHERE programme_id=$1',[f.programme]);
   await pool.query('UPDATE programmes SET activation_milestone_id=NULL WHERE id=$1',[f.programme]);
   await pool.query('DELETE FROM activation_milestones WHERE programme_id=$1',[f.programme]);
+  await pool.query('DELETE FROM sponsor_integrations WHERE programme_id=$1',[f.programme]);
   if(f.resource)await providerDb.query('DELETE FROM provider_digital_resources WHERE id=$1',[f.resource]);await pool.query('DELETE FROM commerce_offers WHERE programme_id=$1',[f.programme]);await pool.query('DELETE FROM commerce_provider_profiles WHERE id=$1',[f.profile]);await pool.query('DELETE FROM member_payment_accounts WHERE id=$1',[f.account]);await pool.query('DELETE FROM providers WHERE id=$1',[f.providerId]);
   await pool.query('DELETE FROM programmes WHERE id=$1',[f.programme]);await pool.query('DELETE FROM treasury_accounts WHERE id=$1',[f.treasury]);await pool.query('DELETE FROM physical_treasury_accounts WHERE id=$1',[f.physical]);await pool.query('DELETE FROM memberships WHERE community_id=$1',[f.community]);await pool.query('DELETE FROM communities WHERE id=$1',[f.community]);await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[f.organizer,f.member,f.host]]);
   registry.release();await pool.end();await providerDb.end();
