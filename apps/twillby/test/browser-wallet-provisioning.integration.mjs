@@ -44,11 +44,18 @@ test('bounded member opening, signed exit readiness and exact funding claim are 
  const fundedByMember=await enroll(randomUUID()),fundingLock={...script,args:'0x'+randomBytes(20).toString('hex')};
  const memberChannel=hash(),memberFundingHash=hash(),unsigned={version:'0x0',witnesses:['0x'],inputs:[],outputs:[]};
  let memberDispatches=0;
+ const replacement=hash(),close=hash();
+ let cooperative=false,committed=false,opens=0;
  const memberService=new BrowserWalletProvisioning(pool,lsp,script,100,async method=>{
-  if(method==='open_channel_with_external_funding')return {channel_id:memberChannel,unsigned_funding_tx:unsigned};
+  if(method==='open_channel_with_external_funding')return {channel_id:opens++?replacement:memberChannel,unsigned_funding_tx:unsigned};
+  if(method==='list_channels')return {channels:[{channel_id:memberChannel,channel_outpoint:memberFundingHash+'00000000',
+   shutdown_transaction_hash:close,state:{state_name:'Closed',state_flags:cooperative?'COOPERATIVE':'UNCOOPERATIVE'},pending_tlcs:[]}]};
   memberDispatches++;
   return {funding_tx_hash:memberFundingHash};
- },undefined,{[fundedByMember.id]:fundingLock});
+ },undefined,{[fundedByMember.id]:fundingLock},async()=>({
+  tx_status:{status:committed?'committed':'pending'},
+  transaction:{inputs:[{previous_output:{tx_hash:memberFundingHash,index:'0x0'}}],outputs:[{lock:script}]},
+ }));
  assert.deepEqual((await memberService.status(fundedByMember.tenant)).memberFundingLock,fundingLock);
  await assert.rejects(memberService.open(fundedByMember.tenant,request,'fixture'),/subsidy approval/);
  await memberService.open(fundedByMember.tenant,{...request,funding_lock_script:fundingLock},'fixture');
@@ -62,5 +69,19 @@ test('bounded member opening, signed exit readiness and exact funding claim are 
  const results=await Promise.allSettled([1,2].map(()=>memberService.submit(fundedByMember.tenant,submission,'fixture')));
  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
  assert.equal(memberDispatches,1);
+ const retirement={channelId:memberChannel,closingHash:close};
+ await assert.rejects(memberService.retire(fundedByMember.tenant,retirement,'fixture'),/cooperative/);
+ cooperative=true;
+ await assert.rejects(memberService.retire(fundedByMember.tenant,retirement,'fixture'),/committed/);
+ committed=true;
+ await memberService.retire(fundedByMember.tenant,retirement,'fixture');
+ await memberService.retire(fundedByMember.tenant,retirement,'fixture');
+ await assert.rejects(memberService.open(fundedByMember.tenant,request,'fixture'),/member funding/);
+ await assert.rejects(memberService.open(fundedByMember.tenant,{...request,funding_lock_script:fundingLock},'fixture'),/fresh/);
+ await assert.rejects(memberService.submit(fundedByMember.tenant,submission,'fixture'));
+ const next={...request,funding_lock_script:fundingLock,external_channel_signer:{next_generation:true}};
+ assert.equal((await memberService.open(fundedByMember.tenant,next,'fixture')).channel_id,replacement);
+ const rows=await pool.query('SELECT generation,state,verified_close_hash FROM browser_wallet_provisionings WHERE tenant_id=$1 ORDER BY generation',[fundedByMember.tenant]);
+ assert.deepEqual(rows.rows,[{generation:1,state:'funding_claimed',verified_close_hash:close},{generation:2,state:'acknowledged',verified_close_hash:null}]);
  }finally{await pool.end();}
 });

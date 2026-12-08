@@ -47,3 +47,23 @@ titles, descriptions, service types and displayed prices. Programme activity,
 membership, sponsorship and checkout still use authenticated routes.
 Live organizer and provider workspace reads rendered at desktop and mobile
 sizes respectively. Workspace mutations on the candidate remain unqualified.
+
+## Sponsored checkout and provider publishing
+
+The isolated candidate used its built frontend with authenticated requests to
+the stable Pudge API. An organizer granted sponsorship on desktop. A member
+bought the 45-minute workshop kit in a 390-pixel viewport. The treasury
+reported Success and the provider reported Paid for 150,000 shannons, with
+zero fee and zero reservation remaining. Click to ledger finalization took
+10.2 seconds. The member saw the unlocked Markdown and its download action.
+The payment hash is 0xe4ed8a9a34b5e8d00cb6d6a78bcd8d599c4d033ba610e61db22835086d80240a.
+
+The provider enrolled the existing control-verified account and published
+a slide-free workshop guide on mobile. The organizer approved the offer
+on desktop. The legacy provider profile required enrollment before the
+resource publish request could succeed.
+
+The candidate removes decorative arrows, repeats community names less
+often, and presents compact cards with visual samples of the actual
+Workshop Commons deliverables. Other offers can appear without an image.
+The stable application still serves the existing release.

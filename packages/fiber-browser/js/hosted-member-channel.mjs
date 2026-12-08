@@ -60,6 +60,17 @@ export function hostedMemberChannel(options){
   const result=JSON.parse(await signer().openTenantChannel(JSON.stringify(request),JSON.stringify(config().openingNetwork)));
   vault().opening=result;vault().fundingMode=mode;vault().fundingAnchor={tx_hash:ckbTransactionHash(JSON.stringify(result.unsigned_funding_tx)),index:'0x0'};await options.save();await poll();return result;
  }
+ async function retire(){
+  const current=vault(),closure=current.withdrawal;
+  if(!config().repeatOpeningEnabled||!closure?.confirmedAt||closure.channelId!==channelId())throw Error('Verify the withdrawal before replacing this channel.');
+  if(Object.values(current.payments??{}).some(payment=>!['Success','Failed'].includes(payment.state))||
+   Object.values(current.invoices??{}).some(invoice=>invoice.channelId===channelId()&&!['Paid','Cancelled','Expired'].includes(invoice.state)))throw Error('Resolve the original payments and invoices first.');
+  await options.provision('retire',{channelId:channelId(),closingHash:closure.approval.transactionHash});
+  current.withdrawalHistory??=[];
+  current.withdrawalHistory.push(closure);
+  for(const field of ['opening','fundingMode','fundingAnchor','fundingAttempted','openingExitRecorded','withdrawal'])delete current[field];
+  await options.save();
+ }
  async function openingExit(){
   if(!channelId())return false;const records=JSON.parse(await signer().openingRecoveryState(channelId()));
   const ready=await signer().hasVerifiedOpeningExit(channelId())&&records.some(r=>!r.for_remote&&r.version===1&&r.complete_signature)&&records.some(r=>r.for_remote&&r.version===1);
@@ -155,5 +166,5 @@ export function hostedMemberChannel(options){
   await incoming();const c=await channel();const exitReady=await openingExit();state({channelId:channelId(),channelState:c?.state?.state_name,localShannons:c?BigInt(c.local_balance).toString():undefined,inboundShannons:c?BigInt(c.remote_balance).toString():undefined,pendingTlcs:c?unresolvedChannelTlcs(c.pending_tlcs).length:undefined,openingExitVerified:exitReady});
  }
  async function approve(){if(!pendingReview)throw Error('No SDK-verified signature is pending');const review=pendingReview;const submission=JSON.parse(await signer().confirmSigningRequest(review.request_id,time()));if(submission.method!=='submit_channel_signature')throw Error('Unexpected SDK submission method');pendingReview=undefined;options.onReview(undefined);await rpc(submission.method,[submission.params]);await poll();}
- return {open,fund,poll,approve,approveCancellation,createInvoice,pay,requestWithdrawal,hasReview:()=>Boolean(pendingReview)};
+ return {open,retire,fund,poll,approve,approveCancellation,createInvoice,pay,requestWithdrawal,hasReview:()=>Boolean(pendingReview)};
 }

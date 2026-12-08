@@ -189,3 +189,21 @@ Stop returned the agreement to zero reserved, retired the Cloud room, and
 blocked a new media token with HTTP 409. The full qualification record
 remains in protected runtime storage. This test exercised sponsored
 metering and does not measure personal payment speed or independent-device use.
+
+## Repeat opening candidate
+
+PostgreSQL migration 034 retains each funding claim and its channel
+generation. A replacement requires a scoped Fiber confirmation of the
+original cooperative closure and an independently committed CKB
+transaction spending the original funding output to the enrolled
+withdrawal lock. A replacement uses member funding and fresh signing
+material. The wallet retains withdrawal history and existing signer
+state. The PostgreSQL integration suite exercised refusal before chain
+commitment, refusal of a second subsidy and rejection of funding replay
+against the retired generation with simulated native RPC.
+The migration and replacement flow await live Pudge qualification.
+
+JoyID uses its own CKB lock and CCC preparation can add cell dependencies.
+Current member funding admits the standard CKB secp256k1 lock and only
+allows witness changes. The manual signing route remains available for
+an eligible owner-controlled testnet funding address.

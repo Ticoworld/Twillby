@@ -13,7 +13,7 @@ const Commerce=lazy(()=>import('./commerce-workspace.js'));
 const Agreement=lazy(()=>import('./commerce-workspace.js').then(m=>({default:m.AgreementPanel})));
 const destinations=[['Home','/app','home'],['Explore','/app/explore','search'],['Communities','/app/communities','people'],['Wallet','/app/wallet','wallet']];
 const symbols:Record<string,string>={home:'M3 10l9-7 9 7v10H3z M9 20v-6h6v6',search:'M21 21l-5-5 M18 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',people:'M3 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2 M18 13a5 5 0 0 1 3 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M16 3a4 4 0 0 1 0 8',wallet:'M4 6h15v14H4z M4 6l12-3v3 M19 11h-7v4h7'};
-const compact=(value:string)=>money(value);
+
 const base=(view:ProgrammeView)=>programmePath(view.community.id,view.programme.id);
 const service=(view:ProgrammeView,id:string)=>base(view)+'/services/'+id;
 const receipt=(view:ProgrammeView,id:string)=>base(view)+'/activity/'+id;
@@ -25,14 +25,15 @@ function Icon({name}:{name:string}) {
   return <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={symbols[name]}/></svg>;
 }
 
-function Art({kind}:{kind:keyof typeof kinds}) {
-  const paths={
-    session:<><path d="M22 66h36l13-31 18 61 17-45 13 15h37"/><circle cx="185" cy="66" r="30"/><path d="M174 66h23m-11-11v22"/></>,
-    review:<><rect x="47" y="25" width="106" height="85" rx="12"/><path d="M69 49h61m-61 17h50m-50 17h35"/><circle cx="166" cy="83" r="20"/><path d="m157 83 7 7 11-14"/></>,
-    resource:<><path d="M58 44h102v64H58z M72 31h102v64 M85 20h102v64"/><path d="M75 65h67m-67 14h50m-50 14h38"/></>,
-    task:<><path d="m87 91 25-65 25 65 M96 69h33 M151 33v25m-12-13h24"/><path d="M48 103h131"/></>,
-  };
-  return <div className={'c-art c-art-'+kind}><svg viewBox="0 0 228 130" role="presentation" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">{paths[kind]}</svg></div>;
+const workshopArtwork:Record<string,string>={
+  'Turn an idea into a workshop':'workshop-agenda',
+  'Feedback on your workshop outline':'workshop-feedback',
+  'The 45-minute workshop planning kit':'workshop-kit',
+};
+
+function OfferArtwork({title}:{title:string}) {
+  const asset=workshopArtwork[title];
+  return asset?<img className="c-offer-art" src={'/icons/'+asset+'.svg'} alt="" loading="lazy" width="240" height="138"/>:null;
 }
 
 function Landing({onAuth,path}:{onAuth:(m:Member)=>void;path:string}) {
@@ -57,8 +58,7 @@ function Landing({onAuth,path}:{onAuth:(m:Member)=>void;path:string}) {
       <section className="c-pitch">
         <h1>Give your community its own economy.</h1>
         <p>Fund useful work, sponsor access to services, and let members earn and spend across communities.</p>
-        <div className="c-pitch-links"><a className="c-button" href="#entry">Get started</a>{preview&&<a href="#preview">Explore the preview</a>}<span>Pudge testnet preview</span></div>
-        <div className="c-preview"><Art kind="session"/><Art kind="resource"/><Art kind="task"/></div>
+        <div className="c-pitch-links"><a className="c-button" href="#entry">Get started</a>{preview&&<a href="#preview">Explore the preview</a>}<span>Pudge testnet</span></div>
         <dl><div><dt>Organizers</dt><dd>Fund work and sponsor access for your members.</dd></div><div><dt>Members</dt><dd>Find useful help and choose work you want to do.</dd></div><div><dt>Providers</dt><dd>Offer your time, feedback or digital resources.</dd></div></dl>
       </section>
       <form id="entry" className="c-panel c-form" onSubmit={authenticate}>
@@ -74,9 +74,9 @@ function Landing({onAuth,path}:{onAuth:(m:Member)=>void;path:string}) {
     {preview&&preview.offers.length>0&&<section id="preview" className="c-public-preview" aria-label="Public programme preview">
       <h2>{preview.name}</h2><p>Preview the programme offerings. Sign in and join the community to request a service.</p>
       <div className="c-cards">{preview.offers.map(offer=><article className="c-offer" key={offer.kind+'-'+offer.title}>
-        <Art kind={offer.kind}/>
+        <OfferArtwork title={offer.title}/>
         <div className="c-offer-body"><div className="c-meta">{kinds[offer.kind]}</div><h3>{offer.title}</h3><p>{offer.brief}</p>
-        <footer><strong>{money(offer.amount)}{offer.kind==='session'&&<small> / {offer.unitSeconds}s</small>}</strong><a href="#entry">Sign in to join <span aria-hidden="true">↗</span></a></footer></div>
+        <footer><strong>{money(offer.amount)}{offer.kind==='session'&&<small> / {offer.unitSeconds}s</small>}</strong><a href="#entry">Sign in to join </a></footer></div>
       </article>)}</div>
     </section>}
   </main>;
@@ -84,19 +84,19 @@ function Landing({onAuth,path}:{onAuth:(m:Member)=>void;path:string}) {
 
 function OfferCard({view,offer,data}:{view:ProgrammeView;offer:Offer;data:ConsumerData}) {
   return <article className="c-offer">
-    <Art kind={offer.kind}/>
+    <OfferArtwork title={offer.title}/>
     <div className="c-offer-body">
-      <div className="c-meta"><span>{kinds[offer.kind]}</span><span>{offer.available===false?'Currently unavailable':sponsorship(data.access,offer,data.status.maxFeeShannons)?'Sponsored access available':view.community.name}</span></div>
+      <div className="c-meta"><span>{kinds[offer.kind]}</span>{offer.available===false?<span>Unavailable</span>:sponsorship(data.access,offer,data.status.maxFeeShannons)?<span>Sponsored</span>:null}</div>
       <h3>{offer.title}</h3><p>{offer.brief}</p>
       <div className="c-host"><span className="c-avatar" aria-hidden="true">{offer.host?.slice(0,1).toUpperCase()}</span>{offer.host}</div>
-      <footer><strong>{compact(offer.rate_shannons)}{offer.kind==='session'&&<small> / {offer.unit_seconds}s</small>}</strong><a href={service(view,offer.id)}>View {offer.kind} <span aria-hidden="true">↗</span></a></footer>
+      <footer><strong>{money(offer.rate_shannons)}{offer.kind==='session'&&<small> / {offer.unit_seconds}s</small>}</strong><a href={service(view,offer.id)}>View {offer.kind}</a></footer>
     </div>
   </article>;
 }
 
 function ActivityList({items,title='Your activity'}:{items:{view:ProgrammeView;item:Activity}[];title?:string}) {
   return <section className="c-section"><h2>{title}</h2>
-    {items.length?<ul className="c-list">{items.map(({view,item})=><li key={item.id}><a href={receipt(view,item.id)}><div><b>{item.title}</b><small>{activityStatus(item.state)} · {item.funding==='personal'?'Personal funds':'Community funded'}</small></div><span>{money(item.spent_shannons)} <span aria-hidden="true">↗</span></span></a></li>)}</ul>:<p className="c-empty">Your sessions, reviews and purchases will appear here.</p>}
+    {items.length?<ul className="c-list">{items.map(({view,item})=><li key={item.id}><a href={receipt(view,item.id)}><div><b>{item.title}</b><small>{activityStatus(item.state)} · {item.funding==='personal'?'Personal funds':'Community funded'}</small></div><span>{money(item.spent_shannons)} </span></a></li>)}</ul>:<p className="c-empty">Your sessions, reviews and purchases will appear here.</p>}
   </section>;
 }
 
@@ -110,7 +110,7 @@ function Catalog({views,data,searchable=false}:{views:ProgrammeView[];data:Consu
   return <section className="c-section">
     {searchable&&<div className="c-filters"><label><Icon name="search"/><input aria-label="Search services and opportunities" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search services, people and opportunities"/></label><div aria-label="Filter by type" className="c-pills">{(['all','session','review','resource','task'] as const).map(kind=><button type="button" key={kind} aria-pressed={filter===kind} onClick={()=>setFilter(kind)}>{kind==='all'?'All':kinds[kind]}</button>)}</div></div>}
     {offers.length>0&&<><h2>Services and resources</h2><div className="c-cards">{offers.map(({view,offer})=><OfferCard key={offer.id} {...{view,offer,data}}/>)}</div></>}
-    {tasks.length>0&&<><h2>Ways to earn</h2><ul className="c-list">{tasks.map(({view,task})=><li key={task.id}><a href={opportunity(view,task.id)}><div><b>{task.title}</b><small>{view.community.name} · {task.my_submission_state?'See submission status':'Funded contribution'}</small></div><span>{money(task.reward_each)} <span aria-hidden="true">↗</span></span></a></li>)}</ul></>}
+    {tasks.length>0&&<><h2>Ways to earn</h2><ul className="c-list">{tasks.map(({view,task})=><li key={task.id}><a href={opportunity(view,task.id)}><div><b>{task.title}</b><small>{task.my_submission_state?'View submission':'Open opportunity'}</small></div><span>{money(task.reward_each)} </span></a></li>)}</ul></>}
     {!offers.length&&!tasks.length&&<p className="c-empty">{searchable&&(needle||filter!=='all')?'No matches. Try another search or filter.':'No published activities here yet. You can join a community with an invitation.'}</p>}
   </section>;
 }
@@ -136,10 +136,13 @@ function Checkout({view,offer,data,member,run,go}:{view:ProgrammeView;offer:Offe
       if(!saved){saved={key:crypto.randomUUID(),cap,funding};localStorage.setItem(key,JSON.stringify(saved));}
       const agreement=await api<{id:string}>('/commerce/agreements','POST',{offerId:offer.id,...saved,confirm:true});
       go(receipt(view,agreement.id));
+      if(offer.kind==='resource'&&funding==='sponsored'){
+        await api('/commerce/agreements/'+agreement.id+'/start','POST',{});
+      }
     });} finally {setBusy(false);}
   }
   return <div className="c-detail">
-    <article className="c-panel"><Art kind={offer.kind}/><p className="c-meta">{kinds[offer.kind]} · {view.community.name}</p><h1>{offer.title}</h1><p className="c-description">{offer.brief}</p><p className="c-host"><span className="c-avatar">{offer.host.slice(0,1)}</span>{offer.host}</p>
+    <article className="c-panel"><OfferArtwork title={offer.title}/><p className="c-meta">{kinds[offer.kind]} · {view.community.name}</p><h1>{offer.title}</h1><p className="c-description">{offer.brief}</p><p className="c-host"><span className="c-avatar">{offer.host.slice(0,1)}</span>{offer.host}</p>
       {offer.kind==='session'&&<p>You can stop future charges at any time. Twillby checks payments already committed.</p>}
       {offer.kind==='review'&&<p>The review window is {offer.review_seconds} seconds after funds are held. {offer.outcome_authority==='requester'?'You decide whether to accept the result.':offer.outcome_authority==='organizer'?'The organizer decides whether to accept the result.':'The published checklist determines acceptance.'}</p>}
       {offer.requirements?.length>0&&<details><summary>What is included</summary><ul>{offer.requirements.map((line,i)=><li key={i}>{line}</li>)}</ul></details>}
@@ -148,11 +151,11 @@ function Checkout({view,offer,data,member,run,go}:{view:ProgrammeView;offer:Offe
       <h2>{money(offer.rate_shannons)}{offer.kind==='session'&&<small> per {offer.unit_seconds} seconds</small>}</h2>
       {existing?<a className="c-button" href={receipt(view,existing.id)}>Continue {offer.kind}</a>:offer.available===false?<p role="status">{offer.availabilityReason??'This service is unavailable.'}</p>:offer.host_id===member.id?<p>This is your published offer.</p>:sponsored||data.personalReady?<form className="c-form" onSubmit={authorize}>
         <label>Pay with<select value={funding} onChange={e=>setFunding(e.target.value)}><option value="sponsored" disabled={!sponsored}>Community sponsorship</option><option value="personal" disabled={!data.personalReady}>My wallet</option></select></label>
-        {offer.kind==='session'&&<label>Maximum blocks<select value={units} onChange={e=>setUnits(Number(e.target.value))}>{Array.from({length:offer.max_units},(_,i)=><option value={i+1} key={i}>{i+1} · {(i+1)*offer.unit_seconds}s</option>)}</select></label>}
-        <p>Maximum including fees <strong>{money(cap)}</strong></p>
+        {offer.kind==='session'&&<label>Session limit<select value={units} onChange={e=>setUnits(Number(e.target.value))}>{Array.from({length:offer.max_units},(_,i)=><option value={i+1} key={i}>{i+1} · {(i+1)*offer.unit_seconds}s</option>)}</select></label>}
+        <p>Total limit with fees <strong>{money(cap)}</strong></p>
         {funding==='sponsored'&&!coveringSponsor&&<p role="status">Choose a shorter session to fit your sponsorship.</p>}
-        <button className="c-button" disabled={busy||funding==='sponsored'&&!coveringSponsor}>{busy?'Checking authorization…':'Continue to '+offer.kind}</button>
-      </form>:<><p>This offer needs an eligible sponsorship or a connected payment account.</p><a href="/app/wallet">Open Wallet</a></>}
+        <button className="c-button" disabled={busy||funding==='sponsored'&&!coveringSponsor}>{busy?'Checking authorization…':offer.kind==='resource'&&funding==='sponsored'?'Get resource':'Continue to '+offer.kind}</button>
+      </form>:<><p>Use a connected wallet or ask your organizer for sponsorship.</p><a href="/app/wallet">Open wallet</a></>}
     </section>
   </div>;
 }
@@ -186,7 +189,7 @@ function Wallet({run,activity}:{run:Run;activity:{view:ProgrammeView;item:Activi
   }
   useEffect(()=>{void load().catch(()=>setError('Could not load your wallet.'));},[]);
   const current=summary?.accounts.find(a=>a.state==='ready'&&a.network==='pudge-testnet');
-  return <><PageHeading title="Wallet" subtitle="Your personal payments, earnings and account."/>{error&&<p role="alert">{error}</p>}
+  return <><PageHeading title="Wallet" />{error&&<p role="alert">{error}</p>}
     <div className="c-wallet-grid"><section className="c-panel"><h2>Personal funds</h2><strong className="c-balance">{current?.observedLocalShannons!=null?money(current.observedLocalShannons):'Balance unavailable'}</strong>
       <p>{current?.verifiedAt?'Last verified '+new Date(current.verifiedAt).toLocaleString():'Refresh an active account to verify its balance.'}</p>
       <button type="button" className="c-text" onClick={()=>void run(async()=>{if(current)await api('/member/account/refresh','POST',{});await load();})}>Refresh wallet</button></section>
@@ -229,8 +232,18 @@ function Workspaces({data,member,kind,run,refresh,notify}:{data:ConsumerData;mem
   const views=data.programmes.filter(view=>kind==='provider'||view.community.role==='organizer');
   const [selection,setSelection]=useState('');
   const [invitation,setInvitation]=useState<{programme:string;url:string}>();
+  const [people,setPeople]=useState<{id:string;display_name:string}[]>([]);
+  const [memberError,setMemberError]=useState(false);
   const view=views.find(item=>item.programme.id===selection)??views[0];
   const organizers=data.communities.filter(c=>c.role==='organizer');
+  const organizerCommunity=kind==='organizer'?view?.community.id:undefined;
+  useEffect(()=>{
+    let current=true;
+    setPeople([]);setMemberError(false);
+    if(organizerCommunity)void api<typeof people>('/communities/'+organizerCommunity+'/members')
+      .then(rows=>{if(current)setPeople(rows);}).catch(()=>{if(current)setMemberError(true);});
+    return ()=>{current=false;};
+  },[organizerCommunity]);
   const props=view&&{programmeId:view.programme.id,memberId:member.id,role:view.community.role,members:[],run,refresh};
   return <><PageHeading title={kind==='organizer'?'Organizer workspace':'Provider workspace'} subtitle={kind==='organizer'?'Manage funding and contributions for your communities.':'Publish services and manage incoming requests.'}/>
     {kind==='organizer'&&<div className="c-wallet-grid">{organizers.map(c=><TreasuryEnrollmentPanel key={c.id} communityId={c.id} run={run} refresh={refresh}/>)}</div>}
@@ -248,6 +261,32 @@ function Workspaces({data,member,kind,run,refresh,notify}:{data:ConsumerData;mem
         {invitation?.programme===view.programme.id&&<label>Invitation link<input readOnly value={invitation.url} onFocus={event=>event.currentTarget.select()}/></label>}
       </section>
       <ProgrammeBudget key={view.programme.id} id={view.programme.id}/>
+      <section className="c-panel">
+        <h2>Service access</h2>
+        {view.offers.filter(o=>o.state==='draft').map(o=><div className="c-member-action" key={o.id}>
+          <span>{o.title}</span>
+          <button className="c-text" onClick={()=>void run(async()=>{
+            await api('/commerce/offers/'+o.id+'/publish','POST',{});await refresh();
+          })}>Publish offer</button>
+        </div>)}
+        {memberError?<p role="alert">Could not load members.</p>:people.length>0&&view.offers.some(o=>o.state==='published')&&
+          <form className="c-form" key={view.programme.id} onSubmit={event=>{
+            event.preventDefault();
+            const fields=new FormData(event.currentTarget);
+            void run(async()=>{
+              await api('/commerce/offers/'+fields.get('offer')+'/sponsorships','POST',{
+                memberId:fields.get('member'),limit:ckbToShannons(String(fields.get('limit'))),
+                expiresAt:new Date(Date.now()+86400000).toISOString(),
+              });
+              notify('Sponsorship granted for 24 hours.');
+            });
+          }}>
+            <label>Service<select name="offer">{view.offers.filter(o=>o.state==='published').map(o=><option key={o.id} value={o.id}>{o.title}</option>)}</select></label>
+            <label>Member<select name="member">{people.map(person=><option key={person.id} value={person.id}>{person.display_name}</option>)}</select></label>
+            <label>24-hour limit (CKB)<input name="limit" inputMode="decimal" required/></label>
+            <button className="c-button">Grant sponsorship</button>
+          </form>}
+      </section>
       <TaskWorkspace key={view.programme.id} {...props} paymentReady={view.programme.status==='published'} tasks={view.tasks} rewards={[]} notify={notify}/>
     </>:<Suspense fallback={<p role="status">Opening provider tools…</p>}><Commerce key={view.programme.id} {...props} providerWorkspace/></Suspense>}</>:<p className="c-empty">Join or create a community to open its programme workspace.</p>}
   </>;
@@ -305,12 +344,12 @@ export default function Consumer() {
   let content:React.ReactNode;
   if(!data)content=error?<><p role="alert">{error}</p><button className="c-button" onClick={()=>void refresh()}>Try again</button></>:<p role="status">Loading your communities and activities…</p>;
   else if(page==='wallet')content=<Wallet run={run} activity={activity}/>;
-  else if(page==='explore')content=<><PageHeading title="Explore" subtitle="Find useful services, resources and funded work in your communities."/><Catalog views={visible} data={data} searchable/></>;
+  else if(page==='explore')content=<><PageHeading title="Explore" /><Catalog views={visible} data={data} searchable/></>;
   else if(page==='organizer'||page==='provider')content=<Workspaces key={page} kind={page} {...{data,member,run,refresh}} notify={setNotice}/>;
   else if(page==='join')content=<section className="c-panel c-readable"><PageHeading title="Join a community" subtitle="Accept the invitation to open its programme."/><button className="c-button" disabled={loading} onClick={()=>void run(()=>join(communityId))}>Accept invitation</button></section>;
   else if(page==='communities'){
     const scoped=visible.filter(v=>v.community.id===communityId&&(!programmeId||v.programme.id===programmeId));
-    if(!communityId)content=<><PageHeading title="Your communities"/><div className="c-community-list">{data.communities.map(c=><a className="c-panel" href={'/app/communities/'+c.id} key={c.id}><span className="c-community-icon">{c.name.slice(0,1)}</span><strong>{c.name}</strong><span aria-hidden="true">↗</span></a>)}</div><div className="c-wallet-grid"><form className="c-panel c-form" onSubmit={e=>{e.preventDefault();void run(()=>join(invite));}}><h2>Join by invitation</h2><label>Invitation link or code<input value={invite} onChange={e=>setInvite(e.target.value)} required/></label><button className="c-button">Join community</button></form><form className="c-panel c-form" onSubmit={e=>{
+    if(!communityId)content=<><PageHeading title="Your communities"/><div className="c-community-list">{data.communities.map(c=><a className="c-panel" href={'/app/communities/'+c.id} key={c.id}><span className="c-community-icon">{c.name.slice(0,1)}</span><strong>{c.name}</strong></a>)}</div><div className="c-wallet-grid"><form className="c-panel c-form" onSubmit={e=>{e.preventDefault();void run(()=>join(invite));}}><h2>Join by invitation</h2><label>Invitation link or code<input value={invite} onChange={e=>setInvite(e.target.value)} required/></label><button className="c-button">Join community</button></form><form className="c-panel c-form" onSubmit={e=>{
       e.preventDefault();const name=new FormData(e.currentTarget).get('name');
       void run(async()=>{const c=await api<{id:string}>('/communities','POST',{name});await refresh();go('/app/communities/'+c.id);});
     }}><h2>Create a community</h2><label>Community name<input name="name" required/></label><button className="c-button">Create community</button></form></div></>;
@@ -319,8 +358,8 @@ export default function Consumer() {
     else if(view&&detail==='opportunities'&&task)content=<Contribution key={task.id} {...{task,view,member,run,refresh}}/>;
     else if(view&&detail==='activity')content=<Suspense fallback={<p role="status">Opening service activity…</p>}><Agreement key={detailId} stopOnLeave id={detailId} programmeId={view.programme.id} memberId={member.id} role={view.community.role} members={[]} run={run} refresh={refresh} onChange={refresh}/></Suspense>;
     else if(detail)content=<PageHeading title="This activity is unavailable"/>;
-    else content=<><PageHeading title={view?.programme.name??selected.name} subtitle={view?selected.name:'Services, resources and ways to contribute.'}/>{!view&&scoped.length>1&&<div className="c-pills">{scoped.map(v=><a key={v.programme.id} href={base(v)}>{v.programme.name}</a>)}</div>}<Catalog views={scoped} data={data}/></>;
-  }else content=<><PageHeading title={'Welcome, '+member.display_name.split(' ')[0]} subtitle="Find help, learn something useful or contribute to a community."/><Catalog views={visible} data={data}/><section className="c-section"><h2>Your communities</h2><div className="c-community-list">{data.communities.map(c=><a className="c-panel" href={'/app/communities/'+c.id} key={c.id}><span className="c-community-icon">{c.name.slice(0,1)}</span><strong>{c.name}</strong><span aria-hidden="true">↗</span></a>)}</div>{!data.communities.length&&<a href="/app/communities">Join or create a community</a>}</section><ActivityList items={activity.slice(0,6)}/></>;
+    else content=<><PageHeading title={view?.programme.name??selected.name} />{!view&&scoped.length>1&&<div className="c-pills">{scoped.map(v=><a key={v.programme.id} href={base(v)}>{v.programme.name}</a>)}</div>}<Catalog views={scoped} data={data}/></>;
+  }else content=<><PageHeading title={'Welcome, '+member.display_name.split(' ')[0]} /><Catalog views={visible} data={data}/><section className="c-section"><h2>Your communities</h2><div className="c-community-list">{data.communities.map(c=><a className="c-panel" href={'/app/communities/'+c.id} key={c.id}><span className="c-community-icon">{c.name.slice(0,1)}</span><strong>{c.name}</strong></a>)}</div>{!data.communities.length&&<a href="/app/communities">Join or create a community</a>}</section><ActivityList items={activity.slice(0,6)}/></>;
   return <div className="c-shell"><aside><a className="c-brand" href="/app">twillby<span>.</span></a>{nav}<div className="c-side-end"><a href="/app/organizer">Organizer workspace</a><a href="/app/provider">Provider workspace</a></div></aside>
     <main className="c-content"><header><a className="c-brand c-mobile-brand" href="/app">twillby<span>.</span></a><span>Pudge testnet</span><details className="c-profile"><summary><span className="c-avatar">{member.display_name.slice(0,1)}</span>{member.display_name}</summary><div><a href="/app/organizer">Organizer workspace</a><a href="/app/provider">Provider workspace</a><button className="c-text" onClick={()=>void run(async()=>{await api('/auth/sign-out','POST',{});setMember(null);go('/');})}>Sign out</button></div></details></header>
       {notice&&<p className="c-notice" role="alert">{notice}<button aria-label="Dismiss" onClick={()=>setNotice('')}>×</button></p>}{data&&error&&<p role="alert">{error} <button className="c-text" onClick={()=>void refresh()}>Retry</button></p>}
