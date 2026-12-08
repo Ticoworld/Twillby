@@ -9,3 +9,4 @@ input, textarea { font: inherit; padding: .5rem; border: 1px solid #718994; bord
 button, a { color: #13496a; font: inherit; font-weight: 700; }
 button { border-radius: .5rem; background: #164a68; color: white; border: 0; padding: .6rem 1rem; cursor: pointer; }
 a { display: inline-block; padding: .4rem 0; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }

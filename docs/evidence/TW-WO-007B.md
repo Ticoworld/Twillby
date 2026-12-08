@@ -5,12 +5,20 @@ downloads it as a text file. The checkout link points to the existing published
 Workshop Commons kit. Twillby resolves eligibility and handles payment on its
 own origin. The link carries no payment credentials or private member data.
 
-The planner is a separately deployable static application. The link is a
-checkout handoff, and paid output is still delivered through the original
-provider's Twillby receipt. Public independent hosting, provider-side release on
-the external service, and both external payment journeys remain unqualified.
-An isolated 390-pixel Chrome run verified agenda generation, duration totals,
-the download, and the live checkout link from a separate loopback origin.
+The planner runs on a separate public HTTPS origin via a temporary Quick Tunnel.
+Members can choose the receipt download after checkout. The planner sends the
+filename only. Its read-only provider ledger view restricts delivery to the
+published planning kit, and the server checks the receiving node's original
+invoice for the exact hash, amount and currency, along with an empty unresolved
+TLC set. The planner then renders the purchased kit on its own origin. The
+receipt filename acts as a bearer credential for this one product.
+
+Public HTTPS redemption released the kit for a previously settled sponsored
+Pudge receipt and rejected an unknown receipt. A fresh sponsored checkout from
+the planner returned 503 during Twillby agreement creation. The treasury's
+native route still carried an unresolved transfer. Fresh sponsored checkout
+and personally funded checkout remain pending. The temporary planner uses its
+own connector and does not require a change to the stable application tunnel.
 
 An ordinary CKB transfer can move plain capacity to a dedicated address whose
 key the member controls independently of Twillby. The member can recover and

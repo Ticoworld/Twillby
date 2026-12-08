@@ -202,6 +202,12 @@ fresh invoices. Personal spending,
 withdrawal, repeat opening after funded closure and end-to-end timing for
 this profile remain pending.
 
+A subsequent scoped observation found both funded channels in ChannelReady.
+The original invoice remained Cancelled and the payer remained Inflight.
+The recoverable test channel still carried the original RemoteAnnounced TLC.
+The pinned runtime exposes manual TLC removal through its development RPC,
+which is excluded from tenant transport. No terminal reconciliation was recorded.
+
 ## Performance and recovery
 
 The retained public wallet module took 1,980 ms to download and initialize in

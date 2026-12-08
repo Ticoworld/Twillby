@@ -23,6 +23,12 @@
     <p>The kit includes a 45-minute outline, a facilitator checklist and a reusable planning worksheet.</p>
     <a href="https://twillby.getmatterkeep.com/app/communities/5f3d88bc-a298-4114-9a1a-235f93748bf6/programmes/c2942535-2aff-4bfc-addf-9646e4e9c653/services/9bb0374a-ea3f-433b-8455-4c122c0fe61c">Check price and funding in Twillby</a>
     <p>Workshop Commons members can pay with eligible community sponsorship or a connected personal wallet. Payments use Pudge testnet.</p>
+    <form id="redeem">
+      <label>After checkout, choose the receipt download from Twillby <input name="receipt" type="file" accept=".md" required></label>
+      <button>Open purchased kit</button>
+      <p role="status" id="receipt-status"></p>
+    </form>
+    <article id="purchased" hidden><h2></h2><pre></pre></article>
   </section>
 </main>
 <script type="module" src="./planner.js"></script>

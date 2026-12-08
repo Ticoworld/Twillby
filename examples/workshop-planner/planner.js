@@ -37,3 +37,27 @@ document.querySelector('#download').addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
+
+const redeem = document.querySelector('#redeem');
+redeem.addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = document.querySelector('#receipt-status');
+  const purchased = document.querySelector('#purchased');
+  const button = redeem.querySelector('button');
+  purchased.hidden = true;
+  status.textContent = 'Checking payment with the provider…';
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/redeem', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: redeem.elements.receipt.files[0].name }),
+    });
+    const receipt = await response.json();
+    if (!response.ok) throw Error(receipt.error);
+    purchased.querySelector('h2').textContent = receipt.title;
+    purchased.querySelector('pre').textContent = receipt.markdown;
+    purchased.hidden = false;
+    status.textContent = 'Payment verified. Your kit is ready.';
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
