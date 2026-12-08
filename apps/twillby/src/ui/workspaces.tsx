@@ -4,7 +4,7 @@ import {ckbToShannons} from '../money.js';
 import type {ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
 import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
-import {CreateSheet} from './member-pages.js';
+import {CampaignWizard} from './campaign-wizard.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
 import {ActivityRow} from './widgets.js';
 
@@ -24,7 +24,7 @@ export function Organizer() {
   const [sel, setSel] = useState(''), [tab, setTab] = useState<(typeof OTABS)[number][0]>('overview'), [create, setCreate] = useState(false);
   const view = views.find(v => v.programme.id === sel) ?? views[0];
   const {run, refresh} = useApp();
-  if (!orgs.length) return <div className="page"><div className="page-head"><h1>Activation campaigns</h1></div><Empty spot="community" title="No campaign yet"><p>Start one to fund expert help for users who are stuck, within a budget you control.</p><Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></Empty><CreateSheet open={create} onClose={() => setCreate(false)} /></div>;
+  if (!orgs.length) return <div className="page"><div className="page-head"><h1>Activation campaigns</h1></div><Empty spot="community" title="No campaign yet"><p>Start one to fund expert help for users who are stuck, within a budget you control.</p><Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></Empty><CampaignWizard open={create} onClose={() => setCreate(false)} /></div>;
   return <div className="page">
     <div className="page-head"><div><h1>Activation campaigns</h1><p>{orgs.map(o => o.name).join(', ')}</p></div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these communities'}, but no programme exists yet. Connect a treasury and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
@@ -35,7 +35,7 @@ export function Organizer() {
       {tab === 'offers' && <OrgOffers view={view} />}
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}
     </>}
-    <CreateSheet open={create} onClose={() => setCreate(false)} />
+    <CampaignWizard open={create} onClose={() => setCreate(false)} />
   </div>;
 }
 

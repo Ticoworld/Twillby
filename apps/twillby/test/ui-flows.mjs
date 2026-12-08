@@ -1,0 +1,54 @@
+// End-to-end workflow checks against dev fixtures, at desktop and mobile. Each flow asserts visible outcomes and saves a
+// screenshot per step. Run with the fixture dev server up:  node test/ui-flows.mjs   (FLOW=name,name to filter)
+import {mkdirSync, existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {chromium} from 'playwright-core';
+const origin = process.env.UI_ORIGIN ?? 'http://127.0.0.1:5199';
+const out = join(process.cwd(), '..', '..', 'docs', 'evidence', 'screenshots', 'flows');
+mkdirSync(out, {recursive: true});
+const exe = [process.env.TWILLBY_CHROME_EXECUTABLE, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].filter(Boolean).find(p => existsSync(p));
+const C = '00000000-0000-4000-8000-0000000000';
+const prog = `/app/communities/${C}10/programmes/${C}20`;
+const sizes = {desktop: {width: 1360, height: 900}, mobile: {width: 390, height: 844}};
+const browser = await chromium.launch({executablePath: exe});
+let failures = 0;
+
+const flows = {
+  async campaign(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=campaign`);
+    await p.getByRole('button', {name: /Create a campaign/}).click();
+    await p.getByLabel('Your company or project').fill('Acme API');
+    await p.getByLabel('Campaign name').fill('First deploy help');
+    await s('goal');
+    await p.getByRole('button', {name: 'First deploy', exact: true}).click();
+    await p.getByLabel('How you will know it worked').fill('First successful API call in production');
+    await p.getByRole('button', {name: 'Continue'}).click();
+    await p.getByLabel('Total budget').fill('0.5');
+    await p.getByLabel('Per person').fill('0.05');
+    await p.getByText(/10 people can be fully covered/).waitFor();
+    await s('budget');
+    await p.getByRole('button', {name: 'Continue'}).click();
+    await p.getByRole('heading', {name: 'Who can help?'}).waitFor(); await s('experts');
+    await p.getByRole('button', {name: 'Continue'}).click();
+    await p.getByRole('button', {name: 'Open campaign'}).click();
+    await p.getByRole('heading', {name: 'Your campaign is live'}).waitFor({timeout: 8000});
+    if (!(await p.getByLabel('Invitation link').inputValue()).includes('/app/join/')) throw Error('no invite link');
+    await s('live');
+  },
+};
+
+const only = process.env.FLOW?.split(',');
+for (const [name, flow] of Object.entries(flows)) {
+  if (only && !only.includes(name)) continue;
+  for (const [size, viewport] of Object.entries(sizes)) {
+    const ctx = await browser.newContext({viewport, deviceScaleFactor: size === 'mobile' ? 2 : 1, reducedMotion: 'reduce', hasTouch: size === 'mobile'});
+    const page = await ctx.newPage(); const errors = [];
+    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/404|No fixture/.test(m.text()) && errors.push(m.text()));
+    let n = 0; const step = async label => { await page.waitForTimeout(450); await page.screenshot({path: join(out, `${name}-${size}-${++n}-${label}.png`)}); };
+    try { await flow(page, step, size); console.log('PASS', name, size, errors.length ? 'console:' + errors.slice(0, 2) : ''); }
+    catch (e) { failures++; console.log('FAIL', name, size, String(e.message).split('\n')[0]); await page.screenshot({path: join(out, `${name}-${size}-FAIL.png`)}); }
+    await ctx.close();
+  }
+}
+await browser.close();
+process.exit(failures ? 1 : 0);
