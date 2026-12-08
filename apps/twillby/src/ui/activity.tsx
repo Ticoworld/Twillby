@@ -1,0 +1,189 @@
+import React, {Suspense, lazy, useEffect, useRef, useState} from 'react';
+import {api} from '../api.js';
+import type {ProgrammeView} from '../consumer-data.js';
+import {ownerServiceConsent, stopOwnerService} from '../owner-wallet-browser.js';
+import {Icon, Spot} from './art.js';
+import {Amount, Button, Crumbs, ErrorPanel, Pending, Skeletons, base, kindInfo, money, useApp, useAction, type Member} from './core.js';
+import {Ring} from './widgets.js';
+
+const Room = lazy(() => import('./room.js'));
+const Doc = lazy(() => import('./doc.js'));
+const readForm = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
+const unitState = (s: string) => s === 'settled' ? 'Paid' : s === 'failed' ? 'Not charged' : s === 'held' ? 'Funds held' : 'Being checked';
+
+/** One agreement: a live Session, a conditional Review, or a purchased resource. */
+export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeView; id: string; member: Member; stopOnLeave?: boolean}) {
+  const {run, refresh, data} = useApp();
+  const role = view.community.role, programmeId = view.programme.id, memberId = member.id;
+  const [agreement, setAgreement] = useState<any>(null), [media, setMedia] = useState<any>(null), [notes, setNotes] = useState(''), [loadError, setLoadError] = useState(false);
+  const [plannerError, setPlannerError] = useState(false);
+  const [busy, act] = useAction(run);
+  const plannerChallenge = sessionStorage.getItem('twillby:planner:' + id);
+  const stopped = useRef(false), consenting = useRef(false), renewing = useRef(false), current = useRef<any>(null);
+
+  const returning = useRef(false);
+  async function returnToPlanner() {
+    if (!plannerChallenge || returning.current) return;
+    returning.current = true;
+    try { const {url} = await api<{url: string}>('/commerce/agreements/' + id + '/planner-return', 'POST', {challenge: plannerChallenge}); location.assign(url); }
+    catch { returning.current = false; setPlannerError(true); }
+  }
+  const plannerReady = Boolean(agreement?.state === 'finished' && agreement.units?.some((u: any) => u.state === 'settled'));
+  useEffect(() => { if (plannerReady && plannerChallenge) void returnToPlanner(); }, [id, plannerReady, plannerChallenge]);
+
+  const load = async () => {
+    const result = await api<any>('/commerce/agreements/' + id);
+    if (result.programme_id !== programmeId) throw Error('Agreement is unavailable in this programme.');
+    current.current = result; setAgreement(result); setLoadError(false);
+    if (['stopping', 'finished', 'failed'].includes(result.state)) { stopped.current = true; consenting.current = false; setMedia(null); sessionStorage.removeItem('twillby:commerce-consent:' + id); }
+    return result;
+  };
+  const stop = async () => {
+    stopped.current = true; consenting.current = false; setMedia(null); sessionStorage.removeItem('twillby:commerce-consent:' + id);
+    const outcomes = await Promise.allSettled([stopOwnerService(current.current), api('/commerce/agreements/' + id + '/stop', 'POST', {})]);
+    for (const o of outcomes) if (o.status === 'rejected') throw o.reason;
+    await load(); await refresh();
+  };
+  useEffect(() => {
+    current.current = null;
+    stopped.current = false; consenting.current = sessionStorage.getItem('twillby:commerce-consent:' + id) === 'yes'; setMedia(null); void load().catch(() => setLoadError(true));
+    let loading = false;
+    const timer = setInterval(() => {
+      if (loading || ['finished', 'failed'].includes(current.current?.state)) return;
+      loading = true;
+      void load().catch(() => {}).finally(() => { loading = false; });
+    }, 1000);
+    const consent = setInterval(() => {
+      if (consenting.current && !renewing.current && !stopped.current && current.current?.member_id === memberId) {
+        renewing.current = true;
+        void ownerServiceConsent(current.current).then(body => { if (!stopped.current) return api('/commerce/agreements/' + id + '/consent', 'POST', body); })
+          .catch(() => { stopped.current = true; consenting.current = false; setMedia(null); }).finally(() => { renewing.current = false; });
+      }
+    }, 750);
+    const leave = () => {
+      if (consenting.current && !stopped.current) {
+        stopped.current = true; consenting.current = false; sessionStorage.removeItem('twillby:commerce-consent:' + id);
+        void stopOwnerService(current.current).catch(() => {});
+        navigator.sendBeacon('/api/commerce/agreements/' + id + '/stop', new Blob(['{}'], {type: 'application/json'}));
+      }
+    };
+    window.addEventListener('pagehide', leave);
+    return () => { clearInterval(timer); clearInterval(consent); window.removeEventListener('pagehide', leave); if (stopOnLeave && current.current?.kind === 'session') leave(); };
+  }, [id]);
+
+  const crumbs = <Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], ['Activity']]} />;
+  if (!agreement && loadError) return <div className="page">{crumbs}<ErrorPanel message="This agreement could not be opened." retry={() => void load().catch(() => setLoadError(true))} /></div>;
+  if (!agreement) return <div className="page">{crumbs}<Skeletons rows={2} h={220} /></div>;
+
+  const host = agreement.host_id === memberId, isMember = agreement.member_id === memberId;
+  const unit = agreement.units?.at(-1);
+  const terminal = ['finished', 'failed'].includes(agreement.state);
+  const kind = agreement.kind as 'session' | 'review' | 'resource';
+  const offer = view.offers.find(o => o.id === (agreement.offer_id ?? view.activity.find(a => a.id === id)?.offer_id));
+  const sponsored = agreement.funding === 'sponsored';
+  const spent = BigInt(agreement.spent_shannons), cap = BigInt(agreement.cap_shannons);
+  const left = cap > spent ? cap - spent : 0n;
+  const paid = (agreement.units ?? []).filter((u: any) => u.state === 'settled').length;
+
+  const join = async () => {
+    stopped.current = false;
+    if (isMember) { await api('/commerce/agreements/' + id + '/start', 'POST', await ownerServiceConsent(agreement)); consenting.current = true; sessionStorage.setItem('twillby:commerce-consent:' + id, 'yes'); }
+    const token = await api('/commerce/agreements/' + id + '/media-token', 'POST', {});
+    if (!stopped.current) setMedia(token);
+    await load();
+  };
+  const beginConsent = async (extra: object = {}, path = '/start') => {
+    const consent = await ownerServiceConsent(agreement);
+    consenting.current = true; sessionStorage.setItem('twillby:commerce-consent:' + id, 'yes');
+    await api('/commerce/agreements/' + id + path, 'POST', {...extra, ...consent}); await load();
+  };
+  const statusTag = terminal ? (agreement.state === 'failed' ? <span className="tag rose">Not completed</span> : <span className="tag mint">Finished</span>)
+    : agreement.state === 'stopping' ? <span className="tag sun">Checking payments</span> : agreement.state === 'authorized' ? <span className="tag">Ready</span> : <span className="tag rose live"><i />Live</span>;
+
+  return <div className="page">{crumbs}
+    <div className="row wrap between" style={{marginBottom: 18}}>
+      <div><div className="row wrap" style={{marginBottom: 8}}>{statusTag}<span className={'pay ' + (sponsored ? 'sponsored' : 'personal')}>{sponsored ? 'Community-paid' : 'Your funds'}</span>{host && <span className="tag violet">Provider view</span>}</div><h1>{agreement.title}</h1></div>
+    </div>
+
+    <div className="cockpit">
+      <div className="col" style={{gap: 18}}>
+        {/* live session stage */}
+        {kind === 'session' && !terminal && <div className="stage-live">
+          <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />Charging per block</span>}</div>
+          <div className="meter">
+            <Ring value={Number(spent)} max={Number(cap)} size={150}><div><small className="tiny" style={{color: '#cfc6ff', display: 'block'}}>SPENT</small><Amount value={String(spent)} className="" /></div></Ring>
+            <div className="col" style={{gap: 10}}>
+              <div className="stat"><small>Spending limit</small><b>{money(String(cap))}</b></div>
+              <div className="stat"><small>Left to spend</small><b>{money(String(left))}</b></div>
+              <div className="stat"><small>Blocks paid</small><b>{paid}{offer ? ` · ${offer.unit_seconds}s each` : ''}</b></div>
+            </div>
+          </div>
+          {(agreement.units?.length ?? 0) > 0 && <div className="blocks" aria-label="Payment blocks">{agreement.units.map((u: any) => <i key={u.id} className={u.state === 'settled' ? 'paid' : 'wait'} title={unitState(u.state)} />)}</div>}
+          <div className="row wrap">
+            {agreement.state === 'stopping' ? <span className="checking" role="status"><i />Confirming payments. Nothing new is charged.</span> : <Button tone="primary" busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
+            {(host || isMember) && agreement.state !== 'stopping' && <Button tone="danger" onClick={() => { stopped.current = true; consenting.current = false; setMedia(null); void run(stop); }}><Icon name="stop" size={18} fill={false} />Stop</Button>}
+          </div>
+          <p className="small" style={{color: '#cfc6ff'}}>Charged only while both of you are connected.</p>
+        </div>}
+        {media?.url && <div className="lk"><Suspense fallback={<Skeletons rows={1} h={300} />}><Room url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (isMember && consenting.current && !stopped.current) void run(stop); }} /></Suspense></div>}
+        {host && kind === 'session' && !terminal && <form className="panel form" onSubmit={e => { e.preventDefault(); void act(async () => { await api('/commerce/agreements/' + id + '/notes', 'POST', {notes}); }); }}>
+          <label className="field">Shared notes and next steps<textarea rows={5} value={notes} onChange={e => setNotes(e.target.value)} required /></label><Button tone="soft" busy={busy}>Publish checkpoint notes</Button></form>}
+
+        {/* resource */}
+        {kind === 'resource' && isMember && agreement.state === 'authorized' && <div className="panel" style={{textAlign: 'center'}}><Spot name="success" /><h2>Ready to unlock</h2><p className="muted" style={{margin: '6px 0 14px'}}>Payment is verified by the provider before your resource is released.</p>
+          <Button tone="primary" busy={busy} onClick={() => void act(async () => { await beginConsent(); })}>Confirm and receive resource</Button></div>}
+        {kind === 'resource' && !terminal && agreement.state !== 'authorized' && !agreement.units?.some((u: any) => u.delivery?.markdown) && <Pending title="Verifying payment"><p>The provider is confirming your payment. Your resource appears here the moment it settles.</p></Pending>}
+
+        {/* review */}
+        {kind === 'review' && isMember && agreement.state === 'authorized' && <form className="panel form" onSubmit={e => { const v = readForm(e); void act(async () => { await beginConsent(v); }); }}>
+          <h2>Send your review brief</h2>
+          <label className="field">Work type<select name="kind"><option value="code">Code</option><option value="design">Design</option><option value="document">Document</option><option value="learning">Learning assignment</option></select></label>
+          <label className="field">Title<input name="title" required maxLength={200} /></label>
+          <label className="field">Your work<textarea name="body" rows={9} minLength={40} maxLength={12000} required /></label>
+          <label className="field">What should the provider help you resolve?<textarea name="question" rows={3} required maxLength={2000} /></label>
+          <p className="small muted">Work begins after the provider confirms your payment is held. The agreed authority decides whether the delivery is accepted.</p>
+          <Button tone="primary" busy={busy}>Submit funded request</Button></form>}
+        {kind === 'review' && unit && <div className="panel col">
+          <ol className="steps" style={{margin: 0, padding: 0}}>
+            <li className={['held', 'settled'].includes(unit.state) ? 'done' : unit.state === 'failed' ? 'bad' : 'now'}>{unit.state === 'failed' ? 'Cancelled or not completed' : 'Funds held'}<small>Held, not spent</small></li>
+            <li className={unit.delivery ? 'done' : unit.state === 'held' ? 'now' : ''}>Provider delivers<small>{unit.outcome_deadline && !terminal ? `${Math.max(0, Math.ceil((Date.parse(unit.outcome_deadline) - Date.now()) / 1000))} seconds left in the window` : 'Review of your work'}</small></li>
+            <li className={unit.state === 'settled' ? 'done' : unit.decision === 'cancel' ? 'bad' : ''}>{unit.state === 'settled' ? 'Accepted and paid' : 'Decision'}<small>Acceptance is the named authority's judgment</small></li>
+          </ol>
+          {host && unit.input && <div className="panel flat"><h3>{unit.input.title}</h3><p className="muted" style={{margin: '4px 0 10px'}}>{unit.input.question}</p><Suspense fallback={<Skeletons rows={1} h={80} />}><Doc body={unit.input.kind === 'code' ? '```\n' + unit.input.body + '\n```' : unit.input.body} /></Suspense></div>}
+          {host && unit.state === 'held' && !unit.decision && <form className="form" onSubmit={e => { const v = readForm(e); void act(async () => { await api('/commerce/units/' + unit.id + '/delivery', 'POST', {delivery: {summary: v.summary, strengths: v.strengths, actions: v.actions, criteria: agreement.requirements.map((requirement: string, i: number) => ({requirement, met: v['met' + i] === 'on', note: v['note' + i]}))}}); await load(); }); }}>
+            <h3>Deliver your review</h3>
+            <label className="field">Main findings<textarea name="summary" minLength={30} rows={4} required /></label>
+            <label className="field">What works well<textarea name="strengths" minLength={15} rows={3} required /></label>
+            <label className="field">Next steps and verification<textarea name="actions" minLength={30} rows={4} required /></label>
+            {agreement.requirements.map((r: string, i: number) => <fieldset key={i} style={{border: '1.5px solid var(--line-2)', borderRadius: 16, padding: 14}}><legend className="small"><b>{r}</b></legend><label className="check"><input type="checkbox" name={'met' + i} />Requirement addressed</label><label className="field" style={{marginTop: 8}}>Supporting explanation<input name={'note' + i} minLength={5} required /></label></fieldset>)}
+            <Button tone="primary" busy={busy}>Publish delivery</Button></form>}
+          <div className="row wrap">
+            {unit.state === 'held' && unit.delivery && !unit.decision && (isMember && agreement.outcome_authority === 'requester' || role === 'organizer' && agreement.outcome_authority === 'organizer') && <Button tone="mint" busy={busy} onClick={() => void act(async () => { await api('/commerce/units/' + unit.id + '/decision', 'POST', {decision: 'settle'}); await load(); })}>Accept and release payment</Button>}
+            {!terminal && !unit.decision && (isMember || role === 'organizer') && <Button tone="line" busy={busy} onClick={() => void act(async () => { await api('/commerce/units/' + unit.id + '/decision', 'POST', {decision: 'cancel'}); await load(); })}>Cancel review payment</Button>}
+          </div>
+          <p className="tiny faint">Settlement does not prove the quality of human work.</p>
+        </div>}
+
+        {terminal && <div className="panel" style={{textAlign: 'center'}}><Spot name={agreement.state === 'failed' ? 'error' : 'success'} /><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px auto 0', maxWidth: '40ch'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by your community.' : '.'}</>}</p>{plannerChallenge && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}</div>}
+        {terminal && agreement.state === 'finished' && kind !== 'resource' && 'outcome' in agreement && <div className="panel outcome">
+          <h2>Did this get you unstuck?</h2>
+          {agreement.outcome ? <p className="muted">Marked <b>{agreement.outcome === 'resolved' ? 'resolved' : 'not yet'}</b></p> :
+            isMember ? <><div className="row wrap"><Button tone="mint" busy={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'resolved'}); await load(); })}>Yes, resolved</Button><Button tone="line" busy={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'unresolved'}); await load(); })}>Not yet</Button></div></> : <p className="muted">Awaiting member</p>}
+        </div>}
+        {plannerError && <div className="notice warn"><span>We could not hand you back automatically.</span><button className="link" onClick={() => void returnToPlanner()}>Try again</button></div>}
+      </div>
+
+      <aside className="col" style={{gap: 16}}>
+        {kind !== 'session' && <div className="panel"><div className="eyebrow">Spending limit</div><div className="num" style={{fontSize: '1.6rem'}}>{money(String(cap))}</div><div className="small muted">Spent <b>{money(String(spent))}</b>{!terminal && <> · {sponsored ? 'reserved' : 'authorized'} {money(agreement.reserved_shannons)}</>}</div></div>}
+        <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? 'Paid from the community treasury. No personal payment channel is needed.' : 'Paid from your independently controlled account. This limit is permission to spend, not a balance.'}</span></div>
+        {!!agreement.units?.length && <div><h3 style={{marginBottom: 12}}>Receipts</h3>
+          {agreement.units.map((u: any) => <div className="receipt" key={u.id}>
+            <div className="row between"><b>{kind === 'session' ? 'Block ' + u.sequence : kind === 'resource' ? 'Resource' : 'Review'}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span></div>
+            <div className="num" style={{fontSize: '1.2rem', marginTop: 4}}>{money(u.amount_shannons)}</div>
+            {u.delivery?.markdown && <div style={{marginTop: 12}}><Suspense fallback={<Skeletons rows={1} h={60} />}><Doc body={u.delivery.markdown} /></Suspense><a className="btn soft small" style={{marginTop: 10}} download={'twillby-' + u.id + '.md'} href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(u.delivery.markdown)}>Download</a></div>}
+            <details style={{marginTop: 10}}><summary className="small link" style={{cursor: 'pointer'}}>Payment details</summary>
+              <dl><dt>Routing fee</dt><dd>{u.actual_fee_shannons ? money(u.actual_fee_shannons) : 'Not finalized'}</dd><dt>Network</dt><dd>{agreement.network === 'isolated-devnet' ? 'Isolated devnet' : 'Pudge testnet'}</dd><dt>Provider receipt</dt><dd>{u.provider_receipt ? 'Retained' : 'Awaiting'}</dd></dl>{u.payment_hash && <code>{u.payment_hash}</code>}</details>
+          </div>)}</div>}
+      </aside>
+    </div></div>;
+}
