@@ -12,7 +12,7 @@ import {Organizer, Provider} from './workspaces.js';
 import './ui.css';
 import './tailwind.css';
 
-const NAV = [['Home', '/app', 'home'], ['Explore', '/app/explore', 'explore'], ['Communities', '/app/communities', 'people'], ['Money', '/app/wallet', 'money']] as const;
+const NAV = [['Home', '/app', 'home'], ['Find help', '/app/explore', 'explore'], ['Sponsors', '/app/communities', 'people'], ['Funds', '/app/wallet', 'money']] as const;
 
 export default function Twillby({fixture}: {fixture?: string}) {
   const [member, setMember] = useState<Member | null | undefined>();
@@ -36,7 +36,7 @@ function Shell({member}: {member: Member}) {
   </nav>;
   return <div className="shell">
     <aside className="rail"><a href="/app" aria-label="Twillby home" className="brand"><Mark size={34} /></a>{nav('nav')}<div className="spacer" />
-      <div className="roles" aria-label="Workspaces"><a href="/app/organizer" aria-current={section === 'organizer' ? 'page' : undefined}>Organizer</a><a href="/app/provider" aria-current={section === 'provider' ? 'page' : undefined}>Provider</a></div></aside>
+      <div className="roles" aria-label="Workspaces"><a href="/app/organizer" aria-current={section === 'organizer' ? 'page' : undefined}>Campaigns</a><a href="/app/provider" aria-current={section === 'provider' ? 'page' : undefined}>Expert</a></div></aside>
     <div className="main">
       <header className="top"><a href="/app" className="brand-m" aria-label="Twillby home"><Logo size={26} /></a><span className="grow" /><span className="tag" title="Test funds only"><i style={{background: 'var(--mint)'}} />Pudge testnet</span><Profile member={member} onSignOut={() => void signOut()} /></header>
       <main>{!data ? (error ? <div className="page"><ErrorPanel message={error} retry={() => void refresh()} /></div> : <div className="page"><Skeletons rows={3} h={150} /></div>) : <Route member={member} seg={seg} />}</main>
@@ -95,8 +95,8 @@ function Profile({member, onSignOut}: {member: Member; onSignOut: () => void}) {
     <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" onClick={() => setOpen(!open)} style={{border: 0, cursor: 'pointer'}}>{(member.display_name || '?').slice(0, 1).toUpperCase()}</button>
     {open && <div className="menu" role="menu">
       <div style={{padding: '8px 12px'}}><b>{member.display_name}</b></div><hr />
-      <a role="menuitem" href="/app/organizer"><Icon name="store" size={20} />Organizer workspace</a>
-      <a role="menuitem" href="/app/provider"><Icon name="bolt" size={20} />Provider workspace</a><hr />
+      <a role="menuitem" href="/app/organizer"><Icon name="store" size={20} />Activation campaigns</a>
+      <a role="menuitem" href="/app/provider"><Icon name="bolt" size={20} />Expert workspace</a><hr />
       <button role="menuitem" onClick={() => setTheme(next)}><Icon name={theme === 'dark' ? 'moon' : 'sun'} size={20} />Appearance: {theme}</button>
       <button role="menuitem" onClick={onSignOut}><Icon name="logout" size={20} />Sign out</button>
     </div>}

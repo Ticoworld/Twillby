@@ -98,10 +98,10 @@ export function installFixtures(scenario: string) {
     if (p === '/commerce/agreements' && method === 'POST') {
       const offer = Object.values(offers).flat().find((o: any) => o.id === body.offerId) as Json;
       const prog = Object.keys(offers).find(k => (offers[k] as Json[]).some(o => o.id === offer.id))!;
-      const a: Json = {id: crypto.randomUUID(), programme_id: prog, offer_id: offer.id, kind: offer.kind, state: 'authorized', title: offer.title, funding: body.funding, member_id: me.id, host_id: offer.host_id, cap_shannons: body.cap, spent_shannons: '0', reserved_shannons: body.cap, network: 'pudge-testnet', requirements: offer.requirements, outcome_authority: offer.outcome_authority, units: [], key: body.key, created_at: new Date().toISOString()};
+      const a: Json = {id: crypto.randomUUID(), programme_id: prog, offer_id: offer.id, kind: offer.kind, state: 'authorized', title: offer.title, funding: body.funding, member_id: me.id, host_id: offer.host_id, cap_shannons: body.cap, spent_shannons: '0', reserved_shannons: body.cap, network: 'pudge-testnet', requirements: offer.requirements, outcome_authority: offer.outcome_authority, units: [], outcome: null, key: body.key, created_at: new Date().toISOString()};
       agreements[a.id] = a; sync(a); return reply(a);
     }
-    if ((m = p.match(/^\/commerce\/agreements\/([^/]+)(?:\/(start|stop|media-token|consent|notes))?$/))) {
+    if ((m = p.match(/^\/commerce\/agreements\/([^/]+)(?:\/(start|stop|media-token|consent|notes|outcome))?$/))) {
       const a = agreements[m[1]]; if (!a) return reply({error: 'Not found'}, 404);
       if (m[2] === 'start') {
         if (a.kind === 'session') { a.state = 'active'; tick(a); }
@@ -109,6 +109,7 @@ export function installFixtures(scenario: string) {
         else { a.state = 'active'; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'held', amount_shannons: a.cap_shannons, input: body, outcome_deadline: new Date(Date.now() + 90000).toISOString()}]; }
         sync(a); return reply(a);
       }
+      if (m[2] === 'outcome') { a.outcome = body.outcome; sync(a); return reply(a); }
       if (m[2] === 'stop') { a.state = 'stopping'; sync(a); setTimeout(() => { a.state = 'finished'; sync(a); }, 2500); return reply(a); }
       if (m[2] === 'media-token') return reply({url: '', token: ''});
       return reply(a);

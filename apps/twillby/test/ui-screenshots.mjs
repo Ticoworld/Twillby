@@ -24,7 +24,7 @@ async function shot(name, scenario, size, path, steps, scheme = 'light') {
 }
 const plan = [
   ['landing', 'signedout', '/', null],
-  ['landing-signup', 'signedout', '/', async p => { await p.getByRole('button', {name: 'Get started'}).click(); }],
+  ['landing-signup', 'signedout', '/', async p => { await p.getByRole('button', {name: 'Create a campaign'}).click(); }],
   ['home', 'member', '/app', null],
   ['home-new', 'new', '/app', null],
   ['home-public', 'public', '/app', null],
@@ -37,7 +37,7 @@ const plan = [
   ['money', 'member', '/app/wallet', null],
   ['money-nonaccount', 'public', '/app/wallet', null],
   ['organizer', 'organizer', '/app/organizer', null],
-  ['organizer-access', 'organizer', '/app/organizer', async p => { await p.getByRole('button', {name: 'Access'}).click(); }],
+  ['organizer-access', 'organizer', '/app/organizer', async p => { await p.getByRole('button', {name: 'Recipients'}).click(); }],
   ['provider', 'provider', '/app/provider', null],
   ['session-live', 'member', `${prog}/services/${C}30`, async p => {
     await p.getByRole('button', {name: 'Join session'}).click(); await p.getByRole('button', {name: 'Authorize and continue'}).click();

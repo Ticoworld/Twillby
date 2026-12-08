@@ -216,9 +216,9 @@ export function HeroWeave({focus}: {focus: 'organizer' | 'member' | 'provider'})
           <g transform="translate(176 176) scale(1.6)"><Mark size={30} /></g>
         </g>
         <g fontFamily="Figtree Variable, system-ui" fontWeight="800" fontSize="15" fill="#12111a">
-          <g transform="translate(18 40)"><rect rx="14" width="118" height="34" fill="#fff" stroke="#12111a" strokeOpacity=".12" /><circle cx="18" cy="17" r="6" fill="#3a33f0" /><text x="32" y="22">Provider paid</text></g>
-          <g transform="translate(250 38)"><rect rx="14" width="130" height="34" fill="#fff" stroke="#12111a" strokeOpacity=".12" /><circle cx="18" cy="17" r="6" fill="#e3a008" /><text x="32" y="22">Community funds</text></g>
-          <g transform="translate(262 352)"><rect rx="14" width="120" height="34" fill="#fff" stroke="#12111a" strokeOpacity=".12" /><circle cx="18" cy="17" r="6" fill="#0f9b76" /><text x="32" y="22">Member earns</text></g>
+          <g transform="translate(18 40)"><rect rx="14" width="118" height="34" fill="#fff" stroke="#12111a" strokeOpacity=".12" /><circle cx="18" cy="17" r="6" fill="#3a33f0" /><text x="32" y="22">Expert paid</text></g>
+          <g transform="translate(250 38)"><rect rx="14" width="130" height="34" fill="#fff" stroke="#12111a" strokeOpacity=".12" /><circle cx="18" cy="17" r="6" fill="#e3a008" /><text x="32" y="22">Sponsor funds</text></g>
+          <g transform="translate(262 352)"><rect rx="14" width="120" height="34" fill="#fff" stroke="#12111a" strokeOpacity=".12" /><circle cx="18" cy="17" r="6" fill="#0f9b76" /><text x="32" y="22">Used for free</text></g>
         </g>
       </g>
     </svg>

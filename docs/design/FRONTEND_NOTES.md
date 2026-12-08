@@ -20,6 +20,29 @@ Rules that now hold everywhere:
 5. Original woven artwork (SVG, deterministic from record id, grain, over/under strands) is the imagery.
 See `DIRECTION.md` for the weave concept and motion principles.
 
+## v3 — sponsored customer activation (Master Plan, 8 Dec 2026)
+Product direction: software businesses fund expert help for users who are stuck; pay for delivery; see outcomes.
+Same visual identity (weave, colour = meaning), new information architecture and copy. URLs and API calls unchanged.
+- **Vocabulary** (plan §7): sponsor-facing "Activation campaigns" (was Organizer); recipient-facing "Sponsored access"
+  ("Your sponsored access", "Get live help"); nav = Home · Find help · Sponsors · Funds; workspaces = Campaigns · Expert.
+  Allowance is always phrased as permission to use a service, never as a balance. Personal funds/earnings are demoted
+  (P2): shown in the side rail only when non-zero, never the primary story.
+- **Recipient home**: "Talk to an expert" rows (identity, rate, block limit, who pays) → "Or get it done for you"
+  (reviews, tools) → earn tickets last. Sponsored-access pass with a *Get live help* action sits in a sticky context rail.
+- **Sponsor workspace**: tabs Campaign · Recipients · Experts & services · Rewards. New **Outcomes** panel: sessions
+  finished and paid to experts come from real activity; *blockers resolved* and *cost per resolved blocker* show
+  "Not yet recorded / Not yet available" (never $0) until the backend reports outcomes (plan §4).
+- **Outcome confirmation**: after a finished session/review the recipient is asked "Did this get you unstuck?". It renders only
+  if the agreement payload contains an `outcome` key, so nothing is invented against today's API. Copy states that
+  settlement is not resolution.
+- **Desktop space**: page cap raised to 1560 (1840 on ultra-wide); rail expands to a labelled 232 px sidebar ≥1180 px;
+  Home is a two-pane layout with a sticky rail ≥1100 px (mobile order keeps the pass first, then help); featured cards span
+  two tracks instead of the whole row; organizer overview is a 2–3 column bench; cockpit side panel scales with viewport.
+- Landing: "Don't lose customers because they're stuck.", role switcher (Sponsors / Stuck users / Experts), four-step loop,
+  testnet and "pricing is proposed, outcomes not guaranteed" disclosure. No traction or revenue claims anywhere.
+- Not done in the UI (needs backend, see contracts 6–9): campaign editor fields (expiry, per-user cap, approved-provider list,
+  milestone), funded-vs-allocated liquidity split, expert availability, external-tool checkout screen.
+
 ## Experience changes
 - Landing: one idea, role switcher driving the animated weave, public preview cards, sign-up in a sheet.
 - Home: pass + ledger, "worth a look" (de-duplicated, sponsored first), tickets for ways to earn, communities rail.
@@ -68,3 +91,9 @@ Production build verified to contain no fixture chunk.
 4. `GET /api/preview` — include a stable `offerId` / `programmeId` so a public card can deep-link after sign-in.
 5. Server-sent events (or a single `/api/activity/stream`) for agreement/unit state; the UI currently polls (1 s on an open
    agreement, 4 s while anything is in flight).
+6. Agreement payload: `outcome` (`null | 'resolved' | 'unresolved'`) and `POST /api/commerce/agreements/:id/outcome {outcome}`
+   (member only, idempotent). Activity rows should expose `outcome` so sponsors can count confirmed resolved blockers.
+7. Programme/campaign: `expires_at`, `per_member_cap`, `milestone` (sponsor-defined text), approved-provider list, member cap.
+8. Programme budget: split `allocated`, `funded_liquidity` (verified), `reserved`, `settled` so the UI can distinguish allocation from liquidity (plan §5 P0).
+9. Provider profiles: optional `availability` / `accepting_requests`; external checkout: a scoped, short-lived purchase request
+   status endpoint so a dedicated checkout screen can show service, exact charge, source of funds and receipt/retry state.

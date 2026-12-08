@@ -80,3 +80,17 @@ export function SponsorNote({data, offer}: {data: ConsumerData; offer: Parameter
   if (a.left <= 0n) return null;
   return <span className="pay sponsored">{money(String(a.left))} sponsored allowance left</span>;
 }
+
+/** Expert discovery row: who, what they help with, the rate and who pays. Availability is not modelled by the API, so none is claimed. */
+export function ExpertRow({l, data, i = 0}: {l: Listing; data: ConsumerData; i?: number}) {
+  const {offer, view} = l;
+  const sponsored = sponsoredFor(data, offer);
+  const blocks = offer.max_units ?? undefined;
+  return <a className="expert enter" style={{['--i' as string]: Math.min(i, 8)}} href={servicePath(view, offer.id)} aria-label={`${offer.host}: ${offer.title}`}>
+    <span className="face"><Art seed={offer.host_id || offer.id} kind="session" /></span>
+    <span className="who"><b>{offer.host}</b><span>{offer.title}</span></span>
+    <span className="brief">{offer.brief}</span>
+    <span className="rate"><b className="num">{money(offer.rate_shannons)}</b><small>per {offer.unit_seconds}s{blocks ? ` · up to ${blocks} blocks` : ''}</small>
+      <small className={sponsored ? 'by' : ''}>{sponsored ? view.community.name + ' pays' : 'You pay'}</small></span>
+  </a>;
+}
