@@ -23,7 +23,8 @@ export type Access = {offer_id:string; spending_limit:string; reserved:string; s
 export type ActivationOffer = {offer_id:string; spending_limit:string; reserved:string; spent:string; revoked_at:string|null; eligible:boolean};
 export type ActivationAllowance = {id:string; member_id:string; member_display_name?:string|null; spending_limit:string; reserved:string; spent:string; expires_at:string; revoked_at:string|null; remaining:string; offers:ActivationOffer[]; return_url?:string|null};
 export type ActivationInvitation = {id:string; expires_at:string; used_by:string|null; spending_limit:string; allowance_expires_at:string; recipient_id:string|null; revoked_at:string|null};
-export type Activation = {milestone:{id:string; definition:string}|null; allowances:ActivationAllowance[]; invitations?:ActivationInvitation[]};
+export type SponsorIntegration = {id:string; name:string; expires_at:string; revoked_at:string|null; return_url:string|null};
+export type Activation = {milestone:{id:string; definition:string}|null; allowances:ActivationAllowance[]; invitations?:ActivationInvitation[]; integrations?:SponsorIntegration[]};
 export type ProgrammeView = {
   programme:Programme; community:Community; offers:Offer[]; tasks:CommunityTask[]; activity:Activity[]; degraded?:boolean;
 };

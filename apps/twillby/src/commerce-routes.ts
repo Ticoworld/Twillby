@@ -7,7 +7,7 @@ import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
 import {isPlannerChallenge,plannerReturn,verifyPlannerRequest,type PlannerConfig} from './planner-return.js';
-import {activationAccess,activationId,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration} from './customer-activation.js';
+import {activationAccess,activationId,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration} from './customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from './activation-outcomes.js';
 type UserRequest=Request&{userId?:string};
 type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>ReturnType<TreasuryAdapter['capacity']>;programmeCapacity?:(programmeId:string)=>ReturnType<TreasuryAdapter['capacity']>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
@@ -63,6 +63,11 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.post('/programmes/:id/activation/integrations/:integration/revoke',route(async(req,res,user)=>{
   const revoked=await revokeSponsorIntegration(pool,user,String(req.params.id),String(req.params.integration));
   return revoked?res.json(revoked):res.status(404).json({error:'Sponsor integration unavailable'});
+ }));
+ router.post('/programmes/:id/activation/integrations/:integration/rotate',route(async(req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  const rotated=await rotateSponsorIntegration(pool,user,String(req.params.id),String(req.params.integration));
+  return rotated?res.json(rotated):res.status(404).json({error:'Sponsor integration unavailable'});
  }));
  router.post('/activation/invitations/:id/revoke',route(async(req,res,user)=>res.json(await revokeActivationInvite(pool,user,String(req.params.id)))));
  router.post('/activation/allowances/:id/revoke',route(async(req,res,user)=>res.json(await revokeCustomerAllowance(pool,user,String(req.params.id),queue()))));

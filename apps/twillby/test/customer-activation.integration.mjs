@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import express from 'express';
 import {commerceFixture} from './commerce-fixture.mjs';
-import {activationAccess,activationInvitePreview,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,redeemActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,sponsorHandoff} from '../build/customer-activation.js';
+import {activationAccess,activationInvitePreview,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,redeemActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration,recordSponsorMilestone,sponsorHandoff} from '../build/customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from '../build/activation-outcomes.js';
 import {authorizeCommerce,commitCommerceUnit,consentCommerce,decideReview,expireCommerceSponsorship,getCommerceAgreement,revokeCommerceSponsorship,stopCommerce} from '../build/commerce-engine.js';
 import {startCommerceWorker,tickCommerce} from '../build/commerce-worker.js';
 import {commerceRoutes} from '../build/commerce-routes.js';
 
+process.env.TWILLBY_HANDOFF_SIGNING_KEY ??= randomUUID();
 const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||!['twillby_activation_test','twillby_wo009_activation_test'].includes(process.env.PGDATABASE);
 const time=ms=>new Date(Date.now()+ms).toISOString();
 const terms=(offers,spendingLimit='330')=>({spendingLimit,expiresAt:time(60000),allowanceExpiresAt:time(120000),offers});
@@ -66,6 +67,48 @@ test('a sponsor backend issues an idempotent handoff under fixed campaign limits
   });
   await revokeSponsorIntegration(f.pool,f.organizer,f.programme,integration.id);
   await assert.rejects(sponsorHandoff(f.pool,integration.secret,requestKey),/credential/);
+ }finally{await f.cleanup();}
+});
+
+test('product evidence binds to a redeemed case and survives replay, key rotation and repeat requests', {skip}, async()=>{
+ const f=await commerceFixture();
+ try {
+  await define(f);
+  const terms={name:'Inventory demo',spendingLimit:'600',offers:[{offerId:f.offer}]};
+  const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,terms);
+  const outsider=await createSponsorIntegration(f.pool,f.organizer,f.programme,{...terms,name:'Other product'});
+  const requestKey=randomUUID();
+  const issue='Deduplicate and order stock events.';
+  const first=await sponsorHandoff(f.pool,integration.secret,requestKey,false,issue);
+  const event={requestKey,caseId:first.caseId,eventId:randomUUID(),evidence:'Inventory replay passed.'};
+  await assert.rejects(recordSponsorMilestone(f.pool,outsider.secret,event),/handoff unavailable/);
+  await assert.rejects(recordSponsorMilestone(f.pool,integration.secret,event),/not been accepted/);
+  const joined=await redeemActivationInvite(f.pool,f.member,first.token);
+  const [result,replay]=await Promise.all([recordSponsorMilestone(f.pool,integration.secret,event),recordSponsorMilestone(f.pool,integration.secret,event)]);
+  assert.deepEqual(result,replay);
+  await assert.rejects(recordSponsorMilestone(f.pool,integration.secret,{...event,evidence:'Changed evidence'}),/already recorded/);
+  const status=await sponsorHandoff(f.pool,integration.secret,requestKey,true);
+  assert.equal(status.blocker_id,joined.blockerId);
+  assert.equal(status.customer_reported_resolution,false);
+  assert.equal(status.confirmed_resolution,false);
+  assert.equal(status.cost_per_verified_milestone_shannons,'0');
+  assert.ok(status.time_to_milestone_seconds>=0);
+  const metrics=await activationMetrics(f.pool,f.organizer,f.programme);
+  assert.equal(metrics.verified_milestones,'1');
+  assert.equal(metrics.confirmed_resolved_blockers,'0');
+  assert.equal(metrics.blockers_with_achieved_milestone,'0');
+  const rotated=await rotateSponsorIntegration(f.pool,f.organizer,f.programme,integration.id);
+  assert.equal((await activationAccess(f.pool,f.organizer,f.programme)).integrations.some(x=>Object.hasOwn(x,'secret_hash')),false);
+  await assert.rejects(sponsorHandoff(f.pool,integration.secret,requestKey,true),/credential/);
+  assert.deepEqual(await sponsorHandoff(f.pool,rotated.secret,requestKey,false,issue),first);
+  const repeatKey=randomUUID();
+  const repeat=await sponsorHandoff(f.pool,rotated.secret,repeatKey,false,'Handle a new inventory feed.',requestKey);
+  assert.equal(await activationInvitePreview(f.pool,repeat.token,f.host),undefined);
+  await assert.rejects(redeemActivationInvite(f.pool,f.host,repeat.token),/invalid or used/);
+  const repeatJoined=await redeemActivationInvite(f.pool,f.member,repeat.token);
+  assert.equal(repeatJoined.allowanceId,joined.allowanceId);
+  assert.notEqual(repeatJoined.blockerId,joined.blockerId);
+  await assert.rejects(recordSponsorMilestone(f.pool,rotated.secret,{...event,requestKey:repeatKey,caseId:repeat.caseId}),/event ID reused/);
  }finally{await f.cleanup();}
 });
 
@@ -184,7 +227,7 @@ test('concurrent cross-offer caps, definitive fees and outcome attribution', {sk
   await recordActivationOutcome(f.pool,f.member,blocker.id,{kind:'customer_report',status:'resolved',evidence:'The original test now passes.'});
   assert.deepEqual(await activationMetrics(f.pool,f.organizer,f.programme),{
    programme_spent_shannons:'306',sponsored_commerce_spent_shannons:'306',blocker_linked_spent_shannons:'306',
-   confirmed_resolved_blockers:'0',blockers_with_achieved_milestone:'0',cost_per_confirmed_resolution_shannons:null,
+   confirmed_resolved_blockers:'0',blockers_with_achieved_milestone:'0',cost_per_confirmed_resolution_shannons:null,verified_milestones:'0',verified_milestone_spend_shannons:'0',cost_per_verified_milestone_shannons:null,
   });
   await recordActivationOutcome(f.pool,f.organizer,blocker.id,{kind:'resolution',status:'resolved',evidence:'Reproduced the before and after result.'});
   assert.equal((await activationMetrics(f.pool,f.organizer,f.programme)).cost_per_confirmed_resolution_shannons,'306.00');

@@ -212,3 +212,8 @@ Merged Codex `4ecb191` (Relay, `return_url`, handoff status). Verified on the re
 3. **List integrations** (still needed) and return `return_url` on them.
 4. **Relay in-product rescue:** Relay's page needs only `examples/workshop-planner/rescue.js`'s pattern; Relay already implements the server side. Please confirm the Relay UI shows the Twillby sponsor name and amount before redirecting.
 5. Deployment and main integration stay with Codex. Local databases need migrations 037–039 plus grants on `sponsor_integrations` and `customer_allowance_adjustments` for the app role.
+
+
+## Released product integration
+
+Relay is the deployed embedded rescue reference. The public contract for case handoff, status, milestone reporting and repeat assistance is in [the sponsor integration guide](https://twillby.getmatterkeep.com/sponsor-integration.md). The organizer's activation response includes persistent integration metadata. The organizer can rotate or revoke a key and set an HTTPS return address when creating one. The verified milestone count and reconciled cost appear independently from organizer-recorded outcomes. Migration 040 grants the public runtime only the access it needs to the observation and case tables.
