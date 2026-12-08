@@ -46,6 +46,7 @@ export function Invite({token}: {token: string}) {
       <div className="row wrap">
         {left > 0n && scoped.length > 0 && <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button>}
         <Button tone="line" onClick={() => go(view ? base(view) : '/app')}>Look around</Button></div>
+      {shared?.return_url && <p><a className="link" href={shared.return_url} rel="noreferrer">Return to your product</a></p>}
     </div>
     <div className="arrive-side"><h2>Experts you can use</h2>{scoped.length === 0 ? <p className="muted">Your sponsor is still approving experts.</p> : <div className="experts one">{scoped.map((l, i) => <ExpertRow key={l.key} l={l} data={data!} i={i} />)}</div>}</div>
     <HelpSheet open={help} onClose={() => setHelp(false)} />
