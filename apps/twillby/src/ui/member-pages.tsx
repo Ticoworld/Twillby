@@ -273,7 +273,7 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
   const mine = useMyBlockers(0);
   const openHere = mine.items.filter(x => x.programmeId === view.programme.id && isOpen(x.blocker)).map(x => x.blocker);
   const [picked, setPicked] = useState<string | undefined>();
-  const needsBrief = !!allow.shared && funding === 'sponsored' && offer.kind !== 'resource';
+  const needsBrief = !!allow.shared && funding === 'sponsored' && (offer.kind !== 'resource' || !!allow.shared.return_url);
   const [brief, setBrief] = useState<Draft>(() => loadDraft() ?? emptyDraft());
   const briefed = !!picked || draftReady(brief);
   const [phase, setPhase] = useState<'brief' | 'pay'>(() => needsBrief && !briefed ? 'brief' : 'pay');
