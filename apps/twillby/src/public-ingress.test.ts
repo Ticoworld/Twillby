@@ -9,6 +9,10 @@ test('restricted ingress enforces host/origin, denies private endpoints and forw
   assert.equal((await send('/api/communities',{method:'POST',headers:{origin,'x-forwarded-proto':'http'}})).status,403);
   for(const path of ['/rpc','/wallet','/api/public-readiness','/api/qualification/test-database','/authorize','/payment'])assert.equal((await send(path)).status,404);
   assert.equal((await send('/api/communities',{method:'POST',headers:{origin:'https://attacker.example'}})).status,403);assert.equal(calls,0);
+  const id='10000000-0000-4000-8000-000000000001',detail='/app/communities/'+id+'/programmes/'+id+'/services/'+id;
+  assert.equal((await (await send(detail)).json()).path,detail);
+  for(const path of ['/app/wallet/rpc','/app/communities/invalid','/app/qualification'])assert.equal((await send(path)).status,404);
+  assert.equal((await send(detail,{method:'POST',headers:{origin}})).status,404);
   const app=await send('/api/communities',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{"name":"Fresh community"}'});assert.equal(app.status,200);assert.equal((await app.json()).protocol,'https');assert.equal(body,'{"name":"Fresh community"}');
   assert.equal((await send('/webhooks/livekit/provider',{method:'POST',body:'signed-raw'})).status,403);
   const webhook=await send('/webhooks/livekit/provider',{method:'POST',headers:{authorization:'signed-by-livekit','content-type':'application/json'},body:'{"event":"participant_left"}'});assert.equal(webhook.status,200);assert.equal((await webhook.json()).path,'/webhooks/livekit');assert.equal(body,'{"event":"participant_left"}');assert.equal(header,'signed-by-livekit');

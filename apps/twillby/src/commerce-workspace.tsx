@@ -58,7 +58,7 @@ export default function CommerceWorkspace(props:Props){
  </section>;
 }
 
-export function AgreementPanel(props:Props&{id:string;onChange:()=>Promise<void>}){
+export function AgreementPanel(props:Props&{id:string;onChange:()=>Promise<void>;stopOnLeave?:boolean}){
  const [agreement,setAgreement]=useState<any>(null),[media,setMedia]=useState<any>(null),[notes,setNotes]=useState(''),[loadError,setLoadError]=useState(false);
  const stopped=useRef(false),consenting=useRef(false),renewing=useRef(false),current=useRef<any>(null);
  const load=async()=>{const result=await api<any>('/commerce/agreements/'+props.id);if(result.programme_id!==props.programmeId)throw Error('Agreement is unavailable in this programme.');current.current=result;setAgreement(result);setLoadError(false);if(['stopping','finished','failed'].includes(result.state)){stopped.current=true;consenting.current=false;setMedia(null);sessionStorage.removeItem('twillby:commerce-consent:'+props.id);}return result;};
@@ -67,8 +67,8 @@ export function AgreementPanel(props:Props&{id:string;onChange:()=>Promise<void>
   stopped.current=false;consenting.current=sessionStorage.getItem('twillby:commerce-consent:'+props.id)==='yes';setMedia(null);void load().catch(()=>setLoadError(true));
   const timer=setInterval(()=>void load().catch(()=>{}),1000);
   const consent=setInterval(()=>{if(consenting.current&&!renewing.current&&!stopped.current&&current.current?.member_id===props.memberId){renewing.current=true;void ownerServiceConsent(current.current).then(body=>{if(!stopped.current)return api('/commerce/agreements/'+props.id+'/consent','POST',body);}).catch(()=>{stopped.current=true;consenting.current=false;setMedia(null);}).finally(()=>{renewing.current=false;});}},750);
-  const leave=()=>{if(consenting.current&&!stopped.current){stopped.current=true;consenting.current=false;void stopOwnerService(current.current).catch(()=>{});navigator.sendBeacon('/api/commerce/agreements/'+props.id+'/stop',new Blob(['{}'],{type:'application/json'}));}};
-  window.addEventListener('pagehide',leave);return()=>{clearInterval(timer);clearInterval(consent);window.removeEventListener('pagehide',leave);};
+  const leave=()=>{if(consenting.current&&!stopped.current){stopped.current=true;consenting.current=false;sessionStorage.removeItem('twillby:commerce-consent:'+props.id);void stopOwnerService(current.current).catch(()=>{});navigator.sendBeacon('/api/commerce/agreements/'+props.id+'/stop',new Blob(['{}'],{type:'application/json'}));}};
+  window.addEventListener('pagehide',leave);return()=>{clearInterval(timer);clearInterval(consent);window.removeEventListener('pagehide',leave);if(props.stopOnLeave&&current.current?.kind==='session')leave();};
  },[props.id]);
  if(!agreement&&loadError)return <section className="card"><p role="alert">This agreement could not be opened.</p><button onClick={()=>void load().catch(()=>setLoadError(true))}>Try again</button></section>;
  if(!agreement)return <section className="card" role="status">Loading your service agreement…</section>;
