@@ -176,3 +176,16 @@ Independent-device participation, persistent-origin personal financial qualifica
 member-funded opening, funded-channel restoration, rollback detection,
 unilateral exit, watchtower and live lost dispatch remain open. Use protected
 fresh state for financial resilience testing.
+
+## Persistent paid Session
+
+A new sponsored Session completed on the stable product origin using two
+local Chrome profiles with synthetic audio and LiveKit Cloud. The provider
+and member each observed a live remote audio track. Pudge settled one unit
+for 100,000 shannons with zero fee under a 330,000-shannon cap. Native sender
+Success and provider Paid agreed for
+`0xde101182c3159515224d78fbd72f37e0863b0fa788a510e599ea20b77bd25426`.
+Stop returned the agreement to zero reserved, retired the Cloud room, and
+blocked a new media token with HTTP 409. The full qualification record
+remains in protected runtime storage. This test exercised sponsored
+metering and does not measure personal payment speed or independent-device use.
