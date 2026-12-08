@@ -6,7 +6,7 @@ import {commerceFixture} from './commerce-fixture.mjs';
 import {activationAccess,issueActivationInvite,redeemActivationInvite,revokeActivationInvite,revokeCustomerAllowance} from '../build/customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from '../build/activation-outcomes.js';
 import {authorizeCommerce,commitCommerceUnit,consentCommerce,decideReview,expireCommerceSponsorship,getCommerceAgreement,revokeCommerceSponsorship,stopCommerce} from '../build/commerce-engine.js';
-import {tickCommerce} from '../build/commerce-worker.js';
+import {startCommerceWorker,tickCommerce} from '../build/commerce-worker.js';
 import {commerceRoutes} from '../build/commerce-routes.js';
 
 const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||process.env.PGDATABASE!=='twillby_activation_test';
@@ -220,4 +220,42 @@ test('expired allowance prevents a committed but unsent unit from reaching the p
   assert.equal(f.metrics().sends,0);
   assert.equal((await allowance(f)).reserved,'0');
  }finally{await f.cleanup();}
+});
+
+test('worker restart reconciles the original shared-allowance payment exactly once', {skip}, async()=>{
+ const f=await commerceFixture('resource');
+ let worker;
+ const dependencies={treasury:f.treasury,provider:()=>f.provider};
+ const waitFor=async check=>{
+  for(let attempt=0;attempt<50;attempt++){
+   if(await check())return;
+   await new Promise(resolve=>setTimeout(resolve,200));
+  }
+  assert.fail('Reconciliation did not reach the expected state');
+ };
+ try{
+  await define(f);
+  const invite=await issue(f,terms([{offerId:f.offer}]));
+  await redeemActivationInvite(f.pool,f.member,invite.token);
+  const a=await authorize(f,f.offer);
+  const unit=await start(f,a);
+  const reconcile=f.treasury.reconcile.bind(f.treasury);
+  f.treasury.reconcile=async()=>({state:'ambiguous'});
+  worker=await startCommerceWorker(f.pool,dependencies);
+  await waitFor(async()=>f.metrics().sends===1);
+  await worker.stop();
+  await waitFor(async()=> (await getCommerceAgreement(f.pool,f.member,a.id)).units[0].state==='ambiguous');
+  assert.equal((await allowance(f)).reserved,'105');
+  f.treasury.reconcile=reconcile;
+  worker=await startCommerceWorker(f.pool,dependencies);
+  await waitFor(async()=> (await getCommerceAgreement(f.pool,f.member,a.id)).state==='finished');
+  const result=await getCommerceAgreement(f.pool,f.member,a.id);
+  assert.equal(result.units[0].id,unit.id);
+  assert.equal(result.units[0].state,'settled');
+  assert.deepEqual([(await allowance(f)).reserved,(await allowance(f)).spent],['0','102']);
+  assert.equal(f.metrics().sends,1);
+ }finally{
+  await worker?.stop();
+  await f.cleanup();
+ }
 });
