@@ -8,8 +8,10 @@ import {CommercialProviderService} from '../build/commercial-provider-service.js
 import {PreimageVault} from '../build/preimage-vault.js';
 
 export async function commerceFixture(kind='session'){
- if(process.env.PGDATABASE!=='twillby_integration_test'||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable commerce fixture required');
- const pool=new pg.Pool(),providerDb=new pg.Pool({database:'twillby_integration_provider_test'}),registry=await pool.connect();
+ const databases={twillby_integration_test:'twillby_integration_provider_test',twillby_activation_test:'twillby_activation_provider_test'};
+ const database=process.env.PGDATABASE;
+ if(!Object.hasOwn(databases,database)||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable commerce fixture required');
+ const pool=new pg.Pool(),providerDb=new pg.Pool({database:databases[database]}),registry=await pool.connect();
  await migrateCommerceProvider(providerDb);
  const names=['organizer','member','host','community','treasury','physical','programme','providerId','profile','account','offer','grant'];
  const f=Object.fromEntries(names.map(name=>[name,randomUUID()]));f.destination='02'+randomBytes(32).toString('hex');f.kind=kind;if(kind==='resource')f.resource=randomUUID();
@@ -47,15 +49,25 @@ export async function commerceFixture(kind='session'){
  const service=new CommercialProviderService(providerDb,rpc,new PreimageVault(randomBytes(32)),media,f.destination,'Fibd');
  const adapter={capacity:async()=>({available:'1000',reserved:'0',observedAt:new Date().toISOString()}),decodeInvoice:async(encoded)=>{const item=[...native.values()].find(row=>row.invoice_address===encoded);if(!item)throw Error('Unknown fixture invoice');return {description:item.invoice.data.attrs.find(a=>a.description!==undefined)?.description,paymentHash:item.invoice.data.payment_hash,destination:f.destination,asset:'CKB',amount:BigInt(item.invoice.amount).toString(),expiresAt:new Date(Number(BigInt(item.invoice.data.timestamp))+600000).toISOString()};},payAuthorized:async input=>{sends++;const item=native.get(input.paymentHash);item.sent=true;item.status=item.held?'Received':'Paid';return {state:'ambiguous',evidence:{paymentHash:input.paymentHash}};},reconcile:async(_reference,paymentHash)=>{const item=native.get(paymentHash);return item?.status==='Paid'?{state:'settled',fee:'2',evidence:{paymentHash}}:item?.status==='Cancelled'?{state:'failed',evidence:{paymentHash}}:{state:'pending',evidence:{paymentHash}};}};
  const treasury=new AuthorizedTreasury(adapter,pool,registry,identity,f.physical);
- const provider={prepare:async(agreement,unit,offer)=>{await service.agreement({id:agreement.id,kind,hostIdentity:f.host,memberIdentity:f.member,rate:agreement.rate_shannons,unitSeconds:agreement.unit_seconds,maxUnits:agreement.max_units,reviewSeconds:90,authority:'requester',requirements:['Actionable steps','Verification plan'],resourceId:f.resource});if(kind==='session')await providerDb.query('UPDATE provider_commerce_agreements SET active_milliseconds=15000 WHERE id=$1',[agreement.id]);return service.prepare({id:unit.id,agreementId:agreement.id,sequence:unit.sequence,amount:unit.amount_shannons,input:unit.input});},inspect:id=>service.inspect(id),usage:async()=>({id:randomUUID(),observedAt:new Date().toISOString(),activeMilliseconds:0,connected:true,evidence:{fixture:true}}),decide:(id,decision,authority)=>service.decide(id,decision,authority),stop:id=>service.stop(id)};
+ const provider={prepare:async(agreement,unit,offer)=>{const serviceKind=offer.kind??kind;await service.agreement({id:agreement.id,kind:serviceKind,hostIdentity:f.host,memberIdentity:f.member,rate:agreement.rate_shannons,unitSeconds:agreement.unit_seconds,maxUnits:agreement.max_units,reviewSeconds:90,authority:'requester',requirements:['Actionable steps','Verification plan'],resourceId:offer.resource_id??f.resource});if(serviceKind==='session')await providerDb.query('UPDATE provider_commerce_agreements SET active_milliseconds=15000 WHERE id=$1',[agreement.id]);return service.prepare({id:unit.id,agreementId:agreement.id,sequence:unit.sequence,amount:unit.amount_shannons,input:unit.input});},inspect:id=>service.inspect(id),usage:async()=>({id:randomUUID(),observedAt:new Date().toISOString(),activeMilliseconds:0,connected:true,evidence:{fixture:true}}),decide:(id,decision,authority)=>service.decide(id,decision,authority),stop:id=>service.stop(id)};
  const queue={enqueueCommerce:async()=>{}};
  const proof=()=>({id:randomUUID(),observedAt:new Date().toISOString(),activeMilliseconds:15000,connected:true,evidence:{source:'explicit independent media fixture'}});
  const cleanup=async()=>{
   const ids=(await pool.query('SELECT id FROM commerce_agreements WHERE programme_id=$1',[f.programme])).rows.map(row=>row.id);
   await providerDb.query('DELETE FROM provider_commerce_units WHERE agreement_id=ANY($1::uuid[])',[ids]);await providerDb.query('DELETE FROM provider_commerce_agreements WHERE id=ANY($1::uuid[])',[ids]);
   await pool.query('DELETE FROM treasury_dispatch_claims WHERE physical_account_id=$1',[f.physical]);
+  await pool.query('DELETE FROM activation_blocker_agreements WHERE agreement_id=ANY($1::uuid[])',[ids]);
   await pool.query('DELETE FROM commerce_units WHERE agreement_id=ANY($1::uuid[])',[ids]);await pool.query('DELETE FROM commerce_agreements WHERE programme_id=$1',[f.programme]);
-  await pool.query('DELETE FROM commerce_sponsorships WHERE offer_id=$1',[f.offer]);if(f.resource)await providerDb.query('DELETE FROM provider_digital_resources WHERE id=$1',[f.resource]);await pool.query('DELETE FROM commerce_offers WHERE id=$1',[f.offer]);await pool.query('DELETE FROM commerce_provider_profiles WHERE id=$1',[f.profile]);await pool.query('DELETE FROM member_payment_accounts WHERE id=$1',[f.account]);await pool.query('DELETE FROM providers WHERE id=$1',[f.providerId]);
+  await pool.query('DELETE FROM commerce_sponsorships WHERE offer_id IN (SELECT id FROM commerce_offers WHERE programme_id=$1)',[f.programme]);
+  await pool.query('DELETE FROM customer_allowances WHERE programme_id=$1',[f.programme]);
+  await pool.query('DELETE FROM activation_invitation_offers WHERE invitation_id IN (SELECT id FROM invitations WHERE programme_id=$1)',[f.programme]);
+  await pool.query('DELETE FROM activation_invitation_policies WHERE invitation_id IN (SELECT id FROM invitations WHERE programme_id=$1)',[f.programme]);
+  await pool.query('DELETE FROM invitations WHERE programme_id=$1',[f.programme]);
+  await pool.query('DELETE FROM activation_outcome_events WHERE blocker_id IN (SELECT id FROM activation_blockers WHERE programme_id=$1)',[f.programme]);
+  await pool.query('DELETE FROM activation_blockers WHERE programme_id=$1',[f.programme]);
+  await pool.query('UPDATE programmes SET activation_milestone_id=NULL WHERE id=$1',[f.programme]);
+  await pool.query('DELETE FROM activation_milestones WHERE programme_id=$1',[f.programme]);
+  if(f.resource)await providerDb.query('DELETE FROM provider_digital_resources WHERE id=$1',[f.resource]);await pool.query('DELETE FROM commerce_offers WHERE programme_id=$1',[f.programme]);await pool.query('DELETE FROM commerce_provider_profiles WHERE id=$1',[f.profile]);await pool.query('DELETE FROM member_payment_accounts WHERE id=$1',[f.account]);await pool.query('DELETE FROM providers WHERE id=$1',[f.providerId]);
   await pool.query('DELETE FROM programmes WHERE id=$1',[f.programme]);await pool.query('DELETE FROM treasury_accounts WHERE id=$1',[f.treasury]);await pool.query('DELETE FROM physical_treasury_accounts WHERE id=$1',[f.physical]);await pool.query('DELETE FROM memberships WHERE community_id=$1',[f.community]);await pool.query('DELETE FROM communities WHERE id=$1',[f.community]);await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[f.organizer,f.member,f.host]]);
   registry.release();await pool.end();await providerDb.end();
  };

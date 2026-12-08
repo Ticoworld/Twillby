@@ -1,0 +1,223 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import express from 'express';
+import {commerceFixture} from './commerce-fixture.mjs';
+import {activationAccess,issueActivationInvite,redeemActivationInvite,revokeActivationInvite,revokeCustomerAllowance} from '../build/customer-activation.js';
+import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from '../build/activation-outcomes.js';
+import {authorizeCommerce,commitCommerceUnit,consentCommerce,decideReview,expireCommerceSponsorship,getCommerceAgreement,revokeCommerceSponsorship,stopCommerce} from '../build/commerce-engine.js';
+import {tickCommerce} from '../build/commerce-worker.js';
+import {commerceRoutes} from '../build/commerce-routes.js';
+
+const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||process.env.PGDATABASE!=='twillby_activation_test';
+const time=ms=>new Date(Date.now()+ms).toISOString();
+const terms=(offers,spendingLimit='330')=>({spendingLimit,expiresAt:time(60000),allowanceExpiresAt:time(120000),offers});
+const issue=(f,input)=>issueActivationInvite(f.pool,f.organizer,f.programme,input);
+const define=f=>defineMilestone(f.pool,f.organizer,f.programme,'Verify a successful first API request in the test environment.');
+const authorize=async(f,offerId,cap='105',extra={})=>authorizeCommerce(f.pool,f.member,
+ {offerId,cap,maxFee:'5',key:randomUUID(),funding:'sponsored',...extra},await f.treasury.capacity(),f.queue);
+const tick=(f,id)=>tickCommerce(f.pool,id,{treasury:f.treasury,provider:()=>f.provider},f.queue);
+const allowance=async f=>(await activationAccess(f.pool,f.member,f.programme)).allowances[0];
+const addOffer=async(f,kind)=>{
+ const id=randomUUID();
+ await f.pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,
+  rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements,state)
+  VALUES($1,$2,$3,$4,$5,$6,'Activation assistance','Investigate and document the technical issue.',
+  100,5,1,90,'requester','["Actionable steps","Verification plan"]','published')`,
+  [id,f.programme,f.profile,f.host,f.account,kind]);
+ return id;
+};
+const reviewInput={title:'Check the first request',body:'Reproduce the failed first HTTP request and identify the misconfigured header.'};
+const reviewDelivery={
+ summary:'The request failed because the header selected the wrong test environment.',
+ strengths:'The reproduction included a complete sanitized request and response.',
+ actions:'Use the test environment header, then repeat the first request.',
+ criteria:[{requirement:'Actionable steps',met:true,note:'Change the test header.'},
+  {requirement:'Verification plan',met:true,note:'Repeat the request.'}],
+};
+async function start(f,a,input={}){
+ await consentCommerce(f.pool,f.member,a.id);
+ return commitCommerceUnit(f.pool,a.id,f.proof(),input,f.queue);
+}
+
+test('restricted invite redemption is atomic, single-use and walletless', {skip}, async()=>{
+ const f=await commerceFixture();
+ try{
+  await define(f);
+  const input=terms([{offerId:f.offer}],'600');
+  await assert.rejects(issueActivationInvite(f.pool,f.member,f.programme,input),/Organizer/);
+  await assert.rejects(issue(f,{...input,offers:[{offerId:randomUUID()}]}),/offers unavailable/);
+  const competing=await Promise.allSettled([issue(f,input),issue(f,input)]);
+  assert.equal(competing.filter(x=>x.status==='fulfilled').length,1);
+  assert.match(competing.find(x=>x.status==='rejected').reason.message,/allocation/);
+  const unused=competing.find(x=>x.status==='fulfilled').value;
+  await assert.rejects(f.pool.query('UPDATE programmes SET allocation=599 WHERE id=$1',[f.programme]),/allocation/);
+  await revokeActivationInvite(f.pool,f.organizer,unused.invitationId);
+  await assert.rejects(redeemActivationInvite(f.pool,f.member,unused.token),/invalid or used/);
+  await f.pool.query('DELETE FROM memberships WHERE community_id=$1 AND user_id=$2',[f.community,f.member]);
+  const invite=await issue(f,{...input,recipientId:f.member});
+  await assert.rejects(redeemActivationInvite(f.pool,f.host,invite.token),/invalid or used/);
+  const results=await Promise.all([redeemActivationInvite(f.pool,f.member,invite.token),redeemActivationInvite(f.pool,f.member,invite.token)]);
+  assert.deepEqual(results[0],results[1]);
+  assert.equal((await allowance(f)).remaining,'600');
+  assert.equal((await f.pool.query('SELECT count(*) FROM member_payment_accounts WHERE member_id=$1',[f.member])).rows[0].count,'0');
+  const another=await issue(f,terms([{offerId:f.offer}],'100'));
+  await assert.rejects(redeemActivationInvite(f.pool,f.member,another.token),/already has/);
+  await f.pool.query("UPDATE invitations SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[another.invitationId]);
+  await assert.rejects(redeemActivationInvite(f.pool,f.member,another.token),/invalid or used/);
+  assert.equal((await authorize(f,f.offer)).allowance_id,results[0].allowanceId);
+ }finally{await f.cleanup();}
+});
+
+test('concurrent cross-offer caps, definitive fees and outcome attribution', {skip}, async()=>{
+ const f=await commerceFixture('resource');
+ try{
+  const session=await addOffer(f,'session'),review=await addOffer(f,'review'),excluded=await addOffer(f,'review');
+  const historical=await authorize(f,f.offer);
+  assert.equal(historical.allowance_id,null);
+  await stopCommerce(f.pool,f.member,historical.id);
+  await define(f);
+  const invite=await issue(f,terms([{offerId:session},{offerId:review,spendingLimit:'105'},{offerId:f.offer}],'315'));
+  await redeemActivationInvite(f.pool,f.member,invite.token);
+  await assert.rejects(authorize(f,excluded),/authorization required/);
+  await assert.rejects(authorize(f,review,'106'),/authorization required/);
+  const blocker=await createBlocker(f.pool,f.member,f.programme,{issue:'The first request fails.',ticketReference:'SUP-101'});
+  const key=randomUUID();
+  const pair=await Promise.all([authorize(f,session,'210',{blockerId:blocker.id,key}),authorize(f,session,'210',{blockerId:blocker.id,key})]);
+  assert.equal(pair[0].id,pair[1].id);
+  const race=await Promise.allSettled([authorize(f,review,'105',{blockerId:blocker.id}),authorize(f,f.offer,'105',{blockerId:blocker.id})]);
+  assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
+  assert.match(race.find(x=>x.status==='rejected').reason.message,/exhausted/);
+  await stopCommerce(f.pool,f.member,race.find(x=>x.status==='fulfilled').value.id);
+  await start(f,pair[0]);
+  await tick(f,pair[0].id);
+  await stopCommerce(f.pool,f.member,pair[0].id);
+  const reviewAgreement=await authorize(f,review,'105',{blockerId:blocker.id});
+  const reviewUnit=await start(f,reviewAgreement,reviewInput);
+  await tick(f,reviewAgreement.id);
+  await f.service.deliver(reviewUnit.id,f.host,reviewDelivery);
+  await tick(f,reviewAgreement.id);
+  await decideReview(f.pool,f.member,reviewUnit.id,'settle',f.queue);
+  await tick(f,reviewAgreement.id);
+  await tick(f,reviewAgreement.id);
+  const resource=await authorize(f,f.offer,'105',{blockerId:blocker.id});
+  await start(f,resource);
+  await tick(f,resource.id);
+  const access=await allowance(f);
+  assert.deepEqual([access.reserved,access.spent,access.remaining],['0','306','9']);
+  assert.equal((await getCommerceAgreement(f.pool,f.host,resource.id)).units[0].delivery.resourceId,f.resource);
+  await assert.rejects(authorize(f,f.offer),/exhausted/);
+  assert.equal((await getCommerceAgreement(f.pool,f.host,resource.id)).blocker.ticket_reference,'SUP-101');
+  assert.equal((await programmeBlockers(f.pool,f.host,f.programme)).length,0);
+  await assert.rejects(activationMetrics(f.pool,f.member,f.programme),/Organizer/);
+  await assert.rejects(linkActivationAgreement(f.pool,f.host,blocker.id,resource.id),/unavailable/);
+  const other=await createBlocker(f.pool,f.member,f.programme,{issue:'Independent issue remains open.'});
+  await assert.rejects(linkActivationAgreement(f.pool,f.member,other.id,resource.id),/unavailable/);
+  await assert.rejects(recordActivationOutcome(f.pool,f.member,blocker.id,{kind:'resolution',status:'resolved',evidence:'Self-attestation'}),/authority/);
+  await recordActivationOutcome(f.pool,f.member,blocker.id,{kind:'customer_report',status:'resolved',evidence:'The original test now passes.'});
+  assert.deepEqual(await activationMetrics(f.pool,f.organizer,f.programme),{
+   programme_spent_shannons:'306',sponsored_commerce_spent_shannons:'306',blocker_linked_spent_shannons:'306',
+   confirmed_resolved_blockers:'0',blockers_with_achieved_milestone:'0',cost_per_confirmed_resolution_shannons:null,
+  });
+  await recordActivationOutcome(f.pool,f.organizer,blocker.id,{kind:'resolution',status:'resolved',evidence:'Reproduced the before and after result.'});
+  assert.equal((await activationMetrics(f.pool,f.organizer,f.programme)).cost_per_confirmed_resolution_shannons,'306.00');
+  assert.equal((await activationMetrics(f.pool,f.organizer,f.programme)).blockers_with_achieved_milestone,'0');
+  await recordActivationOutcome(f.pool,f.organizer,blocker.id,{kind:'milestone',status:'achieved',evidence:'Observed the first authenticated request.'});
+  await recordActivationOutcome(f.pool,f.organizer,blocker.id,{kind:'resolution',status:'unresolved',evidence:'Original regression recurred.'});
+  const final=await activationMetrics(f.pool,f.organizer,f.programme);
+  assert.equal(final.confirmed_resolved_blockers,'0');
+  assert.equal(final.blockers_with_achieved_milestone,'1');
+ }finally{await f.cleanup();}
+});
+
+test('offer revocation and allowance expiry stop new dispatch; unresolved holds stay reserved', {skip}, async()=>{
+ const f=await commerceFixture('review');
+ try{
+  const session=await addOffer(f,'session');
+  await define(f);
+  const invite=await issue(f,terms([{offerId:f.offer},{offerId:session}],'400'));
+  const {allowanceId}=await redeemActivationInvite(f.pool,f.member,invite.token);
+  const pending=await authorize(f,f.offer,'210');
+  const unit=await start(f,pending,reviewInput);
+  await tick(f,pending.id);
+  const native=[...f.native.values()][0];
+  assert.equal(native.status,'Received');
+  assert.equal((await allowance(f)).reserved,'210');
+  const grant=(await allowance(f)).offers.find(x=>x.offer_id===session);
+  const sessionGrant=(await f.pool.query('SELECT id FROM commerce_sponsorships WHERE allowance_id=$1 AND offer_id=$2',[allowanceId,grant.offer_id])).rows[0].id;
+  await revokeCommerceSponsorship(f.pool,f.organizer,sessionGrant,f.queue);
+  await assert.rejects(authorize(f,session),/authorization required/);
+  await revokeCustomerAllowance(f.pool,f.organizer,allowanceId,f.queue);
+  await assert.rejects(authorize(f,f.offer),/exhausted/);
+  assert.equal(await expireCommerceSponsorship(f.pool,pending.id),true);
+  assert.equal((await allowance(f)).reserved,'105');
+  assert.equal((await getCommerceAgreement(f.pool,f.member,pending.id)).units[0].state,'held');
+  const reconcile=f.treasury.reconcile.bind(f.treasury);
+  f.treasury.reconcile=async()=>({state:'ambiguous'});
+  await tick(f,pending.id);
+  assert.equal((await allowance(f)).reserved,'105');
+  assert.equal(f.metrics().sends,1);
+  f.treasury.reconcile=reconcile;
+  await tick(f,pending.id);
+  assert.equal((await allowance(f)).reserved,'0');
+  assert.equal((await getCommerceAgreement(f.pool,f.member,pending.id)).units.find(x=>x.id===unit.id).state,'failed');
+  assert.equal(f.metrics().sends,1);
+ }finally{await f.cleanup();}
+});
+
+test('HTTP routes expose effective grants and enforce member and organizer boundaries', {skip}, async()=>{
+ const f=await commerceFixture('resource');
+ const app=express();
+ app.use(express.json());
+ app.use('/api/commerce',(req,_res,next)=>{req.userId=req.get('x-fixture-member');next();},commerceRoutes(f.pool,{
+  capacity:()=>f.treasury.capacity(),fee:'5',queue:()=>f.queue,
+ }));
+ const server=app.listen(0,'127.0.0.1');
+ try{
+  await new Promise(resolve=>server.once('listening',resolve));
+  const base='http://127.0.0.1:'+server.address().port+'/api/commerce';
+  const call=async(path,user,body)=>{
+   const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{
+    'content-type':'application/json',...(user?{'x-fixture-member':user}:{}),
+   },body:body===undefined?undefined:JSON.stringify(body)});
+   return {status:response.status,body:await response.json()};
+  };
+  const root='/programmes/'+f.programme+'/activation';
+  assert.equal((await call(root)).status,401);
+  assert.equal((await call(root+'/milestone',f.organizer,{definition:'First authenticated call succeeds.'})).status,201);
+  const issued=await call(root+'/invitations',f.organizer,terms([{offerId:f.offer}],'205'));
+  assert.equal(issued.status,201);
+  await redeemActivationInvite(f.pool,f.member,issued.body.token);
+  assert.equal((await call(root,f.host)).body.allowances.length,0);
+  const blocker=await call(root+'/blockers',f.member,{issue:'The first request fails.'});
+  assert.equal(blocker.status,201);
+  const agreement=await call('/agreements',f.member,{offerId:f.offer,funding:'sponsored',cap:'105',
+   key:randomUUID(),confirm:true,blockerId:blocker.body.id});
+  assert.equal(agreement.status,201);
+  const grants=await call('/sponsorships',f.member);
+  assert.equal(grants.body.length,1);
+  assert.equal(grants.body[0].spending_limit,'205');
+  assert.equal(grants.body[0].reserved,'105');
+  assert.equal((await call(root+'/metrics',f.member)).status,403);
+  assert.equal((await call(root+'/metrics',f.organizer)).body.blocker_linked_spent_shannons,'0');
+ } finally {
+  await new Promise(resolve=>server.close(resolve));
+  await f.cleanup();
+ }
+});
+
+test('expired allowance prevents a committed but unsent unit from reaching the payer', {skip}, async()=>{
+ const f=await commerceFixture('resource');
+ try{
+  await define(f);
+  const invite=await issue(f,terms([{offerId:f.offer}]));
+  const {allowanceId}=await redeemActivationInvite(f.pool,f.member,invite.token);
+  const agreement=await authorize(f,f.offer);
+  await start(f,agreement);
+  await f.pool.query("UPDATE customer_allowances SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[allowanceId]);
+  await assert.rejects(authorize(f,f.offer),/exhausted/);
+  await tick(f,agreement.id);
+  assert.equal(f.metrics().sends,0);
+  assert.equal((await allowance(f)).reserved,'0');
+ }finally{await f.cleanup();}
+});

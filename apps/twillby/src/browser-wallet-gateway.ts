@@ -39,7 +39,7 @@ export function browserWalletGateway(options:WalletGatewayOptions){
   });
  }
  app.use((req,res,next)=>req.path.startsWith('/tenant/')?tenant(req,res,next):next());
- app.get('/account',(_req,res)=>res.sendFile(join(options.assets,'account.html')));
+ app.get('/account',(_req,res)=>res.sendFile('account.html',{root:options.assets}));
  app.get('/config',(_req,res)=>res.json({productOrigin:options.productOrigin,walletOrigin:options.origin,brokerReceiptKey:options.brokerReceiptKey,network:options.network.code,genesis:options.network.genesis,currency:options.network.currency,lspKey:options.lspKey,wasmHash,exitCodeHash:'0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8',provisioningEnabled:Boolean(options.provisioning),repeatOpeningEnabled:Boolean(options.provisioning),ownerApprovalEnabled:Boolean(options.owners),openingNetwork:options.openingNetwork,sponsorLock:options.sponsorLock}));
  // Only this public, content-addressed code asset is cacheable. Wallet pages,
  // keys, capabilities, messages and financial responses retain no-store.

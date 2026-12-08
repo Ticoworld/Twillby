@@ -6,7 +6,7 @@ import {commerceFixture} from './commerce-fixture.mjs';
 import {revokeCommerceSponsorship,expireCommerceSponsorship,authorizeCommerce,consentCommerce,commitCommerceUnit,bindCommerceInvoice,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,decideReview} from '../build/commerce-engine.js';
 import {tickCommerce} from '../build/commerce-worker.js';
 import {LiveSessionMedia} from '../build/live-session-media.js';
-const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&process.env.PGDATABASE==='twillby_integration_test';
+const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&['twillby_integration_test','twillby_activation_test'].includes(process.env.PGDATABASE);
 // Await the proof before crossing the engine boundary, like the HTTP caller.
 async function authorize(f,key=randomUUID(),cap='315'){return authorizeCommerce(f.pool,f.member,{offerId:f.offer,funding:'sponsored',cap,maxFee:'5',key},await f.treasury.capacity(),f.queue);}
 const deps=f=>({treasury:f.treasury,provider:()=>f.provider});
