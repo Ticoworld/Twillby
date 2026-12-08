@@ -73,7 +73,7 @@ export function createAuth(pool: Pool) {
     advanced: {
       crossSubDomainCookies: { enabled: false },
       database: { generateId: () => randomUUID() },
-      ipAddress: { ipAddressHeaders: [] },
+      ipAddress: { ipAddressHeaders: process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only'?['x-twillby-client-ip']:[] },
     },
     user: {
       modelName: 'users',

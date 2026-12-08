@@ -75,6 +75,7 @@ export async function programmeBlockers(pool:Pool,user:string,programme:string){
   WHERE p.id=$1 AND m.user_id=$2`,[programme,user])).rows[0];
  if(!access)throw Error('Activation campaign unavailable');
  return (await pool.query(`SELECT b.*,ms.definition AS milestone_definition,
+  CASE WHEN $3='organizer' THEN u.display_name END AS member_display_name,
   COALESCE((SELECT jsonb_agg(to_jsonb(e) || jsonb_build_object('id',e.id::text) ORDER BY e.id)
     FROM activation_outcome_events e WHERE e.blocker_id=b.id),'[]'::jsonb) AS outcomes,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',a.id,'offer_id',a.offer_id,'title',o.title,'kind',o.kind,
@@ -83,7 +84,7 @@ export async function programmeBlockers(pool:Pool,user:string,programme:string){
       AND u.delivery IS NOT NULL AND u.delivery<>'null'::jsonb)) ORDER BY a.created_at,a.id)
     FROM activation_blocker_agreements l JOIN commerce_agreements a ON a.id=l.agreement_id
     JOIN commerce_offers o ON o.id=a.offer_id WHERE l.blocker_id=b.id),'[]'::jsonb) AS assistance
-  FROM activation_blockers b JOIN activation_milestones ms ON ms.id=b.milestone_id
+  FROM activation_blockers b JOIN activation_milestones ms ON ms.id=b.milestone_id JOIN users u ON u.id=b.member_id
   WHERE b.programme_id=$1 AND ($3='organizer' OR b.member_id=$2)
   ORDER BY b.created_at DESC,b.id`,[programme,user,access.role])).rows;
 }
