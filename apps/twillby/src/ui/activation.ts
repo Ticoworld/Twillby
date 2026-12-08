@@ -8,7 +8,7 @@ export type OutcomeKind = 'customer_report' | 'resolution' | 'milestone';
 export type OutcomeEvent = {id: string; blocker_id: string; actor_id: string; kind: OutcomeKind; status: string; evidence: string; created_at?: string};
 export type Assist = {id: string; offer_id: string; title: string; kind: 'session' | 'review' | 'resource'; state: string; spent_shannons: string; reserved_shannons: string; has_delivery: boolean};
 export type Blocker = {
-  id: string; programme_id?: string; member_id?: string; issue: string; ticket_reference: string | null;
+  id: string; programme_id?: string; member_id?: string; member_display_name?: string | null; issue: string; ticket_reference: string | null;
   milestone_id?: string; milestone_version?: number; milestone_definition: string | null; created_at: string;
   outcomes: OutcomeEvent[]; assistance: Assist[];
 };
@@ -33,7 +33,20 @@ export const activationApi = {
     api<{invitationId: string; token: string; expiresAt: string; allowanceExpiresAt: string}>(root(programme) + '/invitations', 'POST', body),
   revokeInvitation: (id: string) => api('/commerce/activation/invitations/' + id + '/revoke', 'POST', {}),
   revokeAllowance: (id: string) => api('/commerce/activation/allowances/' + id + '/revoke', 'POST', {}),
+  /** Organizer: add budget to an active allowance, or renew an expired one. The key makes a retry safe. */
+  adjust: (id: string, body: {kind: 'top_up' | 'renew'; amount: string; key: string; expiresAt?: string}) => api<unknown>('/commerce/activation/allowances/' + id + '/adjustments', 'POST', body).then(changed),
+  budget: (programme: string) => api<Budget>('/commerce/programmes/' + programme + '/budget'),
+  createIntegration: (programme: string, body: {name: string; spendingLimit: string; offers: {offerId: string; spendingLimit?: string}[]}) =>
+    api<{id: string; name: string; expires_at: string; secret: string}>(root(programme) + '/integrations', 'POST', body),
+  revokeIntegration: (programme: string, id: string) => api(root(programme) + '/integrations/' + id + '/revoke', 'POST', {}),
 };
+
+/** Read-only preview of an invitation before accepting it (signed out is fine for an unbound link). Null when unavailable. */
+export type InvitePreview = {sponsor_name: string; programme_name: string; spending_limit: string; milestone_definition: string | null; expires_at: string; allowance_expires_at: string};
+export const invitePreview = (token: string) => api<InvitePreview>('/invitations/' + token).catch(() => null);
+
+/** Programme budget. Use the named fields; funded_liquidity is null unless freshly observed and the caller is the organizer. */
+export type Budget = {allocated: string; reserved_total: string; settled: string; uncommitted_allocation: string; unreserved_permissions?: string | null; funded_liquidity: string | null; funded_liquidity_observed_at: string | null; allocation: string; reserved: string; task_reserved: string; spent: string};
 
 /** Latest observation of one kind. Events are ordered oldest to newest; each kind has its own history. */
 export function latest(b: Pick<Blocker, 'outcomes'>, kind: OutcomeKind) {

@@ -13,6 +13,9 @@ const EXPLAIN: Record<string, string> = {
   'Treasury capacity exceeded': 'The sponsor treasury cannot cover this right now.',
   'Programme allocation exceeded': 'This is more than the campaign budget has left.',
   'Customer already has a campaign allowance': 'You already have an allowance in this campaign.',
+  'Allowance adjustment key reused': 'That change was already made with different terms. Reopen the form and try again.',
+  'Customer allowance cannot be adjusted': 'This allowance cannot be changed now. Top-ups need an active allowance. Renewals need it to be expired with nothing in progress.',
+  'Sponsor credential unavailable': 'That integration key is not valid.',
   'Invitation invalid or used': 'This invitation is not valid any more. Ask your sponsor for a new one.',
 };
 export const explain = (message: string) => EXPLAIN[message] ?? message;

@@ -89,7 +89,7 @@ export function ExpertRow({l, data, i = 0, as = 'a'}: {l: Listing; data: Consume
   const Tag = as as 'a';
   return <Tag className="expert enter" style={{['--i' as string]: Math.min(i, 8)}} {...(as === 'a' ? {href: servicePath(view, offer.id), 'aria-label': `${offer.host}: ${offer.title}`} : {})}>
     <span className="face"><Art seed={offer.host_id || offer.id} kind="session" /></span>
-    <span className="who"><b>{offer.host}</b><span>{offer.title}</span></span>
+    <span className="who"><b>{offer.host}</b><span>{offer.title}</span>{offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' && <small className="away">Not reachable right now</small>}</span>
     <span className="rate"><b className="num">{money(offer.rate_shannons)}</b><small>{offer.kind === 'session' ? `per ${offer.unit_seconds}s${blocks ? ` · up to ${blocks} blocks` : ''}` : offer.kind === 'review' ? 'fixed price · written review' : 'one-time'}</small>
       <small className={sponsored ? 'by' : ''}>{sponsored ? view.community.name + ' pays' : 'You pay'}</small></span>
   </Tag>;

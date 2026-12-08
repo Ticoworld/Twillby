@@ -100,7 +100,6 @@ export function Home({member}: {member: Member}) {
           {sessions.length + reviews.length + tools.length === 0 && <Empty spot="search" title="No help yet" />}
           {tasks.length > 0 && <section className="section"><header><h2>Earn while you are here</h2><a href="/app/explore">More</a></header>
             <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.slice(0, 4).map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
-          <nav className="workspaces" aria-label="Workspaces"><a href="/app/organizer"><Icon name="store" size={20} /><span>Campaigns<small>Fund help for customers</small></span></a><a href="/app/provider"><Icon name="bolt" size={20} /><span>Expert desk<small>Deliver help, get paid</small></span></a></nav>
         </div>
         <aside className="side">
           <div className="pass"><span className="mark"><Mark size={30} /></span>
@@ -229,6 +228,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
         <div className="num" style={{fontSize: '2rem', margin: '0 0 2px'}}>{money(offer.rate_shannons)}</div>
         <p className="muted small" style={{marginBottom: 14}}>{offer.kind === 'session' ? `per ${offer.unit_seconds}-second block, only while it runs` : offer.kind === 'review' ? 'per review, released on acceptance' : 'one-time purchase'}</p>
         {existing ? <a className="btn primary block" href={receiptPath(view, existing.id)} onClick={() => rememberPlanner(existing.id)}>Continue {info.label.toLowerCase()}</a>
+          : offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' ? <p className="notice warn" role="status"><Icon name="alert" size={20} />This expert is not reachable right now. Try again in a moment, or pick someone else.</p>
           : offer.available === false ? <p className="notice warn" role="status"><Icon name="alert" size={20} />{offer.availabilityReason ?? 'This service is not available right now.'}</p>
           : own ? <p className="notice">This is your own offer. Manage it in your <a className="link" href="/app/provider">provider workspace</a>.</p>
           : allow.covers || d.personalReady ? <>
@@ -239,7 +239,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
         <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before anything is authorized.'}</p>
       </aside>
     </div>
-    {!existing && !own && offer.available !== false && (allow.covers || d.personalReady) && <div className="buybar"><span className="num">{money(offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}
+    {!existing && !own && offer.available !== false && !(offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable') && (allow.covers || d.personalReady) && <div className="buybar"><span className="num">{money(offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}
     <Checkout open={sheet} onClose={() => setSheet(false)} {...{view, offer, member, rememberPlanner}} />
   </div>;
 }

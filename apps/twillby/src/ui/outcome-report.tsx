@@ -56,7 +56,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
   const [filter, setFilter] = useState<Filter>('all');
   const [openId, setOpenId] = useState('');
   const blockers = list.value ?? [];
-  const people = useMemo(() => { const m = new Map<string, string>(); for (const b of [...blockers].reverse()) if (b.member_id && !m.has(b.member_id)) m.set(b.member_id, 'Customer ' + String.fromCharCode(65 + (m.size % 26))); return m; }, [blockers]);
+  const people = useMemo(() => { const m = new Map<string, string>(); for (const b of [...blockers].reverse()) if (b.member_id && !m.has(b.member_id)) m.set(b.member_id, b.member_display_name || 'Customer ' + String.fromCharCode(65 + (m.size % 26))); return m; }, [blockers]);
   const milestone = act.value?.milestone?.definition ?? null;
   const reload = async () => { await Promise.all([list.reload(), met.reload()]); };
 

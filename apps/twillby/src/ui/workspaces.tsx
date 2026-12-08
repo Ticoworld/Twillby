@@ -7,6 +7,7 @@ import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, rec
 import {CampaignWizard} from './campaign-wizard.js';
 import {GoalPanel, InviteSheet, Recipients} from './invitations.js';
 import {activationApi} from './activation.js';
+import {Integration} from './integration.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
@@ -19,7 +20,7 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-const OTABS = [['overview', 'Campaign'], ['outcomes', 'Outcomes'], ['access', 'Recipients'], ['offers', 'Experts & services'], ['rewards', 'Rewards']] as const;
+const OTABS = [['overview', 'Campaign'], ['outcomes', 'Outcomes'], ['access', 'Recipients'], ['offers', 'Experts & services'], ['connect', 'Your product'], ['rewards', 'Rewards']] as const;
 export function Organizer() {
   const {data} = useApp();
   const d = data!;
@@ -34,17 +35,18 @@ export function Organizer() {
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these communities'}, but no programme exists yet. Connect a treasury and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />
       <div className="workspace-tabs"><Segmented label="Campaign sections" value={tab} onChange={setTab} options={OTABS} /><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status}</span></div>
-      {tab === 'overview' && <Overview view={view} orgs={orgs} />}
+      {tab === 'overview' && <Overview view={view} orgs={orgs} onConnect={() => setTab('connect')} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
       {tab === 'access' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Single-service access</summary><Access key={view.programme.id} view={view} /></details></div>}
       {tab === 'offers' && <OrgOffers view={view} />}
+      {tab === 'connect' && <Integration key={view.programme.id} view={view} />}
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}
     </>}
     <CampaignWizard open={create} onClose={() => setCreate(false)} />
   </div>;
 }
 
-function Overview({view, orgs}: {view: ProgrammeView; orgs: {id: string; name: string}[]}) {
+function Overview({view, orgs, onConnect}: {view: ProgrammeView; orgs: {id: string; name: string}[]; onConnect: () => void}) {
   const {run, refresh, toast} = useApp();
   const [busy, act] = useAction(run);
   const [invite, setInvite] = useState(false);
@@ -66,6 +68,7 @@ function Overview({view, orgs}: {view: ProgrammeView; orgs: {id: string; name: s
     </div>
     <div className="col" style={{gap: 18}}>
     <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} />
+    {published && <div className="panel col"><h2>Inside your product</h2><p className="muted" style={{margin: 0}}>Offer funded help at the moment a customer gets stuck, from your own app.</p><div><Button tone="soft" small onClick={onConnect}>Set up the integration</Button></div></div>}
     <div className="panel col"><h2>{view.programme.name}</h2>
       {view.programme.status === 'draft' && <><p className="muted">This campaign is a draft. Activate it so invited customers can see the experts you approved.</p><div><Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign active.'); })}>Activate campaign</Button></div></>}
       {published && <><p className="muted">Create a funded invitation. The customer signs in and lands on their allowance.</p>

@@ -1,8 +1,9 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {api} from '../api.js';
 import {invitationCode} from '../consumer-routes.js';
 import {Icon, Mark, Spot} from './art.js';
 import {explain} from './explain.js';
+import {invitePreview, type InvitePreview} from './activation.js';
 import {HelpSheet} from './blocker.js';
 import {Amount, Button, allowanceFor, base, listings, useApp, useAction} from './core.js';
 import {ExpertRow} from './widgets.js';
@@ -17,6 +18,8 @@ export function Invite({token}: {token: string}) {
   const [error, setError] = useState('');
   const [help, setHelp] = useState(false);
   const valid = invitationCode.test(token ?? '');
+  const [pv, setPv] = useState<InvitePreview | null>();
+  useEffect(() => { if (valid) void invitePreview(token).then(setPv); }, [token, valid]);
 
   const view = joined && views.find(v => v.community.id === joined.communityId && v.programme.id === joined.programmeId);
   const scoped = useMemo(() => view ? listings([view], data!).filter(l => !l.fixture && l.offer.kind !== 'resource') : [], [view, data]);
@@ -52,10 +55,10 @@ export function Invite({token}: {token: string}) {
   </div></div>;
 
   return <div className="page"><div className="invite-hero">
-    <div><span className="eyebrow">Sponsored access</span><h1>Someone set aside expert help for you.</h1>
-      <p className="lede">Your sponsor pays. You pick the expert, set the limit and stop any time.</p>
+    <div><span className="eyebrow">Sponsored access</span><h1>{pv ? pv.sponsor_name + ' set aside expert help for you.' : 'Someone set aside expert help for you.'}</h1>
+      <p className="lede">{pv?.milestone_definition ? <>The goal: <b>{pv.milestone_definition}</b>. </> : ''}Your sponsor pays. You pick the expert, set the limit and stop any time.</p>
       <ol className="steps3">{STEPS.map(([icon, t], i) => <li key={t} style={{['--i' as string]: i}}><span><Icon name={icon} size={20} fill={false} /></span>{t}</li>)}</ol>
       <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept sponsored access'}</Button></div>
-    <div className="pass big" aria-hidden="true"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Your sponsored access</span><span className="display" style={{fontSize: '2.4rem'}}>Ready for you</span><p>Revealed once you accept</p></div>
+    <div className="pass big" aria-hidden="true"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Your sponsored access</span>{pv ? <><Amount value={pv.spending_limit} className="" /><p>for {pv.programme_name}. Until {new Date(pv.allowance_expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})} once you accept.</p></> : <><span className="display" style={{fontSize: '2.4rem'}}>Ready for you</span><p>Revealed once you accept</p></>}</div>
   </div></div>;
 }

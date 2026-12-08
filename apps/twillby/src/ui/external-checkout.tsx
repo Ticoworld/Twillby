@@ -1,4 +1,5 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
+import {api} from '../api.js';
 import type {Offer, ProgrammeView} from '../consumer-data.js';
 import {Icon, Mark} from './art.js';
 import {Button, allowanceFor, kindInfo, money, useApp, useAction, type Member} from './core.js';
@@ -15,11 +16,22 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
   const allow = allowanceFor(d, offer);
   const funding: 'sponsored' | 'personal' = allow.covers ? 'sponsored' : 'personal';
   const blocked = funding === 'personal' && !d.personalReady;
-  const from = (() => { try { return document.referrer ? new URL(document.referrer).hostname : ''; } catch { return ''; } })();
+  // The app's name is shown only when the server verifies the signed request. A referrer is never trusted as identity.
+  const [app, setApp] = useState<{name: string; origin: string} | null | undefined>();
+  useEffect(() => {
+    const q = new URLSearchParams(location.search), challenge = q.get('planner'), plannerRequest = q.get('planner_request');
+    if (!challenge || !plannerRequest) { setApp(null); return; }
+    let live = true;
+    api<{external_app: {name: string; origin: string}}>('/commerce/external-checkout/context', 'POST', {offerId: offer.id, challenge, plannerRequest})
+      .then(r => live && setApp(r.external_app)).catch(() => live && setApp(null));
+    return () => { live = false; };
+  }, [offer.id]);
+  const from = app?.name ?? '';
   const after = allow.covers ? allow.left - charge : null;
   return <div className="page narrow"><div className="xco">
     <div className="xco-link" aria-hidden="true"><span className="app">{from ? from.slice(0, 1).toUpperCase() : '↗'}</span><i /><span className="app tw"><Mark size={28} /></span></div>
-    <h1>{from ? from : 'Another app'} is asking to buy this</h1>
+    <h1>{app === undefined ? 'Checking the request…' : from ? from + ' is asking to buy this' : 'Another app is asking to buy this'}</h1>
+    {app ? <p className="small muted" style={{margin: 0}}>Verified · {new URL(app.origin).host}</p> : app === null ? <p className="small muted" style={{margin: 0}}>We could not verify which app sent this. Only continue if you started it.</p> : null}
     <dl className="xco-rows">
       <div><dt>Service</dt><dd>{offer.title}<small>{kindInfo[offer.kind].label} · {offer.host}</small></dd></div>
       <div><dt>Charge</dt><dd className="num">{money(String(charge))}<small>{fee > 0n ? 'includes up to ' + money(String(fee)) + ' network fee' : 'exact, one time'}</small></dd></div>
@@ -27,7 +39,7 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
       {after !== null && <div><dt>Left after</dt><dd className="num">{money(String(after > 0n ? after : 0n))}</dd></div>}
     </dl>
     {blocked ? <div className="notice warn" role="status"><Icon name="alert" size={20} /><span>{allow.reason ? allow.reason + '. ' : 'This is not covered by your sponsored access. '}You have no personal account to pay with instead.</span></div> : null}
-    <Button tone="primary" block busy={busy} disabled={blocked} onClick={() => void act(async () => authorize({view, offer, member, funding, cap: String(charge), rememberPlanner, go, refresh}))}>{busy ? 'Approving…' : 'Approve purchase'}</Button>
+    <Button tone="primary" block busy={busy} disabled={blocked || app === undefined} onClick={() => void act(async () => authorize({view, offer, member, funding, cap: String(charge), rememberPlanner, go, refresh}))}>{busy ? 'Approving…' : 'Approve purchase'}</Button>
     <p className="tiny faint" style={{textAlign: 'center'}}>Access is granted by the app only after payment is confirmed.</p>
     <a className="link small" href="/app" style={{textAlign: 'center'}}>Cancel</a>
   </div></div>;

@@ -176,3 +176,22 @@ Frontend change from this pass: the allowance is now read for every published pr
 7. Test fixture hard-codes provider port 19999; make it configurable.
 8. Auth rate limit is DB-backed, so restarts do not reset it; `TWILLBY_TEST_DISABLE_AUTH_RATE_LIMIT=1` is used by the launcher.
 9. Document invitation preconditions (programme allocation, approved offers).
+
+## v5.2 — adoption of backend d035784 (invitation preview, identities, budget, adjustments, integrations)
+
+Adopted in the frontend (all verified on the real PostgreSQL stack, desktop and mobile: `test/ui-real-integration.mjs`):
+- `GET /api/invitations/:token` — the signed-out landing page and the signed-in accept screen show sponsor, amount, goal and dates before anyone creates an account. The sign-up sheet no longer opens on its own.
+- `member_display_name` — Recipients and Outcomes name the customer.
+- `POST …/allowances/:id/adjustments` — "Add budget" and "Renew" on each customer, with an idempotency key per attempt.
+- `GET …/budget` — "Promised to customers" and "Free to promise" (organizer), and a warning when `funded_liquidity` is below the budget left.
+- `provider_availability` — "Not reachable right now" on session experts, with booking blocked.
+- `POST /commerce/external-checkout/context` — external checkout names the app only when the signed request verifies; otherwise says it could not verify.
+- Sponsor integrations — organizer tab **Your product**: create a key (shown once), copy-ready curl/Node/Python, rules and errors, revoke, and an interactive customer-path preview that uses Workshop Planner as the example product.
+- Mobile: a Me / Campaigns / Expert desk switch lives in the header on every screen below 1180px.
+
+### Requests for Codex
+1. **Embedded rescue in Workshop Planner.** `examples/workshop-planner/rescue.js` is the drop-in browser side (a "Get funded help" button that POSTs `{requestKey}` to the Planner's own `/api/rescue` and redirects to the returned `url`). Needed on the Planner server: `POST /api/rescue` that calls `/api/sponsor-integrations/handoff` with `TWILLBY_KEY` (bearer, no cookies, no Origin) and returns `{url}` only; plus `<div id="rescue"></div>` and the script tag in the Planner pages. `examples/workshop-planner/index.html` currently has duplicated markup (two checkout links, a stray `</form>`), which I left alone.
+2. **List integrations.** There is no read endpoint, so "Your keys" is remembered in this browser only. Please return `integrations: [{id, name, expires_at, revoked_at}]` in the organizer view of `GET …/activation`; the secret stays one-time.
+3. **Migrations 037/038 need explicit grants** for the app role (`sponsor_integrations`, `customer_allowance_adjustments`); I granted them by hand in my local database.
+4. Handoff for a customer who already holds an allowance returns an invitation that cannot be redeemed (`Customer already has a campaign allowance`). A clear 409 at handoff time, or top-up of the existing allowance, would let the product show the right message.
+5. Final main integration and the deployment are Codex's, as agreed. The branch is `feat/consumer-ui-craft`.

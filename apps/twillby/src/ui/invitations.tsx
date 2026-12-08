@@ -3,7 +3,7 @@ import {api} from '../api.js';
 import {ckbToShannons} from '../money.js';
 import type {Activation, ActivationAllowance, ActivationInvitation, ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
-import {MILESTONE_MAX, activationApi, inDays} from './activation.js';
+import {MILESTONE_MAX, activationApi, explain, inDays} from './activation.js';
 import {Button, Empty, ErrorPanel, Sheet, Skeletons, kindInfo, money, useApp, useAction, useFetch} from './core.js';
 
 export const INVITE_DAYS = [1, 3, 7] as const;
@@ -94,7 +94,20 @@ export function Recipients({view}: {view: ProgrammeView}) {
   const [confirm, setConfirm] = useState<string>('');
   const a = useFetch(() => api<Activation>('/commerce/programmes/' + view.programme.id + '/activation'), [view.programme.id], 8000);
   const people = useFetch(() => api<{id: string; display_name: string}[]>('/communities/' + view.community.id + '/members'), [view.community.id]);
-  const name = (id: string | null) => (id && people.value?.find(p => p.id === id)?.display_name) || 'A customer';
+  const name = (id: string | null, given?: string | null) => given || (id && people.value?.find(p => p.id === id)?.display_name) || 'A customer';
+  const [adj, setAdj] = useState<{id: string; kind: 'top_up' | 'renew'; key: string} | null>(null);
+  const [adjAmount, setAdjAmount] = useState('');
+  const [adjDays, setAdjDays] = useState(14);
+  const [adjError, setAdjError] = useState('');
+  const openAdjust = (id: string, kind: 'top_up' | 'renew') => { setAdj({id, kind, key: crypto.randomUUID()}); setAdjAmount(''); setAdjError(''); setConfirm(''); };
+  const submitAdjust = () => act(async () => {
+    if (!adj) return; setAdjError('');
+    try {
+      const amount = ckbToShannons(adjAmount.trim());
+      await activationApi.adjust(adj.id, {kind: adj.kind, amount, key: adj.key, ...(adj.kind === 'renew' ? {expiresAt: inDays(adjDays)} : {})});
+      setAdj(null); await a.reload(); await refresh(); toast(adj.kind === 'top_up' ? 'Budget added' : 'Allowance renewed');
+    } catch (e) { setAdjError(explain((e as Error).message) || (e as Error).message); }
+  });
   if (a.loading && !a.value) return <Skeletons rows={3} h={84} />;
   if (a.error && !a.value) return <ErrorPanel message="Recipients could not be loaded right now." retry={() => void a.reload()} />;
   const act1 = a.value!;
@@ -106,10 +119,18 @@ export function Recipients({view}: {view: ProgrammeView}) {
       <div className="panel list" style={{padding: '4px 16px'}}>{act1.allowances.map(al => { const limit = BigInt(al.spending_limit); const used = BigInt(al.spent), held = BigInt(al.reserved); const st = allowanceState(al);
         return <div className="item" key={al.id} style={{flexWrap: 'wrap'}}>
           <span className={'dot ' + (st === 'Active' ? 'sun' : '')}><Icon name="shield" size={20} /></span>
-          <span className="grow"><b>{name(al.member_id)}</b><small>{st === 'Active' ? `${money(al.remaining)} left of ${money(al.spending_limit)} · until ${short(al.expires_at)}` : `${st} · ${money(al.spent)} spent`} · {al.offers.filter(o => !o.revoked_at).length} {al.offers.length === 1 ? 'expert' : 'experts'}</small></span>
+          <span className="grow"><b>{name(al.member_id, al.member_display_name)}</b><small>{st === 'Active' ? `${money(al.remaining)} left of ${money(al.spending_limit)} · until ${short(al.expires_at)}` : `${st} · ${money(al.spent)} spent`} · {al.offers.filter(o => !o.revoked_at).length} {al.offers.length === 1 ? 'expert' : 'experts'}</small></span>
           <div className="bar" style={{flexBasis: '100%'}} aria-hidden="true"><i style={{width: (limit > 0n ? Number(used * 100n / limit) : 0) + '%', background: 'var(--jade, var(--mint))'}} /><i style={{width: (limit > 0n ? Number(held * 100n / limit) : 0) + '%', background: 'var(--sun)', opacity: .7}} /></div>
-          {st === 'Active' && (confirm === al.id ? <span className="row"><span className="small muted">Stops new charges. Held payments are settled first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Withdraw</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></span>
-            : <Button tone="line" small onClick={() => setConfirm(al.id)}>Withdraw</Button>)}
+          {adj?.id === al.id ? <form className="row wrap" style={{flexBasis: '100%', gap: 8}} onSubmit={e => { e.preventDefault(); void submitAdjust(); }}>
+              <label className="field" style={{flex: '1 1 140px', margin: 0}}>{adj.kind === 'top_up' ? 'Add (CKB)' : 'Fresh allowance (CKB)'}<input inputMode="decimal" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} placeholder="0.00001" autoFocus /></label>
+              {adj.kind === 'renew' && <label className="field" style={{flex: '0 1 120px', margin: 0}}>Valid for<select value={adjDays} onChange={e => setAdjDays(Number(e.target.value))}>{[7, 14, 30].map(d => <option key={d} value={d}>{d} days</option>)}</select></label>}
+              <Button busy={busy} tone="primary" small disabled={!adjAmount.trim()}>{adj.kind === 'top_up' ? 'Add budget' : 'Renew'}</Button><Button type="button" tone="line" small onClick={() => setAdj(null)}>Cancel</Button>
+              {adjError && <p className="notice bad" role="alert" style={{flexBasis: '100%', margin: 0}}>{adjError}</p>}</form>
+            : <>
+              {st === 'Active' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'top_up')}>Add budget</Button>}
+              {st === 'Expired' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'renew')}>Renew</Button>}
+              {st === 'Active' && (confirm === al.id ? <span className="row"><span className="small muted">Stops new charges. Held payments are settled first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Withdraw</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></span>
+                : <Button tone="line" small onClick={() => setConfirm(al.id)}>Withdraw</Button>)}</>}
         </div>; })}</div>}
     {waiting.length > 0 && <section><h3 className="sh-h">Invitations</h3><div className="panel list" style={{padding: '4px 16px'}}>{waiting.map(i => { const st = inviteState(i); return <div className="item" key={i.id}>
       <span className="dot"><Icon name="link" size={20} /></span><span className="grow"><b>{money(i.spending_limit)} allowance</b><small>{i.recipient_id ? 'For ' + name(i.recipient_id) : 'Anyone with the link'} · {st}{st === 'Waiting' ? ' · until ' + short(i.expires_at) : ''}</small></span>

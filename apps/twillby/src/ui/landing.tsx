@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {api} from '../api.js';
 import {Art, Icon, Logo, Mark} from './art.js';
 import {Button, Sheet, kindInfo, money, type Member} from './core.js';
+import {invitePreview, type InvitePreview} from './activation.js';
 
 type Preview = {name: string; offers: {title: string; brief: string; kind: keyof typeof kindInfo; amount: string; unitSeconds: number}[]};
 
@@ -11,18 +12,28 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
   const [open, setOpen] = useState(false);
   const [signIn, setSignIn] = useState(false);
   const [preview, setPreview] = useState<Preview>();
+  const [offer, setOffer] = useState<InvitePreview | null>();
+  const token = invited ? path.split('/join/')[1]?.split('/')[0] ?? '' : '';
+  useEffect(() => { if (token) void invitePreview(token).then(setOffer); }, [token]);
   useEffect(() => { void api<Preview>('/preview').then(setPreview).catch(() => {}); }, []);
   const start = (mode: boolean) => { setSignIn(mode); setOpen(true); };
-  useEffect(() => { if (invited) setOpen(true); }, [invited]);
   return (
     <div className="landing">
       <div className="wash" />
       <div className="bar-top"><Logo /><Button tone="soft" small onClick={() => start(true)}>Sign in</Button></div>
       <section className="hero">
         <div>
-          {invited && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />A sponsor has invited you to get help</p>}
+          {invited && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />{offer ? offer.sponsor_name + ' invited you' : 'A sponsor has invited you to get help'}</p>}
+          {offer ? <>
+            <h1>{offer.sponsor_name} will pay an expert to get you unstuck.</h1>
+            <p className="lede">{money(offer.spending_limit)} is set aside for you{offer.milestone_definition ? <>. The goal: <b>{offer.milestone_definition}</b></> : ''}. You never pay, and there is nothing to fund.</p>
+            <p className="small muted">Available until {new Date(offer.expires_at).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})}. Once you join, the allowance lasts until {new Date(offer.allowance_expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}.</p></>
+          : invited && offer === null ? <>
+            <h1>This invitation is not available.</h1>
+            <p className="lede">It may have expired, been used already, or be meant for another account. If you already have an account, sign in. Otherwise ask the sender for a new link.</p></>
+          : <>
           <h1>Don't lose customers because <em>they're stuck.</em></h1>
-          <p className="lede">Fund expert help for users who get stuck. Pay only for what is delivered.</p>
+          <p className="lede">Fund expert help for users who get stuck. Pay only for what is delivered.</p></>}
           <div className="row wrap">
             <Button tone="primary" onClick={() => start(false)}>{invited ? 'Accept sponsored access' : 'Create a campaign'}</Button>
             <Button tone="line" onClick={() => start(true)}>{invited ? 'I have an account' : 'Access sponsored help'}</Button>
