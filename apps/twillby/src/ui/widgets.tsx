@@ -89,7 +89,6 @@ export function ExpertRow({l, data, i = 0}: {l: Listing; data: ConsumerData; i?:
   return <a className="expert enter" style={{['--i' as string]: Math.min(i, 8)}} href={servicePath(view, offer.id)} aria-label={`${offer.host}: ${offer.title}`}>
     <span className="face"><Art seed={offer.host_id || offer.id} kind="session" /></span>
     <span className="who"><b>{offer.host}</b><span>{offer.title}</span></span>
-    <span className="brief">{offer.brief}</span>
     <span className="rate"><b className="num">{money(offer.rate_shannons)}</b><small>per {offer.unit_seconds}s{blocks ? ` · up to ${blocks} blocks` : ''}</small>
       <small className={sponsored ? 'by' : ''}>{sponsored ? view.community.name + ' pays' : 'You pay'}</small></span>
   </a>;

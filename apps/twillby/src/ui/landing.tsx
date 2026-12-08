@@ -1,25 +1,19 @@
 import React, {useEffect, useState} from 'react';
 import {api} from '../api.js';
-import {Art, HeroWeave, Icon, Logo} from './art.js';
-import {Button, Segmented, Sheet, kindInfo, money, type Member} from './core.js';
+import {Art, Icon, Logo, Mark} from './art.js';
+import {Button, Sheet, kindInfo, money, type Member} from './core.js';
 
 type Preview = {name: string; offers: {title: string; brief: string; kind: keyof typeof kindInfo; amount: string; unitSeconds: number}[]};
-const ROLES = {
-  organizer: {label: 'Sponsors', head: 'Fund help for the users who are stuck.', lines: ['Set a budget, an expiry and a cap per person', 'Approve the experts and services you trust', 'Pay only for delivered help, and see which blockers it cleared']},
-  member: {label: 'Stuck users', head: 'Get expert help. Pay nothing.', lines: ['Your sponsor sets what you can use. No wallet to set up', 'See the rate and the limit before anything starts', 'Stop any time and keep the receipt']},
-  provider: {label: 'Experts', head: 'Do the work. Get paid directly.', lines: ['Take scoped live sessions and reviews from approved sponsors', 'Payment is reserved before you start', 'Receipts you can verify on your own endpoint']},
-} as const;
+
 
 export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => void}) {
   const invited = path.includes('/join/');
   const [open, setOpen] = useState(false);
   const [signIn, setSignIn] = useState(false);
-  const [role, setRole] = useState<keyof typeof ROLES>('organizer');
   const [preview, setPreview] = useState<Preview>();
   useEffect(() => { void api<Preview>('/preview').then(setPreview).catch(() => {}); }, []);
   const start = (mode: boolean) => { setSignIn(mode); setOpen(true); };
   useEffect(() => { if (invited) setOpen(true); }, [invited]);
-  const r = ROLES[role];
   return (
     <div className="landing">
       <div className="wash" />
@@ -28,22 +22,18 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
         <div>
           {invited && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />A sponsor has invited you to get help</p>}
           <h1>Don't lose customers because <em>they're stuck.</em></h1>
-          <p className="lede">Fund expert help and digital tools for your users. Set spending limits, pay for actual services and keep unused funds under your control.</p>
+          <p className="lede">Fund expert help for users who get stuck. Pay only for what is delivered.</p>
           <div className="row wrap">
             <Button tone="primary" onClick={() => start(false)}>{invited ? 'Accept sponsored access' : 'Create a campaign'}</Button>
             <Button tone="line" onClick={() => start(true)}>{invited ? 'I have an account' : 'Access sponsored help'}</Button>
           </div>
-          <div className="roles-tabs">
-            <Segmented label="Who are you?" value={role} onChange={setRole} options={(Object.keys(ROLES) as (keyof typeof ROLES)[]).map(k => [k, ROLES[k].label] as const)} />
-            <div className="role-card" key={role}><b>{r.head}</b><ul style={{margin: '6px 0 0', paddingLeft: 18, color: 'var(--ink-2)'}}>{r.lines.map(t => <li key={t}>{t}</li>)}</ul></div>
-          </div>
-        </div>
-        <div className="stage"><HeroWeave focus={role} /></div>
+                  </div>
+        <Showcase />
       </section>
 
       <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}>
         <ol className="loop" aria-label="How it works">
-          {[['Sponsor funds a campaign', 'A budget, an expiry, a cap per person and the experts you approve.'], ['A stuck user gets help', 'Join by invitation, pick an expert, see the limit. No personal payment.'], ['The expert is paid for delivery', 'Metered by the server, settled over Fiber. Held when it is a review.'], ['The sponsor sees the outcome', 'Spend, reserved and unused, next to blockers confirmed resolved.']].map(([h, t], i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b><span>{t}</span></li>)}
+          {['Fund a campaign', 'Invite users', 'Expert helps live', 'Paid on delivery'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}
         </ol>
       </section>
 
@@ -55,7 +45,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
             <span className="body"><h3>{o.title}</h3><p>{o.brief}</p><span className="foot"><span className="price">{money(o.amount)}{o.kind === 'session' && <small> / {o.unitSeconds}s</small>}</span><span className="link small">Get help ›</span></span></span>
           </button>))}</div>
       </section>}
-      <p className="tiny faint" style={{textAlign: 'center', padding: '0 16px 40px'}}>Pudge testnet · test funds only · pricing shown is proposed, outcomes are not guaranteed</p>
+      <p className="tiny faint" style={{textAlign: 'center', padding: '0 16px 40px'}}>Pudge testnet · test funds only</p>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={signIn ? 'Welcome back' : invited ? 'Create an account to join' : 'Create your account'}>
         <AuthForm signIn={signIn} onSwitch={() => setSignIn(!signIn)} onAuth={m => { setOpen(false); onAuth(m); }} />
@@ -87,4 +77,21 @@ function AuthForm({signIn, onSwitch, onAuth}: {signIn: boolean; onSwitch: () => 
     <Button tone="primary" block busy={busy}>{busy ? 'One moment…' : signIn ? 'Sign in' : 'Create account'}</Button>
     <button type="button" className="link" onClick={onSwitch}>{signIn ? 'New here? Create an account' : 'Have an account? Sign in'}</button>
   </form>;
+}
+
+/** Product-in-use composition: the three moments of the loop as real interface, labelled as a sample. */
+function Showcase() {
+  const [n, setN] = useState(7);
+  useEffect(() => { const t = setInterval(() => setN(v => (v >= 19 ? 7 : v + 1)), 1100); return () => clearInterval(t); }, []);
+  const spent = (n * 0.001).toFixed(3);
+  return <div className="show" aria-hidden="true">
+    <div className="sc budget"><div className="row between"><b>Spring cohort</b><span className="eyebrow">Sample</span></div>
+      <div className="num big">0.200 <small>CKB</small></div>
+      <div className="bar"><i style={{width: '38%', background: 'var(--violet)'}} /><i style={{width: '9%', background: 'var(--sun)'}} /></div>
+      <div className="row between small"><span>Paid</span><span>Reserved</span><span>Left</span></div></div>
+    <div className="sc live"><div className="row" style={{gap: 12}}><span className="face"><Art seed="sample-expert" kind="session" /></span><div className="grow"><b>Auth setup help</b><small>Expert · live</small></div><span className="live-dot"><i />Live</span></div>
+      <div className="meter-row"><div className="num big">{spent}<small> CKB</small></div><div className="cap"><i style={{width: (n / 20 * 100) + '%'}} /></div><div className="row between small"><span>Sponsor pays</span><span>Limit 0.020</span></div></div>
+      <button type="button" tabIndex={-1} className="btn danger small">End session</button></div>
+    <div className="sc paid"><span className="tick"><Icon name="check" size={20} /></span><div><b>Paid to expert</b><small>Receipt kept</small></div><Mark size={26} /></div>
+  </div>;
 }

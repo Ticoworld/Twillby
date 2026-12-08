@@ -508,3 +508,38 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
 .bench>*{min-width:0}
 .cockpit{grid-template-columns:minmax(0,1fr) minmax(0,clamp(340px,30vw,440px))}
 @media (max-width:900px){.cockpit{grid-template-columns:1fr}}
+
+/* v3.1: less text, more interface */
+.expert{grid-template-areas:"face who rate"}
+.expert .brief{display:none}
+.grid .card:not(.mini) .body>p{display:none}
+.pass p,.ledger p{font-size:.95rem;margin-top:2px}
+.hero .lede{max-width:34ch}
+.loop{display:flex;gap:0;margin:34px auto 10px;max-width:980px;align-items:center}
+.loop li{flex:1;flex-direction:row;align-items:center;gap:10px;padding:0 6px;background:none;box-shadow:none;position:relative;font-family:var(--display)}
+.loop li:not(:last-child)::after{content:"";flex:1;height:3px;border-radius:3px;margin-left:8px;background:repeating-linear-gradient(90deg,var(--line-2) 0 8px,transparent 8px 14px)}
+.loop .n{margin:0;flex:none}
+.loop b{white-space:nowrap}
+@media (max-width:760px){.loop{flex-direction:column;align-items:flex-start;gap:12px}.loop li::after{display:none}}
+
+.show{position:relative;min-height:500px;width:100%;max-width:520px;margin-inline:auto;perspective:1200px}
+.sc{position:absolute;background:var(--surface);border-radius:26px;padding:20px;box-shadow:0 0 0 1px var(--line),0 24px 60px -20px rgba(20,16,60,.35);display:flex;flex-direction:column;gap:12px;animation:float 7s ease-in-out infinite}
+.sc small{color:var(--ink-3);display:block;font-weight:600}
+.sc .big{font-family:var(--display);font-size:2.4rem;font-weight:700;letter-spacing:-.03em;line-height:1}
+.sc .big small{display:inline;font-size:1rem;color:var(--ink-3)}
+.sc.budget{top:0;left:0;width:62%;transform:rotate(-3deg);animation-delay:-2s}
+.sc.live{top:168px;right:0;width:78%;transform:rotate(2deg);z-index:2;padding:22px}
+.sc.paid{bottom:-30px;left:6%;width:66%;flex-direction:row;align-items:center;gap:12px;transform:rotate(-1.5deg);animation-delay:-4s;z-index:3}
+.sc.paid>div{flex:1}
+.sc .face{width:44px;height:44px;border-radius:50%;overflow:hidden;display:block;flex:none}
+.sc .face>*{width:100%;height:100%}
+.sc .bar{display:flex;height:12px;border-radius:8px;background:var(--surface-2);overflow:hidden;gap:2px}
+.sc .bar i{display:block;height:100%}
+.sc .cap{height:14px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.sc .cap i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--sun),var(--sun-2,var(--sun)));transition:width 1s linear}
+.sc .tick{width:40px;height:40px;border-radius:50%;background:var(--mint);color:#fff;display:grid;place-items:center;flex:none}
+.sc .live-dot{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:.8rem;color:var(--rose,#e11d48)}
+.sc .live-dot i{width:9px;height:9px;border-radius:50%;background:currentColor;animation:pulse 1.4s infinite}
+@keyframes float{50%{translate:0 -8px}}
+@media (max-width:900px){.show{min-height:440px;max-width:420px}}
+@media (prefers-reduced-motion:reduce){.sc,.sc .live-dot i{animation:none}}

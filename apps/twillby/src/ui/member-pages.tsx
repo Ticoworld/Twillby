@@ -89,22 +89,22 @@ export function Home({member}: {member: Member}) {
         <div className="col" style={{gap: 6, minWidth: 0}}>
           {sessions.length > 0 && <section className="section" style={{marginTop: 0}}><header><h2>Talk to an expert</h2><a href="/app/explore">Find help</a></header>
             <div className="experts">{sessions.slice(0, 4).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
-          {reviews.length + tools.length > 0 && <section className="section"><header><h2>Or get it done for you</h2></header>
+          {reviews.length + tools.length > 0 && <section className="section"><header><h2>Done for you</h2></header>
             <div className="grid">{[...reviews, ...tools].slice(0, 4).map((l, i) => <OfferCard key={l.key} l={l} data={d} i={i} />)}</div></section>}
-          {sessions.length + reviews.length + tools.length === 0 && <Empty spot="search" title="No help is published yet"><p>When a sponsor approves experts and services for you, they appear here.</p></Empty>}
+          {sessions.length + reviews.length + tools.length === 0 && <Empty spot="search" title="No help yet" />}
           {tasks.length > 0 && <section className="section"><header><h2>Earn while you are here</h2><a href="/app/explore">More</a></header>
             <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.slice(0, 4).map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
         </div>
         <aside className="side">
           <div className="pass"><span className="mark"><Mark size={30} /></span>
-            {allowance > 0n ? <><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Your sponsored access</span><Amount value={String(allowance)} className="" /><p>{sponsors.length === 1 ? sponsors[0] + ' pays' : 'Your sponsors pay'} experts directly. This is permission to use help, not money in your account.</p>
+            {allowance > 0n ? <><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>{sponsors.length === 1 ? 'Sponsored by ' + sponsors[0] : 'Sponsored access'}</span><Amount value={String(allowance)} className="" /><p>to use on help</p>
               {helpNow && <a className="btn sun" href={servicePath(helpNow.view, helpNow.offer.id)}><Icon name="live" size={18} fill={false} />Get live help</a>}</>
-              : <><span className="display" style={{fontSize: '1.7rem'}}>No sponsored access yet</span><p>When a sponsor invites you, what you can use and how much shows up here. Until then you can browse.</p></>}
+              : <><span className="display" style={{fontSize: '1.7rem'}}>No access yet</span><p>Use a sponsor invitation</p></>}
           </div>
           {(earn.loading || (earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n) && <div className="ledger">
             {earn.loading ? <div className="skel" style={{height: 44}} /> : <>
-              <Amount value={earn.summary?.rewards.settled_lifetime_shannons ?? '0'} className="" /><p>earned and settled. Yours to keep.</p>
-              {unpaid > 0n && <div className="unpaid"><span>Approved, on its way</span><b className="num" style={{color: 'var(--ink)'}}>{money(String(unpaid))}</b></div>}</>}
+              <Amount value={earn.summary?.rewards.settled_lifetime_shannons ?? '0'} className="" /><p>earned</p>
+              {unpaid > 0n && <div className="unpaid"><span>On its way</span><b className="num" style={{color: 'var(--ink)'}}>{money(String(unpaid))}</b></div>}</>}
           </div>}
           {mine.length > 0 && <section><header className="side-h"><h2>Recent help</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mine.slice(0, 5).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
           <section><header className="side-h"><h2>Your sponsors</h2><a href="/app/communities">All</a></header>

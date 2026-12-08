@@ -52,7 +52,6 @@ function Overview({view, orgs}: {view: ProgrammeView; orgs: {id: string; name: s
     <div className="col" style={{gap: 18}}>
     <Budget key={view.programme.id} id={view.programme.id} />
     <div className="panel"><h2>Outcomes</h2>
-      <p className="small muted">Spend is settled payments. A finished session is not a resolved blocker until the recipient confirms it.</p>
       <dl className="outcomes">
         <div><dt>Helped so far</dt><dd className="num">{finished.length} {finished.length === 1 ? 'session' : 'sessions'}</dd></div>
         <div><dt>Paid to experts</dt><dd className="num">{money(String(paid))}</dd></div>
