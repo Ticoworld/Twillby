@@ -63,10 +63,14 @@ initial module response carried 1,756,592 encoded bytes in 3,721 ms. The
 public browser run observed gzip on this route. Public Brotli delivery and
 repeat performance comparisons remain open.
 
-The stable LiveKit callback path rejects unsigned requests. The project-level
-webhook destination requires a LiveKit Cloud project administrator. Keep the
-legacy destination during qualification and verify a signed event recorded by
-the provider under the stable route.
+The LiveKit Cloud project lists both the legacy destination and the stable
+destination at `https://twillby.getmatterkeep.com/webhooks/livekit/pudge-provider`.
+Both use the existing provider signing key. A LiveKit Cloud dashboard
+`room_started` test addressed to the stable destination reached the provider
+on 8 December 2026 at 06:14:28.697 UTC. The provider recorded
+`EV_eugWmGhovZmm` after verifying the signature and body. The test event is
+Cloud-generated. Participant and paid media events on the stable route
+remain a separate qualification. The unsigned request was rejected.
 
 A fresh member joined an existing programme and bought a sponsored resource
 over the persistent product origin without a payment account. The first attempt
@@ -126,9 +130,20 @@ fees were 710 shannons to open, 10,000 to route the earning payout and 528
 for cooperative closure. New 20/50-member native payment, fee and capital
 recovery measurements are open.
 
-Member-funded activation, batched redemption, repeat channel generation and
-safe retirement of an opening with an approved signed transaction require
-further implementation or qualification. The current policy counts ambiguous,
+Member-funded opening is implemented behind protected per-enrollment
+`memberFundingLocks`. The approved external lock supplies 100 CKB plus its
+share of the opening fee. The independently verified exit lock still belongs
+to the browser. After both opening recovery signatures are verified, the
+wallet exports the original transaction and accepts an externally signed JSON
+with identical transaction terms. The broker verifies that only witnesses
+changed and claims submission once. Native funds and witness validation
+remain to be qualified. The test used PostgreSQL with simulated native RPC.
+
+The pinned SDK can allocate a fresh pending signer and retains previous
+channel bindings. The product still has one immutable provisioning row per
+enrollment. Repeat opening requires durable generation binding and verified
+terminal evidence before enabling another opening. Batched redemption and
+safe retirement of an opening with an approved signed transaction remain open. The current policy counts ambiguous,
 expired and closed attempts conservatively toward lifetime exposure.
 
 ## Performance and recovery
@@ -144,7 +159,9 @@ checkout, unlock, metering and Stop timing remains pending.
 The candidate starts verified module initialization while a returning member
 enters their phrase. Browser Performance entries expose module, vault unlock,
 vault read, signer reopen, and wallet transport timings without transmitting
-financial data or recording request bodies. The linked Fiber issue reports
+financial data or recording request bodies. The wallet skips native lookups for terminal
+payments after verifying and persisting the exact outcome, fee and TLC removal.
+A public personal-payment latency comparison remains open. The linked Fiber issue reports
 history-dependent signing overhead on RC2. Pinned source has repeated full
 signing-state loads, so the mechanism applies, while its share of Twillby's
 observed latency is still unmeasured. See [Fiber issue 1834](https://github.com/nervosnetwork/fiber/issues/1834).

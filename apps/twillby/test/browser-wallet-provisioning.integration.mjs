@@ -41,5 +41,26 @@ test('bounded member opening, signed exit readiness and exact funding claim are 
   assert.equal(admitted.filter(x=>x.status==='rejected'&&/budget/.test(x.reason.message)).length,5-expected);
   assert.equal(admitted.filter(x=>x.status==='rejected'&&/subsidy approval/.test(x.reason.message)).length,participantCount-5);
  }
+ const fundedByMember=await enroll(randomUUID()),fundingLock={...script,args:'0x'+randomBytes(20).toString('hex')};
+ const memberChannel=hash(),memberFundingHash=hash(),unsigned={version:'0x0',witnesses:['0x'],inputs:[],outputs:[]};
+ let memberDispatches=0;
+ const memberService=new BrowserWalletProvisioning(pool,lsp,script,100,async method=>{
+  if(method==='open_channel_with_external_funding')return {channel_id:memberChannel,unsigned_funding_tx:unsigned};
+  memberDispatches++;
+  return {funding_tx_hash:memberFundingHash};
+ },undefined,{[fundedByMember.id]:fundingLock});
+ assert.deepEqual((await memberService.status(fundedByMember.tenant)).memberFundingLock,fundingLock);
+ await assert.rejects(memberService.open(fundedByMember.tenant,request,'fixture'),/subsidy approval/);
+ await memberService.open(fundedByMember.tenant,{...request,funding_lock_script:fundingLock},'fixture');
+ assert.equal((await memberService.status(fundedByMember.tenant)).funding_mode,'member');
+ const submission={channel_id:memberChannel,signed_funding_tx:{...unsigned,witnesses:['0xab']}};
+ await assert.rejects(memberService.submit(fundedByMember.tenant,submission,'fixture'));
+ const exitPayload=Buffer.from(JSON.stringify({domain:'twillby-member-opening-exit-v1',tenantId:fundedByMember.tenant,channelId:memberChannel,fundingTxHash:memberFundingHash,localExitVerified:true,localVersion:1})).toString('base64url');
+ await memberService.ready(fundedByMember.tenant,{payload:exitPayload,signature:sign(null,Buffer.from(exitPayload),fundedByMember.receiptKey.privateKey).toString('base64url')});
+ await assert.rejects(memberService.submit(fundedByMember.tenant,{...submission,signed_funding_tx:unsigned},'fixture'));
+ await assert.rejects(memberService.submit(fundedByMember.tenant,{...submission,signed_funding_tx:{...submission.signed_funding_tx,version:'0x1'}},'fixture'));
+ const results=await Promise.allSettled([1,2].map(()=>memberService.submit(fundedByMember.tenant,submission,'fixture')));
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ assert.equal(memberDispatches,1);
  }finally{await pool.end();}
 });

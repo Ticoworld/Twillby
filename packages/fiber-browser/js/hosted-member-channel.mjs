@@ -50,14 +50,15 @@ export function hostedMemberChannel(options){
   close.confirmedAt=new Date().toISOString();await options.save();
   state({withdrawalState:`Withdrawal confirmed: ${approval.amountShannons} shannons · fee ${approval.feeShannons} shannons · ${approval.transactionHash}`});
  }
- async function open(){
-  if(!config().provisioningEnabled)throw Error('Sponsored infrastructure enrollment is unavailable');
+ async function open(mode='sponsored'){
+  if(!config().provisioningEnabled)throw Error('Account activation is unavailable.');
   if(vault().opening)return vault().opening;
   const approval=await options.provision('status',{});
-  if(approval.sponsorApproved===false)throw Error('An organizer must approve your activation subsidy. You can still use sponsored services.');
-  const material=JSON.parse(await signer().allocatePendingChannel()),request={pubkey:config().lspKey,public:false,funding_amount:'0x2540be400',funding_udt_type_script:null,shutdown_script:vault().exitScript,funding_lock_script:config().sponsorLock,funding_lock_script_cell_deps:null,commitment_delay_epoch:'0x10000000001',commitment_fee_rate:'0x3e8',funding_fee_rate:null,tlc_expiry_delta:null,tlc_min_value:null,tlc_fee_proportional_millionths:null,max_tlc_value_in_flight:null,max_tlc_number_in_flight:null,external_channel_signer:material};
+  const fundingLock=mode==='member'?approval.memberFundingLock:config().sponsorLock;
+  if(!fundingLock||mode==='sponsored'&&approval.sponsorApproved===false)throw Error(mode==='member'?'Your external CKB funding address needs approval before activation.':'An organizer must approve your activation subsidy. You can still use sponsored services.');
+  const material=JSON.parse(await signer().allocatePendingChannel()),request={pubkey:config().lspKey,public:false,funding_amount:'0x2540be400',funding_udt_type_script:null,shutdown_script:vault().exitScript,funding_lock_script:fundingLock,funding_lock_script_cell_deps:null,commitment_delay_epoch:'0x10000000001',commitment_fee_rate:'0x3e8',funding_fee_rate:null,tlc_expiry_delta:null,tlc_min_value:null,tlc_fee_proportional_millionths:null,max_tlc_value_in_flight:null,max_tlc_number_in_flight:null,external_channel_signer:material};
   const result=JSON.parse(await signer().openTenantChannel(JSON.stringify(request),JSON.stringify(config().openingNetwork)));
-  vault().opening=result;vault().fundingAnchor={tx_hash:ckbTransactionHash(JSON.stringify(result.unsigned_funding_tx)),index:'0x0'};await options.save();await poll();return result;
+  vault().opening=result;vault().fundingMode=mode;vault().fundingAnchor={tx_hash:ckbTransactionHash(JSON.stringify(result.unsigned_funding_tx)),index:'0x0'};await options.save();await poll();return result;
  }
  async function openingExit(){
   if(!channelId())return false;const records=JSON.parse(await signer().openingRecoveryState(channelId()));
@@ -67,12 +68,17 @@ export function hostedMemberChannel(options){
    await options.provision('ready',proof);vault().openingExitRecorded=true;await options.save();
   }return Boolean(ready);
  }
- async function fund(){
-  if(!await openingExit())throw Error('Both initial recovery lanes must be verified before sponsor funding');
+ async function fund(memberSigned){
+  if(!await openingExit())throw Error('Verify both initial recovery signatures before funding.');
   if(vault().fundingAttempted)throw Error('Funding was already attempted; reconcile the original transaction');
-  const approved=await options.provision('status',{});if(approved.state!=='funding_approved'||approved.channel_id!==channelId()||approved.funding_tx_hash!==vault().fundingAnchor.tx_hash||ckbTransactionHash(JSON.stringify(approved.signed_funding_tx))!==vault().fundingAnchor.tx_hash)throw Error('Exact sponsor-approved funding is not ready');
+  const approved=await options.provision('status',{});
+  const member=vault().fundingMode==='member';
+  const signed=member?memberSigned:approved.signed_funding_tx;
+  if(approved.channel_id!==channelId()||!signed||
+   (member?approved.funding_mode!=='member'||approved.state!=='acknowledged':approved.state!=='funding_approved'||approved.funding_tx_hash!==vault().fundingAnchor.tx_hash)||
+   ckbTransactionHash(JSON.stringify(signed))!==vault().fundingAnchor.tx_hash)throw Error('The signed transaction differs from this opening or funding is unavailable.');
   const pending=await rpc('get_channel_signing_status',[{channel_id:channelId()}]),kind=typeof pending.status==='string'?pending.status:pending.status?.type||Object.keys(pending.status||{})[0];if(kind!=='NoSignatureRequired')throw Error('Finish initial signing before funding');
-  vault().fundingAttempted=true;await options.save();await rpc('submit_signed_funding_tx',[{channel_id:channelId(),signed_funding_tx:approved.signed_funding_tx}]);await poll();
+  vault().fundingAttempted=true;await options.save();await rpc('submit_signed_funding_tx',[{channel_id:channelId(),signed_funding_tx:signed}]);await poll();
  }
  async function createInvoice(amount,description){
   amount=BigInt(amount);const c=await channel();if(c?.state?.state_name!=='ChannelReady'||!c.enabled||(c.pending_tlcs||[]).length||amount<1n||amount>BigInt(Number.MAX_SAFE_INTEGER)||amount>BigInt(c.remote_balance)||typeof description!=='string'||description.length>639)throw Error('Ready member channel, verified inbound capacity and bounded reward amount required');
@@ -99,6 +105,9 @@ export function hostedMemberChannel(options){
   return {paymentHash:decoded.paymentHash};
  }
  async function outgoing(){for(const [hash,item]of Object.entries(vault().payments||{})){
+  // Terminal state is persisted only after the exact hash, fee and TLC removal
+  // have been checked. Keep the record for receipt signing and replay checks.
+  if(['Success','Failed'].includes(item.state)&&typeof item.feeShannons==='string')continue;
   const outcome=await rpc('get_payment',[{payment_hash:hash}]);if(!item.sdkAuthorized&&['Created','Inflight'].includes(outcome.status)){item.authorization??=exactOutgoingAuthorization(item,outcome);await options.save();await signer().authorizePayment(item.channelId,JSON.stringify(item.authorization));item.sdkAuthorized=true;await options.save();}
   if(item.sdkAuthorized&&!item.fulfillmentAuthorized&&outcome.status==='Success'){
    if(outcome.payment_hash!==hash||!/^0x[0-9a-f]{64}$/.test(outcome.payment_preimage||''))throw Error('Original payment lacks matching fulfillment evidence');

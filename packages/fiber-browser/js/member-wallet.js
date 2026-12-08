@@ -4,11 +4,21 @@ import {signerActor} from './signer-actor.mjs';
 import {hostedMemberChannel} from './hosted-member-channel.mjs';
 import {hostedMemberOwner} from './hosted-member-owner.mjs';
 const $=id=>document.getElementById(id),encoder=new TextEncoder(),hex=b=>'0x'+Array.from(b,x=>x.toString(16).padStart(2,'0')).join(''),b64=b=>btoa(String.fromCharCode(...b)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-const marker='twillby.member-wallet.database.v2';let config,signer,vault,dbName,tail=Promise.resolve(),pending=new Map(),busy=false,ownerRequest,cancellationHash;
+const marker='twillby.member-wallet.database.v2';let config,signer,vault,dbName,tail=Promise.resolve(),pending=new Map(),busy=false,ownerRequest,cancellationHash,memberFundingAvailable=false;
 const unb64=value=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
 const action=fn=>{const next=tail.then(async()=>{busy=true;try{return await fn();}finally{busy=false;}});tail=next.catch(error=>{$('status').textContent=error.message||(typeof error==='string'?error:'Account operation unavailable. Retain the current identity.');});return tail;};
 const status=text=>$('status').textContent=text;
-function buttons(){$('withdrawalKey').hidden=!signer||!vault?.withdrawal?.confirmedAt;const saved=Boolean(localStorage.getItem(marker));$('create').disabled=saved||Boolean(signer);$('unlock').disabled=!saved||Boolean(signer);for(const id of ['connect','refresh','lock','receiveInvoice'])$(id).disabled=!signer;$('setup').hidden=!config?.provisioningEnabled;$('provision').disabled=!signer||!vault?.enrollmentReceipt||Boolean(vault?.opening);$('fundChannel').disabled=!signer||!vault?.opening||Boolean(vault?.fundingAttempted);$('approveSignature').disabled=!signer;$('withdraw').disabled=!signer||!vault?.fundingAttempted||Boolean(vault?.withdrawal);$('connectSpending').disabled=!signer||!config?.ownerApprovalEnabled||!vault?.enrollmentReceipt;$('approveOwner').disabled=!signer||!ownerRequest;}
+function buttons(){$('withdrawalKey').hidden=!signer||!vault?.withdrawal?.confirmedAt;const saved=Boolean(localStorage.getItem(marker));$('create').disabled=saved||Boolean(signer);$('unlock').disabled=!saved||Boolean(signer);for(const id of ['connect','refresh','lock','receiveInvoice'])$(id).disabled=!signer;$('setup').hidden=!config?.provisioningEnabled;$('provision').disabled=!signer||!vault?.enrollmentReceipt||Boolean(vault?.opening);$('fundChannel').disabled=!signer||!vault?.opening||Boolean(vault?.fundingAttempted);$('approveSignature').disabled=!signer;$('withdraw').disabled=!signer||!vault?.fundingAttempted||Boolean(vault?.withdrawal);$('connectSpending').disabled=!signer||!config?.ownerApprovalEnabled||!vault?.enrollmentReceipt;$('approveOwner').disabled=!signer||!ownerRequest;memberFundingButtons();}
+function memberFundingButtons(){
+ const active=Boolean(signer&&vault?.fundingMode==='member'&&vault.opening);
+ $('memberFunding').hidden=!signer||!config?.provisioningEnabled||(!active&&!memberFundingAvailable);
+ $('provisionMember').hidden=Boolean(vault?.opening);
+ $('memberFundingTransaction').hidden=!active;
+ $('fundChannel').hidden=active;
+ const ready=active&&vault.openingExitRecorded&&!vault.fundingAttempted;
+ $('downloadFunding').disabled=!ready;
+ $('submitMemberFunding').disabled=!ready;
+}
 async function timed(stage,operation){
  const start=performance.now();
  try{return await operation();}
@@ -37,7 +47,7 @@ async function post(path,value,token){
 }
 function productRequest(kind,value){if(!window.opener)throw Error('Open this account from signed-in Twillby to connect it.');const id=crypto.randomUUID();return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error('Twillby connection timed out; retain this account.'));},30000);pending.set(id,{resolve,reject,timer});window.opener.postMessage({domain:'twillby-member-wallet-v1',id,kind,value},config.productOrigin);});}
 window.addEventListener('message',event=>{if(!config||event.origin!==config.productOrigin||event.source!==window.opener||event.data?.domain!=='twillby-member-wallet-v1')return;const p=pending.get(event.data.id);if(!p)return;pending.delete(event.data.id);clearTimeout(p.timer);if(event.data.error)p.reject(Error('Twillby did not accept this account operation.'));else p.resolve(event.data.value);});
-window.twillbyRpc=async(target,method,paramsJson,token)=>{const params=JSON.parse(paramsJson),credential=token||signer.tenantTokenForTransport(),id=crypto.randomUUID(),operation=method==='open_channel_with_external_funding'?'open':method==='submit_signed_funding_tx'?'submit':null;if(target==='fiber'&&operation)return JSON.stringify({jsonrpc:'2.0',id,result:await post(`/api/provision/${signer.tenantId}/${operation}`,params[0],credential)});return JSON.stringify(await post(target==='fiber'?`/tenant/${signer.tenantId}/rpc`:`/api/chain/${signer.tenantId}`,{jsonrpc:'2.0',id,method,params},credential));};
+window.twillbyRpc=async(target,method,paramsJson,token)=>{const params=JSON.parse(paramsJson),credential=token||signer.tenantTokenForTransport(),id=crypto.randomUUID(),operation=method==='open_channel_with_external_funding'?'open':method==='submit_signed_funding_tx'?'submit':null;if(target==='fiber'&&operation)return JSON.stringify({jsonrpc:'2.0',id,result:await post(`/api/provision/${signer.tenantId}/${operation}`,params[0],credential)});return JSON.stringify(await timed('rpc.'+method,()=>post(target==='fiber'?`/tenant/${signer.tenantId}/rpc`:`/api/chain/${signer.tenantId}`,{jsonrpc:'2.0',id,method,params},credential)));};
 const tenantRpc=async(method,params)=>{const b=JSON.parse(await window.twillbyRpc('fiber',method,JSON.stringify(params),signer.tenantTokenForTransport()));if(b.error)throw Error('Original tenant operation needs reconciliation');return b.result;};
 async function signPayload(payload){const key=await crypto.subtle.importKey('pkcs8',unb64(vault.receiptPrivate),{name:'Ed25519'},false,['sign']);return b64(new Uint8Array(await crypto.subtle.sign('Ed25519',key,encoder.encode(payload))));}
 async function signApproval(data){const payload=b64(encoder.encode(JSON.stringify(data)));return {payload,signature:await signPayload(payload)};}
@@ -73,8 +83,14 @@ async function connect(){
   vault.memberSignature=b64(new Uint8Array(await crypto.subtle.sign('Ed25519',memberKey,encoder.encode('twillby-member-enrollment-approval-v1\0'+result.receipt.payload))));vault.enrollmentReceipt=result.receipt;vault.invoiceKey=data.invoiceKey;await save();
  }
  await productRequest('connect',{receipt:vault.enrollmentReceipt,memberSignature:vault.memberSignature});status('Identity connected. Funding and receiving readiness still need verification.');await refresh();}
-async function refresh(){const result=JSON.parse(await window.twillbyRpc('fiber','list_channels',JSON.stringify([{include_closed:true}]),signer.tenantTokenForTransport()));if(result.error)throw Error('Channel observation unavailable.');const channels=result.result?.channels;if(!Array.isArray(channels))throw Error('Channel observation invalid.');const ready=channels.filter(c=>c.state?.state_name==='ChannelReady'&&c.enabled&&!c.funding_udt_type_script&&!unresolvedChannelTlcs(c.pending_tlcs).length);$('readiness').textContent=ready.length?`Ready channels: ${ready.length}. Inbound capacity: ${ready.reduce((n,c)=>n+BigInt(c.remote_balance),0n)} shannons. Spending balance: ${ready.reduce((n,c)=>n+BigInt(c.local_balance),0n)} shannons. These are native channel observations; product reward claims are separate.`:'Channel provisioning is still required. Sponsored participation remains available.';}
-async function lock(){await signer?.close();signer=undefined;vault=undefined;lockSignerStore(dbName);$('phrase').value='';show();status('Account locked.');}
+async function refresh(){
+ if(config?.provisioningEnabled&&vault.enrollmentReceipt&&!vault.opening){
+  const approval=await post(`/api/provision/${signer.tenantId}/status`,{},signer.tenantTokenForTransport());
+  memberFundingAvailable=Boolean(approval.memberFundingLock);
+  buttons();
+ }
+ const result=JSON.parse(await window.twillbyRpc('fiber','list_channels',JSON.stringify([{include_closed:true}]),signer.tenantTokenForTransport()));if(result.error)throw Error('Channel observation unavailable.');const channels=result.result?.channels;if(!Array.isArray(channels))throw Error('Channel observation invalid.');const ready=channels.filter(c=>c.state?.state_name==='ChannelReady'&&c.enabled&&!c.funding_udt_type_script&&!unresolvedChannelTlcs(c.pending_tlcs).length);$('readiness').textContent=ready.length?`Ready channels: ${ready.length}. Inbound capacity: ${ready.reduce((n,c)=>n+BigInt(c.remote_balance),0n)} shannons. Spending balance: ${ready.reduce((n,c)=>n+BigInt(c.local_balance),0n)} shannons. These are native channel observations; product reward claims are separate.`:'Channel provisioning is still required. Sponsored participation remains available.';}
+async function lock(){memberFundingAvailable=false;await signer?.close();signer=undefined;vault=undefined;lockSignerStore(dbName);$('phrase').value='';show();status('Account locked.');}
 function exportExitKey(){
  if(!signer||!vault?.withdrawal?.confirmedAt)throw Error('Unlock the wallet with a confirmed withdrawal first.');
  const key=vault.exitSecret;
@@ -96,7 +112,21 @@ $('approveOwner').addEventListener('click',()=>action(async()=>{try{if(!ownerReq
 $('declineOwner').addEventListener('click',()=>ownerReply(undefined,true));
 $('connectSpending').addEventListener('click',()=>action(async()=>{const challenge=await productRequest('owner-challenge',{});if(!challenge.connected){if(!challenge.description.startsWith('Twillby owner authority v1 | '+config.productOrigin+' | '+config.network+' | '+vault.memberId+' | '+vault.invoiceKey+' | '+vault.receiptPublic+' | '))throw Error('Spending identity challenge differs');const issued=await channel.createInvoice(1n,challenge.description);await productRequest('owner-connect',{challengeId:challenge.id,invoice:issued.invoice});}vault.ownerConnected=true;await save();status('Personal spending identity connected. Service payments still need your exact approval here.');}));
 
-for(const [id,fn]of Object.entries({create,unlock,connect,refresh,lock,provision:()=>channel.open(),fundChannel:()=>channel.fund(),approveSignature:()=>channel.approve(),withdraw:()=>channel.requestWithdrawal(),approveCancellation:()=>channel.approveCancellation(cancellationHash),exportExitKey,receiveInvoice:createReceivingInvoice}))$(id).addEventListener('click',()=>action(fn));
+function downloadFunding(){
+ if(!vault?.openingExitRecorded||vault.fundingMode!=='member')throw Error('Verify the opening signatures before signing.');
+ const url=URL.createObjectURL(new Blob([JSON.stringify(vault.opening.unsigned_funding_tx,null,2)],{type:'application/json'}));
+ const link=document.createElement('a');
+ link.href=url;
+ link.download='twillby-unsigned-funding.json';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function submitMemberFunding(){
+ const file=$('signedFundingFile').files?.[0];
+ if(!file||file.size>24_000)throw Error('Select the signed funding transaction JSON.');
+ await channel.fund(JSON.parse(await file.text()));
+}
+for(const [id,fn]of Object.entries({create,unlock,connect,refresh,lock,provision:()=>channel.open(),fundChannel:()=>channel.fund(),provisionMember:()=>channel.open('member'),downloadFunding,submitMemberFunding,approveSignature:()=>channel.approve(),withdraw:()=>channel.requestWithdrawal(),approveCancellation:()=>channel.approveCancellation(cancellationHash),exportExitKey,receiveInvoice:createReceivingInvoice}))$(id).addEventListener('click',()=>action(fn));
 setInterval(()=>{if(signer&&vault?.opening&&!busy)void action(async()=>{await channel.poll();if(config.ownerApprovalEnabled&&vault.ownerConnected)await owner.tick();});},1000);
 let statusPolling=false;
 setInterval(()=>{
