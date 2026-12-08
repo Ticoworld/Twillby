@@ -71,6 +71,7 @@ export function createAuth(pool: Pool) {
     database: pool,
     trustedOrigins: [origin],
     advanced: {
+      crossSubDomainCookies: { enabled: false },
       database: { generateId: () => randomUUID() },
       ipAddress: { ipAddressHeaders: [] },
     },

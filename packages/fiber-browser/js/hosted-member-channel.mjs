@@ -53,6 +53,8 @@ export function hostedMemberChannel(options){
  async function open(){
   if(!config().provisioningEnabled)throw Error('Sponsored infrastructure enrollment is unavailable');
   if(vault().opening)return vault().opening;
+  const approval=await options.provision('status',{});
+  if(approval.sponsorApproved===false)throw Error('An organizer must approve your activation subsidy. You can still use sponsored services.');
   const material=JSON.parse(await signer().allocatePendingChannel()),request={pubkey:config().lspKey,public:false,funding_amount:'0x2540be400',funding_udt_type_script:null,shutdown_script:vault().exitScript,funding_lock_script:config().sponsorLock,funding_lock_script_cell_deps:null,commitment_delay_epoch:'0x10000000001',commitment_fee_rate:'0x3e8',funding_fee_rate:null,tlc_expiry_delta:null,tlc_min_value:null,tlc_fee_proportional_millionths:null,max_tlc_value_in_flight:null,max_tlc_number_in_flight:null,external_channel_signer:material};
   const result=JSON.parse(await signer().openTenantChannel(JSON.stringify(request),JSON.stringify(config().openingNetwork)));
   vault().opening=result;vault().fundingAnchor={tx_hash:ckbTransactionHash(JSON.stringify(result.unsigned_funding_tx)),index:'0x0'};await options.save();await poll();return result;

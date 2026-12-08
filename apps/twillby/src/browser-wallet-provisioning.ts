@@ -3,12 +3,23 @@ import {createPublicKey,verify} from 'node:crypto';
 const sameScript=(a:any,b:any)=>a&&b&&['code_hash','hash_type','args'].every(k=>a[k]===b[k])&&Object.keys(a).length===3;
 const hash=/^0x[0-9a-f]{64}$/;
 type Rpc=(method:string,params:unknown[],credential:string)=>Promise<any>;
+const maximumSponsorDebit = 10_001_000_000n;
+export type SponsorAdmission = { lifetimeBudgetShannons: string; approvedEnrollments: string[] };
+const closedAdmission: SponsorAdmission = { lifetimeBudgetShannons: '0', approvedEnrollments: [] };
 /** Infrastructure commitment only, not an owner spending grant. Public callers
  * cannot choose funding identity, asset, LSP, contribution or exit destination.
  * An operator separately reviews/signs the exact public transaction offline.
  */
 export class BrowserWalletProvisioning{
- constructor(private pool:Pool,private lspKey:string,private sponsorLock:any,private maxMembers:number,private rpc:Rpc){if(!Number.isInteger(maxMembers)||maxMembers<1||maxMembers>100||!/^(02|03)[0-9a-f]{64}$/.test(lspKey)||!sameScript(sponsorLock,sponsorLock)||sponsorLock.code_hash!=='0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8'||sponsorLock.hash_type!=='type'||!/^0x[0-9a-f]{40}$/.test(sponsorLock.args))throw Error('Explicit bounded infrastructure enrollment required');}
+ private readonly approvedEnrollments: Set<string>;
+ private readonly sponsorBudget: bigint;
+
+ constructor(private pool:Pool,private lspKey:string,private sponsorLock:any,private maxMembers:number,private rpc:Rpc,admission:SponsorAdmission=closedAdmission){
+  if(!Number.isInteger(maxMembers)||maxMembers<1||maxMembers>100||!/^(02|03)[0-9a-f]{64}$/.test(lspKey)||!sameScript(sponsorLock,sponsorLock)||sponsorLock.code_hash!=='0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8'||sponsorLock.hash_type!=='type'||!/^0x[0-9a-f]{40}$/.test(sponsorLock.args))throw Error('Explicit bounded infrastructure enrollment required');
+  if(typeof admission.lifetimeBudgetShannons!=='string'||!/^\d{1,19}$/.test(admission.lifetimeBudgetShannons)||!Array.isArray(admission.approvedEnrollments)||admission.approvedEnrollments.some(id=>typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)))throw Error('Invalid sponsor admission policy');
+  this.sponsorBudget=BigInt(admission.lifetimeBudgetShannons);
+  this.approvedEnrollments=new Set(admission.approvedEnrollments);
+ }
  async open(tenant:string,request:any,credential:string){
   const allowed=['pubkey','public','funding_amount','funding_udt_type_script','shutdown_script','funding_lock_script','funding_lock_script_cell_deps','commitment_delay_epoch','commitment_fee_rate','funding_fee_rate','tlc_expiry_delta','tlc_min_value','tlc_fee_proportional_millionths','max_tlc_value_in_flight','max_tlc_number_in_flight','external_channel_signer'];
   if(!request||Object.keys(request).some(k=>!allowed.includes(k))||request.pubkey!==this.lspKey||request.public!==false||request.funding_amount!=='0x2540be400'||request.funding_udt_type_script!==null||!sameScript(request.funding_lock_script,this.sponsorLock)||request.commitment_delay_epoch!=='0x10000000001'||request.commitment_fee_rate!=='0x3e8'||!request.external_channel_signer||JSON.stringify(request.external_channel_signer).length>16000||allowed.filter(k=>!['pubkey','public','funding_amount','shutdown_script','funding_lock_script','commitment_delay_epoch','commitment_fee_rate','external_channel_signer'].includes(k)).some(k=>request[k]!==null))throw Error('Channel terms exceed the enrolled infrastructure policy');
@@ -17,7 +28,9 @@ export class BrowserWalletProvisioning{
    if(!enrollment||!sameScript(request.shutdown_script,enrollment.admission.exitScript))throw Error('Registered member exit destination differs');
    const prior=(await client.query('SELECT *,request=$2::jsonb AS exact FROM browser_wallet_provisionings WHERE enrollment_id=$1',[enrollment.id,JSON.stringify(request)])).rows[0];
    if(prior){if(!prior.exact||!prior.result)throw Error('Original channel opening needs reconciliation; do not repeat it');await client.query('COMMIT');return prior.result;}
-   if(Number((await client.query('SELECT count(*) FROM browser_wallet_provisionings WHERE lsp_key=$1',[this.lspKey])).rows[0].count)>=this.maxMembers)throw Error('Authorized infrastructure enrollment budget exhausted');
+   if(!this.approvedEnrollments.has(enrollment.id))throw Error('This enrollment has no organizer subsidy approval');
+   const existing = BigInt((await client.query('SELECT count(*) FROM browser_wallet_provisionings WHERE lsp_key=$1',[this.lspKey])).rows[0].count);
+   if(existing>=BigInt(this.maxMembers)||(existing+1n)*maximumSponsorDebit>this.sponsorBudget)throw Error('Authorized infrastructure enrollment budget exhausted');
    await client.query("INSERT INTO browser_wallet_provisionings(enrollment_id,tenant_id,lsp_key,request,state) VALUES($1,$2,$3,$4,'opening')",[enrollment.id,tenant,this.lspKey,JSON.stringify(request)]);await client.query('COMMIT');
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   try{let result;
@@ -33,7 +46,12 @@ export class BrowserWalletProvisioning{
    if(!hash.test(result?.channel_id)||!result.unsigned_funding_tx)throw Error('Invalid native opening response');await this.pool.query("UPDATE browser_wallet_provisionings SET state='acknowledged',channel_id=$2,result=$3 WHERE enrollment_id=$1 AND state IN ('opening','ambiguous')",[enrollment.id,result.channel_id,JSON.stringify(result)]);return result;}
   catch{await this.pool.query("UPDATE browser_wallet_provisionings SET state='ambiguous' WHERE enrollment_id=$1 AND state='opening'",[enrollment.id]);throw Error('Original native opening needs reconciliation; do not create another');}
  }
- async status(tenant:string){const row=(await this.pool.query('SELECT state,channel_id,signed_funding_tx,funding_tx_hash FROM browser_wallet_provisionings WHERE tenant_id=$1',[tenant])).rows[0];return row??{state:'not-requested'};}
+ async status(tenant:string){
+  const row=(await this.pool.query('SELECT state,channel_id,signed_funding_tx,funding_tx_hash FROM browser_wallet_provisionings WHERE tenant_id=$1',[tenant])).rows[0];
+  if(row)return row;
+  const enrollment=(await this.pool.query("SELECT id FROM browser_wallet_enrollments WHERE tenant_id=$1 AND state='registered'",[tenant])).rows[0];
+  return {state:'not-requested',sponsorApproved:Boolean(enrollment&&this.approvedEnrollments.has(enrollment.id))};
+ }
  async ready(tenant:string,message:any){
   if(!message||typeof message.payload!=='string'||message.payload.length>8000||!/^[A-Za-z0-9_-]{86}$/.test(message.signature))throw Error('Signed member opening-exit verification required');
   const row=(await this.pool.query('SELECT p.channel_id,p.member_exit_ready,e.admission FROM browser_wallet_provisionings p JOIN browser_wallet_enrollments e ON e.id=p.enrollment_id WHERE p.tenant_id=$1',[tenant])).rows[0];

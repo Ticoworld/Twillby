@@ -1,7 +1,13 @@
-# TW-WO-006A — remote member-owned economy (in progress)
+# TW-WO-006A — remote member-owned economy
 
-Baseline `28c6014e032b2d20e6366497becf995ebb91b973`. The accepted public Pudge and
-LiveKit Cloud application remain the fallback. Overall 006A is incomplete.
+Accepted within the public Pudge boundary using local Chrome over external HTTPS.
+The r3 journey qualified member funding, receipt of earnings, cross-community
+spending, bounded Sessions, accepted and cancelled Reviews, and cooperative
+withdrawal. Device independence, cross-device active-channel restoration,
+rollback protection, unilateral exit and watchtower coverage remain open.
+
+Historical implementation baseline `28c6014e032b2d20e6366497becf995ebb91b973`.
+Each checkpoint below retains its original source and evidence.
 
 ## First browser receiving checkpoint
 

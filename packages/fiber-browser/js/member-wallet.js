@@ -9,10 +9,32 @@ const unb64=value=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_'
 const action=fn=>{const next=tail.then(async()=>{busy=true;try{return await fn();}finally{busy=false;}});tail=next.catch(error=>{$('status').textContent=error.message||(typeof error==='string'?error:'Account operation unavailable. Retain the current identity.');});return tail;};
 const status=text=>$('status').textContent=text;
 function buttons(){$('withdrawalKey').hidden=!signer||!vault?.withdrawal?.confirmedAt;const saved=Boolean(localStorage.getItem(marker));$('create').disabled=saved||Boolean(signer);$('unlock').disabled=!saved||Boolean(signer);for(const id of ['connect','refresh','lock','receiveInvoice'])$(id).disabled=!signer;$('setup').hidden=!config?.provisioningEnabled;$('provision').disabled=!signer||!vault?.enrollmentReceipt||Boolean(vault?.opening);$('fundChannel').disabled=!signer||!vault?.opening||Boolean(vault?.fundingAttempted);$('approveSignature').disabled=!signer;$('withdraw').disabled=!signer||!vault?.fundingAttempted||Boolean(vault?.withdrawal);$('connectSpending').disabled=!signer||!config?.ownerApprovalEnabled||!vault?.enrollmentReceipt;$('approveOwner').disabled=!signer||!ownerRequest;}
-async function initializeSigner(){if(!/^[0-9a-f]{64}$/.test(config.wasmHash))throw Error('Verified wallet module unavailable');return init({module_or_path:new URL('/pkg/twillby_fiber_browser_bg.wasm?sha256='+config.wasmHash,location.origin)});}
+async function timed(stage,operation){
+ const start=performance.now();
+ try{return await operation();}
+ finally{
+  const name='twillby.wallet.'+stage;
+  performance.clearMeasures(name);
+  performance.measure(name,{start,end:performance.now()});
+ }
+}
+let moduleReady;
+async function initializeSigner(){
+ if(!/^[0-9a-f]{64}$/.test(config.wasmHash))throw Error('Verified wallet module unavailable');
+ moduleReady??=timed('module',()=>init({module_or_path:new URL('/pkg/twillby_fiber_browser_bg.wasm?sha256='+config.wasmHash,location.origin)})).catch(error=>{moduleReady=undefined;throw error;});
+ return moduleReady;
+}
 async function save(){await storeWalletData(dbName,JSON.stringify(vault));}
 function show(){buttons();const withdrawal=vault?.withdrawal;if(withdrawal?.confirmedAt){const proof=withdrawal.approval;$('withdrawalState').textContent='Withdrawal confirmed: '+proof.amountShannons+' shannons · fee '+proof.feeShannons+' shannons · '+proof.transactionHash;}else $('withdrawalState').textContent=withdrawal?'Checking the original withdrawal.':'';$('connect').textContent=vault?.registrationAttempted?'Resume this account connection':'Connect this identity to Twillby';$('identity').textContent=signer?`Browser signing identity: ${signer.identityPublicKey}\nTenant: ${signer.tenantId}\nNetwork: ${config.network}\nEncrypted signer state stays in this browser profile.`:'';renderServices();}
-async function post(path,value,token){const response=await fetch(path,{method:'POST',cache:'no-store',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(value)}),body=await response.json();if(!response.ok)throw Error(body.error||'Wallet service unavailable');return body;}
+async function post(path,value,token){
+ const stage=path.startsWith('/tenant/')?'tenant-transport':path.split('/',3).at(-1);
+ return timed(stage,async()=>{
+  const response=await fetch(path,{method:'POST',cache:'no-store',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(value)});
+  const body=await response.json();
+  if(!response.ok)throw Error(body.error||'Wallet service unavailable');
+  return body;
+ });
+}
 function productRequest(kind,value){if(!window.opener)throw Error('Open this account from signed-in Twillby to connect it.');const id=crypto.randomUUID();return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error('Twillby connection timed out; retain this account.'));},30000);pending.set(id,{resolve,reject,timer});window.opener.postMessage({domain:'twillby-member-wallet-v1',id,kind,value},config.productOrigin);});}
 window.addEventListener('message',event=>{if(!config||event.origin!==config.productOrigin||event.source!==window.opener||event.data?.domain!=='twillby-member-wallet-v1')return;const p=pending.get(event.data.id);if(!p)return;pending.delete(event.data.id);clearTimeout(p.timer);if(event.data.error)p.reject(Error('Twillby did not accept this account operation.'));else p.resolve(event.data.value);});
 window.twillbyRpc=async(target,method,paramsJson,token)=>{const params=JSON.parse(paramsJson),credential=token||signer.tenantTokenForTransport(),id=crypto.randomUUID(),operation=method==='open_channel_with_external_funding'?'open':method==='submit_signed_funding_tx'?'submit':null;if(target==='fiber'&&operation)return JSON.stringify({jsonrpc:'2.0',id,result:await post(`/api/provision/${signer.tenantId}/${operation}`,params[0],credential)});return JSON.stringify(await post(target==='fiber'?`/tenant/${signer.tenantId}/rpc`:`/api/chain/${signer.tenantId}`,{jsonrpc:'2.0',id,method,params},credential));};
@@ -23,7 +45,22 @@ const channel=hostedMemberChannel({signer:()=>signer,vault:()=>vault,config:()=>
 async function create(){if(localStorage.getItem(marker))throw Error('Unlock the saved account; never replace its financial identity.');const phrase=$('phrase').value;if(phrase.length<12)throw Error('Use an unlock phrase of at least 12 characters.');dbName='twillby-wallet-v2-'+crypto.randomUUID();status('Preparing your payment account…');await initializeSigner();await unlockSignerStore(dbName,phrase);signer=signerActor(await BrowserSigner.createFresh(dbName));
  const receipt=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']),exitSecret=hex(crypto.getRandomValues(new Uint8Array(32))),derived=JSON.parse(memberExitLock(exitSecret,config.exitCodeHash));
  vault={root:await signer.takeRootKeyBackupHex(),receiptPrivate:b64(new Uint8Array(await crypto.subtle.exportKey('pkcs8',receipt.privateKey))),receiptPublic:b64(new Uint8Array(await crypto.subtle.exportKey('spki',receipt.publicKey))),exitSecret,exitScript:{code_hash:derived.code_hash,hash_type:derived.hash_type,args:derived.args},network:config.network,genesis:config.genesis,lspKey:config.lspKey};await save();localStorage.setItem(marker,dbName);show();status('Payment identity created locally. Connect it to your signed-in Twillby account.');}
-async function unlock(){status('Unlocking your saved account…');dbName=localStorage.getItem(marker);await initializeSigner();status('Verifying your unlock phrase…');await unlockSignerStore(dbName,$('phrase').value);status('Opening your current account state…');vault=JSON.parse(await loadWalletData(dbName));if(vault.network!==config.network||vault.genesis!==config.genesis||vault.lspKey!==config.lspKey)throw Error('Saved account network or LSP differs. Preserve this profile.');if(vault.enrollmentReceipt)vault.invoiceKey=JSON.parse(new TextDecoder().decode(unb64(vault.enrollmentReceipt.payload))).data.invoiceKey;signer=signerActor(await BrowserSigner.reopen(dbName,vault.root));show();status('Account unlocked. Your existing identity is retained.');}
+async function unlock(){
+ status('Unlocking your saved account…');
+ dbName=localStorage.getItem(marker);
+ await timed('unlock',async()=>{
+  await initializeSigner();
+  status('Verifying your unlock phrase…');
+  await timed('vault-unlock',()=>unlockSignerStore(dbName,$('phrase').value));
+  status('Opening your current account state…');
+  vault=JSON.parse(await timed('vault-read',()=>loadWalletData(dbName)));
+  if(vault.network!==config.network||vault.genesis!==config.genesis||vault.lspKey!==config.lspKey)throw Error('Saved account network or LSP differs. Preserve this profile.');
+  if(vault.enrollmentReceipt)vault.invoiceKey=JSON.parse(new TextDecoder().decode(unb64(vault.enrollmentReceipt.payload))).data.invoiceKey;
+  signer=signerActor(await timed('signer-reopen',()=>BrowserSigner.reopen(dbName,vault.root)));
+ });
+ show();
+ status('Account unlocked. Your existing identity is retained.');
+}
 async function connect(){
  if(!vault.enrollmentReceipt){const requestId=hex(crypto.getRandomValues(new Uint8Array(32))),proposal={rootPublicKey:signer.identityPublicKey,requestId,receiptKey:vault.receiptPublic,exitScript:vault.exitScript},issued=await productRequest('admission',proposal),a=issued.admission;
   if(!a||a.rootPublicKey!==proposal.rootPublicKey||a.requestId!==requestId||a.receiptKey!==vault.receiptPublic||a.walletOrigin!==location.origin||a.productOrigin!==config.productOrigin||a.network!==config.network||!['code_hash','hash_type','args'].every(k=>a.exitScript?.[k]===vault.exitScript[k])||a.expiresAt<=Date.now())throw Error('Twillby admission changed the account terms.');
@@ -68,3 +105,4 @@ setInterval(()=>{
  void owner.status().catch(()=>{}).finally(()=>{statusPolling=false;});
 },500);
 try{const response=await fetch('/config',{cache:'no-store'});if(!response.ok)throw Error('Wallet configuration unavailable');config=await response.json();if(config.walletOrigin!==location.origin||!['pudge-testnet','isolated-devnet'].includes(config.network))throw Error('Explicit wallet network differs');$('network').textContent=config.network==='pudge-testnet'?'Pudge testnet · test funds only':'Isolated devnet · development funds';buttons();window.opener?.postMessage({type:'owner-ready'},config.productOrigin);}catch(error){status(error.message);}
+if(config?.walletOrigin===location.origin&&localStorage.getItem(marker))void initializeSigner().catch(()=>{});

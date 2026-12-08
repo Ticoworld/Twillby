@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {resolve,join,dirname,basename} from 'node:path';import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {createHash} from 'node:crypto';import {gunzipSync} from 'node:zlib';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {resolve,join,dirname,basename} from 'node:path';import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {createHash} from 'node:crypto';import {brotliDecompressSync,gunzipSync} from 'node:zlib';
 import {request as httpRequest} from 'node:http';
 import {browserWalletGateway} from './browser-wallet-gateway.js';import {testNetwork} from './test-network.js';import {biscuitRuntime} from './biscuit-runtime.js';
 // Native HTTP preserves the tunnel Host header; browser fetch forbids overriding it.
@@ -24,6 +24,8 @@ test('only the exact public module hash is cacheable and gzip preserves every or
  try{const address=server.address();assert.ok(address&&typeof address==='object');const base='http://127.0.0.1:'+address.port,headers={host:'wallet.example','x-forwarded-proto':'https',origin:'https://wallet.example','accept-encoding':'gzip'};
   const config=await fetch(base+'/config',{headers});assert.equal(config.headers.get('cache-control'),'no-store');assert.equal(JSON.parse(await config.text()).wasmHash,hash);
   const response=await fetch(base+'/pkg/twillby_fiber_browser_bg.wasm?sha256='+hash,{headers});assert.equal(response.status,200);assert.equal(response.headers.get('content-encoding'),'gzip');assert.equal(response.headers.get('cache-control'),'public,max-age=31536000,immutable');assert.deepEqual(gunzipSync(await response.buffer()),bytes);
+  const brotli=await fetch(base+'/pkg/twillby_fiber_browser_bg.wasm?sha256='+hash,{headers:{...headers,'accept-encoding':'br, gzip'}});
+  assert.equal(brotli.headers.get('content-encoding'),'br');assert.equal(brotli.headers.get('vary'),'Accept-Encoding');assert.deepEqual(brotliDecompressSync(await brotli.buffer()),bytes);
   const unversioned=await fetch(base+'/pkg/twillby_fiber_browser_bg.wasm',{headers});assert.equal(unversioned.headers.get('cache-control'),'no-store');assert.equal((await fetch(base+'/pkg/twillby_fiber_browser_bg.wasm?sha256='+'0'.repeat(64),{headers})).status,409);
  }finally{await new Promise<void>(r=>server.close(()=>r()));assert.equal(dirname(resolve(assets)),resolve(tmpdir()));assert.ok(basename(assets).startsWith('twillby-wallet-public-assets-'));rmSync(assets,{recursive:true});}
 });

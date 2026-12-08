@@ -1,5 +1,5 @@
 import express from 'express';import {join} from 'node:path';
-import {existsSync,readFileSync} from 'node:fs';import {createHash} from 'node:crypto';import {gzipSync} from 'node:zlib';
+import {existsSync,readFileSync} from 'node:fs';import {createHash} from 'node:crypto';import {brotliCompressSync,constants,gzipSync} from 'node:zlib';
 import {hostedWalletTransport,authorizeHostedTenant,type HostedTransportOptions} from './hosted-wallet-transport.js';
 import type {HostedWalletEnrollment} from './hosted-wallet-enrollment.js';import type {TestNetwork} from './test-network.js';
 import type {BrowserWalletProvisioning} from './browser-wallet-provisioning.js';
@@ -23,6 +23,7 @@ function chainRequest(value:any){
 export function browserWalletGateway(options:WalletGatewayOptions){
  const origin=new URL(options.origin),product=new URL(options.productOrigin);if(origin.protocol!=='https:'||origin.origin!==options.origin||product.protocol!=='https:'||product.origin!==options.productOrigin||origin.origin===product.origin)throw Error('Separate exact HTTPS wallet and product origins required');
  const wasmPath=join(options.assets,'pkg/twillby_fiber_browser_bg.wasm'),wasm=existsSync(wasmPath)?readFileSync(wasmPath):undefined,wasmHash=wasm?createHash('sha256').update(wasm).digest('hex'):undefined,gzippedWasm=wasm?gzipSync(wasm,{level:9}):undefined;
+ const brotliWasm=wasm?brotliCompressSync(wasm,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}):undefined;
  const app=express();app.disable('x-powered-by');
  app.use((req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
   if(req.get('host')!==origin.host)return res.status(421).end();if(req.get('x-forwarded-proto')!=='https')return res.status(403).end();
@@ -35,7 +36,16 @@ export function browserWalletGateway(options:WalletGatewayOptions){
  app.get('/config',(_req,res)=>res.json({productOrigin:options.productOrigin,walletOrigin:options.origin,brokerReceiptKey:options.brokerReceiptKey,network:options.network.code,genesis:options.network.genesis,currency:options.network.currency,lspKey:options.lspKey,wasmHash,exitCodeHash:'0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8',provisioningEnabled:Boolean(options.provisioning),ownerApprovalEnabled:Boolean(options.owners),openingNetwork:options.openingNetwork,sponsorLock:options.sponsorLock}));
  // Only this public, content-addressed code asset is cacheable. Wallet pages,
  // keys, capabilities, messages and financial responses retain no-store.
- app.get('/pkg/twillby_fiber_browser_bg.wasm',(req,res)=>{if(!wasm)return res.status(404).end();if(req.query.sha256!==undefined&&req.query.sha256!==wasmHash)return res.status(409).end();res.set({'Content-Type':'application/wasm',Vary:'Accept-Encoding'});if(req.query.sha256===wasmHash)res.set('Cache-Control','public,max-age=31536000,immutable');if(req.acceptsEncodings('gzip')){res.set('Content-Encoding','gzip');return res.send(gzippedWasm);}return res.send(wasm);});
+ app.get('/pkg/twillby_fiber_browser_bg.wasm',(req,res)=>{
+  if(!wasm)return res.status(404).end();
+  if(req.query.sha256!==undefined&&req.query.sha256!==wasmHash)return res.status(409).end();
+  res.set({'Content-Type':'application/wasm',Vary:'Accept-Encoding'});
+  if(req.query.sha256===wasmHash)res.set('Cache-Control','public,max-age=31536000,immutable');
+  const encoding=req.acceptsEncodings('br','gzip','identity');
+  if(encoding==='br')return res.set('Content-Encoding','br').send(brotliWasm);
+  if(encoding==='gzip')return res.set('Content-Encoding','gzip').send(gzippedWasm);
+  return encoding==='identity'?res.send(wasm):res.status(406).set('Cache-Control','no-store').end();
+ });
  for(const prefix of ['/pkg','/js'])app.use(prefix,(req,res,next)=>{if(!/\.(?:js|mjs|wasm|css)$/.test(req.path))return res.status(404).end();next();},express.static(join(options.assets,prefix.slice(1)),{index:false,redirect:false,fallthrough:false}));
  app.use(express.json({limit:'32kb',strict:true}));
  app.post('/api/owner/:tenant/:operation',async(req,res)=>{try{const tenant=String(req.params.tenant),operation=String(req.params.operation),credential=req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]+={0,2})$/)?.[1];if(!options.owners||!credential||!['authorize','messages','signature','commands','stop'].includes(operation))throw Error('Owner operation unavailable');await authorizeHostedTenant(options.authorityPublicKey,credential,tenant,['messages','commands'].includes(operation)?'list_channels':'submit_channel_signature');const native=await options.rpc({jsonrpc:'2.0',id:'owner-scope-check',method:'list_channels',params:[{include_closed:true}]},credential) as any;if(native?.error||!Array.isArray(native?.result?.channels))throw Error('Current native tenant capability rejected');return res.json(await options.owners.wallet(tenant,operation,req.body));}catch{return res.status(409).json({error:'Independent wallet approval unavailable; retain the original commitment'});}});

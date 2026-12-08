@@ -1,28 +1,18 @@
-# ADR-007 — Remote member account (implementation in progress)
+# ADR-007 — Remote member account
 
-7 December 2026. Baseline `28c6014`. Implementation and qualification remain in progress.
+8 December 2026. TW-WO-006A is accepted within its public Pudge qualification
+boundary. The browser-controlled r3 member received 0.02 CKB from a zero-spendable
+account, purchased across communities, paid for bounded Sessions and Reviews,
+and closed cooperatively to its browser-controlled CKB destination. The 100 CKB
+sponsor reserve is a withdrawal subsidy. Local Chrome used external HTTPS.
+Independent external-device testing, cross-device active-channel recovery,
+rollback protection, unilateral exit and watchtower coverage remain open.
 
-Current public Pudge checkpoint: fresh browser member r3 establishes a native tenant
-through the separate HTTPS wallet, verifies both initial recovery-signature lanes,
-and submits one exact offline sponsor-approved funding transaction. Opening costs
-710 shannons; the sponsor supplies 100 CKB plus 464 shannons, and the LSP supplies
-200 CKB plus 246. Initial off-chain spending balance is zero. The sponsor reserve
-is a withdrawal subsidy, not earned spending funds.
-
-A product contribution and organizer approval now pay 2000000 shannons to this
-browser account. The wallet verifies independent claimability before preimage
-release; native sender success, recipient Paid status, LSP tenant delivery and
-application liability reconciliation agree. Actual routing fee is 10000 shannons.
-The enrolled LSP's trampoline consumes that authorized budget. Public receipts:
-`../evidence/receipts/TW-WO-006A-remote-funding-r3.json` and
-`../evidence/receipts/TW-WO-006A-remote-earning-r3.json`.
-
-These journeys use local Chrome against public HTTPS, not an independent external
-device. They do not qualify personal commerce, bounded Sessions/Reviews, state
-rollback recovery, unilateral exit or watchtower coverage. Earlier unfunded r1/r2
-openings and failures remain retained. RC2's five-minute external funding deadline
-and 30-second durable opening RPC require explicit timeout/response recovery; the
-one-time opening response recovery never applies to funding or payment dispatch.
+The pinned funding, earning, spending, service and withdrawal evidence is in
+[TW-WO-006A](../evidence/TW-WO-006A.md). Earlier unfunded r1/r2 openings remain
+retained. RC2's five-minute external funding deadline and 30-second durable
+opening RPC require explicit response recovery. The one-time opening response
+recovery never applies to funding or payment dispatch.
 
 Reuse the MIT Hosted LSP signer SDK at exact RC2 source
 `b6f722f5a5459f56bc253547a713de69e4443b02`. The existing browser adapter is already
