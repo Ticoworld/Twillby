@@ -44,7 +44,9 @@ export function treasuryGateway(options:Options){
  endpoint('/capacity','observe','list_channels',async body=>{
   await assertTreasuryAdmission(options.registry,options.ledger,options.identity);
   await refreshPhysicalTreasuryObservation(options.ledger,options.physicalId,options.observe,options.identity);
-  const route=await adapter(body?.kind).capacity();
+  const destination=body?.destination;
+  if(destination!==undefined&&(body.kind==='reward'||typeof destination!=='string'||!/^(02|03)[0-9a-f]{64}$/.test(destination)))throw Error('Invalid capacity destination');
+  const route=await adapter(body?.kind).capacity(destination);
   const totals=await options.ledger.query(`SELECT a.observed_available::numeric-GREATEST(COALESCE(SUM(p.spent::numeric),0)-a.observed_spent,0)-COALESCE(SUM(p.reserved::numeric+p.task_reserved::numeric),0) AS available
    FROM physical_treasury_accounts a LEFT JOIN treasury_accounts t ON t.physical_account_id=a.id LEFT JOIN programmes p ON p.treasury_id=t.id
    WHERE a.id=$1 AND a.enabled GROUP BY a.id`,[options.physicalId]);

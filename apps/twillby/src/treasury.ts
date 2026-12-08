@@ -2,7 +2,7 @@
 export type InvoiceDetails={paymentHash:string; destination:string; asset:'CKB'; amount:string; expiresAt:string; description?:string; createdAt?:string;finalTlcExpiryDeltaMs?:string};
 export type AuthorizedPayment={invoice:string; paymentHash:string; reference:string; destination:string; asset:'CKB'; amount:string; maxFee:string; expiresAt:string};
 export interface TreasuryAdapter {
-  capacity(): Promise<{available:string; reserved:string; observedAt:string}>;
+  capacity(destination?:string): Promise<{available:string; reserved:string; observedAt:string}>;
   decodeInvoice(invoice:string): Promise<InvoiceDetails>;
   payAuthorized(input:AuthorizedPayment): Promise<PaymentResult>;
   reconcile(reference:string,paymentHash:string): Promise<PaymentResult>;

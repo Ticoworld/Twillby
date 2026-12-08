@@ -6,11 +6,12 @@ import {revokeCommerceSponsorship,authorizeCommerce,commitCommerceUnit,consentCo
 import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
+import {isPlannerChallenge,plannerReturn,type PlannerConfig} from './planner-return.js';
 type UserRequest=Request&{userId?:string};
 type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>Promise<{available:string;reserved:string;observedAt:string}>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
 const text=(value:unknown,max:number)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid commercial input');return value.trim();};
 const money=(value:unknown)=>{const result=text(value,19);if(!/^[1-9]\d*$/.test(result)||BigInt(result)>9223372036854775807n)throw Error('Invalid commercial amount');return result;};
-export function commerceRoutes(pool:Pool,config:Configuration){
+export function commerceRoutes(pool:Pool,config:Configuration & {planner?:PlannerConfig}){
  const router=Router();
  const route=(run:(req:UserRequest,res:Response,user:string)=>Promise<unknown>)=>async(req:UserRequest,res:Response)=>{
   try{if(!req.userId)return res.status(401).json({error:'Sign in required'});return await run(req,res,req.userId);}
@@ -80,6 +81,19 @@ export function commerceRoutes(pool:Pool,config:Configuration){
   return res.status(201).json(await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:money(req.body.cap),maxFee:config.fee,key:text(req.body.key,128)},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue()));
  }));
  router.get('/agreements/:id',route(async(req,res,user)=>res.json(await getCommerceAgreement(pool,user,String(req.params.id)))));
+ router.post('/agreements/:id/planner-return',route(async(req,res,user)=>{
+  const challenge=req.body?.challenge, planner=config.planner;
+  if(!planner||!isPlannerChallenge(challenge))return res.sendStatus(404);
+  const agreement=await getCommerceAgreement(pool,user,String(req.params.id));
+  if(agreement.member_id!==user||agreement.kind!=='resource'||agreement.offer_id!==planner.offerId||
+     agreement.resource_id!==planner.resourceId||agreement.network!=='pudge-testnet')return res.sendStatus(404);
+  const unit=agreement.units.find((item:any)=>item.state==='settled'&&item.delivery?.resourceId===planner.resourceId&&
+    /^0x[0-9a-f]{64}$/.test(item.payment_hash));
+  if(!unit)return res.status(409).json({error:'Waiting for payment to settle.'});
+  res.set('Cache-Control','no-store');
+  return res.json({url:plannerReturn(planner,{challenge,offerId:planner.offerId,resourceId:planner.resourceId,
+    unitId:unit.id,paymentHash:unit.payment_hash})});
+ }));
  router.post('/agreements/:id/start',route(async(req,res,user)=>{
   let agreement=await getCommerceAgreement(pool,user,String(req.params.id));if(agreement.member_id!==user)throw Error('Invalid commercial input');
   await ownerConsent(agreement,req.body.ownerConsent);

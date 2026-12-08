@@ -32,3 +32,9 @@ consumed it. A funded channel still requires current signer state for supported
 cooperative withdrawal. Neither an ordinary transfer nor funding-key recovery
 restores that state. The local Pudge run qualifies partial signing with a local
 test key. A consumer transfer and signing journey remains unqualified.
+
+## Purchase-bound return candidate
+
+The planner starts checkout with a random browser challenge in a secure host-only cookie. After settlement, Twillby checks agreement ownership and signs a 90-second return grant for the exact offer, resource, payment hash and provider unit. The planner requires the matching browser cookie and checks the original provider invoice before delivering the kit. The candidate removes the receipt upload.
+
+The isolated redemption and ingress tests passed. Use examples/workshop-planner/checkout as the candidate asset root. The public planner still serves the previous build. Fresh sponsored and personal payments remain pending.

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workshop Planner</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+  <h1>Workshop Planner</h1>
+  <form>
+    <label>Workshop title <input name="title" required maxlength="100"></label>
+    <label>What should participants be able to do? <textarea name="outcome" required maxlength="500"></textarea></label>
+    <label>Duration in minutes <input name="minutes" type="number" min="20" max="180" value="45" required></label>
+    <button>Build agenda</button>
+  </form>
+  <section id="result" aria-live="polite" hidden>
+    <h2 id="name"></h2>
+    <p id="outcome"></p>
+    <ol id="agenda"></ol>
+    <button id="download" type="button">Download agenda</button>
+  </section>
+  <section>
+    <h2>Get the workshop planning kit</h2>
+    <p>The kit includes a 45-minute outline, a facilitator checklist and a reusable planning worksheet.</p>
+    <a href="/checkout">Check price and funding in Twillby</a>
+    <p>Workshop Commons members can pay with eligible community sponsorship or a connected personal wallet. Payments use Pudge testnet.</p>
+    <p role="status" id="receipt-status"></p>
+    <article id="purchased" hidden><h2></h2><pre></pre></article>
+  </section>
+</main>
+<script type="module" src="./planner.js"></script>
+</html>

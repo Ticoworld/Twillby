@@ -8,7 +8,7 @@ import {assertTreasuryAdmission,type PhysicalTreasuryIdentity} from './treasury-
 export class AuthorizedTreasury implements TreasuryAdapter {
  constructor(private base:TreasuryAdapter,private ledger:Pool,private registry:Pick<Pool,'query'>,private identity:PhysicalTreasuryIdentity,private physicalId:string){}
  decodeInvoice(invoice:string){return this.base.decodeInvoice(invoice);}
- async capacity(){await assertTreasuryAdmission(this.registry,this.ledger,this.identity);return this.base.capacity();}
+ async capacity(destination?:string){await assertTreasuryAdmission(this.registry,this.ledger,this.identity);return this.base.capacity(destination);}
  async payAuthorized(input:AuthorizedPayment):Promise<PaymentResult>{
   const values=[this.physicalId,input.reference,input.paymentHash.toLowerCase(),input.invoice,input.destination.toLowerCase().replace(/^0x/,''),input.amount,input.maxFee,input.expiresAt];
   const exact=`physical_account_id=$1 AND reference=$2 AND payment_hash=$3 AND invoice=$4 AND destination=$5 AND amount=$6 AND max_fee=$7 AND date_trunc('milliseconds',authorization_expires_at)=$8::timestamptz AND state='prepared' AND dispatch_claimed_at IS NULL`;

@@ -68,7 +68,8 @@ export class NativeFiberTreasury implements TreasuryAdapter {
   return c;
  }
 
- async capacity(){
+ async capacity(destination?:string){
+  if(destination&&normalizeKey(destination)!==normalizeKey(this.providerKey))throw Error('Unverified treasury destination');
   const c=await this.readyChannel();
   const balance=BigInt(c.local_balance);
   const held=decimal(await this.reserved());

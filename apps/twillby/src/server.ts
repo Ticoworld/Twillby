@@ -19,6 +19,7 @@ import {isDisposableTestDatabaseName,testDatabaseFingerprint} from './test-datab
 import {createAccountChallenge,connectExternalAccount,refreshExternalAccount,confirmExternalClosure} from './member-account-engine.js';
 import {prepareRewardPayout,dispatchRewardPayout,reconcileRewardPayout} from './reward-payout-engine.js';
 import {readFileSync} from 'node:fs';
+import {plannerConfig} from './planner-return.js';
 import {commerceRoutes} from './commerce-routes.js';
 import {CommercialProviderClient} from './commerce-provider-client.js';
 import {startCommerceWorker} from './commerce-worker.js';
@@ -110,7 +111,9 @@ if(commercialEnabled){
  const ownerOrigin=process.env.TWILLBY_ORIGIN!,ownerGenesis=commercialNetwork.genesis;
  const personalStop=async(agreement:any)=>{if(!(await pool.query('SELECT 1 FROM commerce_owner_grants WHERE agreement_id=$1',[agreement.id])).rowCount)return;const owner=await ownerFundingContext(pool,agreement.id,ownerOrigin,ownerGenesis,true);await owner.client.stop(agreement.id,owner.observationToken);};
  const personalTreasury=ownerEndpoints.length?async(agreement:any,unit:any)=>{const owner=await ownerFundingContext(pool,agreement.id,ownerOrigin,ownerGenesis,true);return owner.client.adapter(agreement.id,owner.dispatchToken,owner.observationToken,unit,live.treasury);}:undefined;
- app.use('/api/commerce',requireAuth,commerceRoutes(pool,{publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:configured.map((item,index)=>({id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:commercialNetwork.code,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT programme_id FROM commerce_offers WHERE id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity();},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop}));
+ const plannerFile=process.env.TWILLBY_PLANNER_RETURN_CONFIG;
+ const planner=plannerFile?JSON.parse(readFileSync(plannerFile,'utf8')):undefined;
+ app.use('/api/commerce',requireAuth,commerceRoutes(pool,{planner:planner?plannerConfig({...planner,key:Buffer.from(readFileSync(planner.keyFile,'utf8').trim(),'base64')}):undefined,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:configured.map((item,index)=>({id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:commercialNetwork.code,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT o.programme_id, p.destination FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity(String(o.destination).replace(/^0x/, '').toLowerCase());},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop}));
  ensureCommercialWorker=async()=>{
   if(commercialQueue)return;
   try{commercialQueue=await startCommerceWorker(pool,{treasury:live.treasury,treasuryFor:programmeTreasury,provider,personalTreasury,personalStop});console.info('Commercial reconciliation ready');}

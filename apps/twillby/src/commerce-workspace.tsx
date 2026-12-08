@@ -60,6 +60,17 @@ export default function CommerceWorkspace(props:Props){
 
 export function AgreementPanel(props:Props&{id:string;onChange:()=>Promise<void>;stopOnLeave?:boolean}){
  const [agreement,setAgreement]=useState<any>(null),[media,setMedia]=useState<any>(null),[notes,setNotes]=useState(''),[loadError,setLoadError]=useState(false);
+ const plannerChallenge=sessionStorage.getItem('twillby:planner:'+props.id);
+ const [plannerError,setPlannerError]=useState(false);
+ async function returnToPlanner(){
+  try{
+   const {url}=await api<{url:string}>('/commerce/agreements/'+props.id+'/planner-return','POST',{challenge:plannerChallenge});
+   location.assign(url);
+  }catch{setPlannerError(true);}
+ }
+ useEffect(()=>{
+  if(plannerChallenge&&agreement?.state==='finished'&&agreement.units?.some((item:any)=>item.state==='settled'))void returnToPlanner();
+ },[agreement?.state]);
  const stopped=useRef(false),consenting=useRef(false),renewing=useRef(false),current=useRef<any>(null);
  const load=async()=>{const result=await api<any>('/commerce/agreements/'+props.id);if(result.programme_id!==props.programmeId)throw Error('Agreement is unavailable in this programme.');current.current=result;setAgreement(result);setLoadError(false);if(['stopping','finished','failed'].includes(result.state)){stopped.current=true;consenting.current=false;setMedia(null);sessionStorage.removeItem('twillby:commerce-consent:'+props.id);}return result;};
  const stop=async()=>{stopped.current=true;consenting.current=false;setMedia(null);sessionStorage.removeItem('twillby:commerce-consent:'+props.id);const outcomes=await Promise.allSettled([stopOwnerService(current.current),api('/commerce/agreements/'+props.id+'/stop','POST',{})]);for(const outcome of outcomes)if(outcome.status==='rejected')throw outcome.reason;await load();await props.onChange();await props.refresh();};
@@ -93,6 +104,7 @@ export function AgreementPanel(props:Props&{id:string;onChange:()=>Promise<void>
    {!terminal&&!unit.decision&&(member||props.role==='organizer')&&<button className="secondary" onClick={()=>props.run(async()=>{await api('/commerce/units/'+unit.id+'/decision','POST',{decision:'cancel'});await load();})}>Cancel review payment</button>}
    <p className="muted">Acceptance is the named authority's judgment. Payment settlement does not prove the quality of human work.</p>
   </>}
+  {plannerError&&<button type="button" onClick={()=>void returnToPlanner()}>Return to Workshop Planner</button>}
   {!!agreement.units?.length&&<section className="commerce-receipts"><h3>Service receipts</h3>{agreement.units.map((item:any)=><article className="service" key={item.id}><b>{agreement.kind==='session'?'Block '+item.sequence:agreement.kind==='resource'?'Resource':'Review'} · {fmt(item.amount_shannons)} · {item.state==='settled'?'Paid':item.state==='failed'?'Not charged':item.state==='held'?'Funds held':'Payment being checked'}</b>{item.delivery?.markdown&&<><Document body={item.delivery.markdown}/><a className="commerce-download" download={'twillby-'+item.id+'.md'} href={'data:text/markdown;charset=utf-8,'+encodeURIComponent(item.delivery.markdown)}>Download your service output</a></>}<details><summary>Payment and verification details</summary><p>Routing fee: {item.actual_fee_shannons?fmt(item.actual_fee_shannons):'Not finalized'}</p><code>{item.payment_hash}</code><p>Network: {agreement.network==='isolated-devnet'?'Isolated devnet':'Pudge testnet'}. {item.provider_receipt?'Independent provider receipt retained.':'Awaiting independent provider confirmation.'}</p></details></article>)}</section>}
  </section>;
 }

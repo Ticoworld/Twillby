@@ -5,6 +5,7 @@ import {fiberRpc,NativeFiberTreasury,NativeFiberRewardTreasury} from './native-t
 import {treasuryGateway} from './treasury-gateway.js';
 import type {TreasuryAdapter} from './treasury.js';
 import {isUnresolvedFiberTlc} from './fiber-tlc-state.js';
+import {dispatchSponsorRoute,verifiedSponsorRoutes} from './verified-sponsor-routes.js';
 import {HostedRewardTreasury} from './hosted-reward-treasury.js';
 
 // RC2 remains test-network-only. This private gateway is never a public admin RPC.
@@ -22,14 +23,19 @@ const reserved=async()=>String((await ledger.query('SELECT COALESCE(SUM(p.reserv
 const legacySponsor=new NativeFiberTreasury(rpc,required('TWILLBY_GATEWAY_SPONSOR_CHANNEL'),required('TWILLBY_GATEWAY_PROVIDER_KEY'),reserved,network.currency);
 // The exact ledger claim supplies the provider; a caller cannot submit a router.
 const sponsored:TreasuryAdapter={
- capacity:async()=>{const snapshot=await observe();return {available:snapshot.availableShannons,reserved:await reserved(),observedAt:snapshot.observedAt};},
+ capacity:async destination=>{
+  const snapshot=await observe();
+  const available=destination?(verifiedSponsorRoutes(snapshot.channels,destination)[0]?.local_balance??'0'):snapshot.availableShannons;
+  return {available:BigInt(available).toString(),reserved:await reserved(),observedAt:snapshot.observedAt};
+ },
  decodeInvoice:invoice=>legacySponsor.decodeInvoice(invoice),
  reconcile:(reference,hash)=>legacySponsor.reconcile(reference,hash),
  payAuthorized:async input=>{
   const response=await observation('list_channels',[{only_pending:false}]);
-  const routes=response.channels.filter((c:any)=>String(c.pubkey).replace(/^0x/,'')===input.destination&&c.state?.state_name==='ChannelReady'&&c.enabled&&!c.udt_type_script&&!c.funding_udt_type_script&&!(c.pending_tlcs||[]).some(isUnresolvedFiberTlc)).sort((a:any,b:any)=>BigInt(a.local_balance)>BigInt(b.local_balance)?-1:1);
-  if(!routes.length)return {state:'failed',evidence:{notDispatched:true,routeUnavailable:true}};
-  return new NativeFiberTreasury(rpc,routes[0].channel_id,input.destination,reserved,network.currency).payAuthorized(input);
+  const routes=verifiedSponsorRoutes(response.channels,input.destination);
+  return dispatchSponsorRoute(routes,BigInt(input.amount)+BigInt(input.maxFee),route=>
+    new NativeFiberTreasury(rpc,route.channel_id,input.destination,reserved,network.currency).payAuthorized(input)
+  );
  }
 };
 const rewardChannel=process.env.TWILLBY_GATEWAY_REWARD_CHANNEL,rewardPeer=process.env.TWILLBY_GATEWAY_REWARD_PEER;
@@ -58,9 +64,8 @@ const observe=async()=>{
  if(!Array.isArray(response?.channels))throw Error('Channel observation unavailable');
  // Exclude every channel containing an unresolved TLC; never infer that old
  // failed/expired payments have released funds merely from their elapsed time.
- const available=response.channels.filter((c:any)=>c.state?.state_name==='ChannelReady'&&c.enabled&&!(c.pending_tlcs||[]).some(isUnresolvedFiberTlc)&&!c.udt_type_script&&!c.funding_udt_type_script)
-  .reduce((sum:bigint,c:any)=>sum+BigInt(c.local_balance),0n);
- return {availableShannons:available.toString(),observedAt:new Date().toISOString()};
+ const available=verifiedSponsorRoutes(response.channels).reduce((sum,c)=>sum+BigInt(c.local_balance),0n);
+ return {availableShannons:available.toString(),observedAt:new Date().toISOString(),channels:response.channels};
 };
 const port=Number(required('TWILLBY_GATEWAY_PORT'));
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid gateway port');

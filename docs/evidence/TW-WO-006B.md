@@ -269,3 +269,9 @@ JoyID uses its own CKB lock and CCC preparation can add cell dependencies.
 Current member funding admits the standard CKB secp256k1 lock and only
 allows witness changes. The manual signing route remains available for
 an eligible owner-controlled testnet funding address.
+
+## Sponsored route isolation
+
+The candidate caps sponsored checkout by the existing physical ledger balance and the largest verified CKB channel to the selected provider. Pending transfers disqualify their channel from new sends. A second eligible route may be examined only after a definitive pre-dispatch rejection. An ambiguous result stops selection and retains the original claim for reconciliation.
+
+Live observation found one channel at the admitted treasury, with an unresolved transfer. Clean channels on the provider and member nodes belong to different payment accounts. No alternate liquidity path has been qualified for this treasury on Pudge.

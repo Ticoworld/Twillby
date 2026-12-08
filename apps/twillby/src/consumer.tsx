@@ -123,6 +123,10 @@ function Checkout({view,offer,data,member,run,go}:{view:ProgrammeView;offer:Offe
   const [units,setUnits]=useState(1);
   const [busy,setBusy]=useState(false);
   const cap=String(charge*BigInt(units));
+  function rememberPlannerCheckout(agreementId:string){
+    const challenge=new URLSearchParams(location.search).get('planner');
+    if(challenge&&/^[A-Za-z0-9_-]{43}$/.test(challenge))sessionStorage.setItem('twillby:planner:'+agreementId,challenge);
+  }
   const coveringSponsor=data.access.some(g=>g.offer_id===offer.id&&BigInt(g.spending_limit)-BigInt(g.spent)-BigInt(g.reserved)>=BigInt(cap));
   async function authorize(event:React.FormEvent) {
     event.preventDefault();
@@ -135,6 +139,7 @@ function Checkout({view,offer,data,member,run,go}:{view:ProgrammeView;offer:Offe
       if(saved&&(saved.cap!==cap||saved.funding!==funding))throw Error('Check the earlier authorization before changing the funding or limit.');
       if(!saved){saved={key:crypto.randomUUID(),cap,funding};localStorage.setItem(key,JSON.stringify(saved));}
       const agreement=await api<{id:string}>('/commerce/agreements','POST',{offerId:offer.id,...saved,confirm:true});
+      rememberPlannerCheckout(agreement.id);
       go(receipt(view,agreement.id));
       if(offer.kind==='resource'&&funding==='sponsored'){
         await api('/commerce/agreements/'+agreement.id+'/start','POST',{});
@@ -149,7 +154,7 @@ function Checkout({view,offer,data,member,run,go}:{view:ProgrammeView;offer:Offe
     </article>
     <section className="c-panel">
       <h2>{money(offer.rate_shannons)}{offer.kind==='session'&&<small> per {offer.unit_seconds} seconds</small>}</h2>
-      {existing?<a className="c-button" href={receipt(view,existing.id)}>Continue {offer.kind}</a>:offer.available===false?<p role="status">{offer.availabilityReason??'This service is unavailable.'}</p>:offer.host_id===member.id?<p>This is your published offer.</p>:sponsored||data.personalReady?<form className="c-form" onSubmit={authorize}>
+      {existing?<a className="c-button" href={receipt(view,existing.id)} onClick={()=>rememberPlannerCheckout(existing.id)}>Continue {offer.kind}</a>:offer.available===false?<p role="status">{offer.availabilityReason??'This service is unavailable.'}</p>:offer.host_id===member.id?<p>This is your published offer.</p>:sponsored||data.personalReady?<form className="c-form" onSubmit={authorize}>
         <label>Pay with<select value={funding} onChange={e=>setFunding(e.target.value)}><option value="sponsored" disabled={!sponsored}>Community sponsorship</option><option value="personal" disabled={!data.personalReady}>My wallet</option></select></label>
         {offer.kind==='session'&&<label>Session limit<select value={units} onChange={e=>setUnits(Number(e.target.value))}>{Array.from({length:offer.max_units},(_,i)=><option value={i+1} key={i}>{i+1} · {(i+1)*offer.unit_seconds}s</option>)}</select></label>}
         <p>Total limit with fees <strong>{money(cap)}</strong></p>

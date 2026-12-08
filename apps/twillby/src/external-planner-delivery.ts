@@ -1,11 +1,11 @@
 import express from 'express';
 import { resolve } from 'node:path';
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+import { plannerChallenge, verifyPlannerReturn, type PlannerConfig } from './planner-return.js';
 
 export function externalPlanner(options: {
   assets: string;
-  resourceId: string;
+  checkout: URL;
+  planner: PlannerConfig;
   destination: string;
   amount: string;
   inspectReceipt: (id: string) => Promise<unknown>;
@@ -21,15 +21,24 @@ export function externalPlanner(options: {
     next();
   });
   app.use(express.json({ limit: '1kb' }));
+  app.get('/checkout', (_req, res) => {
+    const challenge = plannerChallenge();
+    res.cookie('__Host-planner', challenge, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 3_600_000 });
+    const destination = new URL(options.checkout);
+    destination.searchParams.set('planner', challenge);
+    return res.redirect(303, destination.href);
+  });
   app.post('/api/redeem', async (req, res) => {
-    const match = /^twillby-(.+)\.md$/.exec(String(req.body?.filename ?? ''));
-    const id = match?.[1];
-    if (!id || !uuid.test(id)) return res.status(400).json({ error: 'Choose your Twillby receipt download.' });
+    if (req.get('origin') !== options.planner.origin) return res.sendStatus(403);
+    const challenge = req.get('cookie')?.split(';').map(cookie => cookie.trim())
+      .find(cookie => cookie.startsWith('__Host-planner='))?.slice('__Host-planner='.length);
+    const purchase = verifyPlannerReturn(options.planner, req.body?.purchase, challenge);
+    if (!purchase) return res.status(403).json({ error: 'Return from your settled Twillby purchase.' });
     let receipt: any;
-    try { receipt = await options.inspectReceipt(id); }
+    try { receipt = await options.inspectReceipt(purchase.unitId); }
     catch { return res.status(503).json({ error: 'The provider could not check this payment. Try your original receipt again.' }); }
-    if (receipt?.state !== 'Paid' || receipt.destination !== options.destination || receipt.currency !== 'Fibt' ||
-        receipt.amount !== options.amount || receipt.delivery?.resourceId !== options.resourceId ||
+    if (receipt?.state !== 'Paid' || receipt.paymentHash !== purchase.paymentHash || receipt.destination !== options.destination || receipt.currency !== 'Fibt' ||
+        receipt.amount !== options.amount || receipt.delivery?.resourceId !== options.planner.resourceId ||
         receipt.evidence?.pendingCount !== 0 || typeof receipt.delivery?.markdown !== 'string') {
       return res.status(404).json({ error: 'A settled receipt for this planning kit is required.' });
     }
