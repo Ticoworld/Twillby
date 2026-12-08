@@ -217,3 +217,20 @@ Merged Codex `4ecb191` (Relay, `return_url`, handoff status). Verified on the re
 ## Released product integration
 
 Relay is the deployed embedded rescue reference. The public contract for case handoff, status, milestone reporting and repeat assistance is in [the sponsor integration guide](https://twillby.getmatterkeep.com/sponsor-integration.md). The organizer's activation response includes persistent integration metadata. The organizer can rotate or revoke a key and set an HTTPS return address when creating one. The verified milestone count and reconciled cost appear independently from organizer-recorded outcomes. Migration 040 grants the public runtime only the access it needs to the observation and case tables.
+
+## v5.4 — merged main e4e7d2e: verified milestones, integration management, repeat cases
+
+Earlier requests now implemented by Codex and adopted: integrations list/rotate/revoke (server-side), `return_url`, handoff status, server-verified milestones (`verified_milestone` on cases; `verified_milestones`, `cost_per_verified_milestone_shannons` in metrics), cases with `issue`, repeat assistance via `previousRequestKey`. The earlier `rescue.js` Planner drop-in is removed; Relay is the reference embedded journey.
+
+- Outcomes tab: **Verified by your product**, **Time to milestone** (median across verified cases) and **Cost per verified milestone**, separate from customer-reported and sponsor-confirmed resolution. A case shows the product's evidence and how long it took. The sponsor's manual "goal reached" control is hidden once the product has verified.
+- Your product tab: step 4 documents milestone reporting and returning customers; snippets send `issue`.
+- Customer arrival from a product shows their problem, the sponsor's allowance, sponsored services and a way back.
+- Exhausted allowance: service page says the allowance does not cover it and how much is left.
+
+Verified against the real stack: `ui-real-integration` (handoff, retry, verified milestone, repeat case, join, top-up, expert invite, revoke), `ui-real-edge` (reused link, external checkout, withdrawn, exhausted, expired + renew).
+
+### Genuine remaining blockers
+1. **Live sessions** cannot be run against the real backend here: the local stack has no LiveKit media, and public Pudge marks sessions unavailable in preview. Session UI is only fixture-tested.
+2. **Relay itself** requires HTTPS origins, so it cannot run against the local HTTP stack; I exercised its server-side calls (handoff, milestone, repeat) directly and the customer and sponsor screens in the browser. A walk through the deployed Relay by a human is still needed.
+3. **No real human sessions yet.** Usability is judged from scripted journeys and automated accessibility checks only; no screen-reader pass.
+4. External-checkout return from a separate planner origin needs the deployed Planner.

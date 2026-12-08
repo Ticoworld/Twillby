@@ -11,7 +11,10 @@ export type Blocker = {
   id: string; programme_id?: string; member_id?: string; member_display_name?: string | null; issue: string; ticket_reference: string | null;
   milestone_id?: string; milestone_version?: number; milestone_definition: string | null; created_at: string;
   outcomes: OutcomeEvent[]; assistance: Assist[];
+  /** Written by the sponsor's own server when it verifies the task in its product. Separate from any manual note. */
+  verified_milestone?: VerifiedMilestone | null;
 };
+export type VerifiedMilestone = {observed_at: string; evidence: string; time_to_milestone_seconds: number | string};
 export type Metrics = {
   programme_spent_shannons: string; sponsored_commerce_spent_shannons: string; blocker_linked_spent_shannons: string;
   verified_milestones?: string; verified_milestone_spend_shannons?: string; cost_per_verified_milestone_shannons?: string | null;
@@ -88,3 +91,16 @@ export function useMyBlockers(every = 20000) {
 }
 export type MyBlocker = {programmeId: string; blocker: Blocker};
 export const viewOf = (views: ProgrammeView[], programmeId: string) => views.find(v => v.programme.id === programmeId);
+
+/** Plain duration for time-to-milestone, from whole seconds. */
+export function duration(seconds: number | string) {
+  const s = Math.max(0, Math.floor(Number(seconds)));
+  if (s < 90) return s + ' seconds';
+  if (s < 5400) return Math.round(s / 60) + ' minutes';
+  if (s < 172800) return Math.round(s / 3600) + ' hours';
+  return Math.round(s / 86400) + ' days';
+}
+export function medianSeconds(list: Pick<Blocker, 'verified_milestone'>[]) {
+  const v = list.flatMap(b => b.verified_milestone ? [Number(b.verified_milestone.time_to_milestone_seconds)] : []).sort((a, b) => a - b);
+  return v.length ? v[Math.floor((v.length - 1) / 2)] : null;
+}

@@ -225,7 +225,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
               {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>{view.community.name} pays.</b> {money(String(allow.pool))} left in your allowance.</span></p>
                 : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
               <Button tone="primary" block onClick={() => setSheet(true)}>{info.verb}</Button></>
-          : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>Ask an organizer to sponsor this service for you, or set up your own account to pay.</span></p><a className="btn soft block" href="/app/wallet">Set up my account</a></div>}
+          : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>{allow.shared ? <><b>{allow.reason || 'Your sponsored allowance does not cover this.'}.</b> You have {money(String(allow.left))} left. Ask {view.community.name} to top it up, or set up your own account to pay.</> : 'Ask an organizer to sponsor this service for you, or set up your own account to pay.'}</span></p><a className="btn soft block" href="/app/wallet">Set up my account</a></div>}
         <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before anything is authorized.'}</p>
       </aside>
     </div>

@@ -51,9 +51,9 @@ export function Invite({token}: {token: string}) {
   if (joined) return <div className="page"><div className="arrive">
     <div className="arrive-main"><span className="eyebrow">You're in</span>
       <h1>{view?.community.name ?? 'Sponsored help'}</h1>
+      {joined.issue && <figure className="problem-quote"><figcaption className="eyebrow">Your problem, sent from {shared?.return_url ? new URL(shared.return_url).hostname : 'the product'}</figcaption><blockquote>{joined.issue}</blockquote></figure>}
       {left > 0n ? <div className="pass big"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored for you</span><Amount value={String(left)} className="" /><p>{shared ? 'Shared across every expert here, until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) + '. Your sponsor pays the expert.' : 'Your sponsor pays the expert. You pay nothing.'}</p></div>
         : <div className="pass pending"><span className="mark"><Mark size={30} /></span><span className="display" style={{fontSize: '1.6rem'}}>Access is being set up</span><p>Your sponsor hasn't released your allowance yet. It appears here and on Home the moment it does.</p></div>}
-      {joined.issue && <p className="small muted" style={{maxWidth: '46ch'}}>{joined.issue}</p>}
       {goal && <p className="small muted" style={{maxWidth: '46ch'}}>Your sponsor wants you to get to: <b>{goal}</b></p>}
       <div className="row wrap">
         {left > 0n && scoped.some(l => l.offer.kind !== 'resource') && <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button>}

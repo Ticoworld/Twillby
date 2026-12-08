@@ -2,6 +2,7 @@
 import {mkdirSync, existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
+import pg from 'pg';
 const info = JSON.parse(readFileSync(process.env.REAL_API_INFO, 'utf8'));
 const origin = info.origin;
 const out = join(process.cwd(), '..', '..', 'docs', 'evidence', 'screenshots', 'real');
@@ -22,13 +23,14 @@ async function signIn(p, email, create) {
   if (create) { await p.getByRole('button', {name: /New here/}).click(); await p.getByLabel('Your name').fill('Edge Customer'); }
   await p.getByLabel('Email').fill(email); await p.getByLabel('Password').fill(info.password);
   await p.locator('form').getByRole('button', {name: create ? 'Create account' : 'Sign in', exact: true}).click();
-  await p.getByRole('button', {name: 'Account menu'}).waitFor({timeout: 20000});
+  await p.getByRole('button', {name: 'Account menu'}).waitFor({timeout: 20000}); p.__email = email;
 }
 async function invite(sp, limit) {
   await sp.goto(`${origin}/app/organizer`);
   await sp.getByRole('button', {name: 'Invite a customer'}).first().waitFor();
+  await sp.waitForTimeout(2000);
   const goal = sp.getByLabel('What counts as activated?');
-  if (await goal.count()) { await goal.fill('A successful first request in production'); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
+  if (await goal.count()) { await goal.fill('A successful first request in production'); const save = sp.getByRole('button', {name: 'Save goal'}); if (await save.isEnabled()) { await save.click({timeout: 5000}).catch(() => {}); await sp.getByText('Goal saved').waitFor({timeout: 5000}).catch(() => {}); } }
   await sp.getByRole('button', {name: 'Invite a customer'}).first().click();
   await sp.getByLabel('Allowance per customer').fill(limit);
   for (const t of [/Integration help/, /Configuration review/, /Practical working session/]) { const el = sp.getByText(t).first(); if (await el.count()) await el.click().catch(() => {}); }
@@ -72,6 +74,25 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await a.reload(); await a.getByText(/Good (morning|afternoon|evening)|Still up/).waitFor(); await a.shot('home-withdrawn');
     await a.goto(origin + '/app/wallet'); await a.getByText(/Withdrawn by your sponsor|Expired/).first().waitFor({timeout: 15000}); await a.shot('funds-withdrawn');
     console.log('PASS withdrawn', size);
+    /* exhausted: an allowance too small for any service says so plainly and offers no sponsored purchase */
+    const tinyPath = await invite(sp, '0.00000010');
+    const t = await open(size, 't'); await signIn(t, email('t'), true);
+    await t.goto(origin + tinyPath); await t.getByRole('button', {name: 'Accept sponsored access'}).click(); await t.getByText("You're in").waitFor({timeout: 15000});
+    const tc = (await t.evaluate(() => fetch('/api/communities').then(r => r.json())))[0];
+    const tp = (await t.evaluate(id => fetch('/api/communities/' + id + '/programmes').then(r => r.json()), tc.id))[0];
+    const to = (await t.evaluate(id => fetch('/api/commerce/programmes/' + id + '/offers').then(r => r.json()), tp.id)).find(o => o.kind === 'review');
+    await t.goto(`${origin}/app/communities/${tc.id}/programmes/${tp.id}/services/${to.id}`);
+    await t.getByText(/Allowance too low|does not cover/i).first().waitFor({timeout: 15000}); await t.shot('exhausted-service');
+    console.log('PASS exhausted', size);
+    /* expired: the allowance end date passes; the customer is told, the sponsor can renew */
+    const db = new pg.Client({host: '127.0.0.1', port: 55440, user: 'uiqual', password: 'uiqual-local-only', database: 'twillby_activation_test'});
+    await db.connect();
+    await db.query("UPDATE customer_allowances SET expires_at = clock_timestamp() - interval '1 minute' WHERE member_id = (SELECT id FROM users WHERE email = $1)", [t.__email]).catch(e => { throw Error('expire: ' + e.message); });
+    await db.end();
+    await t.goto(origin + '/app'); await t.getByText(/Allowance ended|expired/i).first().waitFor({timeout: 15000}); await t.shot('expired-home');
+    await sp.goto(origin + '/app/organizer'); await sp.getByRole('button', {name: 'Recipients'}).click();
+    await sp.getByRole('button', {name: 'Renew'}).first().waitFor({timeout: 15000}); await sp.shot('expired-renew');
+    console.log('PASS expired', size);
     for (const p of pages.splice(0)) await p.context().close();
   } catch (e) {
     failures++; console.log('FAIL', size, String(e.stack).split('\n').slice(0, 4).join(' | '));

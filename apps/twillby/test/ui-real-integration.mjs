@@ -17,7 +17,7 @@ async function open(size, role) {
   page.shot = async label => { await page.waitForTimeout(400); await page.screenshot({path: join(out, `integration-${size}-${role}-${String(++n).padStart(2, '0')}-${label}.png`)}).catch(() => {}); };
   return page;
 }
-const handoff = (secret, requestKey) => fetch(origin + '/api/sponsor-integrations/handoff', {method: 'POST', headers: {Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json'}, body: JSON.stringify({requestKey})});
+const handoff = (secret, requestKey) => fetch(origin + '/api/sponsor-integrations/handoff', {method: 'POST', headers: {Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json'}, body: JSON.stringify({requestKey, issue: 'Stock webhook retries overwrite current inventory.'})});
 
 for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
   let sp;
@@ -63,9 +63,18 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await c.getByText("You're in").waitFor({timeout: 15000});
     await c.getByRole('link', {name: /Back to relay.example.test/}).waitFor({timeout: 10000}); await c.shot('joined');
     console.log('PASS customer-join', size);
+    /* the product server verifies the task and reports it; a returning customer gets a distinct case */
+    const ms = await fetch(origin + '/api/sponsor-integrations/handoff/milestone', {method: 'POST', headers: {Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json'}, body: JSON.stringify({caseId: j1.caseId, requestKey: key, eventId: 'event-' + Date.now() + '-replay', evidence: 'Replay passed: final stock A=9, B=3.'})});
+    const msj = await ms.json(); if (ms.status !== 200 || msj.time_to_milestone_seconds === undefined) throw Error('milestone failed ' + ms.status + ' ' + JSON.stringify(msj));
+    const again = await (await fetch(origin + '/api/sponsor-integrations/handoff', {method: 'POST', headers: {Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json'}, body: JSON.stringify({requestKey: 'repeat-' + Date.now() + '-case-two', previousRequestKey: key, issue: 'Second problem: webhook retries.'})})).json();
+    if (!again.url) throw Error('repeat handoff failed ' + JSON.stringify(again));
+    await c.goto(again.url); await c.getByRole('button', {name: 'Accept sponsored access'}).first().click(); await c.getByText("You're in").waitFor({timeout: 15000}); await c.shot('repeat-case');
+    console.log('PASS verified-milestone+repeat', size);
     /* sponsor sees the customer by name, tops the allowance up, then revokes the key */
     await sp.goto(`${origin}/app/organizer`); await sp.getByRole('button', {name: 'Recipients'}).click();
     await sp.getByText('Handoff Customer').first().waitFor({timeout: 15000});
+    await sp.getByRole('button', {name: 'Outcomes'}).click(); await sp.getByText('Verified by your product').first().waitFor({timeout: 15000}); await sp.shot('verified');
+    await sp.getByRole('button', {name: 'Recipients'}).click();
     await sp.getByRole('button', {name: 'Add budget'}).first().click();
     await sp.getByLabel('Add (CKB)').fill('0.000001');
     await sp.locator('form').getByRole('button', {name: 'Add budget'}).click();

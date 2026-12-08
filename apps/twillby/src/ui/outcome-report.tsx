@@ -2,7 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {api} from '../api.js';
 import type {Activation, ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
-import {EVIDENCE_MAX, activationApi, heldOn, issueTitle, resolution, spentOn, type Blocker, type Metrics, type OutcomeKind} from './activation.js';
+import {EVIDENCE_MAX, activationApi, duration, heldOn, medianSeconds, issueTitle, resolution, spentOn, type Blocker, type Metrics, type OutcomeKind} from './activation.js';
 import {BlockerCard} from './blocker.js';
 import {Button, ErrorPanel, Empty, Sheet, Skeletons, kindInfo, money, statusText, useAction, useApp, useFetch} from './core.js';
 import {History, Verdicts} from './problems.js';
@@ -40,7 +40,8 @@ function CaseSheet({view, blocker, who, milestone, onClose, reload}: {view: Prog
         {b.assistance.length > 0 && <p className="small muted" style={{marginTop: 8}}>Spent <b className="num">{money(String(spentOn(b)))}</b>{heldOn(b) > 0n && <> · held <b className="num">{money(String(heldOn(b)))}</b></>}</p>}</section>
       <section><h3 className="sh-h">What each side says</h3><Verdicts b={b} viewer="sponsor" /></section>
       <Confirm reload={reload} blocker={b} kind="resolution" title="Is the problem resolved?" hint="What you checked, e.g. reproduced the fix" options={[['resolved', 'Resolved'], ['unresolved', 'Not resolved']]} />
-      {milestone && <Confirm reload={reload} blocker={b} kind="milestone" title="Did they reach the goal?" hint="What you observed, e.g. first live request in production" options={[['achieved', 'Goal reached'], ['not_achieved', 'Not reached']]} />}
+      {b.verified_milestone && <section><h3 className="sh-h">Verified by your product</h3><p style={{margin: 0}}>{b.verified_milestone.evidence}</p><p className="small muted" style={{marginTop: 6}}>{duration(b.verified_milestone.time_to_milestone_seconds)} after the request · {new Date(b.verified_milestone.observed_at).toLocaleString()}</p></section>}
+      {milestone && !b.verified_milestone && <Confirm reload={reload} blocker={b} kind="milestone" title="Did they reach the goal?" hint="What you observed, e.g. first live request in production" options={[['achieved', 'Goal reached'], ['not_achieved', 'Not reached']]} />}
       {milestone && <p className="small muted">Goal when this was filed: {b.milestone_definition ?? milestone}</p>}
       {b.outcomes.length > 0 && <section><h3 className="sh-h">History</h3><History events={b.outcomes} /></section>}
     </>}
@@ -70,6 +71,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
   const shown = rows.filter(x => filter === 'all' || (filter === 'review' ? review.includes(x) : filter === 'confirmed' ? confirmed.includes(x) : !confirmed.includes(x)));
   const bar = (n: number) => ({width: (rows.length ? Math.max(n ? 6 : 0, Math.round(n / rows.length * 100)) : 0) + '%'});
   const current = blockers.find(b => b.id === openId) ?? null;
+  const timeTo = medianSeconds(blockers);
 
   return <div className="report">
     <div className="rp-head">
@@ -82,8 +84,12 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
         <div><span>Not resolved</span><i className="r" style={bar(unresolved.length)} /><b>{unresolved.length}</b></div>
         <div><span>No help yet</span><i className="n" style={bar(noHelp.length)} /><b>{noHelp.length}</b></div>
       </div></div>
+    {m?.verified_milestones != null && <div className="rp-verified" aria-label="Verified by your product">
+      <div><span className="eyebrow">Verified by your product</span><b className="num">{m.verified_milestones}</b><small>{rows.length ? 'of ' + rows.length + (rows.length === 1 ? ' case' : ' cases') : 'cases'}</small></div>
+      <div><span className="eyebrow">Time to milestone</span>{timeTo != null ? <b>{duration(timeTo)}</b> : <b className="na">Not yet available</b>}<small>median, from request to verification</small></div>
+      <div><span className="eyebrow">Cost per verified milestone</span>{m.cost_per_verified_milestone_shannons ? <b className="num">{money(whole(m.cost_per_verified_milestone_shannons))}</b> : <b className="na">Not yet available</b>}<small>settled spend on verified cases</small></div></div>}
     {m && <div className="rp-plan"><span className="eyebrow">Goal</span><b>{milestone ?? 'No goal set'}</b>
-      <span className="muted"> · <b className="num">{m.blockers_with_achieved_milestone}</b> reached it · {money(m.programme_spent_shannons)} spent in total{m.sponsored_commerce_spent_shannons !== m.blocker_linked_spent_shannons && <>, {money(m.blocker_linked_spent_shannons)} tied to a problem</>}</span></div>}
+      <span className="muted"> · <b className="num">{m.blockers_with_achieved_milestone}</b> marked reached by you · {money(m.programme_spent_shannons)} spent in total{m.sponsored_commerce_spent_shannons !== m.blocker_linked_spent_shannons && <>, {money(m.blocker_linked_spent_shannons)} tied to a problem</>}</span></div>}
     {rows.length === 0 ? <Empty spot="activity" title="No problems filed yet"><p>When a recipient describes what is blocking them, the case appears here with every payment and answer.</p></Empty> : <>
       <div className="chips" role="group" aria-label="Filter cases">{([['all', 'All'], ['review', 'To review'], ['confirmed', 'Confirmed'], ['open', 'Not confirmed']] as const).map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '')} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}</div>
       <div className="panel list" style={{padding: '4px 16px'}}>{shown.length === 0 ? <p className="muted" style={{padding: 16}}>Nothing in this view.</p> : shown.map(({b, r}) => <button type="button" className="item rowbtn" key={b.id} onClick={() => setOpenId(b.id)}>

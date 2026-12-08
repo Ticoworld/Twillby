@@ -8,6 +8,12 @@ import {api} from '../api.js';
 
 const short = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
 
+const MILESTONE = `curl -X POST $TWILLBY_ORIGIN/api/sponsor-integrations/handoff/milestone \
+  -H "Authorization: Bearer $TWILLBY_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"caseId":"CASE_ID_FROM_HANDOFF","requestKey":"ticket-48213-attempt-1","eventId":"replay-7460b1f2","evidence":"Replay passed: final stock A=9, B=3."}'
+
+# 200 {"observed_at":"…","time_to_milestone_seconds":…}`;
 const LANGS = [['curl', 'curl'], ['node', 'Node'], ['python', 'Python']] as const;
 function snippet(lang: (typeof LANGS)[number][0], origin: string, secret: string) {
   const url = origin + '/api/sponsor-integrations/handoff';
@@ -115,6 +121,10 @@ export function Integration({view}: {view: ProgrammeView}) {
           <li><div className="setup-n">3</div><div className="setup-b"><h3>Send the customer to the link</h3>
             <p className="muted small">The link is private and single use for 30 minutes. The customer signs in or signs up, sees what you are offering, and describes the problem. Their allowance lasts 7 days. After the customer completes the product task, report it from your server at /api/sponsor-integrations/handoff/milestone.</p>
             <ul className="rules"><li>Call from your server, never from a browser. The request must have no cookies or Origin header.</li><li><b>401</b> key unknown, expired or revoked. <b>400</b> bad <code>requestKey</code>. <b>409</b> budget or experts unavailable.</li><li>Send a short technical issue without personal or secret data. Twillby applies the terms set here.</li></ul></div></li>
+          <li><div className="setup-n">4</div><div className="setup-b"><h3>Report the result from your product</h3>
+            <p className="muted small">Your server checks that the customer's task really works, then reports it once. This is the one fact Twillby cannot know on its own, and it is shown to you as <b>Verified by your product</b>, separate from what the customer or you say.</p>
+            <div className="code"><pre tabIndex={0}>{MILESTONE}</pre><button type="button" className="link small" onClick={() => void copy('ms', MILESTONE)}>{copied === 'ms' ? 'Copied' : 'Copy'}</button></div>
+            <ul className="rules"><li>Use a stable <code>eventId</code> and keep it with your support record. An identical retry returns the original receipt. A second event for the same case returns <b>409</b>.</li><li>Twillby records the time from request to verification and the settled spend on that case, so you see time to milestone and cost per verified milestone on the Outcomes tab.</li><li><b>Returning customer?</b> Send a new <code>requestKey</code> with <code>previousRequestKey</code> from their earlier case. They keep their allowance, and the new case is tracked separately.</li></ul></div></li>
         </ol>
 
         <section className="panel"><h3 style={{margin: '0 0 6px'}}>Your keys</h3>
@@ -138,12 +148,12 @@ function Demo({company, milestone, limit}: {company: string; milestone: string |
       {i === 0 && <div className="app-win"><div className="app-bar"><i /><i /><i /><b>Workshop Planner</b></div>
         <div className="app-body"><p className="err"><Icon name="alert" size={16} /> Your agenda will not download</p><p className="muted small">The planner is a sample product. Any product can offer this at the moment a customer is stuck.</p>
           <button type="button" className="btn primary small" onClick={() => setI(1)}><Icon name="gift" size={16} fill={false} />Get expert help, paid by {company}</button></div></div>}
-      {i === 1 && <div className="trace"><code>POST /api/sponsor-integrations/handoff</code><code>Authorization: Bearer ••••  {'{'} "requestKey": "planner-…" {'}'}</code><code className="ok">200 {'{'} "url": "…/app/join/Qjdf…" {'}'}</code><p className="muted small">Your server sends only a request key. The link expires in 30 minutes and works once.</p><button type="button" className="btn primary small" onClick={() => setI(2)}>Redirect the customer</button></div>}
+      {i === 1 && <div className="trace"><code>POST /api/sponsor-integrations/handoff</code><code>Authorization: Bearer ••••  {'{'} "requestKey": "ticket-…", "issue": "Stock webhook retries overwrite inventory" {'}'}</code><code className="ok">200 {'{'} "url": "…/app/join/Qjdf…" {'}'}</code><p className="muted small">Your server sends a request key and a short description of the blocker. The link expires in 30 minutes and works once.</p><button type="button" className="btn primary small" onClick={() => setI(2)}>Redirect the customer</button></div>}
       {i === 2 && <div className="tw-win"><span className="mark"><Mark size={26} /></span><h3>{company} will pay an expert to get you unstuck.</h3>
         <p className="num">{money(limit)}</p><p className="muted small">set aside for you{milestone ? <>. The goal: <b>{milestone}</b></> : ''}. You never pay.</p>
         <button type="button" className="btn primary small" onClick={() => setI(3)}>Accept sponsored access</button></div>}
       {i === 3 && <div className="tw-win"><span className="tick"><Icon name="check" size={20} /></span><h3>Back to building</h3>
-        <p className="muted small">The customer described the blocker, picked an expert and got help. Once they confirm it worked and you confirm it too, it counts toward your goal on the Outcomes tab.</p>
+        <p className="muted small">The customer described the blocker, picked an expert and got help. Your product then verifies the task works and reports it. That shows on the Outcomes tab as verified, apart from what the customer and you say.</p>
         <button type="button" className="btn soft small" onClick={() => setI(0)}>Start over</button></div>}
     </div>
   </aside>;

@@ -17,7 +17,7 @@ let bad = 0;
 for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {width: 1360, height: 900}], ['mobile', {width: 390, height: 844}]]) {
   const ctx = await browser.newContext({viewport: vp, colorScheme: scheme, reducedMotion: 'reduce'});
   for (const [name, url, tab] of pages) {
-    const p = await ctx.newPage(); await p.goto(origin + url); await p.waitForTimeout(1200);
+    const p = await ctx.newPage(); await p.goto(origin + url); await p.waitForTimeout(2200);
     if (tab) await p.getByRole('button', {name: tab, exact: true}).click().then(() => p.waitForTimeout(600)).catch(() => {});
     await p.evaluate(axe);
     const res = await p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']}));

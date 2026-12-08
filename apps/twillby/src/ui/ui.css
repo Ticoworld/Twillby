@@ -790,3 +790,7 @@ small.good{color:var(--mint-ink)}
 :root[data-theme=dark] .app-body .err{color:#ff7d95}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .link,:root:not([data-theme=light]) .section>header a,:root:not([data-theme=light]) .tag.violet,:root:not([data-theme=light]) .hero h1 em{color:var(--violet-2)}
   :root:not([data-theme=light]) .app-body .err{color:#ff7d95}}
+.rp-verified{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:16px;border-radius:20px;background:color-mix(in srgb,var(--jade,#0b7a5a) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--jade,#0b7a5a) 28%,var(--line))}
+.rp-verified>div{display:grid;gap:2px}.rp-verified b{font-size:1.35rem;line-height:1.2}.rp-verified .na{font-size:.95rem;color:var(--ink-3);font-weight:600}.rp-verified small{color:var(--ink-3);font-size:.78rem}
+.problem-quote{margin:0;padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);max-width:46ch}
+.problem-quote blockquote{margin:6px 0 0;font-weight:650;white-space:pre-line;overflow-wrap:anywhere}

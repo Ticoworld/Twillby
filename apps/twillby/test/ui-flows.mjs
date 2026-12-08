@@ -131,7 +131,8 @@ const flows = {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
     await p.getByRole('button', {name: 'Outcomes'}).click();
     await p.getByText('Cost per confirmed resolution').first().waitFor();
-    await p.getByText(/1 confirmed by you/).waitFor(); await s('report');
+    await p.getByText(/1 confirmed by you/).waitFor();
+    await p.getByText('Cost per verified milestone').waitFor(); await p.getByText('Time to milestone').waitFor(); await s('report');
     await p.getByRole('button', {name: 'To review', exact: true}).click();
     await p.getByRole('button', {name: /API key rejected in production/}).click();
     await p.getByText('Has not reported yet').or(p.getByText('Says it is resolved')).first().waitFor();
