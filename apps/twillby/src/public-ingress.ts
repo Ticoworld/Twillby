@@ -1,3 +1,4 @@
+import { consumerPath } from './consumer-routes.js';
 import express from 'express';import http from 'node:http';
 export type PublicIngressOptions={origin:string;application:string;webhooks?:Record<string,string>};
 const loopback=(value:string)=>{const u=new URL(value);if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||u.username||u.password||u.search||u.hash)throw Error('Private loopback ingress target required');return u;};
@@ -22,7 +23,7 @@ export function publicIngress(options:PublicIngressOptions){
   if(webhook){if(!target||req.method!=='POST')return res.status(404).end();if(!req.get('authorization'))return res.status(403).end();if(Number(req.get('content-length')??'0')>131072||!['identity',undefined].includes(req.get('content-encoding')))return res.status(413).end();}
   else{
    if(path==='/api/public-readiness'||path.startsWith('/api/qualification')||path.startsWith('/wallet')||path.startsWith('/rpc'))return res.status(404).end();
-   const api=path.startsWith('/api/'),asset=req.method==='GET'&&(path==='/'||path.startsWith('/assets/')||path.startsWith('/icons/')||['/manifest.webmanifest','/service-worker.js','/favicon.ico'].includes(path));
+   const api=path.startsWith('/api/'),asset=req.method==='GET'&&(path==='/'||consumerPath.test(path)||path.startsWith('/assets/')||path.startsWith('/icons/')||['/manifest.webmanifest','/service-worker.js','/favicon.ico'].includes(path));
    if(!api&&!asset)return res.status(404).end();
    if(['POST','PUT','PATCH','DELETE'].includes(req.method)&&req.get('origin')!==options.origin)return res.status(403).end();
   }

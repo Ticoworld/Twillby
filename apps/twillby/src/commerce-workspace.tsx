@@ -11,24 +11,24 @@ import OwnerAccountPanel from './owner-account-panel.js';
 import BrowserAccountPanel from './browser-account-panel.js';
 import {ownerServiceConsent,stopOwnerService} from './owner-wallet-browser.js';
 
-type Props={programmeId:string;memberId:string;role:string;members:{id:string;display_name:string}[];run:(fn:()=>Promise<void>)=>Promise<void>;refresh:()=>Promise<void>};
+type Props={providerWorkspace?:boolean;programmeId:string;memberId:string;role:string;members:{id:string;display_name:string}[];run:(fn:()=>Promise<void>)=>Promise<void>;refresh:()=>Promise<void>};
 const readForm=(event:React.FormEvent<HTMLFormElement>)=>{event.preventDefault();return Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string,string>;};
 function Document({body}:{body:string}){return <div className="commerce-document"><Markdown remarkPlugins={[remarkGfm]} skipHtml components={{img:()=> <em>Image reference · open the original attachment to inspect it.</em>,a:({children,...props})=><a {...props} target="_blank" rel="noreferrer">{children}</a>}}>{body}</Markdown></div>;}
 
 export default function CommerceWorkspace(props:Props){
- const [organizerGrants,setOrganizerGrants]=useState<any[]>([]),[resource,setResource]=useState<any>(null),[offers,setOffers]=useState<any[]>([]),[activity,setActivity]=useState<any[]>([]),[profiles,setProfiles]=useState<any[]>([]),[sponsorships,setSponsorships]=useState<any[]>([]),[selected,setSelected]=useState<string|null>(()=>sessionStorage.getItem('twillby:commerce:'+props.programmeId)),[expanded,setExpanded]=useState(false),[fee,setFee]=useState('0'),[network,setNetwork]=useState(''),[personalReason,setPersonalReason]=useState(''),[personal,setPersonal]=useState(false),[history,setHistory]=useState(false);
+ const [organizerGrants,setOrganizerGrants]=useState<any[]>([]),[resource,setResource]=useState<any>(null),[offers,setOffers]=useState<any[]>([]),[activity,setActivity]=useState<any[]>([]),[profiles,setProfiles]=useState<any[]>([]),[sponsorships,setSponsorships]=useState<any[]>([]),[selected,setSelected]=useState<string|null>(()=>sessionStorage.getItem('twillby:commerce:'+props.programmeId)),[expanded,setExpanded]=useState(Boolean(props.providerWorkspace)),[fee,setFee]=useState('0'),[network,setNetwork]=useState(''),[personalReason,setPersonalReason]=useState(''),[personal,setPersonal]=useState(false),[history,setHistory]=useState(false);
  const load=async()=>{const [o,a,p,s,status]=await Promise.all([api<any[]>('/commerce/programmes/'+props.programmeId+'/offers'),api<any[]>('/commerce/programmes/'+props.programmeId+'/activity'),api<any[]>('/commerce/profiles'),api<any[]>('/commerce/sponsorships'),api<any>('/commerce-status')]);if(props.role==='organizer')setOrganizerGrants(await api<any[]>('/commerce/programmes/'+props.programmeId+'/sponsorships'));setOffers(o);setActivity(a);setProfiles(p);setSponsorships(s);setFee(status.maxFeeShannons);setPersonal(status.personalFundingReady);setPersonalReason(status.personalFundingReason??'');setNetwork(status.network??'');};
  useEffect(()=>{void load().catch(()=>{});const timer=setInterval(()=>void load().catch(()=>{}),3000);return()=>clearInterval(timer);},[props.programmeId]);
  const open=(id:string)=>{sessionStorage.setItem('twillby:commerce:'+props.programmeId,id);setSelected(id);};
  return <section className="commerce-workspace">
-  <div className="commerce-intro"><span className="eyebrow">LEARN, COLLABORATE, GET UNSTUCK</span><h2>Good help, on your terms.</h2><p>Join a working session or request a focused review. Choose community sponsorship or your own connected account, with a clear spending limit and receipts for every charge.</p></div>
+  {!props.providerWorkspace&&<><div className="commerce-intro"><span className="eyebrow">LEARN, COLLABORATE, GET UNSTUCK</span><h2>Good help, on your terms.</h2><p>Join a working session or request a focused review. Choose community sponsorship or your own connected account, with a clear spending limit and receipts for every charge.</p></div>
   {network==='pudge-testnet'&&<p className="muted">Pudge testnet preview: test funds only. Community treasuries and providers use operator-run infrastructure. Browser member signing keys stay in the independent wallet window.</p>}
   {personalReason&&<p className="muted">{personalReason}</p>}
   <OwnerAccountPanel run={props.run} onChange={load}/>
-  <BrowserAccountPanel onChange={load}/>
+  <BrowserAccountPanel onChange={load}/></>}
   <section className="card"><ProviderEnrollmentPanel run={props.run} refresh={load}/></section>
   {selected&&<AgreementPanel key={selected} {...props} id={selected} onChange={load}/>}
-  <div className="grid commerce-offers">{offers.map(offer=><article className="card" key={offer.id}>
+  <div className="grid commerce-offers">{offers.filter(offer=>!props.providerWorkspace||offer.host_id===props.memberId).map(offer=><article className="card" key={offer.id}>
    <span className="eyebrow">{offer.kind==='session'?'LIVE SESSION':offer.kind==='resource'?'DIGITAL RESOURCE':'STRUCTURED REVIEW'} · {offer.host}</span><h2>{offer.title}</h2><p>{offer.brief}</p>
    <div className="commerce-price">{fmt(offer.rate_shannons)} <small>{offer.kind==='session'?'per '+offer.unit_seconds+' seconds of observed participation':offer.kind==='resource'?'for this digital resource':'for the agreed review'}</small></div>
    <p>{offer.kind==='resource'?'Immutable digital content delivered after independently verified payment.':offer.kind==='review'?`${offer.review_seconds}-second review window after funds are held. Acceptance: ${offer.outcome_authority==='requester'?'you':offer.outcome_authority==='organizer'?'the programme organizer':'the published objective checklist'}.`:'You can stop at any time. Already committed charges are checked to completion.'}</p>
@@ -58,18 +58,19 @@ export default function CommerceWorkspace(props:Props){
  </section>;
 }
 
-function AgreementPanel(props:Props&{id:string;onChange:()=>Promise<void>}){
- const [agreement,setAgreement]=useState<any>(null),[media,setMedia]=useState<any>(null),[notes,setNotes]=useState('');
+export function AgreementPanel(props:Props&{id:string;onChange:()=>Promise<void>}){
+ const [agreement,setAgreement]=useState<any>(null),[media,setMedia]=useState<any>(null),[notes,setNotes]=useState(''),[loadError,setLoadError]=useState(false);
  const stopped=useRef(false),consenting=useRef(false),renewing=useRef(false),current=useRef<any>(null);
- const load=async()=>{const result=await api<any>('/commerce/agreements/'+props.id);current.current=result;setAgreement(result);if(['stopping','finished','failed'].includes(result.state)){stopped.current=true;consenting.current=false;setMedia(null);sessionStorage.removeItem('twillby:commerce-consent:'+props.id);}return result;};
+ const load=async()=>{const result=await api<any>('/commerce/agreements/'+props.id);if(result.programme_id!==props.programmeId)throw Error('Agreement is unavailable in this programme.');current.current=result;setAgreement(result);setLoadError(false);if(['stopping','finished','failed'].includes(result.state)){stopped.current=true;consenting.current=false;setMedia(null);sessionStorage.removeItem('twillby:commerce-consent:'+props.id);}return result;};
  const stop=async()=>{stopped.current=true;consenting.current=false;setMedia(null);sessionStorage.removeItem('twillby:commerce-consent:'+props.id);const outcomes=await Promise.allSettled([stopOwnerService(current.current),api('/commerce/agreements/'+props.id+'/stop','POST',{})]);for(const outcome of outcomes)if(outcome.status==='rejected')throw outcome.reason;await load();await props.onChange();await props.refresh();};
  useEffect(()=>{
-  stopped.current=false;consenting.current=sessionStorage.getItem('twillby:commerce-consent:'+props.id)==='yes';setMedia(null);void load().catch(()=>{});
+  stopped.current=false;consenting.current=sessionStorage.getItem('twillby:commerce-consent:'+props.id)==='yes';setMedia(null);void load().catch(()=>setLoadError(true));
   const timer=setInterval(()=>void load().catch(()=>{}),1000);
   const consent=setInterval(()=>{if(consenting.current&&!renewing.current&&!stopped.current&&current.current?.member_id===props.memberId){renewing.current=true;void ownerServiceConsent(current.current).then(body=>{if(!stopped.current)return api('/commerce/agreements/'+props.id+'/consent','POST',body);}).catch(()=>{stopped.current=true;consenting.current=false;setMedia(null);}).finally(()=>{renewing.current=false;});}},750);
   const leave=()=>{if(consenting.current&&!stopped.current){stopped.current=true;consenting.current=false;void stopOwnerService(current.current).catch(()=>{});navigator.sendBeacon('/api/commerce/agreements/'+props.id+'/stop',new Blob(['{}'],{type:'application/json'}));}};
   window.addEventListener('pagehide',leave);return()=>{clearInterval(timer);clearInterval(consent);window.removeEventListener('pagehide',leave);};
  },[props.id]);
+ if(!agreement&&loadError)return <section className="card"><p role="alert">This agreement could not be opened.</p><button onClick={()=>void load().catch(()=>setLoadError(true))}>Try again</button></section>;
  if(!agreement)return <section className="card" role="status">Loading your service agreement…</section>;
  const host=agreement.host_id===props.memberId,member=agreement.member_id===props.memberId,unit=agreement.units?.at(-1),terminal=['finished','failed'].includes(agreement.state);
  const join=async()=>{
