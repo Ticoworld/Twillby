@@ -1,5 +1,5 @@
 import { consumerPath } from './consumer-routes.js';
-import express from 'express';import http from 'node:http';
+import express from 'express';import http from 'node:http';import {isIP} from 'node:net';
 export type PublicIngressOptions={origin:string;application:string;webhooks?:Record<string,string>};
 const loopback=(value:string)=>{const u=new URL(value);if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||u.username||u.password||u.search||u.hash)throw Error('Private loopback ingress target required');return u;};
 /** Fixed product and signed-webhook destinations only. Never a general proxy. */
@@ -30,7 +30,10 @@ export function publicIngress(options:PublicIngressOptions){
    if(['POST','PUT','PATCH','DELETE'].includes(req.method)&&req.get('origin')!==options.origin&&!sponsorHandoff)return res.status(403).end();
   }
   const headers={...req.headers,host:origin.host,'x-forwarded-proto':'https','x-forwarded-host':origin.host};
-  for(const name of ['connection','proxy-authorization','proxy-authenticate','upgrade','transfer-encoding','x-forwarded-for','forwarded'])delete (headers as Record<string,unknown>)[name];
+  const clientIp=req.get('cf-connecting-ip');
+  for(const name of ['connection','proxy-authorization','proxy-authenticate','upgrade','transfer-encoding','x-forwarded-for','forwarded','cf-connecting-ip','x-twillby-client-ip'])delete (headers as Record<string,unknown>)[name];
+  // This loopback listener receives its public traffic only from the named tunnel.
+  if(!webhook&&clientIp&&isIP(clientIp))(headers as Record<string,unknown>)['x-twillby-client-ip']=clientIp;
   const upstream=http.request({hostname:target.hostname,port:target.port,method:req.method,path:webhook?target.pathname:req.originalUrl,headers,timeout:20000},response=>{
    const incoming={...response.headers};delete incoming.connection;if(path.startsWith('/api/')||webhook)incoming['cache-control']='no-store';res.writeHead(response.statusCode??502,incoming);response.pipe(res);
   });upstream.on('timeout',()=>upstream.destroy());upstream.on('error',()=>{if(!res.headersSent)res.status(502).end();else res.destroy();});
