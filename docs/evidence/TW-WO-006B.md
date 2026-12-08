@@ -146,6 +146,14 @@ terminal evidence before enabling another opening. Batched redemption and
 safe retirement of an opening with an approved signed transaction remain open. The current policy counts ambiguous,
 expired and closed attempts conservatively toward lifetime exposure.
 
+The first public member-funded retry preserved the enrollment and archived the
+previous unfunded opening after Fiber accepted abandonment. The replacement
+verified both initial commitments. UTXO Global opened its approval prompt but
+reported that it required two sealing contents and received one. The two
+inputs use locks controlled separately by the member and LSP. The signing
+handoff received no signed transaction. Independent Pudge RPC showed both
+inputs live and no funding transaction.
+
 ## Performance and recovery
 
 The retained public wallet module took 1,980 ms to download and initialize in
