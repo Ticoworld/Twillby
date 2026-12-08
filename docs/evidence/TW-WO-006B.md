@@ -336,3 +336,64 @@ This checkpoint verifies route construction, account reopening and the
 unresolved state on public Pudge. Reward receipt, personal Planner
 settlement, cooperative withdrawal and repeat activation for the
 recoverable profile still require live qualification.
+
+### Dedicated reward payer on isolated devnet
+
+[Fiber issue #1696](https://github.com/nervosnetwork/fiber/issues/1696)
+remains open. The report describes the graph validation observed on Pudge.
+In the pinned source, explicit routes require a graph entry for every edge.
+The Hosted LSP adds its public-node trampoline hint to a hosted invoice.
+The payer routes to the LSP, and the LSP reaches the tenant over its local
+private channel. The first-channel constraint in this candidate comes from
+the payer having exactly one channel.
+
+The candidate uses a separate physical treasury identity and the existing
+canonical PostgreSQL ledger and authority registry. A fresh programme can
+enroll the payer under its own physical account with `rewardOnly: true` in
+the protected enrolled-route configuration. Each payout still requires
+its exact durable claim, and programme allocations, holds and settled fees
+use the existing ledger. The gateway advertises zero sponsored capacity
+for this identity. It refuses new reward sends when the payer identity or
+network differs, any other active channel or opening is visible, or the
+configured channel has an unresolved TLC or insufficient capacity. Native
+channel administration is separate from the gateway. Operating this payer
+requires keeping channel acceptance and opening under exclusive operator
+control. Existing programmes and claims stay bound to their original
+physical accounts.
+
+The retained RC2 devnet executable settled a native CKB invoice over two
+private hops in a fresh three-node topology. The topology was a payer with
+one channel to its trampoline peer, and a native receiver with one channel
+to that peer. The sender recorded Success and the receiver invoice recorded
+Paid after 2,744 ms, with no outstanding TLCs on either endpoint. Payment
+`0x98911de571094119989a49237b722387eb3eb404932a3cefd71835d4477454b4`
+credited 2,000,000 shannons. The payer's spendable balance fell by
+2,010,000 shannons, including 10,000 shannons in routing fees. The send
+used the application's 259,200,000 ms TLC cap and a one-day final expiry.
+This run used a native receiver without an external signer.
+
+Each devnet node received a 550 CKB top-up with a 464-shannon chain fee.
+Each channel locked 400 CKB, with 200 CKB contributed by each endpoint and
+a 710-shannon opening fee. The payer had 100 CKB spendable on the route
+before payment. Channel principal, free on-chain balance, reward principal
+and transaction fees are tracked separately. The same amounts on Pudge
+remain estimates until an exact transaction and its inputs are verified.
+
+The application unit suite passed 69 tests. Four isolated PostgreSQL
+integration tests exercised shared holds, a foreign-ledger denial,
+receiver-confirmed reward reconciliation and one-shot gateway dispatch
+after interruption. The SQL and native route tests were separate runs.
+The combined contribution-to-withdrawal journey with a browser-controlled
+Hosted LSP receiver remains unqualified. A fresh hosted devnet receiver
+is needed to verify signer authorization and exact expiry in the same
+journey before committing Pudge capital.
+
+Public Pudge observations still showed the original sender Inflight,
+the receiving invoice Cancelled and its inbound TLC RemoteAnnounced.
+The dedicated commerce channel was ready with zero TLCs. A fresh payer
+does not settle that existing hash or release its claims. The supported
+alternative for a new qualification identity is an independently controlled
+native Fiber account with an announced route and the existing verified
+external-account integration. That alternative has distinct key custody
+and cooperative close procedures and still needs qualification for the
+external Planner journey.
