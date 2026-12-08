@@ -11,6 +11,9 @@ test('restricted ingress enforces host/origin, denies private endpoints and forw
   assert.equal((await send('/api/communities',{method:'POST',headers:{origin:'https://attacker.example'}})).status,403);assert.equal(calls,0);
   const id='10000000-0000-4000-8000-000000000001',detail='/app/communities/'+id+'/programmes/'+id+'/services/'+id;
   assert.equal((await (await send(detail)).json()).path,detail);
+  const invitation='/app/join/'+('Ab_-'.repeat(10)+'AbA');
+  assert.equal((await (await send(invitation)).json()).path,invitation);
+  assert.equal((await send('/app/join/too-short')).status,404);
   for(const path of ['/app/wallet/rpc','/app/communities/invalid','/app/qualification'])assert.equal((await send(path)).status,404);
   assert.equal((await send(detail,{method:'POST',headers:{origin}})).status,404);
   const app=await send('/api/communities',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{"name":"Fresh community"}'});assert.equal(app.status,200);assert.equal((await app.json()).protocol,'https');assert.equal(body,'{"name":"Fresh community"}');

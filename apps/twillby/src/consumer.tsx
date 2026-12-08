@@ -1,7 +1,7 @@
 import React,{lazy,Suspense,useEffect,useState} from 'react';
 import {api} from './api.js';
 import {formatShannons as money,ckbToShannons} from './money.js';
-import {programmePath} from './consumer-routes.js';
+import {invitationCode,programmePath} from './consumer-routes.js';
 import {activityStatus,consumerData,kinds,sponsorship,type ConsumerData,type Offer,type ProgrammeView,type Activity} from './consumer-data.js';
 import BrowserAccountPanel from './browser-account-panel.js';
 import {TaskWorkspace,type MemberReward,type CommunityTask} from './tasks.js';
@@ -327,7 +327,7 @@ export default function Consumer() {
   const run:Run=async operation=>{setNotice('');try{await operation();}catch(err){setNotice((err as Error).message);}};
   async function join(code:string){
     const token=code.trim().split('/').filter(Boolean).at(-1)??'';
-    if(!/^[a-f0-9]{64}$/.test(token))throw Error('Enter a valid invitation code or link.');
+    if(!invitationCode.test(token))throw Error('Enter a valid invitation code or link.');
     const joined=await api<{communityId:string;programmeId:string}>('/invitations/'+token+'/join','POST',{});
     await refresh();go(programmePath(joined.communityId,joined.programmeId));
   }
