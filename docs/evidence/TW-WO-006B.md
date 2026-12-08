@@ -194,8 +194,11 @@ member-funded opening reached ChannelReady using the faucet wallet's change.
 
 The new receiving attempt remains under reconciliation. Fiber recorded the
 original payment as in flight while the browser signer refused an inbound TLC
-outside the authorized expiry bounds. The payment hash was preserved and the
-client resumed observation without redispatching. Personal spending,
+expiring December 19, 2026 at 04:31:53 UTC, beyond the seven-day authorization
+window. The original invoice was cancelled and its TLC remained pending.
+The payment hash was preserved and the client resumed observation without
+redispatching. The qualification sender now requests a six-day route cap for
+fresh invoices. Personal spending,
 withdrawal, repeat opening after funded closure and end-to-end timing for
 this profile remain pending.
 

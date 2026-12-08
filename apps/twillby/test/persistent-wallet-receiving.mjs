@@ -22,7 +22,10 @@ export async function qualifyReceiving(wallet, path) {
     const key = readFileSync('//wsl.localhost/Ubuntu/home/timot/twillby-work/tw-wo005b-pudge/secrets/payer.biscuit', 'utf8').trim();
     const response = await fetch('http://127.0.0.1:18514', {
       method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'send_payment', params: [{ invoice, timeout: '0x258', max_fee_amount: '0x2710' }] }),
+      body: JSON.stringify({
+        jsonrpc: '2.0', id: 1, method: 'send_payment',
+        params: [{ invoice, timeout: '0x258', max_fee_amount: '0x2710', tlc_expiry_limit: '0x1ee62800' }],
+      }),
     });
     assert.ok(response.ok);
     assert.ok((await response.json()).result, 'Reconcile the original payment hash if dispatch was ambiguous');
