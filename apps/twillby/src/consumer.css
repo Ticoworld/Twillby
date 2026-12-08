@@ -80,3 +80,4 @@
 .c-shell .c-form button,.c-landing .c-form button{margin:0}
 .c-content>header{height:auto}
 .c-shell .c-list a:hover,.c-shell .c-community-list a:hover{background:#fff6f0}
+.c-reward-actions{padding:0 16px 14px}.c-reward-actions summary{cursor:pointer;color:var(--c-accent);font-weight:700}.c-reward-actions form{max-width:560px}

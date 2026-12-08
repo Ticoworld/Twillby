@@ -165,7 +165,7 @@ function Contribution({task,member,view,run,refresh}:{task:CommunityTask;member:
 }
 
 
-type Summary={accounts:{state:string;network:string;observedLocalShannons?:string;verifiedAt?:string;closure?:{returnedShannons:string}}[];rewards:Record<string,string>};
+type Summary={rewardPayoutEnabled?:boolean;accounts:{state:string;network:string;observedLocalShannons?:string;verifiedAt?:string;closure?:{returnedShannons:string}}[];rewards:Record<string,string>};
 function Wallet({run,activity}:{run:Run;activity:{view:ProgrammeView;item:Activity}[]}) {
   const [summary,setSummary]=useState<Summary>();
   const [rewards,setRewards]=useState<MemberReward[]>([]);
@@ -183,7 +183,29 @@ function Wallet({run,activity}:{run:Run;activity:{view:ProgrammeView;item:Activi
       <section className="c-panel"><h2>Approved rewards awaiting payout</h2><strong className="c-balance">{summary?money(summary.rewards.approved_unpaid_shannons):'—'}</strong><p>These rewards become spendable after payment is confirmed.</p>{summary&&<p>Pending or being checked <strong>{money(String(BigInt(summary.rewards.payout_pending_shannons)+BigInt(summary.rewards.needs_reconciliation_shannons)))}</strong></p>}</section></div>
     <BrowserAccountPanel onChange={load}/>
     <section className="c-section"><h2>Earnings and withdrawals</h2>
-    {rewards.length>0?<ul className="c-list">{rewards.map(reward=><li key={reward.id}><div className="c-list-static"><div><b>{reward.title}</b><small>{{paid:'Received',approved_unpaid:'Approved · awaiting payment',payout_pending:'Payment pending',ambiguous:'Checking payment'}[reward.state]??reward.state}</small></div><span>{money(reward.amount_shannons)}</span></div></li>)}</ul>:<p className="c-empty">Your contribution rewards will appear here.</p>}
+    {rewards.length>0?<ul className="c-list">{rewards.map(reward=><li key={reward.id}><div className="c-list-static"><div><b>{reward.title}</b><small>{{paid:'Received',approved_unpaid:'Approved · awaiting payment',payout_pending:'Payment pending',ambiguous:'Checking payment'}[reward.state]??reward.state}</small></div><span>{money(reward.amount_shannons)}</span></div>
+      {reward.state==='approved_unpaid'&&summary?.rewardPayoutEnabled&&<details className="c-reward-actions"><summary>Receive reward</summary><p>Create a receiving invoice for {money(reward.amount_shannons)} in your independent wallet.</p>
+        <form className="c-form" onSubmit={event=>{
+          event.preventDefault();
+          const invoice=String(new FormData(event.currentTarget).get('invoice')).trim();
+          void run(async()=>{
+            const key='twillby:reward-payout:'+reward.id;
+            const previous=localStorage.getItem(key);
+            const request=previous?JSON.parse(previous):{invoice,idempotencyKey:crypto.randomUUID()};
+            if(request.invoice!==invoice)throw Error('Check the existing payout before using a different invoice.');
+            localStorage.setItem(key,JSON.stringify(request));
+            await api('/member/account/refresh','POST',{});
+            await api('/member/rewards/'+reward.id+'/payout','POST',request);
+            await load();
+          });
+        }}><label>Receiving invoice<textarea name="invoice" maxLength={10000} required/></label><button className="c-button">Request payout</button></form>
+      </details>}
+      {reward.payout_attempt_id&&['payout_pending','ambiguous'].includes(reward.state)&&<div className="c-reward-actions"><button className="c-text" onClick={()=>void run(async()=>{
+        const result=await api<{state:string}>('/member/reward-payouts/'+reward.payout_attempt_id+'/reconcile','POST',{});
+        if(['failed','settled'].includes(result.state))localStorage.removeItem('twillby:reward-payout:'+reward.id);
+        await load();
+      })}>Check payment status</button></div>}
+    </li>)}</ul>:<p className="c-empty">Your contribution rewards will appear here.</p>}
     {summary?.accounts.filter(a=>a.closure).map((account,i)=><p key={i}>Verified withdrawal · {money(account.closure!.returnedShannons)}</p>)}</section>
     <ActivityList items={activity.filter(a=>a.item.funding==='personal')} title="Personal purchases"/>
     <ActivityList items={activity.filter(a=>a.item.funding==='sponsored')} title="Community-funded activity"/>
