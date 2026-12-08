@@ -30,21 +30,32 @@ export function Money() {
     await reload(); toast('Payment status: ' + result.state);
   });
   return <div className="page">
-    <div className="page-head"><div><h1>Money</h1><p>What the community pays for you, and what you have earned.</p></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
+    <div className="page-head"><div><h1>Funds</h1></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
     <div className="hello">
-      <div className="pass"><span className="mark"><Mark size={30} /></span><Amount value={String(allowance)} className="" /><p>set aside for you by your communities. Paid straight to providers; it never sits in your account.</p></div>
+      <div className="pass"><span className="mark"><Mark size={30} /></span><Amount value={String(allowance)} className="" /><p>sponsored for you. Paid to experts directly, never held by you.</p></div>
       <div className="ledger">
-        {earn.ready ? <><Amount value={earn.ready.observedLocalShannons ?? '0'} className="" /><p>in your own account on {networkName(earn.ready.network)}, independently observed.</p></> :
-          <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>That is fine. Use sponsored services and earn rewards first; set this up when you want to spend your own funds.</p></>}
-        <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : 'Set up when you are ready'}</button></div>
+        {earn.ready ? <><Amount value={earn.ready.observedLocalShannons ?? '0'} className="" /><p>in your own account · {networkName(earn.ready.network)}</p></> :
+          <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>Optional. Sponsored help works without one.</p></>}
+        <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : 'Set up'}</button></div>
     </div>
 
+    <div className="split">
+      <div className="col" style={{gap: 6, minWidth: 0}}>
+    {grants.length > 0 && <section className="section"><header><h2>Sponsored access</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))'}}>{grants.map(({g, offer}) => { const lim = BigInt(g.spending_limit), left = lim - BigInt(g.spent) - BigInt(g.reserved);
+      return <div className="panel" key={g.offer_id}><span className="pay sponsored">Community-paid pass</span><h3 style={{margin: '6px 0 10px'}}>{offer!.title}</h3>
+        <div className="bar"><i style={{width: (lim > 0n ? Number((left > 0n ? left : 0n) * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left > 0n ? left : 0n))}</b> left</span><span>of {money(g.spending_limit)}</span></div></div>; })}</div></section>}
+
+    <section className="section"><header><h2>Activity</h2></header>
+      {mine.length === 0 ? <Empty spot="activity" title="Nothing yet"><p>Sessions, reviews and purchases appear here with receipts.</p></Empty> : <div className="panel list" style={{padding: '4px 16px'}}>{mine.map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div>}</section>
+
+      </div>
+      <aside className="side">
     <section className="section"><header><h2>Earnings</h2>{s && <span className="small muted">Earned so far <b className="num">{money(s.rewards.settled_lifetime_shannons)}</b></span>}</header>
       {earn.loading ? <Skeletons rows={2} h={74} /> : earn.error && !s ? <ErrorPanel message="Earnings could not be loaded right now." retry={() => void reload()} /> : <>
         {s && (BigInt(s.rewards.approved_unpaid_shannons) > 0n || pendingN > 0n) && <div className="panel flat row wrap" style={{marginBottom: 12, outline: '2px dashed var(--sun)', outlineOffset: -2, background: 'transparent'}}>
           <div className="grow"><span className="pay unpaid">Approved, not yet yours</span><div className="num" style={{fontSize: '1.4rem'}}>{money(s.rewards.approved_unpaid_shannons)}</div></div>
           {pendingN > 0n && <div><span className="pay sponsored">Being checked</span><div className="num" style={{fontSize: '1.4rem'}}>{money(String(pendingN))}</div></div>}
-          <p className="small muted" style={{flexBasis: '100%'}}>Approved rewards become spendable only after they actually settle to your account.</p></div>}
+          <p className="small muted" style={{flexBasis: '100%'}}>Yours once it settles.</p></div>}
         {earn.rewards.length === 0 ? <Empty spot="earnings" title="No rewards yet"><p>Complete a funded contribution and approved rewards show up here, step by step.</p><a className="btn soft" href="/app/explore">Find ways to earn</a></Empty> :
           <div className="panel list" style={{padding: '4px 16px'}}>{earn.rewards.map(r => { const [st, label] = STAGE[r.state] ?? [1, r.state]; return <div className="item" key={r.id} style={{flexWrap: 'wrap'}}>
             <span className="dot mint"><Icon name="task" size={20} /></span><span className="grow"><b>{r.title}</b><small>{label}</small></span><span className="col" style={{alignItems: 'flex-end', gap: 6}}><span className="num">{money(r.amount_shannons)}</span><Thread stage={st} /></span>
@@ -55,12 +66,8 @@ export function Money() {
       </>}
     </section>
 
-    {grants.length > 0 && <section className="section"><header><h2>Sponsored access</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))'}}>{grants.map(({g, offer}) => { const lim = BigInt(g.spending_limit), left = lim - BigInt(g.spent) - BigInt(g.reserved);
-      return <div className="panel" key={g.offer_id}><span className="pay sponsored">Community-paid pass</span><h3 style={{margin: '6px 0 10px'}}>{offer!.title}</h3>
-        <div className="bar"><i style={{width: (lim > 0n ? Number((left > 0n ? left : 0n) * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left > 0n ? left : 0n))}</b> left</span><span>of {money(g.spending_limit)}</span></div></div>; })}</div></section>}
-
-    <section className="section"><header><h2>Activity</h2></header>
-      {mine.length === 0 ? <Empty spot="activity" title="Nothing yet"><p>Sessions, reviews and purchases appear here with receipts.</p></Empty> : <div className="panel list" style={{padding: '4px 16px'}}>{mine.map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div>}</section>
+      </aside>
+    </div>
 
     <Sheet open={tools} onClose={() => setTools(false)} title="Your account">
       <p className="small muted">Optional. Sponsored services and earning rewards work without any of this.</p>

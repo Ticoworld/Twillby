@@ -543,3 +543,13 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
 @keyframes float{50%{translate:0 -8px}}
 @media (max-width:900px){.show{min-height:440px;max-width:420px}}
 @media (prefers-reduced-motion:reduce){.sc,.sc .live-dot i{animation:none}}
+
+/* v3.2: review fixes */
+.checking{display:inline-flex;align-items:center;gap:10px;font-weight:650;color:#e6e1ff}
+.checking i{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.buybar{display:none}
+@media (max-width:900px){.buybar{display:flex;align-items:center;justify-content:space-between;gap:12px;position:fixed;left:12px;right:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:39;padding:10px 12px 10px 20px;border-radius:22px;background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(22px) saturate(1.6);box-shadow:var(--shadow-2)}
+  .buybar .num{font-size:1.2rem}.buybar small{color:var(--ink-3);font-size:.8rem}
+  .cockpit>aside.panel .btn.primary.block{display:none}}
+.page-head+.col>.panel .earn-list{max-width:820px}

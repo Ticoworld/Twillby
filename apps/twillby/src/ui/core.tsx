@@ -154,6 +154,14 @@ export function ErrorPanel({message, retry}: {message: string; retry?: () => voi
 export function Skeletons({rows = 3, h = 120}: {rows?: number; h?: number}) {
   return <div className="col" aria-busy="true" aria-label="Loading">{Array.from({length: rows}, (_, i) => <div key={i} className="skel" style={{height: h}} />)}</div>;
 }
+/** Page-shaped placeholder: a title line, a lead panel and a side column, so loading looks like where content will land. */
+export function PageSkeleton() {
+  return <div className="page" aria-busy="true" aria-label="Loading">
+    <div className="skel" style={{height: 38, width: 'min(280px,60%)', margin: '12px 0 26px'}} />
+    <div className="split"><div className="col" style={{gap: 14}}>{[96, 96, 260].map((h, i) => <div key={i} className="skel" style={{height: h, animationDelay: i * 120 + 'ms'}} />)}</div>
+      <div className="side"><div className="skel" style={{height: 190}} /><div className="skel" style={{height: 110, animationDelay: '150ms'}} /></div></div>
+  </div>;
+}
 export function Pending({title, children}: {title: string; children?: React.ReactNode}) {
   return <div className="empty" role="status"><Spot name="pending" /><h3>{title}</h3>{children}</div>;
 }

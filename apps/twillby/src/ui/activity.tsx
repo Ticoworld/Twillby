@@ -61,7 +61,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     return () => { clearInterval(timer); clearInterval(consent); window.removeEventListener('pagehide', leave); if (stopOnLeave && current.current?.kind === 'session') leave(); };
   }, [id]);
 
-  const crumbs = <Crumbs items={[['Communities', '/app/communities'], [view.community.name, base(view)], ['Activity']]} />;
+  const crumbs = <Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], ['Activity']]} />;
   if (!agreement && loadError) return <div className="page">{crumbs}<ErrorPanel message="This agreement could not be opened." retry={() => void load().catch(() => setLoadError(true))} /></div>;
   if (!agreement) return <div className="page">{crumbs}<Skeletons rows={2} h={220} /></div>;
 
@@ -110,13 +110,12 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
           </div>
           {(agreement.units?.length ?? 0) > 0 && <div className="blocks" aria-label="Payment blocks">{agreement.units.map((u: any) => <i key={u.id} className={u.state === 'settled' ? 'paid' : 'wait'} title={unitState(u.state)} />)}</div>}
           <div className="row wrap">
-            <Button tone="primary" disabled={agreement.state === 'stopping'} busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>
-            {(host || isMember) && <Button tone="danger" disabled={agreement.state === 'stopping'} onClick={() => { stopped.current = true; consenting.current = false; setMedia(null); void run(stop); }}><Icon name="stop" size={18} fill={false} />Stop</Button>}
+            {agreement.state === 'stopping' ? <span className="checking" role="status"><i />Confirming payments. Nothing new is charged.</span> : <Button tone="primary" busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
+            {(host || isMember) && agreement.state !== 'stopping' && <Button tone="danger" onClick={() => { stopped.current = true; consenting.current = false; setMedia(null); void run(stop); }}><Icon name="stop" size={18} fill={false} />Stop</Button>}
           </div>
-          <p className="small" style={{color: '#cfc6ff'}}>Charges follow independently observed participation while the host is sharing. Stop prevents new charges; payments already committed remain visible below.</p>
+          <p className="small" style={{color: '#cfc6ff'}}>Charged only while both of you are connected.</p>
         </div>}
         {media?.url && <div className="lk"><Suspense fallback={<Skeletons rows={1} h={300} />}><Room url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (isMember && consenting.current && !stopped.current) void run(stop); }} /></Suspense></div>}
-        {kind === 'session' && agreement.state === 'stopping' && <Pending title="Checking committed payments"><p>Nothing new will be charged. We are confirming the blocks already in flight.</p></Pending>}
         {host && kind === 'session' && !terminal && <form className="panel form" onSubmit={e => { e.preventDefault(); void act(async () => { await api('/commerce/agreements/' + id + '/notes', 'POST', {notes}); }); }}>
           <label className="field">Shared notes and next steps<textarea rows={5} value={notes} onChange={e => setNotes(e.target.value)} required /></label><Button tone="soft" busy={busy}>Publish checkpoint notes</Button></form>}
 

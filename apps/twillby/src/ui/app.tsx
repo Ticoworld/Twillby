@@ -4,7 +4,7 @@ import {invitationCode, programmePath} from '../consumer-routes.js';
 import {stopOwnerService} from '../owner-wallet-browser.js';
 import {ActivityPage} from './activity.js';
 import {Icon, Logo, Mark, Spot} from './art.js';
-import {AppProvider, Button, Empty, ErrorPanel, Skeletons, money, receiptPath, useApp, useAction, useTheme, type Member} from './core.js';
+import {AppProvider, Button, Empty, ErrorPanel, PageSkeleton, Skeletons, money, receiptPath, useApp, useAction, useTheme, type Member} from './core.js';
 import {Landing} from './landing.js';
 import {Communities, ContributionPage, Explore, Home, ServicePage} from './member-pages.js';
 import {Money} from './money-page.js';
@@ -39,7 +39,7 @@ function Shell({member}: {member: Member}) {
       <div className="roles" aria-label="Workspaces"><a href="/app/organizer" aria-current={section === 'organizer' ? 'page' : undefined}>Campaigns</a><a href="/app/provider" aria-current={section === 'provider' ? 'page' : undefined}>Expert</a></div></aside>
     <div className="main">
       <header className="top"><a href="/app" className="brand-m" aria-label="Twillby home"><Logo size={26} /></a><span className="grow" /><span className="tag" title="Test funds only"><i style={{background: 'var(--mint)'}} />Pudge testnet</span><Profile member={member} onSignOut={() => void signOut()} /></header>
-      <main>{!data ? (error ? <div className="page"><ErrorPanel message={error} retry={() => void refresh()} /></div> : <div className="page"><Skeletons rows={3} h={150} /></div>) : <Route member={member} seg={seg} />}</main>
+      <main>{!data ? (error ? <div className="page"><ErrorPanel message={error} retry={() => void refresh()} /></div> : <PageSkeleton />) : <Route member={member} seg={seg} />}</main>
     </div>
     <Capsule />
     <div className="dock">{nav('nav')}</div>

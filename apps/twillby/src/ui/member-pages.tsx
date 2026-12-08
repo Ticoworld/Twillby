@@ -166,7 +166,7 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
   const organizer = community.role === 'organizer';
   const left = scoped.flatMap(v => v.offers).reduce((s, o) => s + allowanceFor(d, o).left, 0n);
   return <div className="page">
-    <Crumbs items={[['Communities', '/app/communities'], [community.name]]} />
+    <Crumbs items={[['Sponsors', '/app/communities'], [community.name]]} />
     <div className="card" style={{marginBottom: 20}}><Art seed={community.id} kind="community" hero ratio="21/7" />
       <div className="body" style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14}}>
         <div className="grow"><h1>{programme?.programme.name ?? community.name}</h1><p className="muted" style={{display: 'block'}}>{programme ? community.name : `${found.length} services · ${tasks.length} ways to earn`}</p></div>
@@ -198,10 +198,10 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const own = offer.host_id === member.id;
   const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
   return <div className="page">
-    <Crumbs items={[['Communities', '/app/communities'], [view.community.name, base(view)], [offer.title]]} />
+    <Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], [offer.title]]} />
     <div className="cockpit">
       <div className="col" style={{gap: 20}}>
-        <div className="card" style={{boxShadow: 'var(--shadow-2)'}}><Art seed={offer.id} kind={offer.kind} vt="hero-art" ratio="16/8" /></div>
+        <div className="card" style={{boxShadow: 'var(--shadow-2)'}}><Art seed={offer.id} kind={offer.kind} vt="hero-art" ratio="21/8" /></div>
         <div>
           <div className="row wrap" style={{marginBottom: 10}}><span className="tag violet"><Icon name={info.icon} size={14} fill={false} />{info.label}</span>{allow.covers && <span className="tag sun">Community pays</span>}</div>
           <h1>{offer.title}</h1>
@@ -226,6 +226,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
         <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before anything is authorized.'}</p>
       </aside>
     </div>
+    {!existing && !own && offer.available !== false && (allow.covers || d.personalReady) && <div className="buybar"><span className="num">{money(offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}
     <Checkout open={sheet} onClose={() => setSheet(false)} {...{view, offer, member, rememberPlanner}} />
   </div>;
 }
@@ -285,7 +286,7 @@ export function ContributionPage({task, view, member}: {task: CommunityTask; vie
   const step = task.my_reward_state === 'paid' ? 4 : task.my_reward_state === 'approved_unpaid' ? 3 : task.my_submission_state === 'submitted' ? 2 : task.my_submission_state ? 2 : 1;
   const rejected = task.my_submission_state === 'rejected';
   const steps: [string, string][] = [['Submit your work', 'No wallet needed'], ['Organizer reviews', 'You will see the decision here'], ['Reward approved', 'Promised, not yet in your account'], ['Reward received', 'Settled, and yours to keep']];
-  return <div className="page"><Crumbs items={[['Communities', '/app/communities'], [view.community.name, base(view)], [task.title]]} />
+  return <div className="page"><Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], [task.title]]} />
     <div className="cockpit">
       <div className="col" style={{gap: 18}}>
         <div className="ticket" style={{minHeight: 150}}><div className="stub" style={{width: 150}}><span className="num" style={{fontSize: '2rem'}}>{money(task.reward_each).replace(' CKB', '')}</span><small>CKB per approved contribution</small></div>
