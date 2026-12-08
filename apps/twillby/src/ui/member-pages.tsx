@@ -4,11 +4,12 @@ import {invitationCode, programmePath} from '../consumer-routes.js';
 import type {Offer, ProgrammeView} from '../consumer-data.js';
 import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, Mark, Spot, useTilt} from './art.js';
-import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, useApp, useAction, type Member} from './core.js';
+import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotal, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
 import {ActivityRow, ExpertRow, OfferCard, Ticket} from './widgets.js';
-import {BlockerCard, BlockerForm, HelpSheet, blockerReady, emptyBlocker, loadDraft, saveDraft, type Blocker} from './blocker.js';
-import {feature} from './features.js';
+import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker, isOpen, loadDraft, saveDraft, type Draft} from './blocker.js';
+import {issueTitle, useMyBlockers} from './activation.js';
+import {MyProblems, ResolveNudge} from './problems.js';
 import {ExternalCheckout} from './external-checkout.js';
 
 /* ───────── shared: join / create ───────── */
@@ -71,18 +72,16 @@ export function Home({member}: {member: Member}) {
   const found = useMemo(() => listings(views, d), [views, d]);
   const shown = found.filter(l => !l.fixture);
   const sponsoredFirst = [...shown].sort((a, b) => Number(sponsoredFor(d, b.offer)) - Number(sponsoredFor(d, a.offer)));
-  const allowance = d.access.reduce((s, g) => { const left = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); return s + (left > 0n ? left : 0n); }, 0n);
+  const allowance = sponsoredTotal(d);
   const tasks = views.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})))
     .sort((a, b) => Number(!!a.task.my_submission_state) - Number(!!b.task.my_submission_state));
-  const ask = feature('outcomes') || mine.some(({item}) => 'outcome' in (item as object)) ? mine.find(({item}) => item.state === 'finished' && item.member_id === member.id && item.funding === 'sponsored' && item.title !== '' && (item as {outcome?: string | null}).outcome === null) : undefined;
-  const [nb, nact] = useAction(run);
   const inflight = mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
   const unpaid = earn.summary ? BigInt(earn.summary.rewards.approved_unpaid_shannons) + BigInt(earn.summary.rewards.payout_pending_shannons) : 0n;
   const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session');
   const reviews = sponsoredFirst.filter(l => l.offer.kind === 'review');
   const tools = sponsoredFirst.filter(l => l.offer.kind === 'resource');
   const helpNow = sessions.find(l => sponsoredFor(d, l.offer)) ?? sessions[0];
-  const sponsors = [...new Set(d.access.length ? d.programmes.filter(v => v.offers.some(o => allowanceFor(d, o).left > 0n)).map(v => v.community.name) : [])];
+  const sponsors = [...new Set(d.programmes.filter(v => v.offers.some(o => allowanceFor(d, o).left > 0n)).map(v => v.community.name))];
   return <div className="page">
     <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
     {d.communities.length === 0 ? <Welcome /> : <>
@@ -90,10 +89,10 @@ export function Home({member}: {member: Member}) {
         <span className="pulse" aria-hidden="true" />
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{money(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
-      {ask && <div className="nudge"><span className="grow"><b>Did the expert get you unstuck?</b><small>{(ask.item as {blocker_title?: string}).blocker_title || ask.item.title}</small></span>
-        <Button tone="mint" small busy={nb} onClick={() => void nact(async () => { await api('/commerce/agreements/' + ask.item.id + '/outcome', 'POST', {outcome: 'resolved'}); await refresh(); })}>Yes</Button><Button tone="line" small busy={nb} onClick={() => void nact(async () => { await api('/commerce/agreements/' + ask.item.id + '/outcome', 'POST', {outcome: 'unresolved'}); await refresh(); })}>Not yet</Button></div>}
+      <ResolveNudge />
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
+          <MyProblems />
           {sessions.length > 0 && <section className="section" style={{marginTop: 0}}><header><h2>Talk to an expert</h2><a href="/app/explore">Find help</a></header>
             <div className="experts">{sessions.slice(0, 4).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
           {reviews.length + tools.length > 0 && <section className="section"><header><h2>Done for you</h2></header>
@@ -105,7 +104,7 @@ export function Home({member}: {member: Member}) {
         <aside className="side">
           <div className="pass"><span className="mark"><Mark size={30} /></span>
             {allowance > 0n ? <><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>{sponsors.length === 1 ? 'Sponsored by ' + sponsors[0] : 'Sponsored access'}</span><Amount value={String(allowance)} className="" /><p>to use on help</p>
-              {helpNow && (feature('blockerIntake') ? <button className="btn sun" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get live help</button> : <a className="btn sun" href={servicePath(helpNow.view, helpNow.offer.id)}><Icon name="live" size={18} fill={false} />Get live help</a>)}</>
+              {helpNow && <button className="btn sun" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get live help</button>}</>
               : <><span className="display" style={{fontSize: '1.7rem'}}>No access yet</span><p>Use a sponsor invitation</p></>}
           </div>
           {(earn.loading || (earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n) && <div className="ledger">
@@ -121,7 +120,7 @@ export function Home({member}: {member: Member}) {
       </div>
       {views.some(v => v.degraded) && <p className="notice warn" style={{marginTop: 22}}>Some programmes did not load completely. Pull to refresh in a moment.</p>}
       <JoinSheet open={join} onClose={() => setJoin(false)} />
-      {feature('blockerIntake') && <HelpSheet open={help} onClose={() => setHelp(false)} />}
+      <HelpSheet open={help} onClose={() => setHelp(false)} />
     </>}
   </div>;
 }
@@ -175,7 +174,7 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
   const tasks = scoped.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})));
   const mineHere = scoped.flatMap(v => v.activity.filter(a => a.member_id === member.id).map(item => ({view: v, item})));
   const organizer = community.role === 'organizer';
-  const left = scoped.flatMap(v => v.offers).reduce((s, o) => s + allowanceFor(d, o).left, 0n);
+  const left = scoped.reduce((s, v) => { const a = d.activation[v.programme.id]?.allowances[0]; return s + (a ? BigInt(a.remaining) : v.offers.reduce((t, o) => t + allowanceFor(d, o).left, 0n)); }, 0n);
   return <div className="page">
     <Crumbs items={[['Sponsors', '/app/communities'], [community.name]]} />
     <div className="card" style={{marginBottom: 20}}><Art seed={community.id} kind="community" hero ratio="21/7" />
@@ -232,7 +231,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
           : offer.available === false ? <p className="notice warn" role="status"><Icon name="alert" size={20} />{offer.availabilityReason ?? 'This service is not available right now.'}</p>
           : own ? <p className="notice">This is your own offer. Manage it in your <a className="link" href="/app/provider">provider workspace</a>.</p>
           : allow.covers || d.personalReady ? <>
-              {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>Your community pays.</b> {money(String(allow.left))} sponsored allowance left.</span></p>
+              {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>Your community pays.</b> {money(String(allow.pool))} left in your allowance.</span></p>
                 : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
               <Button tone="primary" block onClick={() => setSheet(true)}>{info.verb}</Button></>
           : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>Ask an organizer to sponsor this service for you, or set up your own account to pay.</span></p><a className="btn soft block" href="/app/wallet">Set up my account</a></div>}
@@ -244,14 +243,17 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   </div>;
 }
 
-/** Create (or resume) the spending authorization. The idempotency key is persisted so a retry can never double-authorize. */
-export async function authorize({view, offer, member, funding, cap, blocker, rememberPlanner, go, refresh, close}: {view: ProgrammeView; offer: Offer; member: Member; funding: 'sponsored' | 'personal'; cap: string; blocker?: Blocker; rememberPlanner: (id: string) => void; go: (p: string) => void; refresh: () => Promise<void>; close?: () => void}) {
+/** Create (or resume) the spending authorization. The idempotency key is persisted so a retry can never double-authorize.
+ *  A sponsored request can carry a problem (blockerId): it is filed first, once, then linked in the same authorization. */
+export async function authorize({view, offer, member, funding, cap, brief, blockerId, rememberPlanner, go, refresh, close}: {view: ProgrammeView; offer: Offer; member: Member; funding: 'sponsored' | 'personal'; cap: string; brief?: Draft; blockerId?: string; rememberPlanner: (id: string) => void; go: (p: string) => void; refresh: () => Promise<void>; close?: () => void}) {
   const key = 'twillby:commerce-authorization:' + offer.id + ':' + member.id;
   let saved = JSON.parse(localStorage.getItem(key) || 'null');
   if (saved && view.activity.some(a => a.idempotency_key === saved.key && ['finished', 'failed'].includes(a.state))) saved = null;
   if (saved && (saved.cap !== cap || saved.funding !== funding)) throw Error('Check the earlier authorization before changing the funding or limit.');
   if (!saved) { saved = {key: crypto.randomUUID(), cap, funding}; localStorage.setItem(key, JSON.stringify(saved)); }
-  const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, confirm: true, ...(blocker ? {blocker} : {})});
+  let linked = funding === 'sponsored' ? blockerId : undefined;
+  if (!linked && funding === 'sponsored' && brief) linked = await ensureBlocker(view.programme.id, brief);
+  const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, confirm: true, ...(linked ? {blockerId: linked} : {})});
   rememberPlanner(agreement.id); saveDraft(null);
   close?.(); go(receiptPath(view, agreement.id));
   if (offer.kind === 'resource' && funding === 'sponsored') await api('/commerce/agreements/' + agreement.id + '/start', 'POST', {});
@@ -263,30 +265,39 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
   const d = data!;
   const fee = BigInt(d.status.maxFeeShannons);
   const [busy, act] = useAction(run);
-  const sponsoredOk = sponsoredFor(d, offer);
+  const allow = allowanceFor(d, offer);
+  const sponsoredOk = allow.covers;
   const [funding, setFunding] = useState<'sponsored' | 'personal'>(sponsoredOk ? 'sponsored' : 'personal');
   const [units, setUnits] = useState(1);
-  const needsBrief = feature('blockerIntake') && offer.kind !== 'resource';
-  const [brief, setBrief] = useState<Blocker>(() => loadDraft() ?? emptyBlocker());
-  const [phase, setPhase] = useState<'brief' | 'pay'>(() => needsBrief && !blockerReady(loadDraft() ?? emptyBlocker()) ? 'brief' : 'pay');
-  useEffect(() => { if (open) setPhase(needsBrief && !blockerReady(loadDraft() ?? emptyBlocker()) ? 'brief' : 'pay'); }, [open]);
+  const mine = useMyBlockers(0);
+  const openHere = mine.items.filter(x => x.programmeId === view.programme.id && isOpen(x.blocker)).map(x => x.blocker);
+  const [picked, setPicked] = useState<string | undefined>();
+  const needsBrief = !!allow.shared && funding === 'sponsored' && offer.kind !== 'resource';
+  const [brief, setBrief] = useState<Draft>(() => loadDraft() ?? emptyDraft());
+  const briefed = !!picked || draftReady(brief);
+  const [phase, setPhase] = useState<'brief' | 'pay'>(() => needsBrief && !briefed ? 'brief' : 'pay');
+  useEffect(() => { if (open) setPhase(needsBrief && !(picked || draftReady(loadDraft() ?? emptyDraft())) ? 'brief' : 'pay'); }, [open]);
   const charge = BigInt(offer.rate_shannons) + fee;
   const cap = String(charge * BigInt(units));
-  const covering = d.access.some(g => g.offer_id === offer.id && BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved) >= BigInt(cap));
+  const covering = funding === 'sponsored' && allow.left >= BigInt(cap);
   const blocked = funding === 'sponsored' ? !covering : !d.personalReady;
-  const maxFit = funding === 'sponsored' ? Math.max(1, Math.min(offer.max_units, Number(allowanceFor(d, offer).left / charge))) : offer.max_units;
+  const maxFit = funding === 'sponsored' ? Math.max(1, Math.min(offer.max_units, Number(allow.left / charge))) : offer.max_units;
+  const chosen = picked ? openHere.find(b => b.id === picked) : undefined;
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); if (blocked) return;
     void act(async () => {
-      await authorize({view, offer, member, funding, cap, blocker: needsBrief && blockerReady(brief) ? brief : undefined, rememberPlanner, go, refresh, close: onClose});
+      await authorize({view, offer, member, funding, cap, blockerId: needsBrief ? picked : undefined, brief: needsBrief && !picked && draftReady(brief) ? brief : undefined, rememberPlanner, go, refresh, close: onClose});
     });
   };
-  if (phase === 'brief') return <Sheet open={open} onClose={onClose} title="What are you stuck on?"><BlockerForm value={brief} onChange={v => { setBrief(v); saveDraft(v); }} /><Button tone="primary" block disabled={!blockerReady(brief)} onClick={() => setPhase('pay')}>Continue</Button></Sheet>;
+  if (phase === 'brief') return <Sheet open={open} onClose={onClose} title="What are you stuck on?">
+    <Continue open={openHere} value={picked} onPick={setPicked} />
+    {!picked && <BlockerForm value={brief} onChange={v => { setBrief(v); saveDraft(v); }} />}
+    <Button tone="primary" block disabled={!briefed} onClick={() => setPhase('pay')}>Continue</Button></Sheet>;
   return <Sheet open={open} onClose={onClose} title={offer.title}>
     <form className="form" onSubmit={submit}>
-      {needsBrief && blockerReady(brief) && <div className="brief-chip"><span className="grow"><small>Your brief</small><b>{brief.title}</b></span><button type="button" className="link small" onClick={() => setPhase('brief')}>Edit</button></div>}
+      {needsBrief && briefed && <div className="brief-chip"><span className="grow"><small>Your problem</small><b>{chosen ? issueTitle(chosen.issue) : issueTitle(brief.issue)}</b></span><button type="button" className="link small" onClick={() => setPhase('brief')}>Edit</button></div>}
       <div className="choice" role="radiogroup" aria-label="Who pays">
-        <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => setFunding('sponsored')} /><span className="sw sponsored" /><span className="grow"><b>Community sponsorship</b><br /><small className="muted">{sponsoredOk ? `${money(String(allowanceFor(d, offer).left))} left, paid by ${view.community.name}` : 'Not sponsored for you'}</small></span></label>
+        <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => setFunding('sponsored')} /><span className="sw sponsored" /><span className="grow"><b>Sponsored by {view.community.name}</b><br /><small className="muted">{sponsoredOk ? `${money(String(allow.pool))} left in your allowance${allow.shared ? ' · until ' + new Date(allow.shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}` : allow.reason || 'Not sponsored for you'}</small></span></label>
         <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady} onChange={() => setFunding('personal')} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
       </div>
       {offer.kind === 'session' && <div><div className="stepper">
@@ -296,8 +307,8 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
       </div><p className="small faint" style={{marginTop: 8}}>You only pay for blocks that actually run.</p></div>}
       <div className="panel flat row between"><span className="muted">Spending limit, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>
       {funding === 'sponsored' && !covering && <p className="notice warn" role="status">Choose a shorter session to fit your sponsorship.</p>}
-      <Button tone="primary" block busy={busy} disabled={blocked}>{busy ? 'Authorizing…' : offer.kind === 'resource' && funding === 'sponsored' ? 'Get resource' : 'Authorize and continue'}</Button>
-      <p className="tiny faint" style={{textAlign: 'center'}}>Nothing is charged until the service runs.{funding === 'sponsored' ? ' Unused allowance stays with the community.' : ''}</p>
+      <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Authorizing…' : offer.kind === 'resource' && funding === 'sponsored' ? 'Get resource' : 'Authorize and continue'}</Button>
+      <p className="tiny faint" style={{textAlign: 'center'}}>Nothing is charged until the service runs.{funding === 'sponsored' ? ' Unused allowance stays with your sponsor.' : ''}</p>
     </form>
   </Sheet>;
 }

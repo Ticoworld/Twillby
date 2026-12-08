@@ -4,6 +4,7 @@ import {api} from '../api.js';
 import {formatShannons} from '../money.js';
 import {consumerData, type ConsumerData, type Activity, type ProgrammeView, type Offer} from '../consumer-data.js';
 import {Icon, Spot, type SpotName} from './art.js';
+import {explain} from './explain.js';
 
 export type Member = {id: string; display_name: string};
 export type Run = (operation: () => Promise<void>) => Promise<void>;
@@ -71,7 +72,7 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
     const id = ++seq.current; setToasts(t => [...t.slice(-2), {id, text, tone}]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), tone ? 7000 : 4200);
   }, []);
-  const run: Run = useCallback(async operation => { try { await operation(); } catch (e) { toast((e as Error).message || 'Something went wrong', 'bad'); } }, [toast]);
+  const run: Run = useCallback(async operation => { try { await operation(); } catch (e) { toast(explain((e as Error).message) || 'Something went wrong', 'bad'); } }, [toast]);
   const signOut = useCallback(async () => { try { await api('/auth/sign-out', 'POST', {}); } catch { /* signed out locally regardless */ } onSignOut(); history.pushState(null, '', '/'); }, [onSignOut]);
 
   const views = useMemo(() => data?.programmes.filter(v => v.programme.status === 'published') ?? [], [data]);
@@ -202,10 +203,32 @@ export function listings(views: ProgrammeView[], data: ConsumerData): Listing[] 
   }
   return [...by.values()];
 }
+/** What this person can spend on one service. Uses the canonical shared allowance when the sponsor issued one; legacy per-service grants otherwise. */
 export function allowanceFor(data: ConsumerData, offer: Offer) {
-  const fee = BigInt(data.status.maxFeeShannons);
-  const left = data.access.filter(g => g.offer_id === offer.id).reduce((s, g) => s + (BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved)), 0n);
-  return {left, covers: left >= BigInt(offer.rate_shannons) + fee};
+  const fee = BigInt(data.status.maxFeeShannons), price = BigInt(offer.rate_shannons);
+  const pos = (n: bigint) => n > 0n ? n : 0n;
+  const shared = sharedAllowance(data, offer.id);
+  if (shared) {
+    const entry = shared.allowance.offers.find(o => o.offer_id === offer.id);
+    const own = entry && !entry.revoked_at ? pos(BigInt(entry.spending_limit) - BigInt(entry.spent) - BigInt(entry.reserved)) : 0n;
+    const pool = BigInt(shared.allowance.remaining);
+    const left = own < pool ? own : pool;
+    return {left, pool, shared: shared.allowance, milestone: shared.milestone, covers: !!entry?.eligible && left >= price + fee, reason: !entry ? 'Not included in your allowance' : entry.revoked_at ? 'Removed by your sponsor' : !entry.eligible ? 'Unavailable right now' : left < price + fee ? 'Allowance too low for this service' : ''};
+  }
+  const left = pos(data.access.filter(g => g.offer_id === offer.id).reduce((s, g) => s + (BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved)), 0n));
+  return {left, pool: left, shared: undefined, milestone: null as {id: string; definition: string} | null, covers: left >= price + fee, reason: ''};
+}
+export function sharedAllowance(data: ConsumerData, offerId: string) {
+  const view = data.programmes.find(v => v.offers.some(o => o.id === offerId));
+  const a = view && data.activation[view.programme.id];
+  return a && a.allowances[0] ? {allowance: a.allowances[0], milestone: a.milestone, view: view!} : null;
+}
+/** One number for "sponsored for you": the largest remaining shared allowance, or legacy grants when none exists. */
+export function sponsoredTotal(data: ConsumerData) {
+  let total = 0n; const seen = new Set<string>();
+  for (const [pid, act] of Object.entries(data.activation)) { const a = act.allowances[0]; if (a) { seen.add(pid); total += BigInt(a.remaining); } }
+  for (const g of data.access) { const v = data.programmes.find(x => x.offers.some(o => o.id === g.offer_id)); if (v && seen.has(v.programme.id)) continue; const l = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); if (l > 0n) total += l; }
+  return total;
 }
 export const sponsoredFor = (data: ConsumerData, offer: Offer) => allowanceFor(data, offer).covers;
 

@@ -1,48 +1,68 @@
 import React, {useMemo, useState} from 'react';
 import {Icon} from './art.js';
+import {activationApi, ISSUE_MAX, TICKET_MAX, resolution, issueTitle, type Blocker} from './activation.js';
 import {Button, Empty, Sheet, listings, sponsoredFor, servicePath, useApp} from './core.js';
 import {ExpertRow} from './widgets.js';
 
-/** What a recipient tells an expert before asking for help. Stored as a draft until it is sent with the request. */
-export type Blocker = {area: string; title: string; detail: string; tried: string; urgency: string};
-export const AREAS = ['Sign-in', 'API keys', 'Deploy', 'Webhooks', 'Integration', 'Something else'] as const;
-export const URGENCY = ['Blocking launch', 'Blocking work', 'Can wait'] as const;
+/** What a customer tells an expert before asking for help. The server stores `issue` and an optional ticket reference as one blocker. */
+export type Draft = {issue: string; ticket: string; blockerId?: string; programmeId?: string};
 const KEY = 'twillby:blocker-draft';
-export const emptyBlocker = (): Blocker => ({area: '', title: '', detail: '', tried: '', urgency: 'Blocking work'});
-export const loadDraft = (): Blocker | null => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; } };
-export const saveDraft = (b: Blocker | null) => { try { b ? sessionStorage.setItem(KEY, JSON.stringify(b)) : sessionStorage.removeItem(KEY); } catch { /* private mode */ } };
-export const blockerReady = (b: Blocker) => b.area !== '' && b.title.trim().length >= 4 && b.detail.trim().length >= 10;
+export const emptyDraft = (): Draft => ({issue: '', ticket: ''});
+export const loadDraft = (): Draft | null => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; } };
+export const saveDraft = (b: Draft | null) => { try { b ? sessionStorage.setItem(KEY, JSON.stringify(b)) : sessionStorage.removeItem(KEY); } catch { /* private mode */ } };
+export const draftReady = (b: Draft) => b.issue.trim().length >= 10;
 
-export function BlockerForm({value, onChange}: {value: Blocker; onChange: (b: Blocker) => void}) {
-  const set = (p: Partial<Blocker>) => onChange({...value, ...p});
+/** Create the blocker once per programme; a retry after a failed payment step reuses it instead of filing a duplicate. */
+export async function ensureBlocker(programmeId: string, draft: Draft) {
+  if (draft.blockerId && draft.programmeId === programmeId) return draft.blockerId;
+  const created = await activationApi.createBlocker(programmeId, draft.issue.trim(), draft.ticket.trim() || undefined);
+  saveDraft({...draft, blockerId: created.id, programmeId});
+  return created.id;
+}
+
+export function BlockerForm({value, onChange}: {value: Draft; onChange: (b: Draft) => void}) {
+  const set = (p: Partial<Draft>) => onChange({...value, ...p, blockerId: undefined, programmeId: undefined});
   return <div className="col" style={{gap: 16}}>
-    <div className="field"><span>Where are you stuck?</span><div className="chips" role="group" aria-label="Area">{AREAS.map(a => <button key={a} type="button" className={'chip' + (value.area === a ? ' on' : '')} aria-pressed={value.area === a} onClick={() => set({area: a})}>{a}</button>)}</div></div>
-    <label className="field">In one line<input value={value.title} onChange={e => set({title: e.target.value})} maxLength={120} placeholder="e.g. Sign-in loops back to the login page" /></label>
-    <label className="field">What happens<textarea rows={3} value={value.detail} onChange={e => set({detail: e.target.value})} maxLength={2000} placeholder="What you expected, and what you see instead" /></label>
-    <label className="field">What you already tried<textarea rows={2} value={value.tried} onChange={e => set({tried: e.target.value})} maxLength={1000} /></label>
-    <div className="field"><span>How urgent</span><div className="chips" role="group" aria-label="Urgency">{URGENCY.map(u => <button key={u} type="button" className={'chip' + (value.urgency === u ? ' on' : '')} aria-pressed={value.urgency === u} onClick={() => set({urgency: u})}>{u}</button>)}</div></div>
+    <label className="field">What is blocking you?
+      <textarea rows={5} value={value.issue} onChange={e => set({issue: e.target.value})} maxLength={ISSUE_MAX} autoFocus
+        placeholder="What you tried to do, what you expected, and what happens instead" />
+      <small>{value.issue.trim().length < 10 ? 'A sentence or two is enough.' : 'The expert sees exactly this.'}</small></label>
+    <label className="field">Ticket or reference <i className="faint" style={{fontStyle: 'normal'}}>(optional)</i>
+      <input value={value.ticket} onChange={e => set({ticket: e.target.value})} maxLength={TICKET_MAX} placeholder="e.g. SUP-1042" /></label>
     <p className="secret-note"><Icon name="lock" size={16} fill={false} />Never paste keys, passwords or tokens. Describe the problem or share a minimal example.</p>
   </div>;
 }
 
-/** The brief as the expert (and the recipient) read it later. */
-export function BlockerCard({b, who}: {b: Blocker; who?: string}) {
-  return <div className="panel brief"><div className="row between wrap"><span className="eyebrow">{who ?? 'Your brief'}</span><span className={'status ' + (b.urgency === 'Can wait' ? 'wait' : 'on')}>{b.urgency}</span></div>
-    <h3>{b.title}</h3><p className="muted" style={{whiteSpace: 'pre-line'}}>{b.detail}</p>
-    {b.tried && <p className="small"><b>Tried:</b> {b.tried}</p>}<span className="tag">{b.area}</span></div>;
+/** The problem as the expert and the customer both read it. */
+export function BlockerCard({issue, ticket, who}: {issue: string; ticket?: string | null; who?: string}) {
+  return <div className="panel brief"><div className="row between wrap"><span className="eyebrow">{who ?? 'Your problem'}</span>{ticket && <span className="tag">{ticket}</span>}</div>
+    <p style={{whiteSpace: 'pre-line', margin: 0}}>{issue}</p></div>;
 }
 
-/** "Get live help": describe the problem first, then pick who can help. The brief travels with the request. */
+/** Open = the customer has not reported it resolved and the sponsor has not confirmed it. */
+export const isOpen = (b: Blocker) => { const r = resolution(b); return r.customer !== 'resolved' && r.sponsor !== 'resolved'; };
+
+/** Choose between filing a new problem or continuing one that is still open. */
+export function Continue({open, value, onPick}: {open: Blocker[]; value?: string; onPick: (id: string | undefined) => void}) {
+  if (!open.length) return null;
+  return <div className="field"><span>Same problem as before?</span>
+    <div className="col" style={{gap: 8}} role="radiogroup" aria-label="Problem">
+      {open.slice(0, 3).map(b => <label key={b.id} className={'pick' + (value === b.id ? ' on' : '')}><input type="radio" name="problem" checked={value === b.id} onChange={() => onPick(b.id)} />
+        <span className="grow"><b>{issueTitle(b.issue)}</b><small>{b.assistance.length ? b.assistance.length + (b.assistance.length === 1 ? ' help so far' : ' helps so far') : 'No help yet'}</small></span></label>)}
+      <label className={'pick' + (!value ? ' on' : '')}><input type="radio" name="problem" checked={!value} onChange={() => onPick(undefined)} /><span className="grow"><b>Something new</b></span></label></div></div>;
+}
+
+/** "Get live help": describe the problem first, then pick who can help. The problem travels with the request. */
 export function HelpSheet({open, onClose}: {open: boolean; onClose: () => void}) {
   const {data, views, go} = useApp();
   const d = data!;
   const [step, setStep] = useState<'brief' | 'expert'>('brief');
-  const [b, setB] = useState<Blocker>(() => loadDraft() ?? emptyBlocker());
+  const [b, setB] = useState<Draft>(() => loadDraft() ?? emptyDraft());
   const sessions = useMemo(() => listings(views, d).filter(l => !l.fixture && l.offer.kind !== 'resource').sort((x, y) => Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))), [views, d]);
   return <Sheet open={open} onClose={onClose} title={step === 'brief' ? 'What are you stuck on?' : 'Who should help?'}>
     {step === 'brief' ? <>
       <BlockerForm value={b} onChange={v => { setB(v); saveDraft(v); }} />
-      <Button tone="primary" block disabled={!blockerReady(b)} onClick={() => { saveDraft(b); setStep('expert'); }}>Choose an expert</Button></> : <>
+      <Button tone="primary" block disabled={!draftReady(b)} onClick={() => { saveDraft(b); setStep('expert'); }}>Choose an expert</Button></> : <>
       {sessions.length === 0 ? <Empty spot="search" title="No experts available" /> : <div className="experts one">{sessions.map((l, i) => <button key={l.key} type="button" className="expert-btn" onClick={() => { onClose(); go(servicePath(l.view, l.offer.id)); }}><ExpertRow l={l} data={d} i={i} as="div" /></button>)}</div>}
       <button className="link" onClick={() => setStep('brief')}>Edit my description</button></>}
   </Sheet>;

@@ -61,25 +61,48 @@ Everything below is frontend-only. Journeys whose backend contract is still bein
 State rules: nothing is marked paid/settled/resolved client-side. A failed payment never offers a return to the other app.
 Reporting shows "Not yet available" rather than 0 when no outcomes exist. Per-device campaign plans are labelled as such.
 
-### Contracts needed from Codex (frontend is ready to switch over)
-10. **Campaign** object: `objective`, `milestone`, `per_member_allowance`, `member_cap`, `expires_after_days`, `approved_offer_ids`,
-    and `POST /programmes/:id/plan`. The wizard then drops the device-only save (`campaign.ts` is the single adapter).
-11. **Automatic authorization on invite join**: `POST /invitations/:token/join` response should include the granted
-    `allowance`, `expires_at` and `sponsor_name`, so the arrival screen shows them without a second fetch.
-    Optionally `GET /invitations/:token` (public preview: sponsor, objective, allowance) for the pre-accept screen.
-12. **Blocker** on agreement create/read: `{area,title,detail,tried,urgency}`; visible only to the member, the expert and the sponsor.
-    Activity rows should expose `blocker_title` and `outcome`.
-13. **Outcome**: `POST /commerce/agreements/:id/outcome {outcome:'resolved'|'unresolved', note?}`, member-only, idempotent.
-14. **Reporting**: per-campaign aggregate (requested, finished, resolved, unresolved, awaiting, paid by outcome) so the report need not
-    derive from activity rows, plus recipient display names or stable pseudonyms for the case list.
-15. **External checkout**: `external_app` (name/origin) on the agreement or planner challenge, so the page can name the requesting app
-    instead of using the referrer. Return endpoint should reject unsettled agreements (the UI already refuses to offer it).
+## v5 — integrated with the real activation API (`origin/codex/reward-payer` @ `3d3fb0f`)
+The assumed contracts 10–14 of v4 are replaced by `docs/architecture/CUSTOMER_ACTIVATION_API.md`. Frontend-only; no backend file was touched.
 
-## Verification (v4)
-`node test/ui-flows.mjs` drives nine workflows at desktop (1360) and mobile (390) with assertions and per-step screenshots in
-`docs/evidence/screenshots/flows/`: campaign, invite→brief→expert→checkout→session, expert desk, resolution, sponsor report,
-external checkout, external payment failure (no return), degraded API / offline recovery, invalid invitation.
-Not verified: live API, real LiveKit media, wallet popups, keyboard/screen-reader audit.
+| Journey | Endpoint(s) used | Where |
+|---|---|---|
+| Activation goal | `POST /commerce/programmes/:id/activation/milestone` | wizard (opens campaign), Campaign tab `GoalPanel` |
+| Funded invitation | `POST …/activation/invitations` (limit, ≤7-day link, allowance expiry ≥ link, offers + optional per-expert cap, optional `recipientId`) | `invitations.tsx` `InviteSheet`; token shown once |
+| Shared allowance (canonical) | `GET …/activation` → `allowances[].remaining/offers[].eligible` | `consumer-data.ts` loads it per programme; `allowanceFor`/`sponsoredTotal` in `core.tsx` use it. Per-service grants are only a fallback when no shared allowance exists, and are never summed on top of it |
+| Join | `POST /invitations/:token/join` → `allowanceId` | `invite.tsx` reads the canonical allowance and goal after joining |
+| Customers (organizer) | `GET …/activation` (`allowances`, `invitations`), revoke invitation / allowance | `Recipients` tab |
+| Problem intake | `POST …/activation/blockers {issue, ticketReference?}`, then `POST /commerce/agreements {blockerId}` | `blocker.tsx`, `Checkout`; blocker is filed once per programme and reused on retry |
+| Assistance history | `GET …/activation/blockers` (own rows for customers) | Home "Your problems", `ProblemSheet` |
+| Customer report | `POST …/blockers/:id/outcomes {kind:'customer_report'}` (evidence required) | `ReportForm`, agreement page, Home nudge |
+| Sponsor confirmation | same endpoint, `kind:'resolution'` and `'milestone'` | `outcome-report.tsx` case sheet |
+| Metrics | `GET …/activation/metrics` | Outcomes tab and Campaign tab; `cost_per_confirmed_resolution_shannons: null` → "Not yet available" |
+| Expert | `GET /commerce/agreements/:id` → `blocker {issue, ticket_reference}` | `expert-desk.tsx`; experts never see resolution |
+
+Rules kept: customer-reported and sponsor-confirmed resolution are two separate facts (`Verdicts`), neither copies the other; payment,
+delivered help, resolution and the activation goal are shown separately; nothing is marked resolved client-side; every number is re-read
+after a write (`twillby:blockers` event + refresh). Server errors are translated in `explain.ts`.
+Removed: feature flags (`features.ts`), device-only campaign plan (`campaign.ts`), the invented `/agreements/:id/outcome` call.
+One device-only convenience remains: the wizard's allowance/expiry defaults pre-fill the first invitation (`twillby:invite-defaults:<programme>`);
+the server never reads it.
+
+Wizard order changed because the API requires it: offers belong to a programme, so a brand-new campaign cannot have approved experts yet.
+The wizard therefore opens the campaign (budget → publish → goal) and the first funded invitation is created from the Campaign tab once
+an expert has published into it.
+
+### Still wanted from Codex (small, non-blocking)
+1. Recipient display names (or stable pseudonyms) on `activation.allowances`/`blockers` for organizers; the UI labels "Customer A/B" and uses the community member list where it can.
+2. Public invitation preview `GET /invitations/:token` (sponsor name, allowance, goal, expiry) so the pre-accept screen can show real terms instead of "ready for you".
+3. `external_app` (name/origin) on the planner challenge so the external checkout page can name the requesting app.
+4. Provider availability and a documented list of treasury/binding preconditions for `…/activation/invitations` (the error text is shown verbatim when not mapped).
+5. Programme budget split (allocated / funded liquidity / reserved / settled) and an assistance-row `agreement_id` field if `assistance[].id` is not the agreement id (the UI links receipts with it).
+6. `milestone_version` is read if present; expose `created_at` on outcome events (the UI orders by array order, which the API guarantees).
+
+## Verification (v5)
+`npm test` 69/69, `tsc`, `npm run build` (no fixture module in the production bundle). `node test/ui-flows.mjs` drives ten workflows at desktop
+(1360) and mobile (390): campaign, invite-customer (funded invitation), invite → problem → expert → checkout → session, expert desk, customer
+report, sponsor confirmation, external checkout, external payment failure, degraded API / offline, invalid invitation. Fixtures now mirror the
+real response shapes and error codes (409 exhausted allowance, 403 outcome authority, 400 invalid input).
+Not verified: the real server (the activation integration tests need a Postgres test database), real LiveKit media, wallet popups, keyboard/screen-reader audit.
 
 ## Experience changes
 - Landing: one idea, role switcher driving the animated weave, public preview cards, sign-up in a sheet.

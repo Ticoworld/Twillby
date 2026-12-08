@@ -705,3 +705,28 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
 /* connection strip */
 .conn{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 16px;background:var(--sun);color:#241a02;font-size:.88rem;font-weight:650;position:sticky;top:0;z-index:30}
 .conn .link{color:inherit;text-decoration:underline}
+
+/* real activation contract (v5) */
+.rowbtn{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+button.item:hover{background:var(--surface-2);border-radius:14px;padding-inline:12px}
+.sh-h{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:18px 0 8px;font-weight:750}
+.verdicts{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
+.verdicts li{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink-2)}
+.verdicts .vd{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;background:transparent;box-shadow:inset 0 0 0 2px var(--line-2);color:#fff}
+.verdicts .good{color:var(--ink)}.verdicts .good .vd{background:var(--mint);box-shadow:none}
+.verdicts .warn{color:var(--ink)}.verdicts .warn .vd{background:var(--sun);box-shadow:none;color:#241a02}
+.verdicts.compact{gap:4px;font-size:.85rem}
+.trail small{display:block;font-weight:500;color:var(--ink-3)}
+.trail li b{color:var(--ink)}
+.choose2 button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink);background:var(--surface)}
+.confirm{display:flex;flex-direction:column;gap:12px;padding-top:6px}
+.unit.mini{display:inline-block;width:110px;flex:none}.unit.mini input{padding:8px 40px 8px 10px;font-size:.9rem;border-radius:12px}.unit.mini i{right:10px;font-size:.78rem}
+.rp-bars .n{background:var(--line-2)}
+small.good{color:var(--mint-ink)}
+.next{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:14px;counter-reset:n}
+.next li{position:relative;padding-left:40px;counter-increment:n}
+.next li::before{content:counter(n);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);font-weight:750}
+.next b{display:block}.next small{color:var(--ink-3)}
+.rp-plan .eyebrow{margin-right:10px}
+.pick .unit.mini{margin-left:auto}
+@media (max-width:520px){.pick{flex-wrap:wrap}.pick .unit.mini{flex-basis:100%;width:auto;margin-left:64px}}

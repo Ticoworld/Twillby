@@ -19,65 +19,84 @@ const flows = {
     await p.getByRole('button', {name: /Create a campaign/}).click();
     await p.getByLabel('Your company or project').fill('Acme API');
     await p.getByLabel('Campaign name').fill('First deploy help');
+    await p.getByRole('button', {name: 'First project deployed and live'}).click();
     await s('goal');
-    await p.getByRole('button', {name: 'First deploy', exact: true}).click();
-    await p.getByLabel('How you will know it worked').fill('First successful API call in production');
     await p.getByRole('button', {name: 'Continue'}).click();
     await p.getByLabel('Total budget').fill('0.5');
-    await p.getByLabel('Per person').fill('0.05');
-    await p.getByText(/10 people can be fully covered/).waitFor();
+    await p.getByLabel('Allowance per customer').fill('0.05');
+    await p.getByText(/10 customers can be fully covered/).waitFor();
     await s('budget');
     await p.getByRole('button', {name: 'Continue'}).click();
-    await p.getByRole('heading', {name: 'Who can help?'}).waitFor(); await s('experts');
-    await p.getByRole('button', {name: 'Continue'}).click();
     await p.getByRole('button', {name: 'Open campaign'}).click();
-    await p.getByRole('heading', {name: 'Your campaign is live'}).waitFor({timeout: 8000});
-    if (!(await p.getByLabel('Invitation link').inputValue()).includes('/app/join/')) throw Error('no invite link');
+    await p.getByRole('heading', {name: 'Your campaign is open'}).waitFor({timeout: 8000});
+    await p.getByText('Approve experts').first().waitFor();
     await s('live');
+  },
+  async 'invite-customer'(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=organizer`);
+    await p.getByRole('button', {name: 'Recipients'}).click();
+    await p.getByText('Anyone with the link').first().waitFor(); await s('recipients');
+    await p.getByRole('button', {name: 'Invite a customer'}).click();
+    await p.getByLabel('Allowance per customer').fill('0.05');
+    await p.getByText(/Turn an idea into a workshop/).first().click();
+    await s('terms');
+    await p.getByRole('button', {name: 'Create invitation'}).click();
+    if (!(await p.getByLabel('Invitation link').inputValue()).includes('/app/join/')) throw Error('no invite link');
+    await s('link');
   },
   async invite(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
     await p.getByRole('heading', {name: /set aside expert help/}).waitFor(); await s('preview');
     await p.getByRole('button', {name: 'Accept sponsored access'}).click();
-    await p.getByText("You're in").waitFor(); await p.getByText(/Sponsored for you/).waitFor(); await s('arrived');
+    await p.getByText("You're in").waitFor(); await p.getByText(/Sponsored for you/).waitFor();
+    await p.getByText(/Shared across every expert/).waitFor(); await s('arrived');
     await p.getByRole('button', {name: 'Get help now'}).click();
-    await p.getByRole('button', {name: 'Sign-in'}).click();
-    await p.getByLabel('In one line').fill('Sign-in loops after redirect');
-    await p.getByLabel('What happens').fill('After the OAuth callback the app returns to the login page.');
+    await p.getByLabel('What is blocking you?').fill('Sign-in loops after redirect. After the OAuth callback the app returns to the login page.');
+    await p.getByLabel(/Ticket or reference/).fill('SUP-2001');
     await s('brief');
     await p.getByRole('button', {name: 'Choose an expert'}).click();
     await s('pick');
     await p.getByRole('button', {name: /Northlight Studio.*Turn an idea/}).click();
     await p.getByRole('button', {name: /Join session|Start/}).first().click();
-    await p.getByText('Your brief').first().waitFor(); await s('checkout');
+    await p.getByText('Your problem').first().waitFor(); await s('checkout');
     await p.getByRole('button', {name: 'Authorize and continue'}).click();
-    await p.waitForURL(/activity/); await p.getByText('Sign-in loops after redirect').first().waitFor(); await s('session');
+    await p.waitForURL(/activity/); await p.getByText('Sign-in loops after redirect').first().waitFor();
+    await p.getByText('SUP-2001').first().waitFor(); await s('session');
   },
   async expert(p, s, size) {
     await p.goto(`${origin}/app/provider?fixture=provider`);
-    await p.getByText('Sign-in loops after redirect').first().waitFor();
-    if (size === 'mobile') await p.getByRole('button', {name: /Sign-in loops after redirect/}).click();
-    await p.getByText('Their blocker').first().waitFor(); await s('active-case');
+    await p.getByRole('button', {name: /Turn an idea into a workshop/}).first().waitFor();
+    if (size === 'mobile') await p.getByRole('button', {name: /Turn an idea into a workshop/}).first().click();
+    await p.getByText('Their problem').first().waitFor(); await s('active-case');
     if (size === 'mobile') await p.keyboard.press('Escape');
-    await p.getByRole('button', {name: /Deploy fails on build step/}).click();
-    await p.getByText('Build container runs out of memory').first().waitFor(); await s('requested-case');
+    await p.getByRole('button', {name: /Turn an idea into a workshop/}).nth(1).click();
+    await p.getByText('Their problem').first().waitFor(); await s('requested-case');
     if (size === 'mobile') await p.keyboard.press('Escape');
-    await p.getByRole('button', {name: /API key rejected in production/}).click();
-    await p.getByText('Confirmed resolved').first().waitFor(); await s('finished-case');
+    await p.getByRole('button', {name: /Turn an idea into a workshop/}).nth(2).click();
+    await p.getByText(/Payment shows delivered work/).first().waitFor(); await s('finished-case');
   },
   async resolution(p, s) {
     await p.goto(`${origin}/app?fixture=member`);
     await p.getByText('Did the expert get you unstuck?').waitFor(); await s('nudge');
-    await p.getByRole('button', {name: 'Yes', exact: true}).click();
-    await p.getByText('Did the expert get you unstuck?').waitFor({state: 'detached', timeout: 6000}); await s('answered');
+    await p.getByRole('button', {name: 'Answer'}).click();
+    await p.getByLabel('What now works?').fill('The first request now returns 200.');
+    await s('report-form');
+    await p.getByRole('button', {name: 'Save my answer'}).click();
+    await p.getByText('Did the expert get you unstuck?').waitFor({state: 'detached', timeout: 6000});
+    await p.getByText(/awaiting sponsor/).first().waitFor(); await s('answered');
   },
   async report(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
     await p.getByRole('button', {name: 'Outcomes'}).click();
-    await p.getByText('Cost per resolved blocker').first().waitFor();
-    await p.getByText(/2 confirmed resolved/).waitFor(); await s('report');
-    await p.getByRole('button', {name: 'Not resolved', exact: true}).click();
-    await p.getByText('Webhook signature mismatch').waitFor(); await s('filtered');
+    await p.getByText('Cost per confirmed resolution').first().waitFor();
+    await p.getByText(/1 confirmed by you/).waitFor(); await s('report');
+    await p.getByRole('button', {name: 'To review', exact: true}).click();
+    await p.getByRole('button', {name: /API key rejected in production/}).click();
+    await p.getByText('You have not reported yet').or(p.getByText('You reported it resolved')).first().waitFor();
+    await p.getByLabel('Evidence').first().fill('Reproduced the fix on a clean environment.');
+    await s('review');
+    await p.getByRole('button', {name: 'Record'}).first().click();
+    await p.getByText(/Sponsor confirmed it is resolved/).waitFor({timeout: 6000}); await s('confirmed');
   },
   async external(p, s) {
     const ch = 'b'.repeat(43);

@@ -41,20 +41,44 @@ export function installFixtures(scenario: string) {
       {id: uuid(41), title: 'Translate the kit into your language', description: 'Translate and sanity-check the planning kit for your community.', reward_each: '8000000', max_awards: 3, approved_awards: 0, state: 'published', closes_at: null, submission_count: '0', my_submission_state: 'submitted', my_reward_state: null, my_reward_amount: null}],
     [uuid(22)]: [], [uuid(21)]: [],
   };
-  const accessAll: Json[] = scenario === 'new' || scenario === 'campaign' ? [] : [{offer_id: uuid(30), spending_limit: '1200000', reserved: '0', spent: '0'}, {offer_id: uuid(32), spending_limit: '300000', reserved: '0', spent: '150000'}, {offer_id: uuid(35), spending_limit: '150000', reserved: '0', spent: '0'}];
+  const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
   const agreements: Json = {};
   const activity: Json = {[uuid(20)]: [] as Json[], [uuid(21)]: [], [uuid(22)]: []};
   if (scenario === 'member' || scenario === 'organizer') {
     agreements[uuid(50)] = {id: uuid(50), programme_id: uuid(20), offer_id: uuid(32), kind: 'resource', state: 'finished', title: 'The 45-minute workshop planning kit', funding: 'sponsored', member_id: me.id, host_id: uuid(2), cap_shannons: '150000', spent_shannons: '150000', reserved_shannons: '0', network: 'pudge-testnet', requirements: [], units: [{id: uuid(60), sequence: 1, state: 'settled', amount_shannons: '150000', actual_fee_shannons: '0', payment_hash: '0x9f2c…fixture', provider_receipt: true, delivery: {markdown: doc}}]};
     activity[uuid(20)].push({id: uuid(50), title: 'The 45-minute workshop planning kit', member_id: me.id, host_id: uuid(2), offer_id: uuid(32), state: 'finished', funding: 'sponsored', spent_shannons: '150000', created_at: new Date(Date.now() - 86400000).toISOString(), idempotency_key: 'k0'});
   }
-  const sync = (a: Json) => { const list = activity[a.programme_id]; const row = list.find((x: Json) => x.id === a.id); const next = {id: a.id, title: a.title, member_id: a.member_id, host_id: a.host_id, offer_id: a.offer_id, state: a.state, funding: a.funding, spent_shannons: a.spent_shannons, created_at: a.created_at ?? new Date().toISOString(), idempotency_key: a.key, outcome: a.outcome ?? null, blocker_title: a.blocker?.title}; if (row) Object.assign(row, next); else list.unshift(next); };
-  const mk = (n: number, o: Json) => { const a: Json = {id: uuid(n), programme_id: uuid(20), kind: 'session', state: 'finished', funding: 'sponsored', member_id: uuid(5), host_id: uuid(2), network: 'pudge-testnet', requirements: [], units: [], created_at: new Date(Date.now() - n * 3600e3).toISOString(), reserved_shannons: '0', outcome: null, ...o}; agreements[a.id] = a; sync(a); return a; };
-  const brief = (title: string, detail: string, area = 'Authentication', urgency = 'Blocking launch') => ({title, detail, tried: 'Re-read the docs and tried a clean install.', area, urgency});
+  const sync = (a: Json) => { const list = activity[a.programme_id]; const row = list.find((x: Json) => x.id === a.id); const next = {id: a.id, title: a.title, member_id: a.member_id, host_id: a.host_id, offer_id: a.offer_id, state: a.state, funding: a.funding, spent_shannons: a.spent_shannons, created_at: a.created_at ?? new Date().toISOString(), idempotency_key: a.key}; if (row) Object.assign(row, next); else list.unshift(next); };
+
+  /* ── customer activation state (mirrors docs/architecture/CUSTOMER_ACTIVATION_API.md) ── */
+  const milestones: Record<string, Json | null> = {[uuid(20)]: scenario === 'new' || scenario === 'campaign' ? null : {id: uuid(900), definition: 'A successful first request in production'}, [uuid(21)]: {id: uuid(901), definition: 'A first critique applied to a live design'}, [uuid(22)]: null};
+  const allowances: Json[] = [];
+  const invitations: Json[] = [];
+  const blockers: Json[] = [];
+  let seq = 0;
+  const addAllowance = (member: string, programme: string, limit: number, caps: Record<string, string>, id = crypto.randomUUID()) => { const al = {id, member_id: member, programme_id: programme, spending_limit: String(limit), expires_at: iso(14 * 86400e3), revoked_at: null, caps}; allowances.push(al); return al; };
+  const view = (al: Json) => {
+    const mine = Object.values(agreements).filter((a: any) => a.funding === 'sponsored' && a.member_id === al.member_id && a.programme_id === al.programme_id) as Json[];
+    const live = (a: Json) => ['authorized', 'active', 'stopping'].includes(a.state);
+    const sum = (l: Json[], f: (a: Json) => bigint) => l.reduce((n, a) => n + f(a), 0n);
+    const spent = sum(mine, a => BigInt(a.spent_shannons)), reserved = sum(mine.filter(live), a => BigInt(a.cap_shannons) - BigInt(a.spent_shannons));
+    const gone = al.revoked_at || Date.parse(al.expires_at) <= Date.now();
+    const left = BigInt(al.spending_limit) - spent - reserved;
+    return {id: al.id, member_id: al.member_id, spending_limit: al.spending_limit, reserved: String(reserved), spent: String(spent), expires_at: al.expires_at, revoked_at: al.revoked_at, remaining: String(gone || left < 0n ? 0n : left),
+      offers: Object.entries(al.caps as Record<string, string>).map(([offer_id, lim]) => { const o = mine.filter(a => a.offer_id === offer_id); return {offer_id, spending_limit: lim, reserved: String(sum(o.filter(live), a => BigInt(a.cap_shannons) - BigInt(a.spent_shannons))), spent: String(sum(o, a => BigInt(a.spent_shannons))), revoked_at: null, eligible: true}; })};
+  };
+  const mineAllowance = (programme: string, member = me.id) => allowances.find(a => a.programme_id === programme && a.member_id === member);
+  const addBlocker = (member: string, programme: string, issue: string, ticket: string | undefined, n = ++seq + 500) => { const b = {id: uuid(300 + n), programme_id: programme, member_id: member, issue, ticket_reference: ticket || null, milestone_id: milestones[programme]?.id, milestone_version: 1, milestone_definition: milestones[programme]?.definition ?? null, created_at: new Date(Date.now() - (n % 90) * 3600e3).toISOString(), outcomes: [] as Json[]}; blockers.push(b); return b; };
+  const addEvent = (b: Json, actor: string, kind: string, status: string, evidence: string) => { const e = {id: crypto.randomUUID(), blocker_id: b.id, actor_id: actor, kind, status, evidence, created_at: new Date(Date.now() + b.outcomes.length * 1000 - 60000).toISOString()}; b.outcomes.push(e); return e; };
+  const link = (a: Json, b: Json) => { a.blocker = {id: b.id, issue: b.issue, ticket_reference: b.ticket_reference}; a.blocker_id = b.id; };
+  const blockerRow = (b: Json) => ({...b, assistance: (Object.values(agreements) as Json[]).filter(a => a.blocker_id === b.id).map(a => ({id: a.id, offer_id: a.offer_id, title: a.title, kind: a.kind, state: a.state, spent_shannons: a.spent_shannons, reserved_shannons: ['authorized', 'active', 'stopping'].includes(a.state) ? String(BigInt(a.cap_shannons) - BigInt(a.spent_shannons)) : '0', has_delivery: a.kind === 'resource' ? a.state === 'finished' : (a.units ?? []).some((u: Json) => !!u.delivery)}))});
+  const organizes = (programme: string) => communities.some(c => c.role === 'organizer' && ((programmes[c.id] as Json[]) ?? []).some(x => x.id === programme));
+  const mk = (n: number, o: Json) => { const a: Json = {id: uuid(n), programme_id: uuid(20), kind: 'session', state: 'finished', funding: 'sponsored', member_id: uuid(5), host_id: uuid(2), network: 'pudge-testnet', requirements: [], units: [], created_at: new Date(Date.now() - n * 3600e3).toISOString(), reserved_shannons: '0', ...o}; delete a.outcome; delete a.sponsor; delete a.blocker; agreements[a.id] = a; sync(a); if (o.blocker) { const b = addBlocker(a.member_id, a.programme_id, o.blocker.issue, o.blocker.ticket, n); link(a, b); if (o.outcome) addEvent(b, a.member_id, 'customer_report', o.outcome, o.outcome === 'resolved' ? 'The original problem no longer happens.' : 'It still fails after the session.'); if (o.sponsor) addEvent(b, me.id, 'resolution', o.sponsor, o.sponsor === 'resolved' ? 'Reproduced the fix on a clean environment.' : 'The regression is still reproducible.'); } return a; };
+  const brief = (title: string, detail: string, ..._legacy: string[]) => ({issue: title + String.fromCharCode(10) + detail, ticket: title.startsWith('Webhook') ? 'SUP-1042' : ''});
   if (scenario === 'organizer') {
-    mk(80, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '600000', outcome: 'resolved', blocker: brief('Sign-in loops after redirect', 'Callback URL returns to login.')});
+    mk(80, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '600000', outcome: 'resolved', sponsor: 'resolved', blocker: brief('Sign-in loops after redirect', 'Callback URL returns to login.')});
     mk(81, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '400000', outcome: 'resolved', member_id: uuid(6), blocker: brief('API key rejected in production', 'Works locally, 401 in prod.', 'API keys')});
-    mk(82, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', blocker: brief('Webhook signature mismatch', 'Signature check fails intermittently.', 'Webhooks')});
+    mk(82, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', sponsor: 'unresolved', blocker: brief('Webhook signature mismatch', 'Signature check fails intermittently.', 'Webhooks')});
     mk(83, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '300000', outcome: null, member_id: uuid(6), blocker: brief('Deploy fails on build step', 'Out-of-memory on the build container.', 'Deploy')});
   }
   if (scenario === 'provider') {
@@ -65,6 +89,9 @@ export function installFixtures(scenario: string) {
     mk(93, {title: 'Turn an idea into a workshop', offer_id: uuid(30), host_id: me.id, cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', member_id: uuid(6), blocker: brief('Webhook signature mismatch', 'Intermittent signature failures.', 'Webhooks')});
   }
   if (scenario === 'member') mk(94, {title: 'Turn an idea into a workshop', offer_id: uuid(30), member_id: me.id, cap_shannons: '600000', spent_shannons: '300000', outcome: null, blocker: brief('Sign-in loops after redirect', 'Callback returns to login.')});
+  if (scenario === 'member') { addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); addAllowance(me.id, uuid(21), 450000, {[uuid(35)]: '150000', [uuid(36)]: '300000'}); }
+  if (scenario === 'organizer') { addAllowance(uuid(5), uuid(20), 3000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); addAllowance(uuid(6), uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
+    invitations.push({id: uuid(950), programme_id: uuid(20), token: 'seed-1', expires_at: iso(3 * 86400e3), used_by: null, spending_limit: '1500000', allowance_expires_at: iso(14 * 86400e3), recipient_id: null, revoked_at: null, offers: [{offerId: uuid(30)}]}); }
   const rewards = scenario === 'member' || scenario === 'organizer' ? [
     {id: uuid(70), title: 'Create a quickstart guide', amount_shannons: '5000000', state: 'approved_unpaid'},
     {id: uuid(71), title: 'Review a learning lesson', amount_shannons: '2500000', state: 'paid'}] : [];
@@ -97,13 +124,63 @@ export function installFixtures(scenario: string) {
     if (!signedIn && p !== '/preview') return reply({error: 'Not signed in'}, 401);
     if (p === '/preview') return reply({name: 'Workshop Commons · sample', offers: (offers[uuid(20)] as Json[]).filter(o => !/test/i.test(o.title)).map(o => ({title: o.title, brief: o.brief, kind: o.kind, amount: o.rate_shannons, unitSeconds: o.unit_seconds}))});
     if (p === '/communities') return method === 'POST' ? (() => { const c = {id: crypto.randomUUID(), name: body.name, role: 'organizer'}; communities.push(c); programmes[c.id] = []; joined = true; return reply(c, 201); })() : reply(communities);
-    if (p === '/commerce/sponsorships') return reply(joined ? accessAll : []);
+    if (p === '/commerce/sponsorships') return reply(allowances.filter(a => a.member_id === me.id && !a.revoked_at).flatMap(a => view(a).offers.map(o => ({id: 's-' + o.offer_id, offer_id: o.offer_id, member_id: me.id, spending_limit: o.spending_limit, reserved: o.reserved, spent: o.spent, expires_at: a.expires_at, revoked_at: null}))));
     if ((m = p.match(/^\/communities\/([^/]+)\/programmes$/))) {
       if (method === 'POST') { const id = crypto.randomUUID(); (programmes[m[1]] ??= []).push({id, name: body.name, status: 'draft'}); offers[id] = []; tasks[id] = []; activity[id] = []; return reply({id}, 201); }
       return reply(programmes[m[1]] ?? []);
     }
     if ((m = p.match(/^\/programmes\/([^/]+)\/publish$/))) { for (const l of Object.values(programmes) as Json[][]) for (const x of l) if (x.id === m[1]) x.status = 'published'; return reply({ok: true}); }
-    if ((m = p.match(/^\/programmes\/([^/]+)\/invitations$/))) return reply({token: 'Zm9yIHR3aWxsYnkgZml4dHVyZXMgb25seSBub3QgcmVhbA'});
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation$/))) {
+      const org = organizes(m[1]);
+      const list = allowances.filter(a => a.programme_id === m![1] && (org || a.member_id === me.id)).map(view);
+      return reply({milestone: milestones[m[1]] ?? null, allowances: list, ...(org ? {invitations: invitations.filter(i => i.programme_id === m![1]).map(({token, offers, programme_id, ...rest}) => rest)} : {})});
+    }
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/milestone$/))) {
+      const definition = String(body.definition ?? '').trim(); if (!organizes(m[1])) return reply({error: 'Activation campaign unavailable'}, 404); if (!definition || definition.length > 2000) return reply({error: 'Invalid activation input'}, 400);
+      milestones[m[1]] = {id: crypto.randomUUID(), definition}; return reply(milestones[m[1]], 201);
+    }
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/invitations$/))) {
+      const pr = Object.values(programmes).flat().find((x: any) => x.id === m![1]) as Json | undefined;
+      if (!organizes(m[1]) || pr?.status !== 'published' || !milestones[m[1]]) return reply({error: 'Activation campaign unavailable'}, 404);
+      const limit = BigInt(body.spendingLimit ?? 0), exp = Date.parse(body.expiresAt), aexp = Date.parse(body.allowanceExpiresAt);
+      if (!(limit > 0n) || !body.offers?.length || !(exp > Date.now()) || exp > Date.now() + 7 * 86400e3 || !(aexp >= exp)) return reply({error: 'Invalid activation input'}, 400);
+      if (body.offers.some((o: Json) => o.spendingLimit && BigInt(o.spendingLimit) > limit)) return reply({error: 'Invalid activation input'}, 400);
+      if (limit > BigInt(shannons(0.5))) return reply({error: 'Programme allocation exceeded'}, 409);
+      const id = crypto.randomUUID(), token = btoa('fixture-invite-' + id).replace(/=+$/, '').replace(/[+/]/g, 'x').padEnd(43, 'A').slice(0, 43);
+      invitations.push({id, token, programme_id: m[1], expires_at: body.expiresAt, used_by: null, spending_limit: String(limit), allowance_expires_at: body.allowanceExpiresAt, recipient_id: body.recipientId ?? null, revoked_at: null, offers: body.offers});
+      return reply({invitationId: id, token, expiresAt: body.expiresAt, allowanceExpiresAt: body.allowanceExpiresAt}, 201);
+    }
+    if ((m = p.match(/^\/commerce\/activation\/invitations\/([^/]+)\/revoke$/))) { const i = invitations.find(x => x.id === m![1]); if (!i) return reply({error: 'Activation invitation unavailable'}, 404); if (i.used_by) return reply({error: 'Revoke the redeemed customer allowance'}, 409); i.revoked_at = iso(0); return reply({ok: true}); }
+    if ((m = p.match(/^\/commerce\/activation\/allowances\/([^/]+)\/revoke$/))) { const a = allowances.find(x => x.id === m![1]); if (!a) return reply({error: 'Customer allowance unavailable'}, 404); a.revoked_at = iso(0); return reply({ok: true}); }
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/blockers$/))) {
+      const org = organizes(m[1]);
+      if (method === 'POST') {
+        const issue = String(body.issue ?? '').trim();
+        if (!issue || issue.length > 4000 || String(body.ticketReference ?? '').length > 500) return reply({error: 'Invalid activation input'}, 400);
+        const al = mineAllowance(m[1]); if (!al || !milestones[m[1]] || view(al).remaining === '0') return reply({error: 'Customer allowance unavailable'}, 404);
+        return reply(blockerRow(addBlocker(me.id, m[1], issue, body.ticketReference)), 201);
+      }
+      return reply(blockers.filter(b => b.programme_id === m![1] && (org || b.member_id === me.id)).map(blockerRow));
+    }
+    if ((m = p.match(/^\/commerce\/activation\/blockers\/([^/]+)\/agreements$/))) { const b = blockers.find(x => x.id === m![1] && x.member_id === me.id), a = agreements[body.agreementId]; if (!b || !a || a.member_id !== me.id) return reply({error: 'Activation agreement link unavailable'}, 404); link(a, b); return reply({ok: true}); }
+    if ((m = p.match(/^\/commerce\/activation\/blockers\/([^/]+)\/outcomes$/))) {
+      const b = blockers.find(x => x.id === m![1]); if (!b) return reply({error: 'Activation blocker unavailable'}, 404);
+      const ok = { customer_report: ['resolved', 'unresolved'], resolution: ['resolved', 'unresolved'], milestone: ['achieved', 'not_achieved'] } as Record<string, string[]>;
+      const evidence = String(body.evidence ?? '').trim();
+      if (!ok[body.kind]?.includes(body.status) || !evidence || evidence.length > 4000) return reply({error: 'Invalid activation input'}, 400);
+      const org = organizes(b.programme_id);
+      if ((body.kind === 'customer_report') === org || (body.kind === 'customer_report' && b.member_id !== me.id)) return reply({error: 'Activation outcome authority required'}, 403);
+      return reply(addEvent(b, me.id, body.kind, body.status, evidence), 201);
+    }
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/metrics$/))) {
+      if (!organizes(m[1])) return reply({error: 'Activation outcome authority required'}, 403);
+      const rows = blockers.filter(b => b.programme_id === m![1]).map(blockerRow);
+      const lastOf = (b: Json, k: string) => [...b.outcomes].reverse().find((e: Json) => e.kind === k)?.status;
+      const spentOn = rows.reduce((n, b) => n + b.assistance.reduce((x: bigint, a: Json) => x + BigInt(a.spent_shannons), 0n), 0n);
+      const all = (activity[m[1]] as Json[]).filter(a => a.funding === 'sponsored').reduce((n, a) => n + BigInt(a.spent_shannons), 0n);
+      const done = rows.filter(b => lastOf(b, 'resolution') === 'resolved').length;
+      return reply({programme_spent_shannons: String(all), sponsored_commerce_spent_shannons: String(all), blocker_linked_spent_shannons: String(spentOn), confirmed_resolved_blockers: String(done), blockers_with_achieved_milestone: String(rows.filter(b => lastOf(b, 'milestone') === 'achieved').length), cost_per_confirmed_resolution_shannons: done ? (spentOn / BigInt(done)).toString() + '.00' : null});
+    }
     if (p === '/commerce-status') return reply({personalFundingReady: scenario === 'member', maxFeeShannons: '0', network: 'pudge-testnet'});
     if (p === '/commerce/owner-connections') return reply(scenario === 'member' ? [{id: 'c1', state: 'ready', network: 'pudge-testnet', fiber_public_key: '02ab…fixture'}] : []);
     if (p === '/commerce/owner-endpoints') return reply([]);
@@ -125,10 +202,12 @@ export function installFixtures(scenario: string) {
     if (p === '/commerce/agreements' && method === 'POST') {
       const offer = Object.values(offers).flat().find((o: any) => o.id === body.offerId) as Json;
       const prog = Object.keys(offers).find(k => (offers[k] as Json[]).some(o => o.id === offer.id))!;
-      const a: Json = {id: crypto.randomUUID(), programme_id: prog, offer_id: offer.id, kind: offer.kind, state: 'authorized', title: offer.title, funding: body.funding, member_id: me.id, host_id: offer.host_id, cap_shannons: body.cap, spent_shannons: '0', reserved_shannons: body.cap, network: 'pudge-testnet', requirements: offer.requirements, outcome_authority: offer.outcome_authority, units: [], outcome: null, blocker: body.blocker ?? null, key: body.key, created_at: new Date().toISOString()};
-      agreements[a.id] = a; sync(a); return reply(a);
+      const a: Json = {id: crypto.randomUUID(), programme_id: prog, offer_id: offer.id, kind: offer.kind, state: 'authorized', title: offer.title, funding: body.funding, member_id: me.id, host_id: offer.host_id, cap_shannons: body.cap, spent_shannons: '0', reserved_shannons: body.cap, network: 'pudge-testnet', requirements: offer.requirements, outcome_authority: offer.outcome_authority, units: [], outcome: null, key: body.key, created_at: new Date().toISOString()};
+      if (body.funding === 'sponsored') { const al = mineAllowance(prog); const v = al && view(al); const own = v?.offers.find(o => o.offer_id === offer.id); if (!v || !own || BigInt(v.remaining) < BigInt(body.cap) || BigInt(own.spending_limit) - BigInt(own.spent) - BigInt(own.reserved) < BigInt(body.cap)) return reply({error: 'Customer allowance unavailable or exhausted'}, 409); }
+      if (body.blockerId) { const b = blockers.find(x => x.id === body.blockerId && x.member_id === me.id); if (!b) return reply({error: 'Activation agreement link unavailable'}, 404); link(a, b); }
+      agreements[a.id] = a; sync(a); return reply(a, 201);
     }
-    if ((m = p.match(/^\/commerce\/agreements\/([^/]+)(?:\/(start|stop|media-token|consent|notes|outcome))?$/))) {
+    if ((m = p.match(/^\/commerce\/agreements\/([^/]+)(?:\/(start|stop|media-token|consent|notes))?$/))) {
       const a = agreements[m[1]]; if (!a) return reply({error: 'Not found'}, 404);
       if (m[2] === 'start') {
         if (a.kind === 'session') { a.state = 'active'; tick(a); }
@@ -137,12 +216,20 @@ export function installFixtures(scenario: string) {
         else { a.state = 'active'; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'held', amount_shannons: a.cap_shannons, input: body, outcome_deadline: new Date(Date.now() + 90000).toISOString()}]; }
         sync(a); return reply(a);
       }
-      if (m[2] === 'outcome') { a.outcome = body.outcome; sync(a); return reply(a); }
       if (m[2] === 'stop') { a.state = 'stopping'; sync(a); setTimeout(() => { a.state = 'finished'; sync(a); }, 2500); return reply(a); }
       if (m[2] === 'media-token') return reply({url: '', token: ''});
       return reply(a);
     }
-    if (/^\/invitations\//.test(p)) { joined = true; if (!communities.length) communities.push({id: uuid(10), name: 'Builders Guild', role: 'member'}, {id: uuid(11), name: 'Open Design Circle', role: 'member'}); return reply({communityId: uuid(10), programmeId: uuid(20)}); }
+    if ((m = p.match(/^\/invitations\/([^/]+)\/join$/))) {
+      let inv = invitations.find(x => x.token === m![1]);
+      if (!inv && scenario === 'invite') { const al0 = mineAllowance(uuid(20)); if (!al0) { const a2 = addAllowance(me.id, uuid(20), 1200000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); joined = true; if (!communities.length) communities.push({id: uuid(10), name: 'Builders Guild', role: 'member'}); return reply({communityId: uuid(10), programmeId: uuid(20), allowanceId: a2.id}); } }
+      if (!inv || inv.revoked_at || (inv.used_by && inv.used_by !== me.id) || Date.parse(inv.expires_at) <= Date.now() || (inv.recipient_id && inv.recipient_id !== me.id)) return reply({error: 'Invitation invalid or used'}, 400);
+      let al = mineAllowance(inv.programme_id);
+      if (!al) { const caps: Record<string, string> = {}; for (const o of inv.offers) caps[o.offerId] = o.spendingLimit ?? inv.spending_limit; al = addAllowance(me.id, inv.programme_id, Number(inv.spending_limit), caps); al.expires_at = inv.allowance_expires_at; inv.used_by = me.id; }
+      joined = true; if (!communities.some(c => (programmes[c.id] as Json[] ?? []).some(x => x.id === inv.programme_id))) communities.push({id: uuid(10), name: 'Builders Guild', role: 'member'});
+      const cid = communities.find(c => (programmes[c.id] as Json[] ?? []).some(x => x.id === inv.programme_id))?.id ?? uuid(10);
+      return reply({communityId: cid, programmeId: inv.programme_id, allowanceId: al.id});
+    }
     if (method !== 'GET') return reply({ok: true});
     return reply({error: 'No fixture for ' + p}, 404);
   };

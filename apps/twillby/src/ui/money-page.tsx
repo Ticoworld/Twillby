@@ -2,7 +2,7 @@ import React, {useState} from 'react';
 import {api} from '../api.js';
 import type {MemberReward} from '../consumer-data.js';
 import {Icon, Mark} from './art.js';
-import {Amount, Button, Empty, ErrorPanel, Sheet, Skeletons, money, useApp, useAction} from './core.js';
+import {Amount, Button, Empty, ErrorPanel, Sheet, Skeletons, money, sponsoredTotal, useApp, useAction} from './core.js';
 import {networkName, useEarnings} from './earnings.js';
 import {BrowserAccount, ExternalAccount, OwnerAccount} from './panels.js';
 import {ActivityRow} from './widgets.js';
@@ -20,8 +20,10 @@ export function Money() {
   const [payout, setPayout] = useState<MemberReward | null>(null);
   const [busy, act] = useAction(run);
   const s = earn.summary;
-  const grants = d.access.map(g => ({g, offer: d.programmes.flatMap(v => v.offers).find(o => o.id === g.offer_id)})).filter(x => x.offer);
-  const allowance = d.access.reduce((t, g) => { const l = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); return t + (l > 0n ? l : 0n); }, 0n);
+  const shared = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, milestone: a.milestone, view: d.programmes.find(v => v.programme.id === pid)}))).filter(x => x.view);
+  const covered = new Set(shared.map(x => x.view!.programme.id));
+  const grants = d.access.map(g => ({g, offer: d.programmes.flatMap(v => v.offers).find(o => o.id === g.offer_id)})).filter(x => x.offer && !covered.has(d.programmes.find(v => v.offers.some(o => o.id === x.g.offer_id))?.programme.id ?? ''));
+  const allowance = sponsoredTotal(d);
   const pendingN = s ? BigInt(s.rewards.payout_pending_shannons) + BigInt(s.rewards.needs_reconciliation_shannons) : 0n;
   const reload = async () => { await earn.reload(); };
   const reconcile = (r: MemberReward) => void act(async () => {
@@ -41,9 +43,16 @@ export function Money() {
 
     <div className="split">
       <div className="col" style={{gap: 6, minWidth: 0}}>
-    {grants.length > 0 && <section className="section"><header><h2>Sponsored access</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))'}}>{grants.map(({g, offer}) => { const lim = BigInt(g.spending_limit), left = lim - BigInt(g.spent) - BigInt(g.reserved);
-      return <div className="panel" key={g.offer_id}><span className="pay sponsored">Community-paid pass</span><h3 style={{margin: '6px 0 10px'}}>{offer!.title}</h3>
-        <div className="bar"><i style={{width: (lim > 0n ? Number((left > 0n ? left : 0n) * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left > 0n ? left : 0n))}</b> left</span><span>of {money(g.spending_limit)}</span></div></div>; })}</div></section>}
+    {(shared.length > 0 || grants.length > 0) && <section className="section"><header><h2>Sponsored access</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))'}}>
+      {shared.map(({al, milestone, view}) => { const lim = BigInt(al.spending_limit), left = BigInt(al.remaining); const gone = al.revoked_at ? 'Withdrawn by your sponsor' : Date.parse(al.expires_at) <= Date.now() ? 'Expired' : '';
+        return <div className="panel" key={al.id}><span className="pay sponsored">{view!.community.name}</span><h3 style={{margin: '6px 0 4px'}}>{view!.programme.name}</h3>
+          <p className="small muted" style={{margin: '0 0 10px'}}>{gone || 'One shared allowance across ' + al.offers.filter(o => !o.revoked_at).length + ' experts · until ' + new Date(al.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</p>
+          <div className="bar"><i style={{width: (lim > 0n ? Number(left * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left))}</b> left</span><span>of {money(al.spending_limit)}</span></div>
+          {BigInt(al.reserved) > 0n && <p className="tiny faint" style={{marginTop: 6}}>{money(al.reserved)} held for work in progress</p>}
+          {milestone && <p className="tiny faint" style={{marginTop: 6}}>Goal: {milestone.definition}</p>}</div>; })}
+      {grants.map(({g, offer}) => { const lim = BigInt(g.spending_limit), left = lim - BigInt(g.spent) - BigInt(g.reserved);
+        return <div className="panel" key={g.offer_id}><span className="pay sponsored">Community-paid pass</span><h3 style={{margin: '6px 0 10px'}}>{offer!.title}</h3>
+          <div className="bar"><i style={{width: (lim > 0n ? Number((left > 0n ? left : 0n) * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left > 0n ? left : 0n))}</b> left</span><span>of {money(g.spending_limit)}</span></div></div>; })}</div></section>}
 
     <section className="section"><header><h2>Activity</h2></header>
       {mine.length === 0 ? <Empty spot="activity" title="Nothing yet"><p>Sessions, reviews and purchases appear here with receipts.</p></Empty> : <div className="panel list" style={{padding: '4px 16px'}}>{mine.map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div>}</section>
