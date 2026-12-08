@@ -4,7 +4,7 @@ import {hostedWalletTransport,authorizeHostedTenant,type HostedTransportOptions}
 import type {HostedWalletEnrollment} from './hosted-wallet-enrollment.js';import type {TestNetwork} from './test-network.js';
 import type {BrowserWalletProvisioning} from './browser-wallet-provisioning.js';
 import type {HostedOwnerAuthorities} from './hosted-owner-authority.js';
-export type WalletGatewayOptions={origin:string;productOrigin:string;network:TestNetwork;lspKey:string;brokerReceiptKey:string;authorityPublicKey:string;assets:string;enrollment:Pick<HostedWalletEnrollment,'enroll'>;rpc:HostedTransportOptions['rpc'];chain:(method:string,params:unknown[])=>Promise<unknown>;owners?:Pick<HostedOwnerAuthorities,'wallet'|'scoped'>;provisioning?:BrowserWalletProvisioning;openingNetwork?:unknown;sponsorLock?:unknown};
+export type WalletGatewayOptions={origin:string;productOrigin:string;network:TestNetwork;lspKey:string;brokerReceiptKey:string;authorityPublicKey:string;assets:string;enrollment:Pick<HostedWalletEnrollment,'enroll'>;rpc:HostedTransportOptions['rpc'];chain:(method:string,params:unknown[])=>Promise<unknown>;owners?:Pick<HostedOwnerAuthorities,'wallet'|'scoped'>;provisioning?:BrowserWalletProvisioning;openingNetwork?:unknown;sponsorLock?:unknown;tenantOnOrigin?:(tenant:string)=>Promise<boolean>};
 const hash=/^0x[0-9a-f]{64}$/;
 function chainRequest(value:any){
  if(!value||value.jsonrpc!=='2.0'||!['string','number'].includes(typeof value.id)||typeof value.id==='string'&&value.id.length>128||!Array.isArray(value.params)||Object.keys(value).some(k=>!['jsonrpc','id','method','params'].includes(k)))throw Error('Invalid chain request');
@@ -31,6 +31,13 @@ export function browserWalletGateway(options:WalletGatewayOptions){
   if(scoped){res.set({'Access-Control-Allow-Origin':options.productOrigin,Vary:'Origin'});if(req.method==='OPTIONS'){res.set({'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'authorization,content-type'});return res.status(204).end();}}
   if(req.method!=='GET'&&req.method!=='HEAD'&&req.get('origin')!==options.origin&&!scoped)return res.status(403).end();next();});
  const tenant=hostedWalletTransport({origin:options.origin,rootPublicKey:options.authorityPublicKey,lspPublicKey:options.lspKey,rpc:options.rpc});
+ if(options.tenantOnOrigin){
+  app.use(['/tenant/:tenant','/api/owner/:tenant','/api/provision/:tenant','/api/chain/:tenant'],async(req,res,next)=>{
+   const tenant=req.params.tenant;
+   if(typeof tenant!=='string'||!/^[0-9a-f]{64}$/.test(tenant)||!await options.tenantOnOrigin!(tenant))return res.status(403).end();
+   next();
+  });
+ }
  app.use((req,res,next)=>req.path.startsWith('/tenant/')?tenant(req,res,next):next());
  app.get('/account',(_req,res)=>res.sendFile(join(options.assets,'account.html')));
  app.get('/config',(_req,res)=>res.json({productOrigin:options.productOrigin,walletOrigin:options.origin,brokerReceiptKey:options.brokerReceiptKey,network:options.network.code,genesis:options.network.genesis,currency:options.network.currency,lspKey:options.lspKey,wasmHash,exitCodeHash:'0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8',provisioningEnabled:Boolean(options.provisioning),ownerApprovalEnabled:Boolean(options.owners),openingNetwork:options.openingNetwork,sponsorLock:options.sponsorLock}));

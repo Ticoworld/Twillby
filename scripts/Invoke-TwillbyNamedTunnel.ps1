@@ -24,9 +24,9 @@ function Read-Health([string] $Url, [string] $OriginHost = '') {
 }
 
 function Get-TwillbyHealth {
-    $product = Read-Health 'http://127.0.0.1:18914/api/public-readiness'
-    $ingress = Read-Health 'http://127.0.0.1:18917/manifest.webmanifest' $app
-    $localWallet = Read-Health 'http://127.0.0.1:18928/config' $wallet
+    $product = Read-Health 'http://127.0.0.1:18934/api/public-readiness'
+    $ingress = Read-Health 'http://127.0.0.1:18935/manifest.webmanifest' $app
+    $localWallet = Read-Health 'http://127.0.0.1:18936/config' $wallet
     $publicWallet = Read-Health "https://$wallet/config"
     $publicProduct = Read-Health "https://$app/manifest.webmanifest"
     [pscustomobject]@{
@@ -68,9 +68,9 @@ credentials-file: '$($credential.Replace("'", "''"))'
 metrics: $metrics
 ingress:
   - hostname: $app
-    service: http://127.0.0.1:18917
+    service: http://127.0.0.1:18935
   - hostname: $wallet
-    service: http://127.0.0.1:18928
+    service: http://127.0.0.1:18936
   - service: http_status:404
 "@ | Set-Content -LiteralPath $config -Encoding utf8
 & $cloudflared tunnel --config $config ingress validate

@@ -4,7 +4,7 @@
 `e2b9a436d61988e3b0eff87fc1c1daa8ae588515`. The local Fiber source was
 `b6f722f5a5459f56bc253547a713de69e4443b02` (v0.11.0-rc2).
 
-## Live observations
+## Initial observations
 
 - The retained product root and wallet configuration both returned HTTP 200 over
   public HTTPS. Product readiness returned 404 through the restricted ingress.
@@ -26,24 +26,47 @@
 
 ## Persistent ingress
 
-`scripts/Invoke-TwillbyNamedTunnel.ps1` validates the two exact routes with the
-installed cloudflared binary, rejects other hostnames through its catch-all,
-and checks local product readiness, ingress, wallet identity and public HTTPS.
-It starts the named connector in the foreground after both origin bindings
-are ready, with metrics on loopback. Validation exercised both routes and the
-catch-all with a fixture UUID. Stable hosts, DNS and connector restart are open.
+The dedicated `twillby` Named Tunnel serves
+[the Twillby product](https://twillby.getmatterkeep.com/) and
+[the independent wallet](https://twillby-wallet.getmatterkeep.com/account).
+Cloudflare inventory returned no active named tunnels before creation. Both
+target DNS names returned NXDOMAIN. Cloudflare created only the two requested
+CNAMEs with overwrite disabled. Matterkeep apex and www returned HTTP 200 after
+publication. The account certificate and tunnel-specific credential have local
+ACLs limited to the Windows owner and SYSTEM. The connector uses its own
+credential file with metrics on loopback.
 
-The host has no Cloudflare management certificate. Owner sign-in is pending.
-After sign-in, inventory tunnels and the two target DNS names before creating
-the dedicated tunnel and DNS records. Use a separate protected config candidate
-for the product and wallet. The product must set both the Better Auth base URL
-and Twillby origin to the stable product origin. The product admission config
-and wallet gateway must agree on the two new origins. Preserve the legacy
-signer origin and test denial of cross-origin mutations even though the two
-stable hosts share a parent. Keep the existing provider-side signature check
-when switching the LiveKit Cloud destination to
-`https://twillby.getmatterkeep.com/webhooks/livekit/pudge-provider`. Verify an
-actual signed Cloud event at the provider before accepting the cutover.
+The persistent product, restricted ingress, wallet and private owner listener
+use loopback ports 18934–18937. The legacy listeners and temporary connectors
+remain in place. The new wallet checks both stored enrollment origin bindings
+for tenant transport and private operation admission. New sponsor requests start
+with a closed subsidy policy. The shared durable worker uses the bound grant
+origin for personal reconciliation. The account database and existing wallet
+stores were retained. Startup recovered expired Pudge service tokens with
+unchanged scopes. No native node was restarted.
+
+Use `scripts/Start-TwillbyPersistentWallet.ps1` for the wallet, then
+`scripts/Invoke-TwillbyTest.ps1` with `start-pudge-persistent-app` and
+`start-pudge-persistent-ingress` for missing product listeners. Use
+`scripts/Invoke-TwillbyNamedTunnel.ps1 -Action Health` for status and `-Action Run`
+with the dedicated tunnel UUID for the connector. The controlled restart of the
+connector recovered both public HTTPS origins with their original stable names.
+The application and wallet still depend on this host and private WSL services.
+
+Local Chrome over external HTTPS verified registration, a Secure HttpOnly
+host-only session cookie, cross-origin mutation denial and private path
+exclusion. Chrome used a resolver mapping to a public Cloudflare DNS answer
+after the host resolver cached a negative answer. TLS verification remained
+enabled. Fresh local wallet creation took 3,986 ms. Warm unlock took 256 ms
+end to end and 125 ms within the wallet's unlock measure. The browser's
+initial module response carried 1,756,592 encoded bytes in 3,721 ms. The
+public browser run observed gzip on this route. Public Brotli delivery and
+repeat performance comparisons remain open.
+
+The stable LiveKit callback path rejects unsigned requests. The project-level
+webhook destination requires a LiveKit Cloud project administrator. Keep the
+legacy destination during qualification and verify a signed event recorded by
+the provider under the stable route.
 
 ## Subsidy and current lifecycle
 

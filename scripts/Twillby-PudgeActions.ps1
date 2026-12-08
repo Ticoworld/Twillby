@@ -51,10 +51,15 @@ switch($Action){
   Economy-SecretFile 'pudgePublicAuthSecret' | Out-Null
   Write-Output "Exact temporary public origin prepared: $origin"
  }
- 'start-pudge-public-ingress' {
+ {$_ -in @('start-pudge-public-ingress','start-pudge-persistent-ingress')} {
   $public=Get-Content -LiteralPath (Join-Path $runtimeDirectory 'pudge-public-origin.json') -Raw | ConvertFrom-Json
   $env:TWILLBY_ORIGIN=$public.origin;$env:TWILLBY_PUBLIC_ACCESS='explicit-testnet-only';$env:TWILLBY_INGRESS_NETWORK='explicit-pudge-only';$env:TWILLBY_INGRESS_PORT='18917';$env:TWILLBY_INGRESS_APPLICATION='http://127.0.0.1:18914';$env:TWILLBY_INGRESS_WEBHOOKS_FILE=Join-Path $runtimeDirectory 'pudge-public-webhooks.json'
-  Start-LocalService 'pudge-public-ingress' 'build/public-ingress-server.js' 18917
+  if($Action -eq 'start-pudge-persistent-ingress') {
+   $env:TWILLBY_ORIGIN='https://twillby.getmatterkeep.com'
+   $env:TWILLBY_INGRESS_PORT='18935'
+   $env:TWILLBY_INGRESS_APPLICATION='http://127.0.0.1:18934'
+  }
+  Start-LocalService $Action 'build/public-ingress-server.js' ([int]$env:TWILLBY_INGRESS_PORT)
  }
  'pudge-configure' {
   $credential=Economy-SecretFile 'pudgeProviderKey';$code=Economy-SecretFile 'pudgeTreasuryEnrollment'
@@ -105,7 +110,7 @@ switch($Action){
   $process=Start-Process -FilePath (Join-Path $repo '.runtime/tools/livekit-1.13.11/livekit-server.exe') -ArgumentList @('--config',('"'+$path+'"'),'--bind','127.0.0.1','--node-ip','127.0.0.1') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDirectory 'pudge-livekit.out.log') -RedirectStandardError (Join-Path $logDirectory 'pudge-livekit.err.log')
   Write-Output "Private Pudge qualification media launched, PID $($process.Id)."
  }
- {$_ -in @('start-pudge-app','start-pudge-public-app')} {
+ {$_ -in @('start-pudge-app','start-pudge-public-app','start-pudge-persistent-app')} {
   $channel=Get-Content -LiteralPath (Join-Path $pudgeRoot 'treasury-public-ready-r1.json') -Raw | ConvertFrom-Json
   Pudge-Database 'twillby_pudge_test' 'app'
   Remove-Item Env:TWILLBY_PUBLIC_ACCESS -ErrorAction SilentlyContinue
@@ -115,13 +120,19 @@ switch($Action){
   $env:TWILLBY_TREASURY_GATEWAY_URL='http://127.0.0.1:18907';$env:TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'gateway-observer.biscuit';$env:TWILLBY_GATEWAY_PAYER_TOKEN_FILE=Join-Path $pudgeScope 'gateway-payer.biscuit'
   $env:TWILLBY_ENABLE_COMMERCIAL_SERVICES='explicit-pudge-only';$env:TWILLBY_COMMERCIAL_PROVIDERS_FILE=Join-Path $runtimeDirectory 'pudge-providers.json';$env:TWILLBY_ENROLLED_TREASURIES_FILE=Join-Path $runtimeDirectory 'pudge-treasuries.json';$env:TWILLBY_REWARD_RECEIVERS_FILE=Join-Path $runtimeDirectory 'pudge-receivers.json';$env:TWILLBY_OWNER_ENDPOINTS_FILE=Join-Path $runtimeDirectory 'pudge-owner-endpoints.json'
   $env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_RPC='http://127.0.0.1:18516';$env:TWILLBY_EXTERNAL_MEMBER_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';Remove-Item Env:TWILLBY_EXTERNAL_MEMBER_CKB_RPC -ErrorAction SilentlyContinue
-  if($Action -eq 'start-pudge-public-app'){
+  if($Action -ne 'start-pudge-app'){
    $public=Get-Content -LiteralPath (Join-Path $runtimeDirectory 'pudge-public-origin.json') -Raw | ConvertFrom-Json
    $walletConfig=Join-Path $runtimeDirectory 'remote-wallet-r1/product.json'
+   if($Action -eq 'start-pudge-persistent-app'){
+    $public.origin='https://twillby.getmatterkeep.com'
+    $walletConfig=Join-Path $runtimeDirectory 'persistent-wallet/product.json'
+    if(-not (Test-Path -LiteralPath $walletConfig)){throw 'Prepare the persistent wallet first.'}
+   }
    if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_BROWSER_WALLET_CONFIG_FILE=$walletConfig}
    if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_MAX_FEE_SHANNONS='10000'}
    $env:PORT='18914';$env:TWILLBY_ORIGIN=$public.origin;$env:BETTER_AUTH_URL=$public.origin;$env:BETTER_AUTH_SECRET=[IO.File]::ReadAllText((Economy-SecretFile 'pudgePublicAuthSecret')).Trim();$env:NODE_ENV='production';$env:TWILLBY_PUBLIC_ACCESS='explicit-testnet-only'
-   Start-LocalService 'pudge-public-app' 'build/server.js' 18914
+   if($Action -eq 'start-pudge-persistent-app'){$env:PORT='18934'}
+   Start-LocalService $Action 'build/server.js' ([int]$env:PORT)
   }else{Start-LocalService 'pudge-app' 'build/server.js' 18904}
  }
 }

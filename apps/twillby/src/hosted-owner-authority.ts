@@ -31,7 +31,7 @@ export class HostedOwnerAuthorities{
   throw Error('Owner wallet operation unavailable');
  }
  private async forAuthorization(id:string){
-  if(!/^[0-9a-f-]{36}$/.test(id))throw Error('Exact owner authorization required');const row=(await this.pool.query('SELECT b.tenant_id FROM owner_wallet_authorizations a JOIN browser_owner_identities b ON b.physical_account_id=a.physical_account_id WHERE a.id=$1',[id])).rows[0];if(!row)throw Error('Browser authorization unavailable');return this.service(row.tenant_id);
+  if(!/^[0-9a-f-]{36}$/.test(id))throw Error('Exact owner authorization required');const row=(await this.pool.query('SELECT b.tenant_id FROM owner_wallet_authorizations a JOIN browser_owner_identities b ON b.physical_account_id=a.physical_account_id WHERE a.id=$1 AND a.origin=$2',[id,this.productOrigin])).rows[0];if(!row)throw Error('Browser authorization unavailable');return this.service(row.tenant_id);
  }
  async scoped(operation:string,body:any,token:string){
   const {authority}=await this.forAuthorization(body.authorizationId);
