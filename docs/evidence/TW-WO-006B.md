@@ -185,6 +185,20 @@ The member would still pay the channel reserve and opening fee. The transfer
 would add a chain confirmation and its own fee. Browser control of the funding
 address and safe recovery need qualification before release of that flow.
 
+The original encrypted signer was retained. The local qualification artifacts
+contain no matching persisted unlock phrase. The new qualification harness
+stores its credential under Windows DPAPI before opening Chrome. Two separate
+processes verified that the test member, root public key and tenant were
+unchanged after closing and reopening the isolated profile. A subsequent
+member-funded opening reached ChannelReady using the faucet wallet's change.
+
+The new receiving attempt remains under reconciliation. Fiber recorded the
+original payment as in flight while the browser signer refused an inbound TLC
+outside the authorized expiry bounds. The payment hash was preserved and the
+client resumed observation without redispatching. Personal spending,
+withdrawal, repeat opening after funded closure and end-to-end timing for
+this profile remain pending.
+
 ## Performance and recovery
 
 The retained public wallet module took 1,980 ms to download and initialize in

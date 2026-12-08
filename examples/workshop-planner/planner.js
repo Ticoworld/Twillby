@@ -1,0 +1,39 @@
+const form = document.querySelector('form');
+const result = document.querySelector('#result');
+const agenda = document.querySelector('#agenda');
+let plan;
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const fields = new FormData(form);
+  const title = fields.get('title').trim();
+  const outcome = fields.get('outcome').trim();
+  const minutes = Number(fields.get('minutes'));
+  const introduction = Math.round(minutes * .1);
+  const demonstration = Math.round(minutes * .2);
+  const wrapUp = Math.round(minutes * .15);
+  const practice = minutes - introduction - demonstration - wrapUp;
+  const steps = [
+    `${introduction} min — Name the outcome and check access needs`,
+    `${demonstration} min — Show a worked example`,
+    `${practice} min — Practice with a prompt and get feedback`,
+    `${wrapUp} min — Compare results and share follow-up material`,
+  ];
+  document.querySelector('#name').textContent = title;
+  document.querySelector('#outcome').textContent = outcome;
+  agenda.replaceChildren(...steps.map(step => {
+    const entry = document.createElement('li');
+    entry.textContent = step;
+    return entry;
+  }));
+  plan = [title, '', outcome, '', ...steps].join('\n');
+  result.hidden = false;
+});
+
+document.querySelector('#download').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([plan], { type: 'text/plain' }));
+  link.download = 'workshop-agenda.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
