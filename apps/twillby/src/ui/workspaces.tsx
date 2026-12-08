@@ -6,6 +6,7 @@ import {Icon} from './art.js';
 import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
 import {CampaignWizard} from './campaign-wizard.js';
 import {ExpertDesk} from './expert-desk.js';
+import {OutcomeReport} from './outcome-report.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
 import {ActivityRow} from './widgets.js';
 
@@ -16,7 +17,7 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-const OTABS = [['overview', 'Campaign'], ['access', 'Recipients'], ['offers', 'Experts & services'], ['rewards', 'Rewards']] as const;
+const OTABS = [['overview', 'Campaign'], ['outcomes', 'Outcomes'], ['access', 'Recipients'], ['offers', 'Experts & services'], ['rewards', 'Rewards']] as const;
 export function Organizer() {
   const {data} = useApp();
   const d = data!;
@@ -32,6 +33,7 @@ export function Organizer() {
       <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />
       <div className="workspace-tabs"><Segmented label="Campaign sections" value={tab} onChange={setTab} options={OTABS} /><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status}</span></div>
       {tab === 'overview' && <Overview view={view} orgs={orgs} />}
+      {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
       {tab === 'access' && <Access key={view.programme.id} view={view} />}
       {tab === 'offers' && <OrgOffers view={view} />}
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}

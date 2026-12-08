@@ -62,7 +62,7 @@ function CommunityCover({id, name, role, offers, earn}: {id: string; name: strin
 
 /* ───────── Home ───────── */
 export function Home({member}: {member: Member}) {
-  const {data, views, mine, live, go} = useApp();
+  const {data, views, mine, live, go, run, refresh} = useApp();
   const earn = useEarnings();
   const [join, setJoin] = useState(false), [help, setHelp] = useState(false);
   const d = data!;
@@ -73,6 +73,8 @@ export function Home({member}: {member: Member}) {
   const allowance = d.access.reduce((s, g) => { const left = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); return s + (left > 0n ? left : 0n); }, 0n);
   const tasks = views.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})))
     .sort((a, b) => Number(!!a.task.my_submission_state) - Number(!!b.task.my_submission_state));
+  const ask = feature('outcomes') || mine.some(({item}) => 'outcome' in (item as object)) ? mine.find(({item}) => item.state === 'finished' && item.member_id === member.id && item.funding === 'sponsored' && item.title !== '' && (item as {outcome?: string | null}).outcome === null) : undefined;
+  const [nb, nact] = useAction(run);
   const inflight = mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
   const unpaid = earn.summary ? BigInt(earn.summary.rewards.approved_unpaid_shannons) + BigInt(earn.summary.rewards.payout_pending_shannons) : 0n;
   const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session');
@@ -87,6 +89,8 @@ export function Home({member}: {member: Member}) {
         <span className="pulse" aria-hidden="true" />
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{money(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
+      {ask && <div className="nudge"><span className="grow"><b>Did the expert get you unstuck?</b><small>{(ask.item as {blocker_title?: string}).blocker_title || ask.item.title}</small></span>
+        <Button tone="mint" small busy={nb} onClick={() => void nact(async () => { await api('/commerce/agreements/' + ask.item.id + '/outcome', 'POST', {outcome: 'resolved'}); await refresh(); })}>Yes</Button><Button tone="line" small busy={nb} onClick={() => void nact(async () => { await api('/commerce/agreements/' + ask.item.id + '/outcome', 'POST', {outcome: 'unresolved'}); await refresh(); })}>Not yet</Button></div>}
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
           {sessions.length > 0 && <section className="section" style={{marginTop: 0}}><header><h2>Talk to an expert</h2><a href="/app/explore">Find help</a></header>

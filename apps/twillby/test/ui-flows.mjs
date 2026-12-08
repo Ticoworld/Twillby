@@ -65,6 +65,20 @@ const flows = {
     await p.getByRole('button', {name: /API key rejected in production/}).click();
     await p.getByText('Confirmed resolved').first().waitFor(); await s('finished-case');
   },
+  async resolution(p, s) {
+    await p.goto(`${origin}/app?fixture=member`);
+    await p.getByText('Did the expert get you unstuck?').waitFor(); await s('nudge');
+    await p.getByRole('button', {name: 'Yes', exact: true}).click();
+    await p.getByText('Did the expert get you unstuck?').waitFor({state: 'detached', timeout: 6000}); await s('answered');
+  },
+  async report(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=organizer`);
+    await p.getByRole('button', {name: 'Outcomes'}).click();
+    await p.getByText('Cost per resolved blocker').first().waitFor();
+    await p.getByText(/2 confirmed resolved/).waitFor(); await s('report');
+    await p.getByRole('button', {name: 'Not resolved', exact: true}).click();
+    await p.getByText('Webhook signature mismatch').waitFor(); await s('filtered');
+  },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
     await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');

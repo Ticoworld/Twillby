@@ -12,13 +12,14 @@ const readForm = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); 
 const unitState = (s: string) => s === 'settled' ? 'Paid' : s === 'failed' ? 'Not charged' : s === 'held' ? 'Funds held' : 'Being checked';
 
 import {BlockerCard} from './blocker.js';
+import {feature} from './features.js';
 
 /** One agreement: a live Session, a conditional Review, or a purchased resource. */
 export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeView; id: string; member: Member; stopOnLeave?: boolean}) {
   const {run, refresh, data} = useApp();
   const role = view.community.role, programmeId = view.programme.id, memberId = member.id;
   const [agreement, setAgreement] = useState<any>(null), [media, setMedia] = useState<any>(null), [notes, setNotes] = useState(''), [loadError, setLoadError] = useState(false);
-  const [plannerError, setPlannerError] = useState(false);
+  const [plannerError, setPlannerError] = useState(false), [note, setNote] = useState('');
   const [busy, act] = useAction(run);
   const plannerChallenge = sessionStorage.getItem('twillby:planner:' + id);
   const stopped = useRef(false), consenting = useRef(false), renewing = useRef(false), current = useRef<any>(null);
@@ -168,10 +169,13 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         </div>}
 
         {terminal && <div className="panel" style={{textAlign: 'center'}}><Spot name={agreement.state === 'failed' ? 'error' : 'success'} /><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px auto 0', maxWidth: '40ch'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by your community.' : '.'}</>}</p>{plannerChallenge && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}</div>}
-        {terminal && agreement.state === 'finished' && kind !== 'resource' && 'outcome' in agreement && <div className="panel outcome">
+        {terminal && agreement.state === 'finished' && kind !== 'resource' && (feature('outcomes') || 'outcome' in agreement) && <div className="panel outcome">
           <h2>Did this get you unstuck?</h2>
-          {agreement.outcome ? <p className="muted">Marked <b>{agreement.outcome === 'resolved' ? 'resolved' : 'not yet'}</b></p> :
-            isMember ? <><div className="row wrap"><Button tone="mint" busy={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'resolved'}); await load(); })}>Yes, resolved</Button><Button tone="line" busy={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'unresolved'}); await load(); })}>Not yet</Button></div></> : <p className="muted">Awaiting member</p>}
+          {agreement.outcome ? <p className="muted">Marked <b>{agreement.outcome === 'resolved' ? 'resolved' : 'not yet'}</b>. {agreement.outcome === 'unresolved' && 'Your sponsor can see it is still open.'}</p> :
+            isMember ? <><div className="choose2">
+                <button type="button" disabled={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'resolved'}); await load(); })}><Icon name="check" size={22} /><b>Yes, solved</b><small>I can move on</small></button>
+                <button type="button" disabled={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'unresolved', ...(note.trim() ? {note: note.trim()} : {})}); await load(); })}><Icon name="alert" size={22} /><b>Not yet</b><small>Still stuck</small></button></div>
+              <label className="field"><span className="small muted">If not yet, what is still stuck? (optional)</span><input value={note} onChange={e => setNote(e.target.value)} maxLength={300} /></label></> : <p className="muted">Awaiting member</p>}
         </div>}
         {plannerError && <div className="notice warn"><span>We could not hand you back automatically.</span><button className="link" onClick={() => void returnToPlanner()}>Try again</button></div>}
       </div>
