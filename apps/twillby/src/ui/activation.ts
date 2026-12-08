@@ -14,6 +14,7 @@ export type Blocker = {
 };
 export type Metrics = {
   programme_spent_shannons: string; sponsored_commerce_spent_shannons: string; blocker_linked_spent_shannons: string;
+  verified_milestones?: string; verified_milestone_spend_shannons?: string; cost_per_verified_milestone_shannons?: string | null;
   confirmed_resolved_blockers: string; blockers_with_achieved_milestone: string; cost_per_confirmed_resolution_shannons: string | null;
 };
 
@@ -36,8 +37,9 @@ export const activationApi = {
   /** Organizer: add budget to an active allowance, or renew an expired one. The key makes a retry safe. */
   adjust: (id: string, body: {kind: 'top_up' | 'renew'; amount: string; key: string; expiresAt?: string}) => api<unknown>('/commerce/activation/allowances/' + id + '/adjustments', 'POST', body).then(changed),
   budget: (programme: string) => api<Budget>('/commerce/programmes/' + programme + '/budget'),
-  createIntegration: (programme: string, body: {name: string; spendingLimit: string; offers: {offerId: string; spendingLimit?: string}[]}) =>
+  createIntegration: (programme: string, body: {name: string; spendingLimit: string; returnUrl?: string; offers: {offerId: string; spendingLimit?: string}[]}) =>
     api<{id: string; name: string; expires_at: string; secret: string}>(root(programme) + '/integrations', 'POST', body),
+  rotateIntegration: (programme: string, id: string) => api<{secret: string}>(root(programme) + '/integrations/' + id + '/rotate', 'POST', {}),
   revokeIntegration: (programme: string, id: string) => api(root(programme) + '/integrations/' + id + '/revoke', 'POST', {}),
 };
 

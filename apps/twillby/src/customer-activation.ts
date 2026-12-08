@@ -40,10 +40,15 @@ export async function activationInvitePreview(pool:Pool,token:string,viewerId?:s
   JOIN activation_invitation_policies s ON s.invitation_id=i.id
   JOIN programmes p ON p.id=i.programme_id
   JOIN communities c ON c.id=p.community_id
-  JOIN activation_milestones ms ON ms.id=p.activation_milestone_id
+  LEFT JOIN sponsor_activation_cases sc ON sc.invitation_id=i.id
+  JOIN activation_milestones ms ON ms.id=COALESCE(sc.milestone_id,p.activation_milestone_id)
   WHERE i.token_hash=$1 AND i.used_by IS NULL AND p.status='published'
     AND i.expires_at>clock_timestamp() AND s.expires_at>clock_timestamp()
     AND s.revoked_at IS NULL AND (s.recipient_id IS NULL OR s.recipient_id=$2)
+    AND (sc.reused_allowance_id IS NULL OR EXISTS (
+      SELECT 1 FROM customer_allowances a WHERE a.id=sc.reused_allowance_id AND a.revoked_at IS NULL
+       AND a.expires_at>clock_timestamp() AND a.spending_limit>a.spent+a.reserved
+    ))
     AND NOT EXISTS (
       SELECT 1 FROM activation_invitation_offers terms JOIN commerce_offers o ON o.id=terms.offer_id
       JOIN commerce_provider_profiles pr ON pr.id=o.profile_id
@@ -139,21 +144,96 @@ export function revokeSponsorIntegration(pool:Pool,user:string,programme:string,
  });
 }
 
-export function sponsorHandoff(pool:Pool,secret:string,requestKey:unknown,readStatus=false){
- if(!/^[A-Za-z0-9_-]{43}$/.test(secret))throw Error('Sponsor credential unavailable');
- if(typeof requestKey!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(requestKey))throw Error('Invalid activation input');
+export function rotateSponsorIntegration(pool:Pool,user:string,programme:string,id:string){
  return activationTransaction(pool,async client=>{
-  const row=(await client.query(`SELECT * FROM sponsor_integrations WHERE secret_hash=$1
+  await organizer(client,user,activationId(programme));
+  const secret=randomBytes(32).toString('base64url');
+  const row=(await client.query(`UPDATE sponsor_integrations SET secret_hash=$3,expires_at=clock_timestamp()+interval '30 days'
+    WHERE id=$1 AND programme_id=$2 AND revoked_at IS NULL RETURNING id,name,expires_at,return_url`,
+    [activationId(id),programme,digest(secret)])).rows[0];
+  return row&&{...row,secret};
+ });
+}
+
+function sponsorRequestKey(value:unknown){
+ if(typeof value!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(value))throw Error('Invalid activation input');
+ return value;
+}
+
+async function authenticatedIntegration(client:PoolClient,secret:string){
+ const row=(await client.query(`SELECT * FROM sponsor_integrations WHERE secret_hash=$1
    AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE`,[digest(secret)])).rows[0];
-  if(!row)throw Error('Sponsor credential unavailable');
-  await organizer(client,row.organizer_id,row.programme_id);
-  const token=createHmac('sha256',secret).update('twillby-sponsor-handoff:v1:'+requestKey).digest('base64url');
+ if(!row)throw Error('Sponsor credential unavailable');
+ await organizer(client,row.organizer_id,row.programme_id);
+ return row;
+}
+
+export function recordSponsorMilestone(pool:Pool,secret:string,input:any){
+ const requestKey=sponsorRequestKey(input?.requestKey);
+ const eventId=sponsorRequestKey(input?.eventId);
+ const evidence=description(input?.evidence,4000);
+ const caseId=activationId(input?.caseId);
+ return activationTransaction(pool,async client=>{
+  const integration=await authenticatedIntegration(client,secret);
+  const activation=(await client.query(`SELECT id,blocker_id FROM sponsor_activation_cases
+   WHERE id=$1 AND integration_id=$2 AND request_hash=$3`,[caseId,integration.id,digest(requestKey)])).rows[0];
+  if(!activation)throw Error('Sponsor handoff unavailable');
+  if(!activation.blocker_id)throw Error('Sponsor case has not been accepted');
+  const existing=(await client.query(`SELECT o.case_id,o.event_id,o.evidence,o.observed_at,
+    floor(extract(epoch FROM (o.observed_at-c.created_at)))::int AS time_to_milestone_seconds
+    FROM sponsor_milestone_observations o JOIN sponsor_activation_cases c ON c.id=o.case_id
+    WHERE o.integration_id=$1 AND (o.case_id=$2 OR o.event_id=$3)`,[integration.id,caseId,eventId])).rows;
+  if(existing.length){
+   const [previous]=existing;
+   if(previous.case_id!==caseId||previous.event_id!==eventId||previous.evidence!==evidence)
+    throw Error('Sponsor milestone already recorded or event ID reused');
+   return previous;
+  }
+  return (await client.query(`WITH observed AS (
+    INSERT INTO sponsor_milestone_observations(case_id,integration_id,event_id,evidence)
+    VALUES($1,$2,$3,$4) RETURNING case_id,event_id,evidence,observed_at
+   ) SELECT o.*,floor(extract(epoch FROM (o.observed_at-c.created_at)))::int AS time_to_milestone_seconds
+   FROM observed o JOIN sponsor_activation_cases c ON c.id=o.case_id`,[caseId,integration.id,eventId,evidence])).rows[0];
+ });
+}
+
+export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus=false,rawIssue?:unknown,rawPrevious?:unknown){
+ if(!/^[A-Za-z0-9_-]{43}$/.test(secret))throw Error('Sponsor credential unavailable');
+ const requestKey=sponsorRequestKey(rawKey);
+ const issue=rawIssue===undefined?undefined:description(rawIssue,4000);
+ const previous=rawPrevious===undefined?null:sponsorRequestKey(rawPrevious);
+ if(previous&&(!issue||previous===requestKey))throw Error('Invalid activation input');
+ return activationTransaction(pool,async client=>{
+  const row=await authenticatedIntegration(client,secret);
+  const legacyToken=createHmac('sha256',secret).update('twillby-sponsor-handoff:v1:'+requestKey).digest('base64url');
+  const signingKey=process.env.TWILLBY_HANDOFF_SIGNING_KEY??process.env.BETTER_AUTH_SECRET;
+  if(!signingKey)throw Error('Sponsor credential unavailable');
+  const token=createHmac('sha256',signingKey).update('twillby-sponsor-handoff:v2:'+row.id+':'+requestKey).digest('base64url');
   const existing=(await client.query(`SELECT i.id AS "invitationId",i.expires_at AS "expiresAt",s.expires_at AS "allowanceExpiresAt",
-   i.used_by IS NOT NULL AS accepted,s.revoked_at IS NOT NULL AS revoked
+   i.used_by IS NOT NULL AS accepted,s.revoked_at IS NOT NULL AS revoked,c.id AS "caseId",c.issue,c.reused_allowance_id,
+   i.token_hash=$3 AS legacy
    FROM invitations i JOIN activation_invitation_policies s ON s.invitation_id=i.id
-   WHERE i.programme_id=$1 AND i.token_hash=$2`,[row.programme_id,digest(token)])).rows[0];
+   LEFT JOIN sponsor_activation_cases c ON c.invitation_id=i.id
+   WHERE s.sponsor_integration_id=$1 AND i.token_hash IN ($2,$3)`,[row.id,digest(token),digest(legacyToken)])).rows[0];
   if(readStatus){
    if(!existing)throw Error('Sponsor handoff unavailable');
+   if(existing.caseId){
+    const progress=(await client.query(`SELECT c.id AS case_id,c.blocker_id,
+     COALESCE(sum(a.spent_shannons),0)::text AS spent_shannons,
+     count(*) FILTER (WHERE a.spent_shannons>0)::int AS paid_agreements,
+     COALESCE((SELECT status='resolved' FROM activation_outcome_events WHERE blocker_id=c.blocker_id
+       AND kind='customer_report' ORDER BY id DESC LIMIT 1),false) AS customer_reported_resolution,
+     COALESCE((SELECT status='resolved' FROM activation_outcome_events WHERE blocker_id=c.blocker_id
+       AND kind='resolution' ORDER BY id DESC LIMIT 1),false) AS confirmed_resolution,
+     o.observed_at AS verified_at,
+     floor(extract(epoch FROM (o.observed_at-c.created_at)))::int AS time_to_milestone_seconds
+     FROM sponsor_activation_cases c LEFT JOIN sponsor_milestone_observations o ON o.case_id=c.id
+     LEFT JOIN activation_blocker_agreements l ON l.blocker_id=c.blocker_id
+     LEFT JOIN commerce_agreements a ON a.id=l.agreement_id
+     WHERE c.id=$1 GROUP BY c.id,o.observed_at`,[existing.caseId])).rows[0];
+    return {accepted:existing.accepted,closed:existing.revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,
+     cost_per_verified_milestone_shannons:progress.verified_at?progress.spent_shannons:null};
+   }
    const progress=(await client.query(`SELECT
     COALESCE(sum(a.spent_shannons),0)::text AS spent_shannons,
     count(*) FILTER (WHERE a.spent_shannons>0)::int AS paid_agreements,
@@ -164,12 +244,50 @@ export function sponsorHandoff(pool:Pool,secret:string,requestKey:unknown,readSt
     WHERE allowance.invitation_id=$1`,[existing.invitationId])).rows[0];
    return {accepted:existing.accepted,closed:existing.revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress};
   }
-  if(existing)return {invitationId:existing.invitationId,expiresAt:existing.expiresAt,allowanceExpiresAt:existing.allowanceExpiresAt,token};
+  if(existing){
+   if(previous&&!(await client.query(`SELECT 1 FROM sponsor_activation_cases c
+      JOIN invitations i ON i.id=c.invitation_id JOIN customer_allowances a ON a.member_id=i.used_by AND a.programme_id=i.programme_id
+      WHERE c.integration_id=$1 AND c.request_hash=$2 AND a.id=$3`,[row.id,digest(previous),existing.reused_allowance_id])).rowCount)
+    throw Error('Sponsor repeat request unavailable');
+   if(issue!==undefined&&issue!==existing.issue)throw Error('Sponsor request key reused with a different issue');
+   return {invitationId:existing.invitationId,expiresAt:existing.expiresAt,allowanceExpiresAt:existing.allowanceExpiresAt,
+    ...(existing.caseId?{caseId:existing.caseId}:{}),token:existing.legacy?legacyToken:token};
+  }
   const now=Date.now();
-  return issueInvite(client,row.organizer_id,row.programme_id,{
+  if(previous){
+   const allowance=(await client.query(`SELECT a.id,a.member_id,a.expires_at,
+     (a.spending_limit-a.spent-a.reserved)::text AS remaining,p.activation_milestone_id
+    FROM sponsor_activation_cases c JOIN invitations i ON i.id=c.invitation_id
+    JOIN programmes p ON p.id=i.programme_id
+    JOIN customer_allowances a ON a.programme_id=p.id AND a.member_id=i.used_by
+    WHERE c.integration_id=$1 AND c.request_hash=$2 AND c.blocker_id IS NOT NULL AND p.status='published'
+     AND a.revoked_at IS NULL AND a.expires_at>clock_timestamp() AND a.spending_limit>a.spent+a.reserved
+     AND EXISTS (SELECT 1 FROM commerce_sponsorships s JOIN commerce_offers o ON o.id=s.offer_id
+      JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE s.allowance_id=a.id
+       AND s.revoked_at IS NULL AND s.expires_at=a.expires_at AND s.spending_limit>s.spent+s.reserved
+       AND o.state='published' AND pr.enabled)
+    FOR UPDATE OF p`,[row.id,digest(previous)])).rows[0];
+   if(!allowance)throw Error('Sponsor repeat request unavailable');
+   const invitationId=randomUUID(),caseId=randomUUID();
+   const expiresAt=new Date(Math.min(now+30*60_000,+allowance.expires_at));
+   await client.query('INSERT INTO invitations(id,programme_id,token_hash,expires_at) VALUES($1,$2,$3,$4)',
+    [invitationId,row.programme_id,digest(token),expiresAt]);
+   await client.query(`INSERT INTO activation_invitation_policies(invitation_id,spending_limit,expires_at,recipient_id,sponsor_integration_id)
+    VALUES($1,$2,$3,$4,$5)`,[invitationId,allowance.remaining,allowance.expires_at,allowance.member_id,row.id]);
+   await client.query(`INSERT INTO sponsor_activation_cases(id,integration_id,request_hash,invitation_id,milestone_id,issue,reused_allowance_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7)`,[caseId,row.id,digest(requestKey),invitationId,allowance.activation_milestone_id,issue,allowance.id]);
+   return {invitationId,caseId,token,expiresAt,allowanceExpiresAt:allowance.expires_at};
+  }
+  const invite=await issueInvite(client,row.organizer_id,row.programme_id,{
    spendingLimit:row.spending_limit,offers:row.offer_terms,
    expiresAt:new Date(now+30*60_000).toISOString(),allowanceExpiresAt:new Date(now+7*86400000).toISOString(),
   },token,row.id);
+  if(!issue)return invite;
+  const caseId=randomUUID();
+  await client.query(`INSERT INTO sponsor_activation_cases(id,integration_id,request_hash,invitation_id,milestone_id,issue)
+   SELECT $1,$2,$3,$4,activation_milestone_id,$5 FROM programmes WHERE id=$6`,
+   [caseId,row.id,digest(requestKey),invite.invitationId,issue,row.programme_id]);
+  return {...invite,caseId};
  });
 }
 
@@ -181,31 +299,51 @@ export async function redeemActivationInvite(pool:Pool,user:string,token:string)
   const invite=result.rows[0];
   if(!invite||(invite.used_by&&invite.used_by!==user))throw Error('Invitation invalid or used');
   const policy=(await client.query('SELECT * FROM activation_invitation_policies WHERE invitation_id=$1',[invite.id])).rows[0];
+  const activation=(await client.query('SELECT blocker_id,issue,reused_allowance_id FROM sponsor_activation_cases WHERE invitation_id=$1',[invite.id])).rows[0];
   if(policy&&invite.used_by===user){
-   const a=(await client.query('SELECT id FROM customer_allowances WHERE invitation_id=$1 AND member_id=$2',[invite.id,user])).rows[0];
+   const a=(await client.query('SELECT id FROM customer_allowances WHERE (invitation_id=$1 OR id=$3) AND member_id=$2',[invite.id,user,activation?.reused_allowance_id??null])).rows[0];
    if(!a)throw Error('Invitation invalid or used');
-   return {communityId:invite.community_id,programmeId:invite.programme_id,allowanceId:a.id};
+   return {communityId:invite.community_id,programmeId:invite.programme_id,allowanceId:a.id,...(activation?{blockerId:activation.blocker_id,issue:activation.issue}:{})};
   }
   if(invite.status!=='published'||+invite.expires_at<=Date.now())throw Error('Invitation invalid or used');
   let allowanceId:string|undefined;
   if(policy){
    if(policy.revoked_at||+policy.expires_at<=Date.now()||(policy.recipient_id&&policy.recipient_id!==user))throw Error('Invitation invalid or used');
-   if((await client.query('SELECT 1 FROM customer_allowances WHERE programme_id=$1 AND member_id=$2',[invite.programme_id,user])).rowCount)
-    throw Error('Customer already has a campaign allowance');
-   const offers=(await client.query(`SELECT terms.offer_id,terms.spending_limit,
-     o.state='published' AND pr.enabled AND o.host_id<>$2 AND o.programme_id=$3 AS eligible
-     FROM activation_invitation_offers terms JOIN commerce_offers o ON o.id=terms.offer_id
-     JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE terms.invitation_id=$1`,[invite.id,user,invite.programme_id])).rows;
-   if(!offers.length||offers.some(offer=>!offer.eligible))throw Error('Activation offers unavailable');
-   allowanceId=randomUUID();
-   await client.query(`INSERT INTO customer_allowances(id,programme_id,member_id,invitation_id,spending_limit,expires_at)
-     VALUES($1,$2,$3,$4,$5,$6)`,[allowanceId,invite.programme_id,user,invite.id,policy.spending_limit,policy.expires_at]);
-   for(const offer of offers)await client.query(`INSERT INTO commerce_sponsorships(id,offer_id,member_id,spending_limit,expires_at,allowance_id)
-     VALUES($1,$2,$3,$4,$5,$6)`,[randomUUID(),offer.offer_id,user,offer.spending_limit??policy.spending_limit,policy.expires_at,allowanceId]);
+   if(activation?.reused_allowance_id){
+    const reusable=(await client.query(`SELECT a.id FROM customer_allowances a
+      WHERE a.id=$1 AND a.programme_id=$2 AND a.member_id=$3 AND a.revoked_at IS NULL
+       AND a.expires_at>clock_timestamp() AND a.spending_limit>a.spent+a.reserved
+       AND EXISTS (SELECT 1 FROM commerce_sponsorships s JOIN commerce_offers o ON o.id=s.offer_id
+        JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE s.allowance_id=a.id
+         AND s.revoked_at IS NULL AND s.expires_at=a.expires_at AND s.spending_limit>s.spent+s.reserved
+         AND o.state='published' AND pr.enabled)`,
+      [activation.reused_allowance_id,invite.programme_id,user])).rows[0];
+    if(!reusable)throw Error('Invitation invalid or used');
+    allowanceId=reusable.id;
+   }else{
+    if((await client.query('SELECT 1 FROM customer_allowances WHERE programme_id=$1 AND member_id=$2',[invite.programme_id,user])).rowCount)
+     throw Error('Customer already has a campaign allowance');
+    const offers=(await client.query(`SELECT terms.offer_id,terms.spending_limit,
+      o.state='published' AND pr.enabled AND o.host_id<>$2 AND o.programme_id=$3 AS eligible
+      FROM activation_invitation_offers terms JOIN commerce_offers o ON o.id=terms.offer_id
+      JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE terms.invitation_id=$1`,[invite.id,user,invite.programme_id])).rows;
+    if(!offers.length||offers.some(offer=>!offer.eligible))throw Error('Activation offers unavailable');
+    allowanceId=randomUUID();
+    await client.query(`INSERT INTO customer_allowances(id,programme_id,member_id,invitation_id,spending_limit,expires_at)
+      VALUES($1,$2,$3,$4,$5,$6)`,[allowanceId,invite.programme_id,user,invite.id,policy.spending_limit,policy.expires_at]);
+    for(const offer of offers)await client.query(`INSERT INTO commerce_sponsorships(id,offer_id,member_id,spending_limit,expires_at,allowance_id)
+      VALUES($1,$2,$3,$4,$5,$6)`,[randomUUID(),offer.offer_id,user,offer.spending_limit??policy.spending_limit,policy.expires_at,allowanceId]);
+   }
   }
   await client.query("INSERT INTO memberships VALUES($1,$2,'member') ON CONFLICT DO NOTHING",[invite.community_id,user]);
+  const blockerId=activation?randomUUID():undefined;
+  if(blockerId)await client.query(`WITH blocker AS (
+    INSERT INTO activation_blockers(id,programme_id,member_id,milestone_id,issue)
+    SELECT $3,$4,$1,milestone_id,issue FROM sponsor_activation_cases WHERE invitation_id=$2 RETURNING id
+   ) UPDATE sponsor_activation_cases SET blocker_id=blocker.id FROM blocker WHERE invitation_id=$2`,
+   [user,invite.id,blockerId,invite.programme_id]);
   await client.query('UPDATE invitations SET used_by=$1 WHERE id=$2',[user,invite.id]);
-  return {communityId:invite.community_id,programmeId:invite.programme_id,...(allowanceId?{allowanceId}:{})};
+  return {communityId:invite.community_id,programmeId:invite.programme_id,...(allowanceId?{allowanceId}:{}),...(blockerId?{blockerId,issue:activation.issue}:{})};
  });
 }
 
@@ -316,5 +454,7 @@ export async function activationAccess(pool:Pool,user:string,programme:string){
    s.expires_at AS allowance_expires_at,s.recipient_id,s.revoked_at
    FROM invitations i JOIN activation_invitation_policies s ON s.invitation_id=i.id
    WHERE i.programme_id=$1 ORDER BY i.expires_at DESC`,[programme])).rows:undefined;
- return {milestone:p.milestone_id?{id:p.milestone_id,definition:p.milestone_definition}:null,allowances,...(invitations?{invitations}:{})};
+ const integrations=p.role==='organizer'?(await pool.query(`SELECT id,name,expires_at,revoked_at,return_url
+  FROM sponsor_integrations WHERE programme_id=$1 ORDER BY expires_at DESC,id`,[programme])).rows:undefined;
+ return {milestone:p.milestone_id?{id:p.milestone_id,definition:p.milestone_definition}:null,allowances,...(invitations?{invitations,integrations}:{})};
 }

@@ -76,6 +76,10 @@ export async function programmeBlockers(pool:Pool,user:string,programme:string){
  if(!access)throw Error('Activation campaign unavailable');
  return (await pool.query(`SELECT b.*,ms.definition AS milestone_definition,
   CASE WHEN $3='organizer' THEN u.display_name END AS member_display_name,
+  (SELECT jsonb_build_object('observed_at',o.observed_at,'evidence',o.evidence,
+    'time_to_milestone_seconds',floor(extract(epoch FROM (o.observed_at-c.created_at))))
+   FROM sponsor_activation_cases c JOIN sponsor_milestone_observations o ON o.case_id=c.id
+   WHERE c.blocker_id=b.id) AS verified_milestone,
   COALESCE((SELECT jsonb_agg(to_jsonb(e) || jsonb_build_object('id',e.id::text) ORDER BY e.id)
     FROM activation_outcome_events e WHERE e.blocker_id=b.id),'[]'::jsonb) AS outcomes,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',a.id,'offer_id',a.offer_id,'title',o.title,'kind',o.kind,
@@ -102,6 +106,15 @@ export async function activationMetrics(pool:Pool,user:string,programme:string){
      WHERE blocker_id=b.id AND kind='resolution' ORDER BY id DESC LIMIT 1) resolution ON true
    LEFT JOIN LATERAL (SELECT status FROM activation_outcome_events
      WHERE blocker_id=b.id AND kind='milestone' ORDER BY id DESC LIMIT 1) milestone ON true
+  ), verified AS (
+   SELECT count(*) AS count,COALESCE(sum(spend.total),0) AS spent
+   FROM campaign p JOIN activation_blockers b ON b.programme_id=p.id
+   JOIN sponsor_activation_cases sc ON sc.blocker_id=b.id
+   JOIN sponsor_milestone_observations o ON o.case_id=sc.id
+   CROSS JOIN LATERAL (
+    SELECT sum(a.spent_shannons) AS total FROM activation_blocker_agreements l
+    JOIN commerce_agreements a ON a.id=l.agreement_id WHERE l.blocker_id=b.id
+   ) spend
   ), expenditure AS (
    SELECT COALESCE(sum(a.spent_shannons),0) AS sponsored,
      COALESCE(sum(a.spent_shannons) FILTER (WHERE l.agreement_id IS NOT NULL),0) AS linked
@@ -111,8 +124,11 @@ export async function activationMetrics(pool:Pool,user:string,programme:string){
   SELECT p.spent::text AS programme_spent_shannons, e.sponsored::text AS sponsored_commerce_spent_shannons,
    e.linked::text AS blocker_linked_spent_shannons, c.resolved::text AS confirmed_resolved_blockers,
    c.achieved::text AS blockers_with_achieved_milestone,
+   v.count::text AS verified_milestones,
+   v.spent::text AS verified_milestone_spend_shannons,
+   round(v.spent/NULLIF(v.count,0),2)::text AS cost_per_verified_milestone_shannons,
    round(e.linked/NULLIF(c.resolved,0),2)::text AS cost_per_confirmed_resolution_shannons
-  FROM campaign p CROSS JOIN outcome_counts c CROSS JOIN expenditure e`,[programme,user])).rows[0];
+  FROM campaign p CROSS JOIN outcome_counts c CROSS JOIN expenditure e CROSS JOIN verified v`,[programme,user])).rows[0];
  if(!row)throw Error('Organizer access required');
  return row;
 }

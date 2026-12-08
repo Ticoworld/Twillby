@@ -1,0 +1,38 @@
+# Integrate sponsored customer rescue
+
+In Twillby, publish a funded campaign, set a measurable activation goal, and approve the offers customers can use. Open **Integration**, set a per-customer allowance and the HTTPS URL where customers should resume their original task, then create a key. Save the displayed key in your server's secrets store. The Integration page lists existing keys across browsers and lets campaign organizers rotate or revoke them.
+
+## Start a case
+
+Authenticate your customer in your own application. Store a random, stable request key under that customer's support ticket. Send a short, sanitized technical description. Keep the returned case ID with your support record and redirect only that customer to the returned invitation URL.
+
+```sh
+export TWILLBY_ORIGIN=https://twillby.getmatterkeep.com
+curl --fail-with-body "$TWILLBY_ORIGIN/api/sponsor-integrations/handoff" \
+  -H "Authorization: Bearer $TWILLBY_KEY" \
+  -H "Content-Type: application/json" \
+  --data '{"requestKey":"ticket-f35044b6-017b-4dac","issue":"Stock webhook retries overwrite current inventory."}'
+```
+
+The response includes `caseId`, `url`, `expiresAt`, and `allowanceExpiresAt`. The customer signs in to Twillby and accepts the invitation. The invitation creates the case's problem record and makes approved services available without a personal wallet. Returning customers can start a distinct case by submitting a fresh request key with `previousRequestKey` from an accepted case under the same integration. Twillby binds the new link to that customer and reuses their active allowance and offer grants. A depleted, expired, or revoked allowance returns 409. Renew or top up eligible allowances in the campaign before retrying.
+
+Keep the request key and payload identical across retries. The invitation URL is a credential. Keep it out of logs and send it only to the intended customer. A sponsor integration has access to its own cases. It cannot record customer reports or organizer confirmations.
+
+## Report a milestone
+
+Your product server checks the real task. Derive a stable event ID for the first successful observation and save it before sending. In Relay, the verifier replays the stock updates and checks final stock, duplicate suppression, stale revisions and inventory writes. Use a durable outbox in your product if returning a result to a customer and retrying the observation are independent operations.
+
+```sh
+curl --fail-with-body "$TWILLBY_ORIGIN/api/sponsor-integrations/handoff/milestone" \
+  -H "Authorization: Bearer $TWILLBY_KEY" \
+  -H "Content-Type: application/json" \
+  --data '{"caseId":"CASE_UUID_FROM_HANDOFF","requestKey":"ticket-f35044b6-017b-4dac","eventId":"inventory-replay-7460b1f2","evidence":"Replay passed. Inventory A=9 and B=3 after eight deliveries and three writes."}'
+```
+
+The response contains `observed_at` and `time_to_milestone_seconds`. Time starts when the request is created and ends when Twillby receives the first accepted observation. Retry the identical event after a timeout. An identical retry returns the existing receipt, including its original timestamp. A reused event ID, changed evidence, or second event for the same milestone returns 409. An unaccepted case returns 409. Unknown requests and cases outside the caller's integration return 404. Browser Origin headers and cookies are rejected. Request and event keys use 16–128 ASCII letters, numbers, underscores or hyphens.
+
+POST `/api/sponsor-integrations/handoff/status` with the request key to check acceptance, the two resolution reports, verification time, and attributed settled expenditure in shannons. Cost per verified milestone includes reconciled expenditure from sponsored agreements attached to verified cases, including actual fees. Unresolved commitments are excluded until settlement. The sponsor's product attests to the task result. Payment and verification establish separate facts and do not establish causation.
+
+Keys work for 30 days. Rotation replaces the old key immediately and preserves case IDs, new-style handoff links and observations. Invitation links issued by older releases still redeem during their original validity. For pre-case integrations, use original credentials to read legacy status before rotating. Revocation blocks subsequent partner calls. Existing invitations and allowances retain their issued terms.
+
+[Relay sandbox](https://twillby-relay.getmatterkeep.com/) · [Reference server](https://github.com/Ticoworld/Twillby/blob/main/examples/sponsor-relay/server.mjs)

@@ -62,7 +62,9 @@ function Overview({view, orgs, onConnect}: {view: ProgrammeView; orgs: {id: stri
       {met.loading && !m && published ? <div className="skel" style={{height: 120}} /> : <dl className="outcomes">
         <div><dt>Spent on problems</dt><dd className="num">{m ? money(m.blocker_linked_spent_shannons) : '—'}</dd></div>
         <div><dt>Confirmed resolved</dt>{m ? <dd className="num">{m.confirmed_resolved_blockers}</dd> : <dd className="na">Not yet recorded</dd>}</div>
-        <div><dt>Reached the goal</dt>{m ? <dd className="num">{m.blockers_with_achieved_milestone}</dd> : <dd className="na">Not yet recorded</dd>}</div>
+        <div><dt>Sponsor marked goal achieved</dt>{m ? <dd className="num">{m.blockers_with_achieved_milestone}</dd> : <dd className="na">Not yet recorded</dd>}</div>
+        {m?.verified_milestones != null && <div><dt>Verified by product</dt><dd className="num">{m.verified_milestones}</dd></div>}
+        {m?.cost_per_verified_milestone_shannons != null && <div><dt>Reconciled cost per verified milestone</dt><dd className="num">{m.cost_per_verified_milestone_shannons} shannons</dd></div>}
         <div><dt>Cost per confirmed resolution</dt>{m?.cost_per_confirmed_resolution_shannons ? <dd className="num">{money(m.cost_per_confirmed_resolution_shannons.split('.')[0])}</dd> : <dd className="na">Not yet available</dd>}</div>
       </dl>}</div>
     </div>

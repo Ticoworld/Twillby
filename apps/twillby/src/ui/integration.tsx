@@ -1,15 +1,11 @@
 import React, {useMemo, useState} from 'react';
 import {ckbToShannons} from '../money.js';
-import type {Activation, ProgrammeView} from '../consumer-data.js';
+import type {Activation, ProgrammeView, SponsorIntegration} from '../consumer-data.js';
 import {Icon, Mark} from './art.js';
 import {activationApi, explain} from './activation.js';
 import {Button, Empty, Segmented, money, useApp, useAction, useFetch} from './core.js';
 import {api} from '../api.js';
 
-type Key = {id: string; name: string; expires_at: string; revoked?: boolean};
-const store = (programme: string) => 'twillby:integrations:' + programme;
-const loadKeys = (programme: string): Key[] => { try { return JSON.parse(localStorage.getItem(store(programme)) || '[]'); } catch { return []; } };
-const saveKeys = (programme: string, keys: Key[]) => { try { localStorage.setItem(store(programme), JSON.stringify(keys)); } catch { /* storage unavailable: keys still work, they just cannot be listed here */ } };
 const short = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
 
 const LANGS = [['curl', 'curl'], ['node', 'Node'], ['python', 'Python']] as const;
@@ -22,7 +18,7 @@ const res = await fetch('${url}', {
     'Authorization': 'Bearer ' + process.env.TWILLBY_KEY, // ${secret ? 'the key you just created' : 'your key'}
     'Content-Type': 'application/json',
   },
-  body: JSON.stringify({requestKey: supportRequest.id}), // 16-128 chars: letters, digits, _ or -
+  body: JSON.stringify({requestKey: supportRequest.id, issue: supportRequest.summary}), // 16-128 chars: letters, digits, _ or -
 });
 if (!res.ok) throw new Error('Funded help unavailable');
 const {url} = await res.json();
@@ -32,7 +28,7 @@ import os, requests
 r = requests.post(
     "${url}",
     headers={"Authorization": "Bearer " + os.environ["TWILLBY_KEY"]},
-    json={"requestKey": support_request.id},  # 16-128 chars: letters, digits, _ or -
+    json={"requestKey": support_request.id, "issue": support_request.summary},  # 16-128 chars: letters, digits, _ or -
     timeout=10,
 )
 r.raise_for_status()
@@ -40,7 +36,7 @@ return redirect(r.json()["url"])  # send the customer here`;
   return `curl -X POST ${url} \\
   -H "Authorization: Bearer $TWILLBY_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"requestKey":"ticket-48213-attempt-1"}'
+  -d '{"requestKey":"ticket-48213-attempt-1","issue":"Delayed webhooks overwrite stock."}'
 
 # 200 {"url":"${origin}/app/join/…","expiresAt":"…","allowanceExpiresAt":"…"}`;
 }
@@ -57,7 +53,8 @@ export function Integration({view}: {view: ProgrammeView}) {
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [secret, setSecret] = useState('');
-  const [keys, setKeys] = useState<Key[]>(() => loadKeys(pid));
+  const [returnUrl, setReturnUrl] = useState('');
+  const keys = act1.value?.integrations ?? [];
   const [lang, setLang] = useState<(typeof LANGS)[number][0]>('curl');
   const [copied, setCopied] = useState('');
   const origin = location.origin;
@@ -70,13 +67,18 @@ export function Integration({view}: {view: ProgrammeView}) {
   const create = () => act(async () => {
     setError('');
     try {
-      const r = await activationApi.createIntegration(pid, {name: name.trim(), spendingLimit: ckbToShannons(limit.trim()), offers: chosen.map(offerId => ({offerId}))});
+      const r = await activationApi.createIntegration(pid, {name: name.trim(), spendingLimit: ckbToShannons(limit.trim()), returnUrl: returnUrl.trim() || undefined, offers: chosen.map(offerId => ({offerId}))});
       setSecret(r.secret);
-      const next = [{id: r.id, name: r.name, expires_at: r.expires_at}, ...keys]; setKeys(next); saveKeys(pid, next);
+      await act1.reload();
     } catch (e) { setError(explain((e as Error).message) || (e as Error).message); }
   });
-  const revoke = (k: Key) => act(async () => {
-    try { await activationApi.revokeIntegration(pid, k.id); const next = keys.map(x => x.id === k.id ? {...x, revoked: true} : x); setKeys(next); saveKeys(pid, next); toast('Key revoked'); }
+  const revoke = (k: SponsorIntegration) => act(async () => {
+    try { await activationApi.revokeIntegration(pid, k.id); await act1.reload(); toast('Key revoked'); }
+    catch (e) { toast(explain((e as Error).message)); }
+  });
+
+  const rotate = (k: SponsorIntegration) => act(async () => {
+    try { const result = await activationApi.rotateIntegration(pid, k.id); setSecret(result.secret); await act1.reload(); }
     catch (e) { toast(explain((e as Error).message)); }
   });
 
@@ -99,21 +101,23 @@ export function Integration({view}: {view: ProgrammeView}) {
                   <div className="row wrap" style={{gap: 12}}>
                     <label className="field" style={{flex: '1 1 180px'}}>Name<input value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></label>
                     <label className="field" style={{flex: '1 1 140px'}}>Per request (CKB)<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /><small>Each customer request gets this much.</small></label></div>
+                  <label className="field">Return address<input type="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://your-product.example/support/return" maxLength={500} /></label>
                   {offers.length > 1 && <fieldset className="pick"><legend>Experts a customer can use</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>}
                   {error && <p className="notice bad" role="alert">{error}</p>}
                   <div><Button tone="primary" busy={busy} disabled={!ready || !amount || !name.trim() || chosen.length === 0}>Create key</Button></div></form>}
           </div></li>
           <li><div className="setup-n">2</div><div className="setup-b"><h3>Call Twillby from your server</h3>
             <p className="muted small">When a signed-in customer asks for help, send one request per support ticket. Retrying with the same <code>requestKey</code> returns the same link.</p>
+            <p><a className="link" href="/sponsor-integration.md" target="_blank" rel="noreferrer">Integration and milestone reporting guide</a></p>
             <Segmented label="Language" value={lang} onChange={setLang} options={LANGS} />
             <div className="code"><pre tabIndex={0}>{snippet(lang, origin, secret)}</pre><button type="button" className="link small" onClick={() => void copy('code', snippet(lang, origin, secret))}>{copied === 'code' ? 'Copied' : 'Copy'}</button></div></div></li>
           <li><div className="setup-n">3</div><div className="setup-b"><h3>Send the customer to the link</h3>
-            <p className="muted small">The link is private and single use for 30 minutes. The customer signs in or signs up, sees what you are offering, and describes the problem. Their allowance lasts 7 days.</p>
-            <ul className="rules"><li>Call from your server, never from a browser. The request must have no cookies or Origin header.</li><li><b>401</b> key unknown, expired or revoked. <b>400</b> bad <code>requestKey</code>. <b>409</b> budget or experts unavailable.</li><li>You send no customer details and no prices. Twillby applies the terms set here.</li></ul></div></li>
+            <p className="muted small">The link is private and single use for 30 minutes. The customer signs in or signs up, sees what you are offering, and describes the problem. Their allowance lasts 7 days. After the customer completes the product task, report it from your server at /api/sponsor-integrations/handoff/milestone.</p>
+            <ul className="rules"><li>Call from your server, never from a browser. The request must have no cookies or Origin header.</li><li><b>401</b> key unknown, expired or revoked. <b>400</b> bad <code>requestKey</code>. <b>409</b> budget or experts unavailable.</li><li>Send a short technical issue without personal or secret data. Twillby applies the terms set here.</li></ul></div></li>
         </ol>
 
         <section className="panel"><h3 style={{margin: '0 0 6px'}}>Your keys</h3>
-          {keys.length === 0 ? <p className="muted small" style={{margin: 0}}>No keys created from this browser yet.</p> : <div className="list">{keys.map(k => <div className="item" key={k.id}><span className="dot"><Icon name="shield" size={18} /></span><span className="grow"><b>{k.name}</b><small>{k.revoked ? 'Revoked' : Date.parse(k.expires_at) <= Date.now() ? 'Expired' : 'Expires ' + short(k.expires_at)}</small></span>{!k.revoked && Date.parse(k.expires_at) > Date.now() && <Button tone="line" small busy={busy} onClick={() => void revoke(k)}>Revoke</Button>}</div>)}</div>}
+          {keys.length === 0 ? <p className="muted small" style={{margin: 0}}>No keys created for this campaign yet.</p> : <div className="list">{keys.map(k => <div className="item" key={k.id}><span className="dot"><Icon name="shield" size={18} /></span><span className="grow"><b>{k.name}</b><small>{k.revoked_at ? 'Revoked' : Date.parse(k.expires_at) <= Date.now() ? 'Expired' : 'Expires ' + short(k.expires_at)}</small></span>{!k.revoked_at && <Button tone="line" small busy={busy} disabled={!!secret} onClick={() => void rotate(k)}>Rotate</Button>}{!k.revoked_at && <Button tone="line" small busy={busy} onClick={() => void revoke(k)}>Revoke</Button>}</div>)}</div>}
           <p className="tiny faint" style={{margin: '10px 0 0'}}>Revoking stops new requests. Invitations and allowances already issued keep their terms.</p></section>
       </div>
 

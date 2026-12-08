@@ -4,7 +4,7 @@ import {invitationCode} from '../consumer-routes.js';
 import {Icon, Mark, Spot} from './art.js';
 import {explain} from './explain.js';
 import {invitePreview, type InvitePreview} from './activation.js';
-import {HelpSheet} from './blocker.js';
+import {HelpSheet, saveDraft} from './blocker.js';
 import {Amount, Button, allowanceFor, base, listings, useApp, useAction} from './core.js';
 import {ExpertRow} from './widgets.js';
 
@@ -14,7 +14,7 @@ const STEPS = [['edit', 'Describe the problem'], ['people', 'Pick an expert'], [
 export function Invite({token}: {token: string}) {
   const {data, views, run, refresh, go} = useApp();
   const [busy, act] = useAction(run);
-  const [joined, setJoined] = useState<{communityId: string; programmeId: string; allowanceId?: string} | null>(null);
+  const [joined, setJoined] = useState<{communityId: string; programmeId: string; allowanceId?: string; blockerId?: string; issue?: string} | null>(null);
   const [error, setError] = useState('');
   const [help, setHelp] = useState(false);
   const valid = invitationCode.test(token ?? '');
@@ -31,7 +31,8 @@ export function Invite({token}: {token: string}) {
   const accept = () => act(async () => {
     setError('');
     try {
-      const r = await api<{communityId: string; programmeId: string; allowanceId?: string}>('/invitations/' + token + '/join', 'POST', {});
+      const r = await api<{communityId: string; programmeId: string; allowanceId?: string; blockerId?: string; issue?: string}>('/invitations/' + token + '/join', 'POST', {});
+      if (r.blockerId && r.issue) saveDraft({blockerId: r.blockerId, programmeId: r.programmeId, issue: r.issue, ticket: ''});
       await refresh(); setJoined(r);
     } catch (e) { setError(explain((e as Error).message) || 'This invitation could not be used.'); }
   });
@@ -46,6 +47,7 @@ export function Invite({token}: {token: string}) {
       <h1>{view?.community.name ?? 'Sponsored help'}</h1>
       {left > 0n ? <div className="pass big"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored for you</span><Amount value={String(left)} className="" /><p>{shared ? 'Shared across every expert here, until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) + '. Your sponsor pays the expert.' : 'Your sponsor pays the expert. You pay nothing.'}</p></div>
         : <div className="pass pending"><span className="mark"><Mark size={30} /></span><span className="display" style={{fontSize: '1.6rem'}}>Access is being set up</span><p>Your sponsor hasn't released your allowance yet. It appears here and on Home the moment it does.</p></div>}
+      {joined.issue && <p className="small muted" style={{maxWidth: '46ch'}}>{joined.issue}</p>}
       {goal && <p className="small muted" style={{maxWidth: '46ch'}}>Your sponsor wants you to get to: <b>{goal}</b></p>}
       <div className="row wrap">
         {left > 0n && scoped.some(l => l.offer.kind !== 'resource') && <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button>}
