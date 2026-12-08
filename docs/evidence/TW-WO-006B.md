@@ -275,3 +275,22 @@ an eligible owner-controlled testnet funding address.
 The candidate caps sponsored checkout by the existing physical ledger balance and the largest verified CKB channel to the selected provider. Pending transfers disqualify their channel from new sends. A second eligible route may be examined only after a definitive pre-dispatch rejection. An ambiguous result stops selection and retains the original claim for reconciliation.
 
 Live observation found one channel at the admitted treasury, with an unresolved transfer. Clean channels on the provider and member nodes belong to different payment accounts. No alternate liquidity path has been qualified for this treasury on Pudge.
+
+
+### Dedicated Pudge commerce channel
+
+The admitted treasury and provider opened one additional channel with
+200 CKB each. Its funding transaction
+`0x6b8f2e741a5e5ba47a8d254dbed49bb41e0eaab9f919b90e55b7793c38a6463d`
+committed with 400 CKB locked and 710 shannons in fees. Each side initially
+had 100 CKB spendable. The original treasury channel retained its unresolved
+TLC and the new channel became ready on both peers. The live gateway pins
+direct commerce to the new channel under the same physical treasury and
+canonical reservation ledger.
+
+Reward route selection excludes the dedicated commerce channel. New hosted
+trampoline rewards remain unavailable in this deployment because the pinned
+runtime cannot constrain that API to a specific first hop. Original reward
+claims remain observable through reconciliation. The new commerce channel
+settled the fresh Planner purchase while the original transfer remained
+Inflight and its invoice Cancelled.

@@ -82,6 +82,12 @@ switch($Action){
   $env:TWILLBY_GATEWAY_NATIVE_OBSERVER_TOKEN_FILE=Join-Path $pudgeScope 'observer.biscuit';$env:TWILLBY_GATEWAY_NATIVE_PAYER_TOKEN_FILE=Join-Path $pudgeScope 'payer.biscuit'
   $env:TWILLBY_GATEWAY_BISCUIT_PUBLIC_KEY='17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79'
   $env:TWILLBY_GATEWAY_SPONSOR_CHANNEL=$channel.sender[0].channel_id;$env:TWILLBY_GATEWAY_PROVIDER_KEY=$pudgeProvider.info.pubkey
+  $commerceRoute=Join-Path $runtimeDirectory 'persistent-commerce-route.private.json'
+  if(Test-Path -LiteralPath $commerceRoute){
+   $admitted=Get-Content -LiteralPath $commerceRoute -Raw | ConvertFrom-Json
+   if($admitted.channelId -cnotmatch '^0x[0-9a-f]{64}$' -or $admitted.treasury -cne $pudgeTreasury.info.pubkey -or $admitted.provider -cne $pudgeProvider.info.pubkey){throw 'Persistent commerce route binding differs'}
+   $env:TWILLBY_GATEWAY_COMMERCE_CHANNEL=$admitted.channelId
+  }
   $walletConfig=Join-Path $runtimeDirectory 'remote-wallet-r1/product.json'
   if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_GATEWAY_BROWSER_WALLET_CONFIG_FILE=$walletConfig}
   Start-LocalService 'pudge-gateway' 'build/treasury-gateway-server.js' 18907
@@ -127,6 +133,8 @@ switch($Action){
     $public.origin='https://twillby.getmatterkeep.com'
     $walletConfig=Join-Path $runtimeDirectory 'persistent-wallet/product.json'
     if(-not (Test-Path -LiteralPath $walletConfig)){throw 'Prepare the persistent wallet first.'}
+    $plannerConfig=Join-Path $runtimeDirectory 'external-planner-return.private.json'
+    if(Test-Path -LiteralPath $plannerConfig){$env:TWILLBY_PLANNER_RETURN_CONFIG=$plannerConfig}
    }
    if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_BROWSER_WALLET_CONFIG_FILE=$walletConfig}
    if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_MAX_FEE_SHANNONS='10000'}

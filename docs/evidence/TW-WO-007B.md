@@ -33,8 +33,21 @@ cooperative withdrawal. Neither an ordinary transfer nor funding-key recovery
 restores that state. The local Pudge run qualifies partial signing with a local
 test key. A consumer transfer and signing journey remains unqualified.
 
-## Purchase-bound return candidate
+## Live purchase-bound return
 
 The planner starts checkout with a random browser challenge in a secure host-only cookie. After settlement, Twillby checks agreement ownership and signs a 90-second return grant for the exact offer, resource, payment hash and provider unit. The planner requires the matching browser cookie and checks the original provider invoice before delivering the kit. The candidate removes the receipt upload.
 
-The isolated redemption and ingress tests passed. Use examples/workshop-planner/checkout as the candidate asset root. The public planner still serves the previous build. Fresh sponsored and personal payments remain pending.
+The purchase-bound build is live on the existing planner HTTPS origin. The
+previous Twillby frontend is retained as a rollback artifact. A 390-pixel
+Chrome profile started a fresh sponsored checkout from the planner, settled
+150,000 shannons with zero routing fee, and returned automatically to the
+planner where the kit opened. The button click to rendered delivery took
+6.8 seconds. Twillby's agreement finalized with zero reserved. The treasury
+reported Success and the independent provider reported Paid. The funding
+test used local protected member and organizer accounts.
+
+The payment hash is
+`0xa75e87d58b75377d710a2aa877a49a7c69ccb440b2b5c57d7eb3ff84e0759b65`.
+The deployed planner rejected filename redemption with HTTP 403. Personally
+funded external checkout remains pending while the recoverable wallet has
+zero spendable balance and an unresolved inbound TLC.
