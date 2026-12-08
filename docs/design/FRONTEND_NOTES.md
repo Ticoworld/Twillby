@@ -195,3 +195,8 @@ Adopted in the frontend (all verified on the real PostgreSQL stack, desktop and 
 3. **Migrations 037/038 need explicit grants** for the app role (`sponsor_integrations`, `customer_allowance_adjustments`); I granted them by hand in my local database.
 4. Handoff for a customer who already holds an allowance returns an invitation that cannot be redeemed (`Customer already has a campaign allowance`). A clear 409 at handoff time, or top-up of the existing allowance, would let the product show the right message.
 5. Final main integration and the deployment are Codex's, as agreed. The branch is `feat/consumer-ui-craft`.
+
+
+## Released product integration
+
+Relay is the deployed embedded rescue reference. The public contract for case handoff, status, milestone reporting and repeat assistance is in [the sponsor integration guide](https://twillby.getmatterkeep.com/sponsor-integration.md). The organizer's activation response includes persistent integration metadata. The organizer can rotate or revoke a key and set an HTTPS return address when creating one. The verified milestone count and reconciled cost appear independently from organizer-recorded outcomes. Migration 040 grants the public runtime only the access it needs to the observation and case tables.
