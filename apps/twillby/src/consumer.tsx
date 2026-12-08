@@ -218,13 +218,28 @@ function PageHeading({title,subtitle}:{title:string;subtitle?:string}) {
 function Workspaces({data,member,kind,run,refresh,notify}:{data:ConsumerData;member:Member;kind:'organizer'|'provider';run:Run;refresh:()=>Promise<void>;notify:(s:string)=>void}) {
   const views=data.programmes.filter(view=>kind==='provider'||view.community.role==='organizer');
   const [selection,setSelection]=useState('');
+  const [invitation,setInvitation]=useState<{programme:string;url:string}>();
   const view=views.find(item=>item.programme.id===selection)??views[0];
   const organizers=data.communities.filter(c=>c.role==='organizer');
   const props=view&&{programmeId:view.programme.id,memberId:member.id,role:view.community.role,members:[],run,refresh};
   return <><PageHeading title={kind==='organizer'?'Organizer workspace':'Provider workspace'} subtitle={kind==='organizer'?'Manage funding and contributions for your communities.':'Publish services and manage incoming requests.'}/>
     {kind==='organizer'&&<div className="c-wallet-grid">{organizers.map(c=><TreasuryEnrollmentPanel key={c.id} communityId={c.id} run={run} refresh={refresh}/>)}</div>}
     {view&&props?<><label className="c-programme-select">Programme<select value={view.programme.id} onChange={e=>setSelection(e.target.value)}>{views.map(v=><option value={v.programme.id} key={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label>
-    {kind==='organizer'?<><ProgrammeBudget key={view.programme.id} id={view.programme.id}/><TaskWorkspace key={view.programme.id} {...props} paymentReady={view.programme.status==='published'} tasks={view.tasks} rewards={[]} notify={notify}/></>:<Suspense fallback={<p role="status">Opening provider tools…</p>}><Commerce key={view.programme.id} {...props} providerWorkspace/></Suspense>}</>:<p className="c-empty">Join or create a community to open its programme workspace.</p>}
+    {kind==='organizer'?<>
+      <section className="c-panel">
+        <h2>{view.programme.name}</h2>
+        {view.programme.status==='draft'&&<button className="c-button" onClick={()=>void run(async()=>{
+          await api('/programmes/'+view.programme.id+'/publish','POST',{});await refresh();
+        })}>Publish programme</button>}
+        {view.programme.status==='published'&&<button className="c-button" onClick={()=>void run(async()=>{
+          const {token}=await api<{token:string}>('/programmes/'+view.programme.id+'/invitations','POST',{});
+          setInvitation({programme:view.programme.id,url:new URL('/app/join/'+token,location.origin).href});
+        })}>Create invitation link</button>}
+        {invitation?.programme===view.programme.id&&<label>Invitation link<input readOnly value={invitation.url} onFocus={event=>event.currentTarget.select()}/></label>}
+      </section>
+      <ProgrammeBudget key={view.programme.id} id={view.programme.id}/>
+      <TaskWorkspace key={view.programme.id} {...props} paymentReady={view.programme.status==='published'} tasks={view.tasks} rewards={[]} notify={notify}/>
+    </>:<Suspense fallback={<p role="status">Opening provider tools…</p>}><Commerce key={view.programme.id} {...props} providerWorkspace/></Suspense>}</>:<p className="c-empty">Join or create a community to open its programme workspace.</p>}
   </>;
 }
 

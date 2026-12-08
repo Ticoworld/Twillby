@@ -21,5 +21,20 @@ signature. Public personal receiving and spending, personal payment timing
 and repeat opening after verified closure remain open. CCC documents a
 sign-only API, but Pudge wallet support and witness-only mutation for the
 exact Fiber external funding transaction still require qualification.
-Public preview programme content and full organizer, provider, accessibility
-and live consumer qualification remain open.
+Full organizer, provider, accessibility and live consumer qualification remain open.
+
+Workshop Commons was published through the stable Pudge application using
+the existing admitted treasury and verified provider. Its separate programme
+contains the 45-minute workshop planning kit, a facilitated workshop-planning
+Session, an outline Review, and an accessibility-checklist contribution
+opportunity. The 0.5 CKB programme allocation and 0.05 CKB per approved
+checklist are testnet amounts. This programme remains membership scoped.
+The candidate rendered those live records through read-only API requests
+at 1440 and 390 pixels. The Review detail reopened by direct URL on reload.
+No independent-participant or payment outcome was recorded for this new programme.
+
+Programme creation had failed after the physical observation became stale.
+The existing readiness endpoint refreshed the treasury for the one-off
+publication. The candidate now refreshes the authorized treasury through
+its gateway before creating a programme draft. The canonical database
+checks still decide whether the write can proceed.

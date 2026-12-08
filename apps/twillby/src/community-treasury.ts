@@ -48,6 +48,13 @@ export class CommunityTreasuries{
   return (kind==='reward'?this.rewards:this.adapters).get(route.id)!;
  }
  async createProgramme(user:string,community:string,treasury:string,name:string,allocation:string){
+  const enrollment=(await this.pool.query(
+   "SELECT e.route_id FROM treasury_enrollments e JOIN memberships m ON m.community_id=e.community_id WHERE e.treasury_id=$1 AND e.community_id=$2 AND m.user_id=$3 AND m.role='organizer'",
+   [treasury,community,user],
+  )).rows[0];
+  const adapter=enrollment&&this.adapters.get(enrollment.route_id);
+  if(!adapter)throw Error('Enrolled treasury required');
+  await adapter.capacity();
   const client=await this.pool.connect();try{await client.query('BEGIN');
    const binding=(await client.query("SELECT t.id FROM treasury_accounts t JOIN treasury_enrollments e ON e.treasury_id=t.id JOIN memberships m ON m.community_id=t.community_id WHERE t.id=$1 AND t.community_id=$2 AND m.user_id=$3 AND m.role='organizer' FOR UPDATE OF t",[treasury,community,user])).rows[0];
    if(!binding)throw Error('Enrolled treasury required');
