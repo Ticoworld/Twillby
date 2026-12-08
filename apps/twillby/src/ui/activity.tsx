@@ -21,11 +21,15 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   const plannerChallenge = sessionStorage.getItem('twillby:planner:' + id);
   const stopped = useRef(false), consenting = useRef(false), renewing = useRef(false), current = useRef<any>(null);
 
+  const returning = useRef(false);
   async function returnToPlanner() {
+    if (!plannerChallenge || returning.current) return;
+    returning.current = true;
     try { const {url} = await api<{url: string}>('/commerce/agreements/' + id + '/planner-return', 'POST', {challenge: plannerChallenge}); location.assign(url); }
-    catch { setPlannerError(true); }
+    catch { returning.current = false; setPlannerError(true); }
   }
-  useEffect(() => { if (plannerChallenge && agreement?.state === 'finished' && agreement.units?.some((u: any) => u.state === 'settled')) void returnToPlanner(); }, [agreement?.state]);
+  const plannerReady = Boolean(agreement?.state === 'finished' && agreement.units?.some((u: any) => u.state === 'settled'));
+  useEffect(() => { if (plannerReady && plannerChallenge) void returnToPlanner(); }, [id, plannerReady, plannerChallenge]);
 
   const load = async () => {
     const result = await api<any>('/commerce/agreements/' + id);
@@ -41,8 +45,14 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     await load(); await refresh();
   };
   useEffect(() => {
+    current.current = null;
     stopped.current = false; consenting.current = sessionStorage.getItem('twillby:commerce-consent:' + id) === 'yes'; setMedia(null); void load().catch(() => setLoadError(true));
-    const timer = setInterval(() => void load().catch(() => {}), 1000);
+    let loading = false;
+    const timer = setInterval(() => {
+      if (loading || ['finished', 'failed'].includes(current.current?.state)) return;
+      loading = true;
+      void load().catch(() => {}).finally(() => { loading = false; });
+    }, 1000);
     const consent = setInterval(() => {
       if (consenting.current && !renewing.current && !stopped.current && current.current?.member_id === memberId) {
         renewing.current = true;

@@ -54,11 +54,29 @@ export function hostedMemberChannel(options){
   if(!config().provisioningEnabled)throw Error('Account activation is unavailable.');
   if(vault().opening)return vault().opening;
   const approval=await options.provision('status',{});
-  const fundingLock=mode==='member'?approval.memberFundingLock:config().sponsorLock;
-  if(!fundingLock||mode==='sponsored'&&approval.sponsorApproved===false)throw Error(mode==='member'?'Your external CKB funding address needs approval before activation.':'An organizer must approve your activation subsidy. You can still use sponsored services.');
-  const material=JSON.parse(await signer().allocatePendingChannel()),request={pubkey:config().lspKey,public:false,funding_amount:'0x2540be400',funding_udt_type_script:null,shutdown_script:vault().exitScript,funding_lock_script:fundingLock,funding_lock_script_cell_deps:null,commitment_delay_epoch:'0x10000000001',commitment_fee_rate:'0x3e8',funding_fee_rate:null,tlc_expiry_delta:null,tlc_min_value:null,tlc_fee_proportional_millionths:null,max_tlc_value_in_flight:null,max_tlc_number_in_flight:null,external_channel_signer:material};
+  const current=vault();
+  const saved=current.openingIntent;
+  if(saved&&approval.opening_request&&saved.mode!==approval.funding_mode)throw Error('The saved opening mode differs from the broker.');
+  const fundingMode=saved?.mode??(approval.opening_request?approval.funding_mode:mode);
+  let request=saved?.request??approval.opening_request;
+  if(!request){
+   if(approval.state!=='not-requested')throw Error('The original opening requires reconciliation.');
+   const fundingLock=fundingMode==='member'?approval.memberFundingLock:config().sponsorLock;
+   if(!fundingLock||fundingMode==='sponsored'&&approval.sponsorApproved===false)throw Error(fundingMode==='member'?'Your external CKB funding address needs approval before activation.':'An organizer must approve your activation subsidy. You can still use sponsored services.');
+   const material=JSON.parse(await signer().allocatePendingChannel());
+   request={pubkey:config().lspKey,public:false,funding_amount:'0x2540be400',funding_udt_type_script:null,shutdown_script:current.exitScript,funding_lock_script:fundingLock,funding_lock_script_cell_deps:null,commitment_delay_epoch:'0x10000000001',commitment_fee_rate:'0x3e8',funding_fee_rate:null,tlc_expiry_delta:null,tlc_min_value:null,tlc_fee_proportional_millionths:null,max_tlc_value_in_flight:null,max_tlc_number_in_flight:null,external_channel_signer:material};
+  }
+  current.openingIntent={mode:fundingMode,request};
+  await options.save();
   const result=JSON.parse(await signer().openTenantChannel(JSON.stringify(request),JSON.stringify(config().openingNetwork)));
-  vault().opening=result;vault().fundingMode=mode;vault().fundingAnchor={tx_hash:ckbTransactionHash(JSON.stringify(result.unsigned_funding_tx)),index:'0x0'};await options.save();await poll();return result;
+  if(approval.channel_id&&result.channel_id!==approval.channel_id)throw Error('The original opening channel differs.');
+  current.opening=result;
+  current.fundingMode=fundingMode;
+  current.fundingAnchor={tx_hash:ckbTransactionHash(JSON.stringify(result.unsigned_funding_tx)),index:'0x0'};
+  delete current.openingIntent;
+  await options.save();
+  await poll();
+  return result;
  }
  async function retire(){
   const current=vault(),closure=current.withdrawal;

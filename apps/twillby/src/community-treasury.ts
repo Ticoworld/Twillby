@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import type {Pool} from 'pg';
 import {RemoteTreasury} from './remote-treasury.js';
 import type {TreasuryAdapter} from './treasury.js';
-export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;custody:string;sharedWithEmails?:string[]};
+export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;custody:string;sharedWithEmails?:string[];rewardOnly?:boolean};
 export class CommunityTreasuries{
  private rewards=new Map<string,TreasuryAdapter>();
  private adapters=new Map<string,TreasuryAdapter>();
@@ -40,12 +40,13 @@ export class CommunityTreasuries{
    await client.query('COMMIT');return row;
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
- async resolve(programmeId:string,kind:'sponsored'|'reward'='sponsored'){
+ async resolve(programmeId:string,kind:'sponsored'|'reward'|'task'='sponsored'){
   const row=(await this.pool.query('SELECT e.*,t.physical_account_id AS bound_physical,a.network_genesis,a.node_public_key,a.asset FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id JOIN treasury_enrollments e ON e.treasury_id=t.id JOIN physical_treasury_accounts a ON a.id=t.physical_account_id WHERE p.id=$1',[programmeId])).rows[0];
   if(!row)return null;
   const route=this.routes.find(r=>r.id===row.route_id);
   if(!route||route.physicalId!==row.physical_account_id||row.bound_physical!==route.physicalId||row.network_genesis!==route.genesis||row.node_public_key!==route.publicKey||row.asset!=='CKB')throw Error('Treasury enrollment binding mismatch');
-  return (kind==='reward'?this.rewards:this.adapters).get(route.id)!;
+  const useRewardRoute=kind==='reward'||(kind==='task'&&route.rewardOnly===true);
+  return (useRewardRoute?this.rewards:this.adapters).get(route.id)!;
  }
  async createProgramme(user:string,community:string,treasury:string,name:string,allocation:string){
   const enrollment=(await this.pool.query(

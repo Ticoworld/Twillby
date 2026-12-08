@@ -65,7 +65,7 @@ export class BrowserWalletProvisioning{
   catch{await this.pool.query("UPDATE browser_wallet_provisionings SET state='ambiguous' WHERE enrollment_id=$1 AND generation=$2 AND state='opening'",[enrollment.id,generation]);throw Error('Original native opening needs reconciliation; do not create another');}
  }
  async status(tenant:string){
-  const row=(await this.pool.query("SELECT state,channel_id,signed_funding_tx,funding_tx_hash,CASE WHEN request->'funding_lock_script'=$2::jsonb THEN 'sponsored' ELSE 'member' END AS funding_mode FROM browser_wallet_provisionings WHERE tenant_id=$1 AND verified_close_hash IS NULL AND abandoned_at IS NULL",[tenant,JSON.stringify(this.sponsorLock)])).rows[0];
+  const row=(await this.pool.query("SELECT state,channel_id,signed_funding_tx,funding_tx_hash,CASE WHEN request->'funding_lock_script'=$2::jsonb THEN 'sponsored' ELSE 'member' END AS funding_mode, CASE WHEN state='acknowledged' THEN request END AS opening_request FROM browser_wallet_provisionings WHERE tenant_id=$1 AND verified_close_hash IS NULL AND abandoned_at IS NULL",[tenant,JSON.stringify(this.sponsorLock)])).rows[0];
   if(row)return row;
   const enrollment=(await this.pool.query("SELECT id FROM browser_wallet_enrollments WHERE tenant_id=$1 AND state='registered'",[tenant])).rows[0];
   const abandoned=(await this.pool.query('SELECT channel_id FROM browser_wallet_provisionings WHERE tenant_id=$1 AND abandoned_at IS NOT NULL ORDER BY generation DESC LIMIT 1',[tenant])).rows[0];
