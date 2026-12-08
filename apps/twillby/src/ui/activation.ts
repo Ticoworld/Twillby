@@ -1,0 +1,75 @@
+import {api} from '../api.js';
+import type {ProgrammeView} from '../consumer-data.js';
+import {useEffect} from 'react';
+import {useApp, useFetch} from './core.js';
+
+/** Customer-activation contract (docs/architecture/CUSTOMER_ACTIVATION_API.md). Money is decimal-string shannons. */
+export type OutcomeKind = 'customer_report' | 'resolution' | 'milestone';
+export type OutcomeEvent = {id: string; blocker_id: string; actor_id: string; kind: OutcomeKind; status: string; evidence: string; created_at?: string};
+export type Assist = {id: string; offer_id: string; title: string; kind: 'session' | 'review' | 'resource'; state: string; spent_shannons: string; reserved_shannons: string; has_delivery: boolean};
+export type Blocker = {
+  id: string; programme_id?: string; member_id?: string; issue: string; ticket_reference: string | null;
+  milestone_id?: string; milestone_version?: number; milestone_definition: string | null; created_at: string;
+  outcomes: OutcomeEvent[]; assistance: Assist[];
+};
+export type Metrics = {
+  programme_spent_shannons: string; sponsored_commerce_spent_shannons: string; blocker_linked_spent_shannons: string;
+  confirmed_resolved_blockers: string; blockers_with_achieved_milestone: string; cost_per_confirmed_resolution_shannons: string | null;
+};
+
+export const ISSUE_MAX = 4000, TICKET_MAX = 500, EVIDENCE_MAX = 4000, MILESTONE_MAX = 2000;
+
+const root = (programme: string) => '/commerce/programmes/' + programme + '/activation';
+/** Tell every open view that a problem or answer changed, so they re-read it from the server. */
+const changed = <T,>(v: T): T => { window.dispatchEvent(new Event('twillby:blockers')); return v; };
+export const activationApi = {
+  blockers: (programme: string) => api<Blocker[]>(root(programme) + '/blockers'),
+  metrics: (programme: string) => api<Metrics>(root(programme) + '/metrics'),
+  defineMilestone: (programme: string, definition: string) => api<{id: string; definition: string}>(root(programme) + '/milestone', 'POST', {definition}),
+  createBlocker: (programme: string, issue: string, ticketReference?: string) => api<Blocker>(root(programme) + '/blockers', 'POST', {issue, ...(ticketReference ? {ticketReference} : {})}).then(changed),
+  link: (blocker: string, agreementId: string) => api('/commerce/activation/blockers/' + blocker + '/agreements', 'POST', {agreementId}).then(changed),
+  record: (blocker: string, kind: OutcomeKind, status: string, evidence: string) => api<OutcomeEvent>('/commerce/activation/blockers/' + blocker + '/outcomes', 'POST', {kind, status, evidence}).then(changed),
+  invite: (programme: string, body: {spendingLimit: string; expiresAt: string; allowanceExpiresAt: string; recipientId?: string; offers: {offerId: string; spendingLimit?: string}[]}) =>
+    api<{invitationId: string; token: string; expiresAt: string; allowanceExpiresAt: string}>(root(programme) + '/invitations', 'POST', body),
+  revokeInvitation: (id: string) => api('/commerce/activation/invitations/' + id + '/revoke', 'POST', {}),
+  revokeAllowance: (id: string) => api('/commerce/activation/allowances/' + id + '/revoke', 'POST', {}),
+};
+
+/** Latest observation of one kind. Events are ordered oldest to newest; each kind has its own history. */
+export function latest(b: Pick<Blocker, 'outcomes'>, kind: OutcomeKind) {
+  const list = b.outcomes.filter(o => o.kind === kind);
+  return list[list.length - 1] as OutcomeEvent | undefined;
+}
+/** Customer-reported and sponsor-confirmed resolution are separate facts; neither implies the other. */
+export type Resolution = {customer: 'resolved' | 'unresolved' | null; sponsor: 'resolved' | 'unresolved' | null; milestone: 'achieved' | 'not_achieved' | null};
+export function resolution(b: Pick<Blocker, 'outcomes'>): Resolution {
+  return {customer: (latest(b, 'customer_report')?.status as Resolution['customer']) ?? null, sponsor: (latest(b, 'resolution')?.status as Resolution['sponsor']) ?? null, milestone: (latest(b, 'milestone')?.status as Resolution['milestone']) ?? null};
+}
+export const spentOn = (b: Pick<Blocker, 'assistance'>) => b.assistance.reduce((s, a) => s + BigInt(a.spent_shannons), 0n);
+export const heldOn = (b: Pick<Blocker, 'assistance'>) => b.assistance.reduce((s, a) => s + BigInt(a.reserved_shannons), 0n);
+
+/** Short single-line title for a case, from the issue text. */
+export function issueTitle(issue: string) {
+  const line = issue.trim().split(/\n/)[0] ?? '';
+  return line.length > 72 ? line.slice(0, 70).trimEnd() + '…' : line;
+}
+
+/** A timestamp N days ahead, as the contract expects (ISO). The server enforces invite ≤ 7 days and allowance ≥ invite. */
+export const inDays = (n: number) => new Date(Date.now() + n * 86400000 - 300000).toISOString();
+
+export {explain} from './explain.js';
+
+/** The signed-in customer's own problems, across campaigns where they hold a shared allowance. Re-read, never assumed. */
+export function useMyBlockers(every = 20000) {
+  const {data} = useApp();
+  const ids = data ? Object.entries(data.activation).filter(([, a]) => a.allowances.length > 0).map(([id]) => id) : [];
+  const key = ids.join(',');
+  const res = useFetch(async () => {
+    const lists = await Promise.all(ids.map(async id => (await activationApi.blockers(id).catch(() => [])).map(b => ({programmeId: id, blocker: b}))));
+    return lists.flat().sort((a, b) => Date.parse(b.blocker.created_at) - Date.parse(a.blocker.created_at));
+  }, [key], every);
+  useEffect(() => { const f = () => void res.reload(); window.addEventListener('twillby:blockers', f); return () => window.removeEventListener('twillby:blockers', f); }, [res.reload]);
+  return {...res, items: res.value ?? [], enabled: ids.length > 0};
+}
+export type MyBlocker = {programmeId: string; blocker: Blocker};
+export const viewOf = (views: ProgrammeView[], programmeId: string) => views.find(v => v.programme.id === programmeId);

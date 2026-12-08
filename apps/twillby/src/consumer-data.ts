@@ -19,6 +19,11 @@ export type Activity = {
   state:string; funding:string; spent_shannons:string; created_at:string; idempotency_key:string;
 };
 export type Access = {offer_id:string; spending_limit:string; reserved:string; spent:string};
+/** Canonical customer-activation contract (GET /commerce/programmes/:id/activation). Money is decimal-string shannons. */
+export type ActivationOffer = {offer_id:string; spending_limit:string; reserved:string; spent:string; revoked_at:string|null; eligible:boolean};
+export type ActivationAllowance = {id:string; member_id:string; spending_limit:string; reserved:string; spent:string; expires_at:string; revoked_at:string|null; remaining:string; offers:ActivationOffer[]};
+export type ActivationInvitation = {id:string; expires_at:string; used_by:string|null; spending_limit:string; allowance_expires_at:string; recipient_id:string|null; revoked_at:string|null};
+export type Activation = {milestone:{id:string; definition:string}|null; allowances:ActivationAllowance[]; invitations?:ActivationInvitation[]};
 export type ProgrammeView = {
   programme:Programme; community:Community; offers:Offer[]; tasks:CommunityTask[]; activity:Activity[]; degraded?:boolean;
 };
@@ -47,7 +52,13 @@ export async function consumerData() {
       return {community,programme,offers,tasks,activity,degraded};
     }),
   ));
-  return {communities,programmes,status,access,personalReady:status.personalFundingReady&&connections.length>0};
+  // The shared allowance is canonical: read it per programme where this person holds a grant, never sum per-service grants.
+  const grantOffers = new Set(access.map(a=>a.offer_id));
+  const activation:Record<string,Activation> = {};
+  await Promise.all(programmes.filter(v=>v.programme.status==='published' && v.offers.some(o=>grantOffers.has(o.id))).map(async v=>{
+    try { activation[v.programme.id] = await api<Activation>('/commerce/programmes/'+v.programme.id+'/activation'); } catch { /* falls back to per-service grants */ }
+  }));
+  return {communities,programmes,status,access,activation,personalReady:status.personalFundingReady&&connections.length>0};
 }
 export type ConsumerData = Awaited<ReturnType<typeof consumerData>>;
 

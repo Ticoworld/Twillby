@@ -1,10 +1,12 @@
 import React, {useEffect, useState} from 'react';
 import {api} from '../api.js';
 import {ckbToShannons} from '../money.js';
-import type {ProgrammeView} from '../consumer-data.js';
+import type {Activation, ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
 import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
 import {CampaignWizard} from './campaign-wizard.js';
+import {GoalPanel, InviteSheet, Recipients} from './invitations.js';
+import {activationApi} from './activation.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
@@ -34,7 +36,7 @@ export function Organizer() {
       <div className="workspace-tabs"><Segmented label="Campaign sections" value={tab} onChange={setTab} options={OTABS} /><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status}</span></div>
       {tab === 'overview' && <Overview view={view} orgs={orgs} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
-      {tab === 'access' && <Access key={view.programme.id} view={view} />}
+      {tab === 'access' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Single-service access</summary><Access key={view.programme.id} view={view} /></details></div>}
       {tab === 'offers' && <OrgOffers view={view} />}
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}
     </>}
@@ -45,32 +47,33 @@ export function Organizer() {
 function Overview({view, orgs}: {view: ProgrammeView; orgs: {id: string; name: string}[]}) {
   const {run, refresh, toast} = useApp();
   const [busy, act] = useAction(run);
-  const [invite, setInvite] = useState<{programme: string; url: string}>();
-  const mine = view.activity;
-  const finished = mine.filter(a => a.state === 'finished');
-  const paid = finished.reduce((n, a) => n + BigInt(a.spent_shannons), 0n);
-  const tracked = mine.some(a => 'outcome' in (a as object));
-  const resolved = mine.filter(a => (a as {outcome?: string}).outcome === 'resolved').length;
+  const [invite, setInvite] = useState(false);
+  const pid = view.programme.id, published = view.programme.status === 'published';
+  const act1 = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 30000);
+  const met = useFetch(() => published ? activationApi.metrics(pid) : Promise.resolve(null), [pid, published], 30000);
+  const m = met.value;
+  const milestone = act1.value?.milestone?.definition ?? null;
   return <div className="bench">
     <div className="col" style={{gap: 18}}>
-    <Budget key={view.programme.id} id={view.programme.id} />
+    <Budget key={pid} id={pid} />
     <div className="panel"><h2>Outcomes</h2>
-      <dl className="outcomes">
-        <div><dt>Helped so far</dt><dd className="num">{finished.length} {finished.length === 1 ? 'session' : 'sessions'}</dd></div>
-        <div><dt>Paid to experts</dt><dd className="num">{money(String(paid))}</dd></div>
-        <div><dt>Blockers resolved</dt>{tracked ? <dd className="num">{resolved}</dd> : <dd className="na">Not yet recorded</dd>}</div>
-        <div><dt>Cost per resolved blocker</dt>{tracked && resolved > 0 ? <dd className="num">{money(String(paid / BigInt(resolved)))}</dd> : <dd className="na">Not yet available</dd>}</div>
-      </dl></div>
+      {met.loading && !m && published ? <div className="skel" style={{height: 120}} /> : <dl className="outcomes">
+        <div><dt>Spent on problems</dt><dd className="num">{m ? money(m.blocker_linked_spent_shannons) : '—'}</dd></div>
+        <div><dt>Confirmed resolved</dt>{m ? <dd className="num">{m.confirmed_resolved_blockers}</dd> : <dd className="na">Not yet recorded</dd>}</div>
+        <div><dt>Reached the goal</dt>{m ? <dd className="num">{m.blockers_with_achieved_milestone}</dd> : <dd className="na">Not yet recorded</dd>}</div>
+        <div><dt>Cost per confirmed resolution</dt>{m?.cost_per_confirmed_resolution_shannons ? <dd className="num">{money(m.cost_per_confirmed_resolution_shannons.split('.')[0])}</dd> : <dd className="na">Not yet available</dd>}</div>
+      </dl>}</div>
     </div>
     <div className="col" style={{gap: 18}}>
+    <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} />
     <div className="panel col"><h2>{view.programme.name}</h2>
-      {view.programme.status === 'draft' && <><p className="muted">This campaign is a draft. Activate it so invited users can see the experts you approved.</p><div><Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + view.programme.id + '/publish', 'POST', {}); await refresh(); toast('Campaign active.'); })}>Activate campaign</Button></div></>}
-      {view.programme.status === 'published' && <><p className="muted">Share a restricted invitation. Recipients sign in and land on their sponsored access.</p>
-        <div className="row wrap"><Button tone="soft" busy={busy} onClick={() => void act(async () => { const {token} = await api<{token: string}>('/programmes/' + view.programme.id + '/invitations', 'POST', {}); setInvite({programme: view.programme.id, url: new URL('/app/join/' + token, location.origin).href}); })}><Icon name="link" size={18} fill={false} />Create invitation link</Button></div>
-        {invite?.programme === view.programme.id && <div className="row"><input className="input" readOnly value={invite.url} onFocus={e => e.currentTarget.select()} aria-label="Invitation link" /><Button tone="primary" small onClick={() => { void navigator.clipboard?.writeText(invite.url); toast('Link copied'); }}><Icon name="copy" size={16} fill={false} />Copy</Button></div>}</>}
+      {view.programme.status === 'draft' && <><p className="muted">This campaign is a draft. Activate it so invited customers can see the experts you approved.</p><div><Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign active.'); })}>Activate campaign</Button></div></>}
+      {published && <><p className="muted">Create a funded invitation. The customer signs in and lands on their allowance.</p>
+        <div className="row wrap"><Button tone="soft" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set the goal first.</small>}</div></>}
     </div>
     <div className="panel"><h2 style={{marginBottom: 10}}>Funding</h2>{orgs.filter(o => o.id === view.community.id).map(o => <TreasuryPanel key={o.id} communityId={o.id} run={run} refresh={refresh} />)}</div>
     </div>
+    <InviteSheet view={view} open={invite} onClose={() => setInvite(false)} milestone={!!milestone} onIssued={() => void act1.reload()} />
   </div>;
 }
 

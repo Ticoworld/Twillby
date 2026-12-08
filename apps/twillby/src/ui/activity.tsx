@@ -13,14 +13,14 @@ const unitState = (s: string) => s === 'settled' ? 'Paid' : s === 'failed' ? 'No
 
 import {BlockerCard} from './blocker.js';
 import {ExternalProgress} from './external-checkout.js';
-import {feature} from './features.js';
+import {AgreementOutcome} from './problems.js';
 
 /** One agreement: a live Session, a conditional Review, or a purchased resource. */
 export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeView; id: string; member: Member; stopOnLeave?: boolean}) {
   const {run, refresh, data} = useApp();
   const role = view.community.role, programmeId = view.programme.id, memberId = member.id;
   const [agreement, setAgreement] = useState<any>(null), [media, setMedia] = useState<any>(null), [notes, setNotes] = useState(''), [loadError, setLoadError] = useState(false);
-  const [plannerError, setPlannerError] = useState(false), [note, setNote] = useState('');
+  const [plannerError, setPlannerError] = useState(false);
   const [busy, act] = useAction(run);
   const plannerChallenge = sessionStorage.getItem('twillby:planner:' + id);
   const stopped = useRef(false), consenting = useRef(false), renewing = useRef(false), current = useRef<any>(null);
@@ -111,7 +111,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
 
     <div className="cockpit">
       <div className="col" style={{gap: 18}}>
-        {agreement.blocker && <BlockerCard b={agreement.blocker} who={host ? 'Their blocker' : undefined} />}
+        {agreement.blocker && <BlockerCard issue={agreement.blocker.issue} ticket={agreement.blocker.ticket_reference} who={host ? 'Their problem' : undefined} />}
         {/* live session stage */}
         {kind === 'session' && !terminal && <div className="stage-live">
           <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />Charging per block</span>}</div>
@@ -171,14 +171,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
 
         {terminal && <div className="panel" style={{textAlign: 'center'}}><Spot name={agreement.state === 'failed' ? 'error' : 'success'} /><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px auto 0', maxWidth: '40ch'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by your community.' : '.'}</>}</p>{plannerChallenge && agreement.state === 'finished' && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
           {plannerChallenge && agreement.state === 'failed' && <a className="btn soft" style={{marginTop: 14}} href="/app">Close</a>}</div>}
-        {terminal && agreement.state === 'finished' && kind !== 'resource' && (feature('outcomes') || 'outcome' in agreement) && <div className="panel outcome">
-          <h2>Did this get you unstuck?</h2>
-          {agreement.outcome ? <p className="muted">Marked <b>{agreement.outcome === 'resolved' ? 'resolved' : 'not yet'}</b>. {agreement.outcome === 'unresolved' && 'Your sponsor can see it is still open.'}</p> :
-            isMember ? <><div className="choose2">
-                <button type="button" disabled={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'resolved'}); await load(); })}><Icon name="check" size={22} /><b>Yes, solved</b><small>I can move on</small></button>
-                <button type="button" disabled={busy} onClick={() => void act(async () => { await api('/commerce/agreements/' + id + '/outcome', 'POST', {outcome: 'unresolved', ...(note.trim() ? {note: note.trim()} : {})}); await load(); })}><Icon name="alert" size={22} /><b>Not yet</b><small>Still stuck</small></button></div>
-              <label className="field"><span className="small muted">If not yet, what is still stuck? (optional)</span><input value={note} onChange={e => setNote(e.target.value)} maxLength={300} /></label></> : <p className="muted">Awaiting member</p>}
-        </div>}
+        {terminal && agreement.state === 'finished' && agreement.blocker && isMember && <AgreementOutcome blockerId={agreement.blocker.id} programmeId={programmeId} />}
         {plannerError && <div className="notice warn"><span>We could not hand you back automatically.</span><button className="link" onClick={() => void returnToPlanner()}>Try again</button></div>}
       </div>
 

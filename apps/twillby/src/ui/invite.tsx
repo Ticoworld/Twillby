@@ -2,9 +2,9 @@ import React, {useMemo, useState} from 'react';
 import {api} from '../api.js';
 import {invitationCode} from '../consumer-routes.js';
 import {Icon, Mark, Spot} from './art.js';
+import {explain} from './explain.js';
 import {HelpSheet} from './blocker.js';
-import {Amount, Button, allowanceFor, base, listings, servicePath, useApp, useAction} from './core.js';
-import {feature} from './features.js';
+import {Amount, Button, allowanceFor, base, listings, useApp, useAction} from './core.js';
 import {ExpertRow} from './widgets.js';
 
 const STEPS = [['edit', 'Describe the problem'], ['people', 'Pick an expert'], ['check', 'Get unstuck']] as const;
@@ -13,21 +13,23 @@ const STEPS = [['edit', 'Describe the problem'], ['people', 'Pick an expert'], [
 export function Invite({token}: {token: string}) {
   const {data, views, run, refresh, go} = useApp();
   const [busy, act] = useAction(run);
-  const [joined, setJoined] = useState<{communityId: string; programmeId: string} | null>(null);
+  const [joined, setJoined] = useState<{communityId: string; programmeId: string; allowanceId?: string} | null>(null);
   const [error, setError] = useState('');
   const [help, setHelp] = useState(false);
   const valid = invitationCode.test(token ?? '');
 
   const view = joined && views.find(v => v.community.id === joined.communityId && v.programme.id === joined.programmeId);
   const scoped = useMemo(() => view ? listings([view], data!).filter(l => !l.fixture && l.offer.kind !== 'resource') : [], [view, data]);
-  const left = view ? view.offers.reduce((s, o) => { const a = allowanceFor(data!, o).left; return a > s ? a : s; }, 0n) : 0n;
+  const shared = joined ? data?.activation[joined.programmeId]?.allowances[0] : undefined;
+  const goal = joined ? data?.activation[joined.programmeId]?.milestone?.definition : undefined;
+  const left = shared ? BigInt(shared.remaining) : view ? view.offers.reduce((s, o) => { const a = allowanceFor(data!, o).left; return a > s ? a : s; }, 0n) : 0n;
 
   const accept = () => act(async () => {
     setError('');
     try {
-      const r = await api<{communityId: string; programmeId: string}>('/invitations/' + token + '/join', 'POST', {});
+      const r = await api<{communityId: string; programmeId: string; allowanceId?: string}>('/invitations/' + token + '/join', 'POST', {});
       await refresh(); setJoined(r);
-    } catch (e) { setError((e as Error).message || 'This invitation could not be used.'); }
+    } catch (e) { setError(explain((e as Error).message) || 'This invitation could not be used.'); }
   });
 
   if (!valid || error) return <div className="page narrow"><div className="invite-card"><Spot name={error ? 'error' : 'offline'} />
@@ -38,14 +40,15 @@ export function Invite({token}: {token: string}) {
   if (joined) return <div className="page"><div className="arrive">
     <div className="arrive-main"><span className="eyebrow">You're in</span>
       <h1>{view?.community.name ?? 'Sponsored help'}</h1>
-      {left > 0n ? <div className="pass big"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored for you</span><Amount value={String(left)} className="" /><p>Your sponsor pays the expert. You pay nothing.</p></div>
+      {left > 0n ? <div className="pass big"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored for you</span><Amount value={String(left)} className="" /><p>{shared ? 'Shared across every expert here, until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) + '. Your sponsor pays the expert.' : 'Your sponsor pays the expert. You pay nothing.'}</p></div>
         : <div className="pass pending"><span className="mark"><Mark size={30} /></span><span className="display" style={{fontSize: '1.6rem'}}>Access is being set up</span><p>Your sponsor hasn't released your allowance yet. It appears here and on Home the moment it does.</p></div>}
+      {goal && <p className="small muted" style={{maxWidth: '46ch'}}>Your sponsor wants you to get to: <b>{goal}</b></p>}
       <div className="row wrap">
-        {left > 0n && scoped.length > 0 && (feature('blockerIntake') ? <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button> : <a className="btn primary" href={servicePath(scoped[0].view, scoped[0].offer.id)}>Get help now</a>)}
+        {left > 0n && scoped.length > 0 && <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button>}
         <Button tone="line" onClick={() => go(view ? base(view) : '/app')}>Look around</Button></div>
     </div>
     <div className="arrive-side"><h2>Experts you can use</h2>{scoped.length === 0 ? <p className="muted">Your sponsor is still approving experts.</p> : <div className="experts one">{scoped.map((l, i) => <ExpertRow key={l.key} l={l} data={data!} i={i} />)}</div>}</div>
-    {feature('blockerIntake') && <HelpSheet open={help} onClose={() => setHelp(false)} />}
+    <HelpSheet open={help} onClose={() => setHelp(false)} />
   </div></div>;
 
   return <div className="page"><div className="invite-hero">
