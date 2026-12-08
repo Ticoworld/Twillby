@@ -422,7 +422,7 @@ cell to the fresh payer. The top-up committed as
 `0x1790147ac72dd14613e4378cf62377e15d8f97666db1aeb253455d08ea476877`
 with a 500-shannon chain fee. The payer and LSP each supplied 200 CKB
 to the new private channel. Its funding output is index zero of
-`0x464e155b971c0c3b72a84113d9d96711614db5c06dc7a3028e8e2b43809cba5`.
+`0x464e155b971c0c3b72a84113d9d96711614db5c06dc7a3028e8e2b43809cba50`.
 The payer reported ChannelReady, clean 100 CKB spendable liquidity and
 exactly one channel. The authority registry admitted its physical
 identity into the same canonical Pudge database as the commerce route.
@@ -442,3 +442,63 @@ The live contribution and reward payout, personal Planner purchase,
 cooperative withdrawal and repeat activation remain unqualified.
 The existing sponsored channel was still ready with no pending TLCs,
 and the original unresolved transfer remained in flight.
+
+### Integrated public Pudge journey
+
+The supported local launcher started the dedicated reward gateway on
+loopback. Its verified capacity was 100 CKB for rewards and zero for
+sponsorship before the payout. The existing commerce gateway reported
+99.8485 CKB available. Separate loopback application and wallet instances
+provided the qualification configuration while the established public
+application and wallet listeners continued serving their existing traffic.
+The qualification browser used the persistent wallet origin and forwarded
+only its own tenant's provisioning requests to the alternate broker.
+
+A test organizer in the existing sponsored community enrolled the reward
+payer and published a task for a low-bandwidth workshop agenda. The test
+member submitted an agenda and the organizer approved a 0.02 CKB reward.
+The browser account funded its own 100 CKB reserve plus 464 shannons. The
+LSP contributed 200 CKB plus 246 shannons. The browser verified the original
+opening before the local test funding signer signed its input.
+
+The canonical reward settled and the browser could spend the proceeds.
+The payout took 36.5 seconds from application acknowledgement to observed
+canonical reconciliation, including browser signature approvals. Payment
+`0x7b23b8574c914fda30288c88395b42f7f9baf5c103baf722985add0c9ddb46fa`
+credited 2,000,000 shannons with a 10,000-shannon routing fee. The reward
+programme recorded 2,010,000 shannons spent and zero reserved. The
+sponsored programme retained its own treasury and recorded sponsored
+spend separately under the same community and database.
+
+The wallet approved an exact personal Planner purchase with a 160,000
+shannon cap. The provider invoice was Paid and the native payer reported
+Success. Payment
+`0xd34632b5aadfc9eafbc86e93c942c12d4ae28be0ce9fa9f35848ec84c7a1a80d`
+settled 150,000 shannons with a 750-shannon routing fee. The qualification
+harness sent the existing cross-origin approval message, kept the original
+agreement, and resumed the final browser signature acknowledgements.
+It requested a purchase-bound return for that same agreement. The
+external Planner verified the payment and rendered the full kit.
+
+After stopping the settled service approval, the browser independently
+verified the committed cooperative withdrawal. Transaction
+`0x7ae99e44799857f6640ba13aec2e5c3c996356dc26bc2c92d156d426a709640a`
+returned 10,001,848,722 shannons to the wallet's verified CKB lock after
+a 528-shannon closing fee. The wallet cancelled an unused test invoice
+after observing that it had no pending transfers. It then verified and
+retired the original generation.
+
+The same wallet opened a second channel using fresh channel signing
+material and a newly reviewed funding transaction. The opening used
+the first funding transaction's plain member change cell. Transaction
+`0x70ddcba463d9b930c8d03a887e15e6aeeb7232a385735897594929ba8faf7c48`
+committed with the same member contribution and fee. Generation two
+reached ChannelReady with independent exit verification, 100 CKB inbound
+capacity, zero spendable balance and zero pending transfers. Both
+generation records are retained.
+
+Public Pudge value transfer, delivery, withdrawal and repeat activation
+are verified with the local qualification profile. The run used a
+harness to resume the original first-generation opening, drive the
+wallet approval handshake and complete the Planner return. A single
+unassisted checkout pass on the public frontend remains unverified.

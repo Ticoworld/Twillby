@@ -1,15 +1,19 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('pudge-public-audit','pudge-audit','pudge-queue-bootstrap','pudge-cloud-configure','start-pudge-quick-tunnel','pudge-public-configure','start-pudge-public-app','start-pudge-public-ingress','start-pudge-persistent-app','start-pudge-persistent-ingress','pudge-configure','start-pudge-gateway','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app','pudge-prepare','earned-audit-pinned','earned-audit-followup','earned-audit','earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
-    [string] $Action
+    [ValidateSet('pudge-public-audit','pudge-audit','pudge-queue-bootstrap','pudge-cloud-configure','start-pudge-quick-tunnel','pudge-public-configure','start-pudge-public-app','start-pudge-public-ingress','start-pudge-persistent-app','start-pudge-persistent-ingress','pudge-configure','start-pudge-gateway','start-pudge-reward-gateway','start-pudge-reward-app','start-pudge-reward-wallet','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app','pudge-prepare','earned-audit-pinned','earned-audit-followup','earned-audit','earned-owner-prepare','start-earned-owner','earned-configure','generalize-reload','generalize-configure','start-generalized-provider-b','start-generalized-gateway-b','generalize-infrastructure','generalize-permissions','generalize-prepare','bootstrap','economy-bootstrap','economy-inspect','economy-qualify','economy-audit','start-economy-app','start-economy-provider-a','start-economy-provider-b','start-economy-wallet','integration-bootstrap','migrate','inspect-qualification','api-test','authority-test','commerce-test','owner-test','owner-prepare','owner-qualify','owner-inspect','owner-harden','owner-audit','start-owner-authority','commerce-qualify','commerce-harden','commerce-prepare','start-commercial-provider','start-livekit','authority-prepare','authority-activate','authority-qualify','authority-regression','authority-inspect','authority-audience-inspect','start-treasury-gateway','fence-live-treasuries','reward-test','e2e-test','test','build','start-provider','start-app','qualify')]
+    [string] $Action,
+    [string] $RuntimeRoot
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $appDirectory = Join-Path $repo 'apps\twillby'
-$runtimeDirectory = Join-Path $repo '.runtime\local\twillby-test-20261206'
+if ($RuntimeRoot -and $Action -notin @('start-pudge-reward-gateway','start-pudge-reward-app','start-pudge-reward-wallet')) { throw 'Separate runtime is supported for dedicated reward qualification only.' }
+if ($RuntimeRoot) { $RuntimeRoot = (Resolve-Path -LiteralPath $RuntimeRoot).Path }
+else { $RuntimeRoot = Join-Path $repo '.runtime' }
+$runtimeDirectory = Join-Path $RuntimeRoot 'local\twillby-test-20261206'
 $configPath = Join-Path $runtimeDirectory 'secrets.dpapi.json'
-$logDirectory = Join-Path $repo '.runtime\logs'
+$logDirectory = Join-Path $RuntimeRoot 'logs'
 $origin = 'http://127.0.0.1:18882'
 $providerUrl = 'http://127.0.0.1:18883'
 $ownerId = 'organizer-wo003-20261206@test.invalid'
@@ -157,7 +161,7 @@ switch ($Action) {
         try { & node.exe 'test/provision-test-databases.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Disposable database bootstrap failed.' } }
         finally { Pop-Location }
     }
-    {$_ -in @('pudge-cloud-configure','start-pudge-quick-tunnel','pudge-public-configure','start-pudge-public-app','start-pudge-public-ingress','start-pudge-persistent-app','start-pudge-persistent-ingress','pudge-configure','start-pudge-gateway','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app')} { . (Join-Path $PSScriptRoot 'Twillby-PudgeActions.ps1') }
+    {$_ -in @('pudge-cloud-configure','start-pudge-quick-tunnel','pudge-public-configure','start-pudge-public-app','start-pudge-public-ingress','start-pudge-persistent-app','start-pudge-persistent-ingress','pudge-configure','start-pudge-gateway','start-pudge-reward-gateway','start-pudge-reward-app','start-pudge-reward-wallet','start-pudge-owner','start-pudge-provider','start-pudge-media','start-pudge-app')} { . (Join-Path $PSScriptRoot 'Twillby-PudgeActions.ps1') }
     'pudge-public-audit' {
         Set-DatabaseEnvironment 'twillby_pudge_test' 'twillby_pudge_app' (Unprotect-ForCurrentUser $config.pudgeappDbPassword)
         $env:TWILLBY_AUDIT_PROVIDER_PASSWORD = Unprotect-ForCurrentUser $config.pudgeproviderDbPassword

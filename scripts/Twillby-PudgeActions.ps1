@@ -1,7 +1,7 @@
 # Loaded only by the protected local launcher. Does not provision native nodes.
 $pudgeRoot='\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo005b-pudge'
 $pudgeReady=Get-Content -LiteralPath (Join-Path $pudgeRoot 'readiness-r1.json') -Raw | ConvertFrom-Json
-$pudgeLedger=Get-Content -LiteralPath (Join-Path $repo '.runtime/transactions/TW-WO-005B-pudge-ledgers-r1.json') -Raw | ConvertFrom-Json
+$pudgeLedger=Get-Content -LiteralPath (Join-Path $RuntimeRoot 'transactions/TW-WO-005B-pudge-ledgers-r1.json') -Raw | ConvertFrom-Json
 if($pudgeLedger.state -ne 'admitted' -or $pudgeReady.genesis -ne $pudgeLedger.genesis){throw 'Verified Pudge admission required.'}
 $pudgeTreasury=$pudgeReady.nodes | Where-Object name -eq 'treasury'
 $pudgeProvider=$pudgeReady.nodes | Where-Object name -eq 'provider'
@@ -92,6 +92,46 @@ switch($Action){
   if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_GATEWAY_BROWSER_WALLET_CONFIG_FILE=$walletConfig}
   Start-LocalService 'pudge-gateway' 'build/treasury-gateway-server.js' 18907
  }
+ 'start-pudge-reward-gateway' {
+  $receipt = Join-Path $RuntimeRoot 'transactions/TW-WO-006B-dedicated-pudge-admission.private.json'
+  $admission = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+  $scope = '\\wsl.localhost\Ubuntu\home\timot\twillby-work\reward-payer-pudge-r1\secrets'
+  $readyFile = Join-Path (Split-Path $scope) 'payer-ready.json'
+  $ready = Get-Content -LiteralPath $readyFile -Raw | ConvertFrom-Json
+  if ($admission.genesis -cne $pudgeLedger.genesis -or $admission.payer -cne $ready.payer -or
+      $admission.channelId -cne $ready.channelId -or $admission.physicalId -eq $pudgeLedger.treasuryId) {
+    throw 'Dedicated reward payer admission does not match its channel.'
+  }
+  Pudge-Database 'twillby_pudge_test' 'gateway'; Pudge-Registry
+  foreach ($variable in @('TWILLBY_GATEWAY_COMMERCE_CHANNEL','TWILLBY_GATEWAY_REWARD_CHANNEL','TWILLBY_GATEWAY_REWARD_PEER')) {
+    Remove-Item "Env:$variable" -ErrorAction SilentlyContinue
+  }
+  $env:TWILLBY_GATEWAY_NETWORK = 'explicit-pudge-only'
+  $env:TWILLBY_GATEWAY_PORT = '18953'
+  $env:TWILLBY_PHYSICAL_TREASURY_ID = $admission.physicalId
+  $env:TWILLBY_GATEWAY_NODE_KEY = $admission.payer
+  $env:TWILLBY_GATEWAY_NATIVE_RPC = 'http://127.0.0.1:18765'
+  $env:TWILLBY_GATEWAY_NATIVE_OBSERVER_TOKEN_FILE = Join-Path $scope 'observer.biscuit'
+  $env:TWILLBY_GATEWAY_NATIVE_PAYER_TOKEN_FILE = Join-Path $scope 'payer.biscuit'
+  $env:TWILLBY_GATEWAY_BISCUIT_PUBLIC_KEY = '17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79'
+  $env:TWILLBY_GATEWAY_DEDICATED_REWARD_CHANNEL = $admission.channelId
+  $env:TWILLBY_GATEWAY_BROWSER_WALLET_CONFIG_FILE = Join-Path $runtimeDirectory 'persistent-wallet/product.json'
+  Start-LocalService 'pudge-reward-gateway' 'build/treasury-gateway-server.js' 18953
+ }
+ 'start-pudge-reward-wallet' {
+  $env:TWILLBY_WALLET_CONFIG_FILE = Join-Path $runtimeDirectory 'persistent-wallet/reward-qualification-gateway.private.json'
+  $wallet = Get-Content -LiteralPath $env:TWILLBY_WALLET_CONFIG_FILE -Raw | ConvertFrom-Json
+  if ($wallet.origin -cne 'https://twillby-wallet.getmatterkeep.com' -or
+      $wallet.productOrigin -cne 'https://twillby.getmatterkeep.com' -or
+      $wallet.database -cne 'twillby_remote_wallet_test' -or
+      $wallet.port -ne 18954 -or $wallet.view -or $wallet.owner -or -not $wallet.enforceEnrollmentOrigin) {
+    throw 'Reward wallet qualification binding differs.'
+  }
+  Set-DatabaseEnvironment $wallet.database 'twillby_remote_wallet' ((Get-Content -LiteralPath (Join-Path $runtimeDirectory 'remote-wallet-r1/database-password.txt') -Raw).Trim())
+  $env:NODE_ENV = 'production'
+  $env:TWILLBY_PUBLIC_ACCESS = 'explicit-testnet-only'
+  Start-LocalService $Action 'build/browser-wallet-server.js' 18954
+ }
  'start-pudge-owner' {
   Pudge-Database 'twillby_pudge_owner_test' 'owner';Pudge-Registry
   $env:TWILLBY_OWNER_NETWORK='explicit-pudge-only';$env:TWILLBY_OWNER_PORT='18908';$env:TWILLBY_OWNER_NATIVE_RPC='http://127.0.0.1:18516';$env:TWILLBY_OWNER_NODE_KEY=$pudgeMember.info.pubkey;$env:TWILLBY_OWNER_PHYSICAL_ID=$pudgeLedger.ownerId;$env:TWILLBY_OWNER_ORIGIN='http://127.0.0.1:18904'
@@ -116,7 +156,7 @@ switch($Action){
   $process=Start-Process -FilePath (Join-Path $repo '.runtime/tools/livekit-1.13.11/livekit-server.exe') -ArgumentList @('--config',('"'+$path+'"'),'--bind','127.0.0.1','--node-ip','127.0.0.1') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDirectory 'pudge-livekit.out.log') -RedirectStandardError (Join-Path $logDirectory 'pudge-livekit.err.log')
   Write-Output "Private Pudge qualification media launched, PID $($process.Id)."
  }
- {$_ -in @('start-pudge-app','start-pudge-public-app','start-pudge-persistent-app')} {
+ {$_ -in @('start-pudge-app','start-pudge-public-app','start-pudge-persistent-app','start-pudge-reward-app')} {
   $channel=Get-Content -LiteralPath (Join-Path $pudgeRoot 'treasury-public-ready-r1.json') -Raw | ConvertFrom-Json
   Pudge-Database 'twillby_pudge_test' 'app'
   Remove-Item Env:TWILLBY_PUBLIC_ACCESS -ErrorAction SilentlyContinue
@@ -129,7 +169,7 @@ switch($Action){
   if($Action -ne 'start-pudge-app'){
    $public=Get-Content -LiteralPath (Join-Path $runtimeDirectory 'pudge-public-origin.json') -Raw | ConvertFrom-Json
    $walletConfig=Join-Path $runtimeDirectory 'remote-wallet-r1/product.json'
-   if($Action -eq 'start-pudge-persistent-app'){
+   if($Action -in @('start-pudge-persistent-app','start-pudge-reward-app')){
     $public.origin='https://twillby.getmatterkeep.com'
     $walletConfig=Join-Path $runtimeDirectory 'persistent-wallet/product.json'
     if(-not (Test-Path -LiteralPath $walletConfig)){throw 'Prepare the persistent wallet first.'}
@@ -140,6 +180,10 @@ switch($Action){
    if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_MAX_FEE_SHANNONS='10000'}
    $env:PORT='18914';$env:TWILLBY_ORIGIN=$public.origin;$env:BETTER_AUTH_URL=$public.origin;$env:BETTER_AUTH_SECRET=[IO.File]::ReadAllText((Economy-SecretFile 'pudgePublicAuthSecret')).Trim();$env:NODE_ENV='production';$env:TWILLBY_PUBLIC_ACCESS='explicit-testnet-only'
    if($Action -eq 'start-pudge-persistent-app'){$env:PORT='18934'}
+   if($Action -eq 'start-pudge-reward-app'){
+    $env:PORT='18955'
+    $env:TWILLBY_ENROLLED_TREASURIES_FILE=Join-Path $runtimeDirectory 'pudge-treasuries-reward-qualification.private.json'
+   }
    Start-LocalService $Action 'build/server.js' ([int]$env:PORT)
   }else{Start-LocalService 'pudge-app' 'build/server.js' 18904}
  }
