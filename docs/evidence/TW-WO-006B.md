@@ -294,3 +294,45 @@ runtime cannot constrain that API to a specific first hop. Original reward
 claims remain observable through reconciliation. The new commerce channel
 settled the fresh Planner purchase while the original transfer remained
 Inflight and its invoice Cancelled.
+
+### Explicit reward route investigation
+
+On December 8, 2026, a read-only `build_router` call on the pinned Pudge
+treasury built the two hops on the original route to the Hosted LSP.
+Appending the recoverable wallet's enrolled invoice key returned
+`PathFind error: no path found`, both with its exact funding outpoint and
+with only its key. The provider's view gave the same result from one hop
+closer. These calls did not dispatch a payment. The original treasury and
+provider-to-LSP channels still showed pending TLCs.
+
+At Fiber commit `b6f722f5a5459f56bc253547a713de69e4443b02`,
+`NetworkGraph::build_path` selects each hop from the sender's channel graph,
+and `validate_explicit_route` requires an enabled graph entry for every
+outpoint and direction. Supplying the tenant outpoint cannot add its private
+channel to another node's graph. `SendPaymentWithRouterCommand` clears
+trampoline hops when it installs the explicit route. The trampoline RPC
+accepts a list of trampoline nodes and optional hop hints, but has no
+mandatory first-channel parameter. A route ending at the LSP only does
+not pay the member's invoice.
+
+An isolated reward payer with a sole first hop to the Hosted LSP could
+constrain trampoline channel selection by topology. That candidate would
+require separate admitted liquidity, canonical reservations and a fresh
+invoice with settlement inside the existing signer expiry window. It has
+no demonstrated effect on an existing in-flight transfer and remains
+unqualified. The commerce channel is excluded from reward dispatch.
+
+The original transfer `0x1919d13a1bae0fcc87a636f3398be94dc74a08070c85fdf545518142ccaf19ca`
+still showed Inflight at the sender, Cancelled at the receiver invoice,
+and RemoteAnnounced on the receiver channel. The native TLC's displayed
+expiry was December 19, 2026 at 04:31:53 UTC. Expiry alone is insufficient
+to establish terminal reconciliation. The protected browser profile
+reopened over the persistent wallet origin with the same enrolled
+identity and zero spendable CKB. The other funded profile still had
+0.02 CKB and requires its original unlock phrase. Both signer stores
+and funding transactions were retained.
+
+This checkpoint verifies route construction, account reopening and the
+unresolved state on public Pudge. Reward receipt, personal Planner
+settlement, cooperative withdrawal and repeat activation for the
+recoverable profile still require live qualification.
