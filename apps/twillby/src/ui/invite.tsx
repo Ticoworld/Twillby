@@ -22,8 +22,9 @@ export function Invite({token}: {token: string}) {
   useEffect(() => { if (valid) void invitePreview(token).then(setPv); }, [token, valid]);
 
   const view = joined && views.find(v => v.community.id === joined.communityId && v.programme.id === joined.programmeId);
-  const scoped = useMemo(() => view ? listings([view], data!).filter(l => !l.fixture && l.offer.kind !== 'resource') : [], [view, data]);
   const shared = joined ? data?.activation[joined.programmeId]?.allowances[0] : undefined;
+  const scoped = useMemo(() => view ? listings([view], data!).filter(l => !l.fixture &&
+    (shared?.return_url ? allowanceFor(data!, l.offer).covers : l.offer.kind !== 'resource')) : [], [view, data, shared?.return_url]);
   const goal = joined ? data?.activation[joined.programmeId]?.milestone?.definition : undefined;
   const left = shared ? BigInt(shared.remaining) : view ? view.offers.reduce((s, o) => { const a = allowanceFor(data!, o).left; return a > s ? a : s; }, 0n) : 0n;
 
@@ -47,10 +48,11 @@ export function Invite({token}: {token: string}) {
         : <div className="pass pending"><span className="mark"><Mark size={30} /></span><span className="display" style={{fontSize: '1.6rem'}}>Access is being set up</span><p>Your sponsor hasn't released your allowance yet. It appears here and on Home the moment it does.</p></div>}
       {goal && <p className="small muted" style={{maxWidth: '46ch'}}>Your sponsor wants you to get to: <b>{goal}</b></p>}
       <div className="row wrap">
-        {left > 0n && scoped.length > 0 && <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button>}
+        {left > 0n && scoped.some(l => l.offer.kind !== 'resource') && <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button>}
         <Button tone="line" onClick={() => go(view ? base(view) : '/app')}>Look around</Button></div>
+      {shared?.return_url && <p><a className="link" href={shared.return_url} rel="noreferrer">Return to your product</a></p>}
     </div>
-    <div className="arrive-side"><h2>Experts you can use</h2>{scoped.length === 0 ? <p className="muted">Your sponsor is still approving experts.</p> : <div className="experts one">{scoped.map((l, i) => <ExpertRow key={l.key} l={l} data={data!} i={i} />)}</div>}</div>
+    <div className="arrive-side"><h2>{shared?.return_url ? 'Sponsored services' : 'Experts you can use'}</h2>{scoped.length === 0 ? <p className="muted">{shared?.return_url ? 'No services are available under this allowance.' : 'Your sponsor is still approving experts.'}</p> : <div className="experts one">{scoped.map((l, i) => <ExpertRow key={l.key} l={l} data={data!} i={i} />)}</div>}</div>
     <HelpSheet open={help} onClose={() => setHelp(false)} />
   </div></div>;
 

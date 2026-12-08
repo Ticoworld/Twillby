@@ -77,6 +77,7 @@ const auth=createAuth(pool);
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 const clean=(v:unknown,max=120)=>{if(typeof v!=='string'||!v.trim()||v.length>max) throw new Error('Invalid input'); return v.trim();};
 const handoffPath='/api/sponsor-integrations/handoff';
+const handoffStatusPath=handoffPath+'/status';
 const amount=(v:unknown)=>{const s=clean(v,19); if(!/^[1-9]\d*$/.test(s)||BigInt(s)>9223372036854775807n) throw new Error('Invalid amount'); return s;};
 async function isConfiguredTreasuryOwner(userId:string):Promise<boolean>{if(!live)return false;if(live.ownerId)return live.ownerId===userId;if(!live.ownerEmail)return false;const r=await pool.query('SELECT email FROM users WHERE id=$1',[userId]);return String(r.rows[0]?.email??'').trim().toLowerCase()===live.ownerEmail;}
 const tokenFrom=(req:Request)=>req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('session='))?.slice(8);
@@ -84,26 +85,29 @@ interface AuthRequest extends Request { userId?: string }
 const requireAuth=async(req:AuthRequest,res:Response,next:NextFunction)=>{try {const current=await auth.api.getSession({headers:fromNodeHeaders(req.headers)}); if(current?.user.id){req.userId=current.user.id;return next();} const token=process.env.NODE_ENV==='production'?undefined:tokenFrom(req); if(token){const legacy=await pool.query('SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()',[hash(token)]); if(legacy.rowCount){req.userId=legacy.rows[0].user_id;return next();}} return res.status(401).json({error:'Sign in required'});}catch(e){next(e);}};
 // Same-origin requests only; deployment must configure ORIGIN and terminate TLS before leaving loopback.
 app.use((req,res,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(req.method)){
- if(req.method==='POST'&&req.path===handoffPath&&!req.get('origin')&&!req.get('cookie'))return next();
+ if(req.method==='POST'&&[handoffPath,handoffStatusPath].includes(req.path)&&!req.get('origin')&&!req.get('cookie'))return next();
  const expected=process.env.TWILLBY_ORIGIN; if(!expected || req.headers.origin!==expected) return res.status(403).json({error:'Origin rejected'});
 } next();});
 // Better Auth consumes the request stream, so it must be mounted before express.json().
 app.all('/api/auth/*splat',toNodeHandler(auth));
 app.use(express.json({limit:'32kb'}));
 const route=(fn:(req:AuthRequest,res:Response)=>Promise<unknown>)=>(req:AuthRequest,res:Response,next:NextFunction)=>{fn(req,res).catch(next);};
-app.post(handoffPath,route(async(req,res)=>{
+app.post([handoffPath,handoffStatusPath],route(async(req,res)=>{
  const credential=req.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
  const origin=process.env.TWILLBY_ORIGIN;
  res.set('Cache-Control','no-store');
  if(!credential||!origin||req.get('origin')||req.get('cookie'))return res.status(401).json({error:'Sponsor credential unavailable'});
  try{
-  const result=await sponsorHandoff(pool,credential,req.body?.requestKey);
+  const readStatus=req.path===handoffStatusPath;
+  const result=await sponsorHandoff(pool,credential,req.body?.requestKey,readStatus);
+  if(readStatus)return res.json(result);
   const {token,...terms}=result;
   return res.json({...terms,url:new URL('/app/join/'+token,origin).href});
  }catch(error){
   const message=error instanceof Error?error.message:'';
   if(message==='Sponsor credential unavailable'||message==='Organizer access required')return res.status(401).json({error:'Sponsor credential unavailable'});
   if(message==='Invalid activation input')return res.status(400).json({error:message});
+  if(message==='Sponsor handoff unavailable')return res.status(404).json({error:message});
   if(['Programme allocation exceeded','Activation offers unavailable','Activation campaign unavailable'].includes(message))
    return res.status(409).json({error:message});
   throw error;

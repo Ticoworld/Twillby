@@ -43,4 +43,10 @@ Retries with the same key return the original invitation and expiry. A new key u
 
 ## Allowance adjustments
 
+### Sponsor app return and progress
+
+Integration creation accepts optional `returnUrl`, an HTTPS URL without credentials, query, or fragment. Only the recipient of a redeemed integration invitation receives it as `return_url` in their allowance. Use it to resume the customer's own authenticated application session.
+
+Call `POST /api/sponsor-integrations/handoff/status` with the same bearer credential and `{requestKey}` to read `accepted`, `closed`, `spent_shannons`, `paid_agreements`, and `confirmed_resolution`. Unknown request keys return 404 without issuing an invitation. Keep this endpoint server-side. Use your own product telemetry to verify activation.
+
 Organizer-only `POST /api/commerce/activation/allowances/:id/adjustments` accepts `{kind, amount, key, expiresAt?}`. `top_up` increases an active allowance by the given shannons, subject to available programme headroom. Explicit offer caps stay fixed. Offers without a separate cap track the allowance. `renew` applies after expiry once outstanding reservations are zero. It adds the specified fresh permission to historical settled spend and requires a future expiry within 30 days. New grants are issued for the still-approved offers. Earlier agreements retain the original grant expiry. Revoked allowances require a separate administrative resolution. The same key and terms return the original adjustment result without spending extra budget.

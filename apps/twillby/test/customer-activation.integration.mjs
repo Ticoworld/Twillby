@@ -44,7 +44,7 @@ test('a sponsor backend issues an idempotent handoff under fixed campaign limits
  const f=await commerceFixture();
  try {
   await define(f);
-  const terms={name:'Example support',spendingLimit:'600',offers:[{offerId:f.offer}]};
+  const terms={name:'Example support',spendingLimit:'600',offers:[{offerId:f.offer}],returnUrl:'https://relay.example/resume'};
   await assert.rejects(createSponsorIntegration(f.pool,f.member,f.programme,terms),/Organizer/);
   const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,terms);
   const requestKey=randomUUID();
@@ -53,10 +53,17 @@ test('a sponsor backend issues an idempotent handoff under fixed campaign limits
    sponsorHandoff(f.pool,integration.secret,requestKey),
   ]);
   assert.deepEqual(first,retry);
+  assert.equal((await sponsorHandoff(f.pool,integration.secret,requestKey,true)).accepted,false);
+  await assert.rejects(sponsorHandoff(f.pool,integration.secret,randomUUID(),true),/handoff unavailable/);
   assert.equal((await activationInvitePreview(f.pool,first.token)).spending_limit,'600');
   await assert.rejects(sponsorHandoff(f.pool,integration.secret,randomUUID()),/allocation/);
   await redeemActivationInvite(f.pool,f.member,first.token);
   assert.equal((await allowance(f)).remaining,'600');
+  assert.equal((await allowance(f)).return_url,terms.returnUrl);
+  assert.equal((await activationAccess(f.pool,f.organizer,f.programme)).allowances[0].return_url,null);
+  assert.deepEqual(await sponsorHandoff(f.pool,integration.secret,requestKey,true),{
+   accepted:true,closed:false,spent_shannons:'0',paid_agreements:0,confirmed_resolution:false,
+  });
   await revokeSponsorIntegration(f.pool,f.organizer,f.programme,integration.id);
   await assert.rejects(sponsorHandoff(f.pool,integration.secret,requestKey),/credential/);
  }finally{await f.cleanup();}

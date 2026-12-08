@@ -86,6 +86,9 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   const kind = agreement.kind as 'session' | 'review' | 'resource';
   const offer = view.offers.find(o => o.id === (agreement.offer_id ?? view.activity.find(a => a.id === id)?.offer_id));
   const sponsored = agreement.funding === 'sponsored';
+  const returnUrl = isMember && sponsored
+    ? data?.activation[programmeId]?.allowances.find(allowance => allowance.id === agreement.allowance_id)?.return_url
+    : undefined;
   const spent = BigInt(agreement.spent_shannons), cap = BigInt(agreement.cap_shannons);
   const left = cap > spent ? cap - spent : 0n;
   const paid = (agreement.units ?? []).filter((u: any) => u.state === 'settled').length;
@@ -108,6 +111,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   return <div className="page">{plannerChallenge ? <ExternalProgress agreement={agreement} error={plannerError} onRetry={() => void returnToPlanner()} onCheck={() => void load().catch(() => {})} /> : crumbs}
     <div className="row wrap between" style={{marginBottom: 18}}>
       <div><div className="row wrap" style={{marginBottom: 8}}>{statusTag}<span className={'pay ' + (sponsored ? 'sponsored' : 'personal')}>{sponsored ? 'Paid by ' + view.community.name : 'Your funds'}</span>{host && <span className="tag violet">Provider view</span>}</div><h1>{agreement.title}</h1></div>
+      {terminal && returnUrl && <a className="btn soft" href={returnUrl} rel="noreferrer">Return to your product</a>}
     </div>
 
     <div className="cockpit">
