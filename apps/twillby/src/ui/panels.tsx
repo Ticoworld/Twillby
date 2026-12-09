@@ -111,13 +111,16 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
 export function TreasuryPanel({communityId, run, refresh}: {communityId: string; run: Run; refresh: () => Promise<void>}) {
   const t = useFetch(() => api<any[]>('/communities/' + communityId + '/treasuries'), [communityId]);
   const treasuries = t.value ?? [];
+  const eligible = useFetch(() => api<{id: string; custodyDescription: string}[]>('/communities/' + communityId + '/treasury-routes'), [communityId]);
+  const routes = eligible.value ?? [];
   const [busy, act] = useAction(run);
   const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
   return <div className="col">
     <details className="more" open={!treasuries.length && !t.loading}><summary>{treasuries.length ? 'Treasury connected' : 'Connect a funding treasury'}</summary>
       <p className="small muted">On Pudge testnet, campaign funds come from a treasury account the Twillby operator verifies and admits. The operator gives you a <b>route ID</b> and a one-time <b>enrollment code</b>. Paste them here once and the campaign can draw on that treasury. Funds stay under the disclosed operator&apos;s control, and your customers never touch them.</p>
       <form className="form" style={{marginTop: 10}} onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/treasury-enrollments', 'POST', d); await t.reload(); }); }}>
-        <label className="field">Route ID from the operator<input name="routeId" required /></label><label className="field">One-time enrollment code<input name="code" type="password" autoComplete="off" required /></label><Button tone="soft" busy={busy}>Enroll treasury</Button></form>
+        {routes.length ? <label className="field">Available treasury<select name="routeId">{routes.map(route => <option key={route.id} value={route.id}>{route.custodyDescription}</option>)}</select></label> :
+        <label className="field">Route ID from the operator<input name="routeId" required /></label>}<label className="field">One-time enrollment code<input name="code" type="password" autoComplete="off" required /></label><Button tone="soft" busy={busy}>Enroll treasury</Button></form>
       {treasuries.map(x => <details key={x.treasury_id} style={{marginTop: 10}}><summary className="small">Custody details</summary><p className="small muted">{x.custody_description}</p><code>{x.node_public_key}</code></details>)}
     </details>
     {treasuries.length > 0 && <details className="more"><summary>New funded programme</summary>

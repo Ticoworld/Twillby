@@ -15,6 +15,16 @@ export class CommunityTreasuries{
    this.adapters.set(r.id,new RemoteTreasury(r.gateway,readFileSync(r.observerFile,'utf8').trim(),readFileSync(r.payerFile,'utf8').trim(),'sponsored_order'));
   }
  }
+ async availableRoutes(user:string,community:string){
+  const member=(await this.pool.query(`SELECT u.email FROM users u
+   JOIN memberships m ON m.user_id=u.id
+   WHERE u.id=$1 AND m.community_id=$2 AND m.role='organizer'`,[user,community])).rows[0];
+  if(!member)throw Error('Organizer access required');
+  const email=member.email.toLowerCase();
+  return this.routes.filter(route=>!route.rewardOnly&&
+   [route.ownerEmail,...(route.sharedWithEmails??[])].some(owner=>owner.toLowerCase()===email))
+   .map(route=>({id:route.id,custodyDescription:route.custody}));
+ }
  async enroll(user:string,community:string,routeId:string,code:string){
   const route=this.routes.find(r=>r.id===routeId);if(!route||typeof code!=='string'||code.length>256)throw Error('Treasury enrollment rejected');
   const digest=createHash('sha256').update(code).digest();if(!timingSafeEqual(digest,Buffer.from(route.enrollmentHash,'hex')))throw Error('Treasury enrollment rejected');
