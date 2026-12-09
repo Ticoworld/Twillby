@@ -43,7 +43,9 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
           </div>
           {!invited && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Customers never need a wallet.</p>}
                   </div>
-        <Showcase />
+        {expert ? <Steps label="What happens next" items={[['Create your account', 'No wallet is needed to start.'], ['Publish a service', 'A session, a review or a resource, with your price.'], ['The sponsor approves it', 'Their customers can then pick you, and you are paid directly for delivered work.']]} />
+          : invited ? <Steps label="What happens next" items={[['Create your account', 'It takes a minute. You do not need a wallet.'], ['Describe what is stuck', offer ? `Say what blocks you. ${offer.sponsor_name} pays an approved expert to help.` : 'Say what blocks you. The sponsor pays an approved expert to help.'], ['Choose how you get help', 'A live session, a written review or a resource. Your allowance covers it and you never pay.']]} />
+          : <Showcase />}
       </section>
 
       <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}>
@@ -92,6 +94,13 @@ function AuthForm({signIn, onSwitch, onAuth}: {signIn: boolean; onSwitch: () => 
     <Button tone="primary" block busy={busy}>{busy ? 'One moment…' : signIn ? 'Sign in' : 'Create account'}</Button>
     <button type="button" className="link" onClick={onSwitch}>{signIn ? 'New here? Create an account' : 'Have an account? Sign in'}</button>
   </form>;
+}
+
+function Steps({label, items}: {label: string; items: [string, string][]}) {
+  return <ol className="story steps" aria-label={label}>
+    <li className="eyebrow" style={{listStyle: 'none'}}>{label}</li>
+    {items.map(([h, t], i) => <li key={h} className="st"><span className="who">Step {i + 1}</span><b>{h}</b><p>{t}</p></li>)}
+  </ol>;
 }
 
 /** The whole loop as one readable example: the stuck customer, who pays, and the proof. Labelled as an example. */

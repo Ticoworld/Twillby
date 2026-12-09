@@ -17,7 +17,9 @@
     "migrate:test": "tsx src/migrate-test-database.ts",
     "migrate:provider:test": "tsx src/migrate-provider-test-database.ts",
     "test:browser": "node test/browser-qualification.mjs",
-    "qualify:sponsored:devnet": "node test/qualify-sponsored-devnet.mjs"
+    "qualify:sponsored:devnet": "node test/qualify-sponsored-devnet.mjs",
+    "try": "npm run build && node test/try-local.mjs",
+    "dev:fixtures": "node test/dev-fixtures.mjs"
   },
   "dependencies": {
     "@biscuit-auth/biscuit-wasm": "0.6.0",

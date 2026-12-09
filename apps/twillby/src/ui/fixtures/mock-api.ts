@@ -13,6 +13,7 @@ export function installFixtures(scenario: string) {
   const me = {id: uuid(1), display_name: scenario === 'public' ? 'Public' : 'Ada Okafor'};
   let signedIn = scenario !== 'signedout';
   const roleFor = (c: string) => (scenario === 'organizer' && c === uuid(10) ? 'organizer' : 'member');
+  let granted = false;
   const fresh = scenario === 'new' || scenario === 'campaign' || scenario === 'invite';
   let joined = !fresh;
   const communities: Json[] = fresh ? [] : [{id: uuid(10), name: 'Builders Guild', role: roleFor(uuid(10))}, {id: uuid(11), name: 'Open Design Circle', role: 'member'}];
@@ -196,7 +197,11 @@ export function installFixtures(scenario: string) {
     if (p === '/member/rewards') return reply(rewards);
     if (p === '/member/browser-wallet/settings') return reply({enabled: false});
     if (/^\/communities\/[^/]+\/members$/.test(p)) return reply([{id: uuid(5), display_name: 'Chidi'}, {id: uuid(6), display_name: 'Ngozi'}]);
-    if (/^\/communities\/[^/]+\/treasuries$/.test(p)) return reply(scenario === 'organizer' || scenario === 'campaign' ? [{treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture'}] : []);
+    if (/^\/communities\/[^/]+\/treasuries\/[^/]+\/funding$/.test(p)) { const mode = new URLSearchParams(location.search).get('funding'); return mode === 'dedicated' ? reply({network: 'Pudge', asset: 'CKB', pudgeDepositAddress: 'ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqfsample0fixture', custodyDescription: 'Operator-run dedicated signer (sample)', availableShannons: shannons(12.5), reservedShannons: shannons(0.4), observedAt: new Date().toISOString()}) : mode === 'unavailable' ? reply({error: 'Dedicated funding capacity could not be verified'}, 503) : reply({error: 'Dedicated treasury funding unavailable'}, 404); }
+    if (/^\/communities\/[^/]+\/funding-options$/.test(p)) return reply({options: [{id: 'twillby-pudge-commerce', kind: 'testnet_grant', label: 'Use Twillby testnet funding', description: 'Test funds paid from a shared operator-held account (sample).', max_allocation_shannons: '500000', already_used: false}, {id: 'operator_code', kind: 'operator_code', label: 'Connect an admitted treasury', description: 'Use the enrollment code issued for your treasury.', max_allocation_shannons: null, already_used: false}]});
+    if (/^\/communities\/[^/]+\/funding-grants$/.test(p) && method === 'POST') { granted = true; return reply({treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture', network_genesis: 'sample'}, 201); }
+    if (/^\/communities\/[^/]+\/treasury-routes$/.test(p)) return reply([]);
+    if (/^\/communities\/[^/]+\/treasuries$/.test(p)) return reply(scenario === 'organizer' || (scenario === 'campaign' && (granted || !new URLSearchParams(location.search).has('grant'))) ? [{treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture'}] : []);
     if (p === '/commerce/profiles') return reply(scenario === 'provider' ? [{id: 'pf1', name: 'Northlight Studio', host_account_id: 'h1'}] : []);
     if (p === '/commerce/provider-transports' || p === '/commerce/provider-accounts') return reply([]);
     if ((m = p.match(/^\/tasks\/([^/]+)\/submissions$/))) return method === 'POST' ? reply({ok: true}) : reply([{id: 'sub1', display_name: 'Chidi', contribution: 'Found 3 keyboard traps in the agenda editor and drafted fixes.', state: 'submitted', reward_state: null}]);

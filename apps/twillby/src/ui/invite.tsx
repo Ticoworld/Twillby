@@ -8,7 +8,7 @@ import {HelpSheet, saveDraft} from './blocker.js';
 import {Amount, Button, allowanceFor, base, listings, useApp, useAction} from './core.js';
 import {ExpertRow} from './widgets.js';
 
-const STEPS = [['edit', 'Describe the problem'], ['people', 'Pick an expert'], ['check', 'Get unstuck']] as const;
+const STEPS = [['', 'Describe the problem'], ['', 'Pick an expert'], ['', 'Get unstuck']] as const;
 
 /** Invitation onboarding: understand the offer before accepting, then see exactly what was granted. */
 export function Invite({token}: {token: string}) {
@@ -72,7 +72,7 @@ export function Invite({token}: {token: string}) {
   return <div className="page"><div className="invite-hero">
     <div><span className="eyebrow">Sponsored access</span><h1>{pv ? pv.sponsor_name + ' set aside expert help for you.' : 'Someone set aside expert help for you.'}</h1>
       <p className="lede">{pv?.milestone_definition ? <>The goal: <b>{pv.milestone_definition}</b>. </> : ''}Your sponsor pays. You pick the expert, set the limit and stop any time.</p>
-      <ol className="steps3">{STEPS.map(([icon, t], i) => <li key={t} style={{['--i' as string]: i}}><span><Icon name={icon} size={20} fill={false} /></span>{t}</li>)}</ol>
+      <ol className="steps3">{STEPS.map(([icon, t], i) => <li key={t} style={{['--i' as string]: i}}><span className="num" aria-hidden="true">{i + 1}</span>{t}</li>)}</ol>
       <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept sponsored access'}</Button></div>
     <div className="pass big" aria-hidden="true"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Your sponsored access</span>{pv ? <><Amount value={pv.spending_limit} className="" /><p>for {pv.programme_name}. Until {new Date(pv.allowance_expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})} once you accept.</p></> : <><span className="display" style={{fontSize: '2.4rem'}}>Ready for you</span><p>Revealed once you accept</p></>}</div>
   </div></div>;

@@ -496,7 +496,8 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
 /* outcomes */
 .outcome{border-left:4px solid var(--mint)}
 .outcomes{display:grid;gap:0;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:6px}
-.outcomes>div{padding:4px 18px 4px 0}
+.outcomes>div{padding:4px 18px 4px 0;min-width:0}
+.outcomes dd{overflow-wrap:anywhere}
 .outcomes dt{font-size:.8rem;color:var(--ink-3)}
 .outcomes dd{margin:2px 0 0;font-family:var(--display);font-size:1.5rem;font-weight:700}
 .outcomes dd.na{font-size:1rem;color:var(--ink-3);font-weight:600;font-family:inherit}
@@ -813,3 +814,15 @@ small.good{color:var(--mint-ink)}
 .st-3 .tick{width:40px;height:40px;border-radius:50%;background:var(--mint);color:#fff;display:grid;place-items:center}
 .st-2{margin-left:28px}
 @media (max-width:760px){.st-2{margin-left:0}}
+
+/* v6 funding */
+.funding{display:grid;gap:14px}
+.fund-src{display:grid;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.fund-src:first-of-type{border-top:0;padding-top:0}
+.fund-src p{margin:0}
+.deposit{display:grid;gap:6px}
+.addr{word-break:break-all;font-size:.8rem;flex:1;padding:8px 10px;background:var(--surface-2);border-radius:10px}
+
+.steps{list-style:none;padding:0;margin:0 auto}
+.steps .st b{font-size:1.1rem}
+.hero .small.muted+.row{margin-top:18px}

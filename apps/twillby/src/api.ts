@@ -5,6 +5,6 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown)
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.message || data.error || 'Request failed');
+  if (!response.ok) throw Object.assign(new Error(data.message || data.error || 'Request failed'), {status: response.status});
   return data as T;
 }

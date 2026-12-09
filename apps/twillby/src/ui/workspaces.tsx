@@ -11,6 +11,7 @@ import {Integration} from './integration.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
+import {FundingPanel} from './funding.js';
 import {ActivityRow} from './widgets.js';
 
 const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
@@ -58,13 +59,14 @@ function Overview({view, orgs, onConnect}: {view: ProgrammeView; orgs: {id: stri
   return <div className="bench">
     <div className="col" style={{gap: 18}}>
     <Budget key={pid} id={pid} />
+    <FundingPanel communityId={view.community.id} />
     <div className="panel"><h2>Outcomes</h2>
       {met.loading && !m && published ? <div className="skel" style={{height: 120}} /> : <dl className="outcomes">
         <div><dt>Spent on problems</dt><dd className="num">{m ? money(m.blocker_linked_spent_shannons) : '—'}</dd></div>
         <div><dt>Confirmed resolved</dt>{m ? <dd className="num">{m.confirmed_resolved_blockers}</dd> : <dd className="na">Not yet recorded</dd>}</div>
         <div><dt>Sponsor marked goal achieved</dt>{m ? <dd className="num">{m.blockers_with_achieved_milestone}</dd> : <dd className="na">Not yet recorded</dd>}</div>
         {m?.verified_milestones != null && <div><dt>Verified by product</dt><dd className="num">{m.verified_milestones}</dd></div>}
-        {m?.cost_per_verified_milestone_shannons != null && <div><dt>Reconciled cost per verified milestone</dt><dd className="num">{m.cost_per_verified_milestone_shannons} shannons</dd></div>}
+        {m?.cost_per_verified_milestone_shannons != null && <div><dt>Cost per verified milestone</dt><dd className="num">{money(m.cost_per_verified_milestone_shannons)}</dd></div>}
         <div><dt>Cost per confirmed resolution</dt>{m?.cost_per_confirmed_resolution_shannons ? <dd className="num">{money(m.cost_per_confirmed_resolution_shannons.split('.')[0])}</dd> : <dd className="na">Not yet available</dd>}</div>
       </dl>}</div>
     </div>
@@ -76,7 +78,7 @@ function Overview({view, orgs, onConnect}: {view: ProgrammeView; orgs: {id: stri
       {published && <><p className="muted">Create a funded invitation. The customer signs in and lands on their allowance.</p>
         <div className="row wrap"><Button tone="soft" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set the goal first.</small>}</div></>}
     </div>
-    <div className="panel"><h2 style={{marginBottom: 10}}>Funding</h2>{orgs.filter(o => o.id === view.community.id).map(o => <TreasuryPanel key={o.id} communityId={o.id} run={run} refresh={refresh} />)}</div>
+    <div className="panel"><h2 style={{marginBottom: 10}}>Connect funding or start another</h2>{orgs.filter(o => o.id === view.community.id).map(o => <TreasuryPanel key={o.id} communityId={o.id} run={run} refresh={refresh} />)}</div>
     </div>
     <InviteSheet view={view} open={invite} onClose={() => setInvite(false)} milestone={!!milestone} onIssued={() => void act1.reload()} />
   </div>;

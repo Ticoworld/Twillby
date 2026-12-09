@@ -110,8 +110,15 @@ function Journey({onClose}: {onClose: () => void}) {
         </section>}
 
         {step === 1 && <section key="s1" className="wz-pane"><h1>Set the budget</h1>
-          {treasuries.loading ? <div className="skel" style={{height: 90}} /> : tre.length === 0 ? <div className="panel col"><b>Fund this campaign</b>{grant && <><small className="muted">{grant.description}</small>
-            <Button tone="primary" busy={busy} onClick={claimGrant}>Use {money(grant.max_allocation_shannons)} of testnet funding</Button></>}<TreasuryPanel communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div> : <>
+          {treasuries.loading ? <div className="skel" style={{height: 90}} /> : tre.length === 0 ? <div className="col" style={{gap: 14}}>
+            <p className="muted" style={{margin: 0}}>Choose where the money for this campaign comes from. Customers never pay or need a wallet either way.</p>
+            {grant ? <div className="panel col fund-choice"><div className="row between wrap"><b>Twillby testnet funding</b><span className="tag sun">Shared</span></div>
+              <small className="muted">Start now with up to {money(grant.max_allocation_shannons)} of test CKB. No wallet, code or deposit. {grant.description}</small>
+              <Button tone="primary" busy={busy} onClick={claimGrant}>Use {money(grant.max_allocation_shannons)} of testnet funding</Button></div>
+              : funding.value?.options.some(o => o.kind === 'testnet_grant') ? <p className="notice">Your free testnet funding has been used or the pool is exhausted. Connect your own funded account below.</p> : null}
+            <div className="panel col fund-choice"><div className="row between wrap"><b>Your own funded account</b><span className="tag violet">Dedicated</span></div>
+              <small className="muted">For a campaign beyond a demo. You fund an account with test CKB and the operator verifies it, then gives you an enrollment code.</small>
+              <TreasuryPanel compact communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div></div> : <>
             <label className="field">Total budget<span className="unit"><input value={f.budget} onChange={e => set({budget: e.target.value})} inputMode="decimal" placeholder="0.5" autoFocus /><i>CKB</i></span><small>A spending limit. Each payment also checks real treasury capacity.</small></label>
             <label className="field">Allowance per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder="0.02" /><i>CKB</i></span><small>One shared allowance, however many experts they use.</small></label>
             <div className="two">

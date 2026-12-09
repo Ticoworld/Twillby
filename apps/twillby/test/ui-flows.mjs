@@ -82,6 +82,25 @@ const flows = {
     await p.locator('form').getByRole('button', {name: 'Add budget'}).click();
     await p.getByText('Budget added').waitFor(); await s('added');
   },
+  async 'funding-grant'(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=campaign&grant=1`);
+    await p.getByRole('button', {name: /Create a campaign|New campaign/}).first().click();
+    await p.getByPlaceholder('e.g. Acme API').fill('Acme'); await p.getByPlaceholder('e.g. First deploy help').fill('First deploy');
+    await p.getByRole('button', {name: 'First project deployed and live'}).click();
+    await p.getByRole('button', {name: 'Continue'}).click();
+    await p.getByText('Your own funded account').waitFor(); await s('choose');
+    await p.getByRole('button', {name: /of testnet funding/}).click();
+    await p.getByLabel('Total budget').waitFor(); await s('granted');
+  },
+  async 'funding-states'(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=organizer&funding=dedicated`);
+    await p.getByText('Your own funded account').waitFor(); await p.getByText('Available now').waitFor(); await p.getByText('Held for open help').waitFor(); await s('dedicated');
+    await p.goto(`${origin}/app/organizer?fixture=organizer&funding=unavailable`);
+    await p.getByText('Balance temporarily unavailable').waitFor();
+    if (await p.getByText('0 CKB').filter({has: p.locator('.funding')}).count()) throw Error('an unreadable balance must not display as zero'); await s('unavailable');
+    await p.goto(`${origin}/app/organizer?fixture=organizer`);
+    await p.getByText('Twillby testnet funding').waitFor(); await p.getByText('Shared', {exact: true}).waitFor(); await s('shared');
+  },
   async 'invite-preview'(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
     await p.getByRole('heading', {name: /Builders Guild set aside expert help for you/}).waitFor(); await s('preview');

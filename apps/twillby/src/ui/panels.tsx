@@ -108,7 +108,7 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
 }
 
 /* Treasury enrollment + funded programme creation (organizer). */
-export function TreasuryPanel({communityId, run, refresh}: {communityId: string; run: Run; refresh: () => Promise<void>}) {
+export function TreasuryPanel({communityId, run, refresh, compact}: {communityId: string; run: Run; refresh: () => Promise<void>; compact?: boolean}) {
   const t = useFetch(() => api<any[]>('/communities/' + communityId + '/treasuries'), [communityId]);
   const treasuries = t.value ?? [];
   const eligible = useFetch(() => api<{id: string; custodyDescription: string}[]>('/communities/' + communityId + '/treasury-routes'), [communityId]);
@@ -116,7 +116,7 @@ export function TreasuryPanel({communityId, run, refresh}: {communityId: string;
   const [busy, act] = useAction(run);
   const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
   return <div className="col">
-    <details className="more" open={!treasuries.length && !t.loading}><summary>{treasuries.length ? 'Treasury connected' : 'Connect a funding treasury'}</summary>
+    <details className="more" open={compact ? undefined : !treasuries.length && !t.loading}><summary>{treasuries.length ? 'Treasury connected' : compact ? 'I have a route ID and code' : 'Connect a funding treasury'}</summary>
       <p className="small muted">On Pudge testnet, campaign funds come from a treasury account the Twillby operator verifies and admits. The operator gives you a <b>route ID</b> and a one-time <b>enrollment code</b>. Paste them here once and the campaign can draw on that treasury. Funds stay under the disclosed operator&apos;s control, and your customers never touch them.</p>
       <form className="form" style={{marginTop: 10}} onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/treasury-enrollments', 'POST', d); await t.reload(); }); }}>
         {routes.length ? <label className="field">Available treasury<select name="routeId">{routes.map(route => <option key={route.id} value={route.id}>{route.custodyDescription}</option>)}</select></label> :
