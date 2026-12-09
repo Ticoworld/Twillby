@@ -243,3 +243,11 @@ Verified against the real stack: `ui-real-integration` (handoff, retry, verified
 - **Expert desk:** cases list the sponsor, finished cases read "Paid by {sponsor}", a "Paid by" breakdown appears when an expert has been paid by more than one sponsor, and a case verified by the sponsor's product shows that with time to milestone. Payment is still described as delivered work, separate from resolution.
 - **Integration doc:** `sponsor-integration.md` gained a Quickstart and Troubleshooting section.
 - **Keyboard:** `test/keyboard.mjs` (tab order, focus rings, modal focus containment, Escape and focus return, headings, names, landmarks) passes at 1360 and 390. No real screen reader (NVDA, VoiceOver) was available; this is an accessibility-tree check only.
+
+## v5.6 Public inspection (anonymous, pre-redeploy)
+
+- Live app, Relay and Planner were still on `9ce7ccb` (old title, Relay replacement-character header). Only anonymous surfaces were inspected; no accounts were created on the live service.
+- **Relay result:** was one line of raw numbers ("Inventory A: 5, Writes: 8 ...") with the target hidden in a collapsed section. It now states pass or not yet, and lists each of the six checks with what was expected. The verifier (`verifyInventory`) is untouched; the page reads its `passed` flag.
+- **Relay help section:** now says why to use it (a sponsor pays an expert, no wallet) and, for visitors without a code, that access is by private tester code. Previously a judge hit an unexplained password box.
+- **Planner:** "Workshop Commons members ... community sponsorship" replaced with sponsored-pass wording; removed a duplicate checkout link and stray `</form>` from the root `index.html`.
+- **Multi-sponsor provider view:** the frontend is ready (Paid by breakdown), but the backend has one enrolled commerce treasury, so it cannot be exercised on Pudge until a second funded sponsor route exists.
