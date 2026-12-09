@@ -264,3 +264,7 @@ Real-stack walk of a brand-new founder and a brand-new expert (no seeded data), 
 
 ### Blocker for Codex (independent sponsor onboarding)
 A stranger cannot fund a campaign without an operator-issued route ID and one-time code, so self-serve sponsor onboarding is not possible on Pudge today. The frontend is honest about this but cannot remove it. A sponsor-facing way to obtain funding (an operator-issued code with a request form, or a demo treasury attached to new campaigns with a low cap) would complete the independent path. The multi-sponsor "Paid by" earnings view also still needs a second sponsor treasury to qualify.
+
+## v5.8 Funding
+
+No new funding capability exists on `origin/main` (`dc84783`), only Relay judging passes. Merged it (kept Relay's tester-code explanation next to the judge-pass line); real-stack integration and edge suites pass at both sizes on the merged build. The contract the founder path needs is in `docs/design/FUNDING_CONTRACT.md`. It is deliberately the smallest backend change: a grant that appears as an ordinary treasury, so the existing wizard completes without further UI work.
