@@ -23,7 +23,7 @@ export function publicIngress(options:PublicIngressOptions){
   if(webhook){if(!target||req.method!=='POST')return res.status(404).end();if(!req.get('authorization'))return res.status(403).end();if(Number(req.get('content-length')??'0')>131072||!['identity',undefined].includes(req.get('content-encoding')))return res.status(413).end();}
   else{
    if(path==='/api/public-readiness'||path.startsWith('/api/qualification')||path.startsWith('/wallet')||path.startsWith('/rpc'))return res.status(404).end();
-   const api=path.startsWith('/api/'),asset=req.method==='GET'&&(path==='/'||consumerPath.test(path)||path.startsWith('/assets/')||path.startsWith('/icons/')||['/manifest.webmanifest','/service-worker.js','/favicon.ico','/sponsor-integration.md'].includes(path));
+   const api=path.startsWith('/api/'),asset=req.method==='GET'&&(path==='/'||consumerPath.test(path)||path.startsWith('/assets/')||path.startsWith('/icons/')||['/manifest.webmanifest','/service-worker.js','/favicon.ico','/sponsor-integration.md','/og.png'].includes(path));
    if(!api&&!asset)return res.status(404).end();
    const sponsorHandoff=req.method==='POST'&&['/api/sponsor-integrations/handoff','/api/sponsor-integrations/handoff/status','/api/sponsor-integrations/handoff/milestone'].includes(path)&&
     !req.get('origin')&&!req.get('cookie')&&/^Bearer [A-Za-z0-9_-]{43}$/.test(req.get('authorization')??'');
