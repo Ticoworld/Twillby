@@ -18,3 +18,9 @@ The command uses the Windows WSL PostgreSQL qualification cluster on loopback po
 Use separate browser profiles for simultaneous roles. The launcher exercises the real authentication, grants, treasury enrollment, allowances, authorization, dispatch claims, reconciliation and receipt APIs. It initializes each campaign with one settled guide purchase, priced at 5 CKB and 8 CKB respectively, plus a simulated fee of two shannons per purchase. The customer starts with a 75 CKB allowance in each campaign.
 
 The payment network is simulated and the displayed local deposit address is a placeholder. LiveKit media, public Relay return and Workshop Planner's public origin require separate integration qualification. The local review run leaves production reservations, provider balances and Pudge payments untouched.
+
+## Local runtime ownership
+
+The product review stack owns ports 18962, 19996 and 19997. The frontend qualification stack uses 18961 and 19998. Both use the WSL PostgreSQL cluster on 55440 with separate databases. Coordinate with the backend owner before stopping the review process or clearing its active runtime files. Keep the WSL qualification cluster available to both stacks.
+
+After an interruption, check the review ledger for pending commerce units. With terminal units only, set `REAL_API_INFO` to the original review run's `runtime.json` and `TWILLBY_RESUME_PRODUCT_REVIEW` to the matching simulator directory containing `routes.json` and `transport`. Run `node test/real-api-local.mjs` with the same disposable review database and fixture environment as the launcher. This reuses the existing accounts, campaigns and routes. Sign in again after recovery if your browser session expired.

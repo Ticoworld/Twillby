@@ -175,13 +175,13 @@ export class CommunityTreasuries{
    await client.query('COMMIT');return row;
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
- async resolve(programmeId:string,kind:'sponsored'|'reward'|'task'='sponsored'){
+ async resolve(programmeId:string,kind:'sponsored'|'reward'|'task'|'budget'='sponsored'){
   const row=(await this.pool.query('SELECT e.*,g.treasury_id IS NOT NULL AS testnet_grant,t.physical_account_id AS bound_physical,a.network_genesis,a.node_public_key,a.asset FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id JOIN treasury_enrollments e ON e.treasury_id=t.id JOIN physical_treasury_accounts a ON a.id=t.physical_account_id LEFT JOIN testnet_funding_grants g ON g.treasury_id=t.id WHERE p.id=$1',[programmeId])).rows[0];
   if(!row)return null;
   const route=this.routes.find(r=>r.id===row.route_id);
   if(!route||route.physicalId!==row.physical_account_id||row.bound_physical!==route.physicalId||row.network_genesis!==route.genesis||row.node_public_key!==route.publicKey||row.asset!=='CKB')throw Error('Treasury enrollment binding mismatch');
-  if(row.testnet_grant&&kind!=='sponsored')throw Error('Testnet grants support sponsored commerce');
-  const useRewardRoute=kind==='reward'||(kind==='task'&&route.rewardOnly===true);
+  if(row.testnet_grant&&(kind==='reward'||kind==='task'))throw Error('Testnet grants support sponsored commerce');
+  const useRewardRoute=kind==='reward'||((kind==='task'||kind==='budget')&&route.rewardOnly===true);
   return (useRewardRoute?this.rewards:this.adapters).get(route.id)!;
  }
  async createProgramme(user:string,community:string,treasury:string,name:string,allocation:string){

@@ -13,13 +13,23 @@ export async function commerceFixture(kind='session',network='isolated-devnet',o
  if(!Object.hasOwn(databases,database)||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable commerce fixture required');
  if(!['isolated-devnet','pudge-testnet'].includes(network))throw Error('Invalid simulated network');
  const currency=network==='pudge-testnet'?'Fibt':'Fibd';
- const {providerPort=19999,capacity='1000',rate='100',reviewSeconds=90}=options;
+ const {providerPort=19999,capacity='1000',rate='100',reviewSeconds=90,existing}=options;
  const transport='http://127.0.0.1:'+providerPort;
  const pool=new pg.Pool(),providerDb=new pg.Pool({database:databases[database]}),registry=await pool.connect();
  await migrateCommerceProvider(providerDb);
  const names=['organizer','member','host','community','treasury','physical','programme','providerId','profile','account','offer','grant'];
  const f=Object.fromEntries(names.map(name=>[name,randomUUID()]));f.destination='02'+randomBytes(32).toString('hex');f.kind=kind;if(kind==='resource')f.resource=randomUUID();
  try{
+ if(existing){
+  const saved=(await pool.query(`SELECT p.id AS programme,p.community_id AS community,p.treasury_id AS treasury,
+   t.physical_account_id AS physical,c.organizer_id AS organizer,o.id AS offer,o.host_id AS host,
+   o.profile_id AS profile,o.host_account_id AS account,o.resource_id AS resource,pr.destination
+   FROM programmes p JOIN communities c ON c.id=p.community_id JOIN treasury_accounts t ON t.id=p.treasury_id
+   JOIN commerce_offers o ON o.programme_id=p.id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id
+   WHERE p.id=$1 AND o.id=$2 AND o.kind='resource'`,[existing.programme,existing.offers.resource])).rows[0];
+  if(!saved||saved.account!==existing.hostAccountId||saved.profile!==existing.profileId)throw Error('Saved local fixture unavailable');
+  Object.assign(f,saved);
+ }else{
  await pool.query('INSERT INTO users(id,display_name,email) VALUES($1,$2,$3),($4,$5,$6),($7,$8,$9)',[f.organizer,'Commerce organizer',f.organizer+'@test.invalid',f.member,'Commerce learner',f.member+'@test.invalid',f.host,'Commerce provider',f.host+'@test.invalid']);
  await pool.query('INSERT INTO communities VALUES($1,$2,$3)',[f.community,'Commerce fixture',f.organizer]);
  await pool.query("INSERT INTO memberships VALUES($1,$2,'organizer'),($1,$3,'member'),($1,$4,'member')",[f.community,f.organizer,f.member,f.host]);
@@ -32,6 +42,7 @@ export async function commerceFixture(kind='session',network='isolated-devnet',o
  if(kind==='resource')await providerDb.query('INSERT INTO provider_digital_resources(id,host_identity,title,markdown,digest) VALUES($1,$2,$3,$4,$5)',[f.resource,f.host,'Debugging checklist','A useful debugging checklist: record inputs, isolate dependencies, reproduce failures, and verify a focused fix.',createHash('sha256').update('resource-fixture').digest('hex')]);
  await pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements,state,resource_id) VALUES($1,$2,$3,$4,$5,$6,'Practical working session','Reproduce a problem and document its verification and next steps.',$9,5,$7,$10,'requester','["Actionable steps","Verification plan"]','published',$8)`,[f.offer,f.programme,f.profile,f.host,f.account,kind,kind!=='session'?1:3,f.resource??null,rate,reviewSeconds]);
  await pool.query("INSERT INTO commerce_sponsorships(id,offer_id,member_id,spending_limit,expires_at) VALUES($1,$2,$3,$4,now()+interval '1 day')",[f.grant,f.offer,f.member,capacity]);
+ }
  const identity=(await pool.query('SELECT network_genesis AS genesis,node_public_key AS "publicKey",asset FROM physical_treasury_accounts WHERE id=$1',[f.physical])).rows[0],local=await ledgerIdentity(pool);
  await registry.query('CREATE TEMP TABLE treasury_ledger_admissions(network_genesis text,node_public_key text,asset text,ledger_id uuid,database_fingerprint text,state text)');
  await registry.query("INSERT INTO treasury_ledger_admissions VALUES($1,$2,'CKB',$3,$4,'active')",[identity.genesis,identity.publicKey,local.ledgerId,local.databaseFingerprint]);

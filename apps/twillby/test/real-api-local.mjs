@@ -1,5 +1,5 @@
 import {createHash,randomBytes,randomUUID,scryptSync} from 'node:crypto';
-import {writeFileSync,mkdtempSync} from 'node:fs';
+import {writeFileSync,mkdtempSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import express from 'express';
@@ -11,23 +11,27 @@ const appPort=demo?18962:18961,providerPort=demo?19997:19998,dedicatedPort=19996
 const mode=demo?'explicit-pudge-only':'explicit-devnet-only';
 const network=demo?'pudge-testnet':'isolated-devnet';
 const options=demo?{capacity:'2000000000000',rate:'500000000',reviewSeconds:300}:{};
-const f=await commerceFixture('resource',network,{...options,providerPort});
+const savedDir=process.env.TWILLBY_RESUME_PRODUCT_REVIEW;
+if(savedDir&&!demo)throw Error('Product review recovery requires the disposable review database');
+const existing=savedDir?JSON.parse(readFileSync(process.env.REAL_API_INFO,'utf8')):undefined;
+const f=await commerceFixture('resource',network,{...options,providerPort,existing});
 const origin='http://127.0.0.1:'+appPort,transport='http://127.0.0.1:'+providerPort;
 const endpoint=transport+'/'+f.profile;
-const dir=mkdtempSync(join(tmpdir(),'twillby-wo008-'));
-const credential=write('transport',randomBytes(32).toString('base64url'));
+const dir=savedDir??mkdtempSync(join(tmpdir(),'twillby-wo008-'));
+const credential=existing?join(dir,'transport'):write('transport',randomBytes(32).toString('base64url'));
 function write(name,content){const file=join(dir,name);writeFileSync(file,content,{mode:0o600});return file;}
 const sponsorEmail=f.organizer+'@test.invalid', providerEmail=f.host+'@test.invalid';
 const password='Workshop-Qualification-008';
+const customer=randomUUID();
+const offers=existing?.offers??{resource:f.offer};
+if(!existing){
 for(const id of [f.organizer,f.host]){
  const salt=randomBytes(16);
  const hash=salt.toString('hex')+':'+scryptSync(password,salt,64).toString('hex');
  await f.pool.query("INSERT INTO auth_accounts(id,account_id,provider_id,user_id,password) VALUES($1,$2,'credential',$3,$4)",[randomUUID(),id,id,hash]);
 }
-const customer=randomUUID();
 await f.pool.query('INSERT INTO users(id,display_name,email) VALUES($1,$2,$3)',[customer,'Test Customer',customer+'@test.invalid']);
 {const salt=randomBytes(16);await f.pool.query("INSERT INTO auth_accounts(id,account_id,provider_id,user_id,password) VALUES($1,$2,'credential',$3,$4)",[randomUUID(),customer,customer,salt.toString('hex')+':'+scryptSync(password,salt,64).toString('hex')]);}
-const offers={resource:f.offer};
 for(const [kind,title] of [['session','Integration help'],['review','Configuration review']]){
  const id=randomUUID();offers[kind]=id;
  await f.pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,
@@ -35,13 +39,20 @@ for(const [kind,title] of [['session','Integration help'],['review','Configurati
    VALUES($1,$2,$3,$4,$5,$6,$7,'Investigate and document a technical issue.',$8,5,1,$9,'requester','[]','published')`,
    [id,f.programme,f.profile,f.host,f.account,kind,title,demo?'1500000000':'100',options.reviewSeconds??90]);
 }
-const dedicatedId=randomUUID();
-const dedicatedIdentity={...f.identity,publicKey:'03'+randomBytes(32).toString('hex')};
-const enrollmentCode=randomBytes(20).toString('hex');
+}
+const savedRoute=existing?JSON.parse(readFileSync(join(dir,'routes.json'),'utf8')).find(route=>route.id==='local-dedicated'):undefined;
+if(existing&&!savedRoute)throw Error('Saved dedicated treasury unavailable');
+if(existing&&(await f.pool.query(`SELECT EXISTS(SELECT 1 FROM commerce_units WHERE state NOT IN ('settled','failed')) AS pending`)).rows[0].pending)
+ throw Error('Existing simulated invoices require reconciliation before recovery');
+const dedicatedId=savedRoute?.physicalId??randomUUID();
+const dedicatedIdentity={...f.identity,publicKey:savedRoute?.publicKey??'03'+randomBytes(32).toString('hex')};
+const enrollmentCode=existing?.enrollmentCode??randomBytes(20).toString('hex');
 const dedicatedEmail=demo?'sponsor-'+f.organizer.slice(0,8)+'@twillby.test':undefined;
 if(demo){
+ if(!existing){
  await f.pool.query(`INSERT INTO physical_treasury_accounts(id,network_genesis,node_public_key,asset,observed_available,observed_at,enabled)
   VALUES($1,$2,$3,'CKB',500000000000,now(),true)`,[dedicatedId,dedicatedIdentity.genesis,dedicatedIdentity.publicKey]);
+ }
  await f.registry.query("INSERT INTO treasury_ledger_admissions VALUES($1,$2,'CKB',$3,$4,'active')",
   [dedicatedIdentity.genesis,dedicatedIdentity.publicKey,f.local.ledgerId,f.local.databaseFingerprint]);
 }
@@ -111,5 +122,5 @@ Object.assign(process.env,{
 await import('../build/server.js');
 const info={origin,password,sponsorEmail,providerEmail,customerEmail:customer+'@test.invalid',community:f.community,programme:f.programme,offers,
  ...(demo&&{dedicatedEmail,enrollmentCode,profileId:f.profile,hostAccountId:f.account,resourceId:f.resource})};
-writeFileSync(process.env.REAL_API_INFO,JSON.stringify(info));
-console.log(JSON.stringify(info));
+if(!existing)writeFileSync(process.env.REAL_API_INFO,JSON.stringify(info));
+console.log('Local API ready on '+origin);
