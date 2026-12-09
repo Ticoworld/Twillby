@@ -47,6 +47,16 @@ export function referenceApp(config, readiness) {
       config.accessCodes.some(code => !opaque.test(code))) throw Error('Invalid reference app configuration');
   const mac = value => createHmac('sha256', config.cookieKey).update(value).digest('base64url');
   const cases = new Map(config.accessCodes.map(code => [mac('access:'+code), mac('case:'+code)]));
+  const judge = config.judge;
+  if (judge && (!opaque.test(judge.secret) || !Array.isArray(judge.codes) ||
+      judge.codes.some(code => !opaque.test(code) || config.accessCodes.includes(code)) ||
+      !Number.isFinite(Date.parse(judge.endsAt)))) throw Error('Invalid judge configuration');
+  const judgeKeys = new Set();
+  for (const code of judge?.codes ?? []) {
+    const key = mac('judge:'+code);
+    cases.set(mac('access:'+code), key);
+    judgeKeys.add(key);
+  }
   const allowed = new Set(cases.values());
   const equal = (left,right) => left.length===right.length && timingSafeEqual(Buffer.from(left),Buffer.from(right));
   async function sponsor(path,body,credential=config.sponsorSecret) {
@@ -62,6 +72,9 @@ export function referenceApp(config, readiness) {
 
   async function supportStatus(requestKey) {
     const body={requestKey};
+    if (judgeKeys.has(requestKey)) {
+      return {progress:await sponsor('/status',body,judge.secret),credential:judge.secret};
+    }
     const current=await sponsor('/status',body);
     if(current)return {progress:current,credential:config.sponsorSecret};
     const legacy=config.legacySponsorSecret?await sponsor('/status',body,config.legacySponsorSecret):null;
@@ -97,7 +110,13 @@ export function referenceApp(config, readiness) {
           notice=key?'Your sponsored test access is ready.':'This tester code is unavailable.';
         }else if(path==='/help' && key){
           const {progress:prior,credential}=await supportStatus(key);
-          const handoff=await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE},credential);
+          const isJudge=judgeKeys.has(key);
+          if (isJudge && !prior && Date.now() >= Date.parse(judge.endsAt)) {
+            res.writeHead(410);
+            return res.end('Judge access has ended');
+          }
+          const handoff=await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
+            ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
           const target=new URL(handoff.url);
           if(target.origin!==twillby || !/^\/app\/join\/[A-Za-z0-9_-]{43}$/.test(target.pathname))throw Error('Unexpected handoff URL');
           res.writeHead(303,{Location:target.href});
@@ -111,11 +130,12 @@ export function referenceApp(config, readiness) {
           result=verifyInventory(policy);
           notice=result.passed?'Inventory sync passed every delivery check.':'A replay changed inventory or produced unexpected writes. Inspect the result and revise the policy.';
           if (result.passed && key) {
-            progress=await sponsor('/status',{requestKey:key});
+            const {progress:prior,credential}=await supportStatus(key);
+            progress=prior;
             if (progress?.accepted && progress.case_id) {
               await sponsor('/milestone',{requestKey:key,caseId:progress.case_id,eventId:mac('inventory-sync-v1:'+key),
-                evidence:'Relay inventory replay v1. A=9, B=3, writes=3, duplicates=2, stale=2, ignored=1.'});
-              progress=await sponsor('/status',{requestKey:key});
+                evidence:'Relay inventory replay v1. A=9, B=3, writes=3, duplicates=2, stale=2, ignored=1.'},credential);
+              progress=await sponsor('/status',{requestKey:key},credential);
             }
           }
         }else{res.writeHead(404);return res.end();}
@@ -142,6 +162,7 @@ ${result?(()=>{const want=[['Inventory A',result.stockA,9],['Inventory B',result
 ${progress?.case_id?`<ul><li>Customer reported resolution: ${progress.customer_reported_resolution?'yes':'no'}</li><li>Sponsor confirmed resolution: ${progress.confirmed_resolution?'yes':'no'}</li><li>Relay verified inventory sync: ${progress.verified_at?'yes · '+Number(progress.time_to_milestone_seconds)+' seconds from request':'pending'}</li><li>Reconciled sponsor expenditure: ${escape(progress.spent_shannons)} shannons</li></ul>`:''}
 ${key?`<form action="/help" method="post"><button>${progress?'Reopen Twillby':'Request sponsored help'}</button></form>`:
 '<form action="/access" method="post"><label for="code">Tester access code</label><input id="code" name="code" type="password" required maxlength="128"><button>Unlock sponsored help</button><p><small>Access is by private tester code while this is in testing. Ask whoever sent you this link.</small></p></form>'}
+${key && judgeKeys.has(key)?'<p>Your pass covers the Inventory Webhook Recovery Guide. Open it in Twillby, then apply its recovery steps here.</p>':''}
 <p>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB.</p></section></main></html>`);
   });
 }

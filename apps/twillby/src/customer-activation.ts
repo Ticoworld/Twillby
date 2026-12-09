@@ -29,6 +29,7 @@ function limit(value:unknown):string{
  if(typeof value!=='string'||!(/^[1-9]\d{0,18}$/).test(value)||BigInt(value)>9223372036854775807n)throw Error('Invalid activation input');
  return value;
 }
+const dayMs=86400000;
 const digest=(token:string)=>createHash('sha256').update(token).digest('hex');
 
 export async function activationInvitePreview(pool:Pool,token:string,viewerId?:string){
@@ -85,7 +86,7 @@ async function issueInvite(client:PoolClient,user:string,programme:string,input:
  const allowanceExpires=new Date(description(input.allowanceExpiresAt,40));
  const recipient=input.recipientId==null?null:activationId(input.recipientId);
  if(!Number.isFinite(+expires)||!Number.isFinite(+allowanceExpires)||+allowanceExpires<+expires
-    ||+expires<=Date.now()||+expires>Date.now()+7*86400000)throw Error('Invalid activation input');
+    ||+expires<=Date.now()||+expires>Date.now()+(integrationId?60:7)*dayMs)throw Error('Invalid activation input');
  const offers=offerTerms(input.offers,cap);
   await organizer(client,user,programme);
   const p=(await client.query(`SELECT p.status,p.activation_milestone_id,t.physical_account_id,
@@ -197,14 +198,17 @@ export function recordSponsorMilestone(pool:Pool,secret:string,input:any){
  });
 }
 
-export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus=false,rawIssue?:unknown,rawPrevious?:unknown){
+export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus=false,rawIssue?:unknown,rawPrevious?:unknown,rawInviteThrough?:unknown){
  if(!/^[A-Za-z0-9_-]{43}$/.test(secret))throw Error('Sponsor credential unavailable');
  const requestKey=sponsorRequestKey(rawKey);
  const issue=rawIssue===undefined?undefined:description(rawIssue,4000);
  const previous=rawPrevious===undefined?null:sponsorRequestKey(rawPrevious);
+ const inviteThrough=rawInviteThrough===undefined?undefined:new Date(description(rawInviteThrough,40));
+ if(inviteThrough&&(!Number.isFinite(+inviteThrough)||previous))throw Error('Invalid activation input');
  if(previous&&(!issue||previous===requestKey))throw Error('Invalid activation input');
  return activationTransaction(pool,async client=>{
   const row=await authenticatedIntegration(client,secret);
+  if(inviteThrough&&(+inviteThrough+dayMs>+row.expires_at||+inviteThrough>Date.now()+60*dayMs))throw Error('Invalid activation input');
   const legacyToken=createHmac('sha256',secret).update('twillby-sponsor-handoff:v1:'+requestKey).digest('base64url');
   const signingKey=process.env.TWILLBY_HANDOFF_SIGNING_KEY??process.env.BETTER_AUTH_SECRET;
   if(!signingKey)throw Error('Sponsor credential unavailable');
@@ -250,6 +254,26 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
       WHERE c.integration_id=$1 AND c.request_hash=$2 AND a.id=$3`,[row.id,digest(previous),existing.reused_allowance_id])).rowCount)
     throw Error('Sponsor repeat request unavailable');
    if(issue!==undefined&&issue!==existing.issue)throw Error('Sponsor request key reused with a different issue');
+   if(inviteThrough&&!existing.accepted&&!existing.revoked&&existing.caseId&&
+      +inviteThrough>+existing.expiresAt&&+inviteThrough>Date.now()){
+    // Extend the same unused invitation. A lapsed invitation must win back budget
+    // under the same campaign lock as new grants and checkout.
+    const campaign=(await client.query(`SELECT p.status,(p.allocation::numeric-p.reserved-p.task_reserved-p.spent)::text AS available
+      FROM programmes p WHERE p.id=$1 FOR UPDATE`,[row.programme_id])).rows[0];
+    const current=(await client.query(`SELECT i.used_by,i.expires_at,s.revoked_at,s.spending_limit
+      FROM invitations i JOIN activation_invitation_policies s ON s.invitation_id=i.id
+      WHERE i.id=$1 FOR UPDATE OF i,s`,[existing.invitationId])).rows[0];
+    if(campaign?.status!=='published'||current.revoked_at)throw Error('Activation campaign unavailable');
+    if(!current.used_by){
+     const promised=(await client.query('SELECT activation_unreserved_permissions($1)::text AS amount',[row.programme_id])).rows[0].amount;
+     const extra=+current.expires_at<=Date.now()?BigInt(current.spending_limit):0n;
+     if(BigInt(promised)+extra>BigInt(campaign.available))throw Error('Programme allocation exceeded');
+     existing.allowanceExpiresAt=new Date(+inviteThrough+dayMs);
+     existing.expiresAt=inviteThrough;
+     await client.query('UPDATE invitations SET expires_at=$2 WHERE id=$1',[existing.invitationId,existing.expiresAt]);
+     await client.query('UPDATE activation_invitation_policies SET expires_at=$2 WHERE invitation_id=$1',[existing.invitationId,existing.allowanceExpiresAt]);
+    }
+   }
    return {invitationId:existing.invitationId,expiresAt:existing.expiresAt,allowanceExpiresAt:existing.allowanceExpiresAt,
     ...(existing.caseId?{caseId:existing.caseId}:{}),token:existing.legacy?legacyToken:token};
   }
@@ -280,7 +304,8 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
   }
   const invite=await issueInvite(client,row.organizer_id,row.programme_id,{
    spendingLimit:row.spending_limit,offers:row.offer_terms,
-   expiresAt:new Date(now+30*60_000).toISOString(),allowanceExpiresAt:new Date(now+7*86400000).toISOString(),
+   expiresAt:(inviteThrough??new Date(now+30*60_000)).toISOString(),
+   allowanceExpiresAt:new Date(inviteThrough?+inviteThrough+dayMs:now+7*dayMs).toISOString(),
   },token,row.id);
   if(!issue)return invite;
   const caseId=randomUUID();

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$ReleaseRoot, [string]$RelayEntry = "examples/sponsor-relay/server.mjs")
+param([Parameter(Mandatory)][string]$ReleaseRoot, [string]$RelayEntry = "examples/sponsor-relay/server.mjs", [string]$RelayConfig = "relay-inventory.private.json")
 $ErrorActionPreference = 'Stop'
 $ReleaseRoot = (Resolve-Path -LiteralPath $ReleaseRoot).Path
 $runtime = Join-Path $ReleaseRoot '.runtime'
@@ -64,7 +64,7 @@ Ensure-Service planner 18948 {
     Start-Background 'planner' $node @((Join-Path $ReleaseRoot 'apps/twillby/build/external-planner-server.js'))
 }
 Ensure-Service relay 18964 {
-    Start-Background 'relay' $node @((Join-Path $ReleaseRoot 'examples/sponsor-relay/server.mjs'),(Join-Path $config 'relay-inventory.private.json'))
+    Start-Background 'relay' $node @((Join-Path $ReleaseRoot 'examples/sponsor-relay/server.mjs'),(Join-Path $config $RelayConfig))
 }
 Ensure-Service tunnel 18938 {
     Start-Background 'tunnel' (Join-Path $runtime 'tools/cloudflared-2026.12.0/cloudflared.exe') @('tunnel','--config',(Join-Path $config 'twillby-named-tunnel-release.yml'),'--no-autoupdate','run')
