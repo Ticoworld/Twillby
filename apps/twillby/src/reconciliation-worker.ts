@@ -1,10 +1,11 @@
-import {PgBoss,type Db} from 'pg-boss';
+import {PgBoss} from 'pg-boss';
 import type {Pool,PoolClient} from 'pg';
 import {reconcileOrder} from './payment-engine.js';
 import type {ProviderVerifier} from './payment-engine.js';
 import type {TreasuryAdapter} from './treasury.js';
 import {reconcileRewardPayout} from './reward-payout-engine.js';
 import type {RewardPayoutEnqueuer} from './reward-payout-engine.js';
+import {queueDatabase} from './queue-database.js';
 
 const QUEUE='twillby-order-reconciliation';
 const REWARD_QUEUE='twillby-reward-payout-reconciliation';
@@ -12,20 +13,6 @@ type Payload={orderId?:string;rewardPayoutAttemptId?:string};
 type Reconcile=(orderId:string)=>Promise<{state:string}>;
 export interface ReconciliationEnqueuer { enqueue(client:PoolClient,orderId:string):Promise<void> }
 export interface ReconciliationWorker extends ReconciliationEnqueuer,RewardPayoutEnqueuer { stop():Promise<void> }
-
-function poolDb(pool:Pool):Db{
-  return {executeSql:async(text,values=[])=>{
-    const result=values.length?await pool.query(text,values):await pool.query(text);
-    return {rows:result.rows};
-  }};
-}
-
-function transactionDb(client:PoolClient):Db{
-  return {executeSql:async(text,values=[])=>{
-    const result=values.length?await client.query(text,values):await client.query(text);
-    return {rows:result.rows};
-  }};
-}
 
 /** Complete a status-only job; unresolved outcomes throw so pg-boss retries with backoff. */
 export async function processReconciliationOrder(pool:Pick<Pool,'query'>,orderId:string,reconcile:Reconcile){
@@ -53,7 +40,7 @@ export async function processReconciliationRewardPayout(
 
 /** Uses pg-boss for durable leases, retries, backoff and multi-process queue safety. */
 export async function startReconciliationWorker(pool:Pool,treasury:TreasuryAdapter,provider:ProviderVerifier,options:{onError?:(error:unknown)=>void;rewardTreasury?:TreasuryAdapter;rewardTreasuryFor?:(attemptId:string)=>Promise<TreasuryAdapter>;orderTreasuryFor?:(orderId:string)=>Promise<TreasuryAdapter>}={}):Promise<ReconciliationWorker>{
-  const boss=new PgBoss({db:poolDb(pool),schema:'twillby_jobs',application_name:'twillby-payment-reconciliation'});
+  const boss=new PgBoss({db:queueDatabase(pool),schema:'twillby_jobs',application_name:'twillby-payment-reconciliation'});
   boss.on('error',error=>options.onError?.(error));
   try{
     await boss.start();
@@ -65,7 +52,7 @@ export async function startReconciliationWorker(pool:Pool,treasury:TreasuryAdapt
     });
 
     const enqueue=async(client:PoolClient,orderId:string)=>{
-      await boss.send(QUEUE,{orderId},{db:transactionDb(client),singletonKey:orderId,startAfter:3});
+      await boss.send(QUEUE,{orderId},{db:queueDatabase(client),singletonKey:orderId,startAfter:3});
     };
 
     let enqueueReward:RewardPayoutEnqueuer['enqueueReward'];
@@ -80,7 +67,7 @@ export async function startReconciliationWorker(pool:Pool,treasury:TreasuryAdapt
         }
       });
       enqueueReward=async(client,attemptId)=>{
-        await boss.send(REWARD_QUEUE,{rewardPayoutAttemptId:attemptId},{db:transactionDb(client),singletonKey:attemptId,startAfter:3});
+        await boss.send(REWARD_QUEUE,{rewardPayoutAttemptId:attemptId},{db:queueDatabase(client),singletonKey:attemptId,startAfter:3});
       };
       const pendingRewards=await pool.query("SELECT id FROM reward_payout_attempts WHERE state IN ('dispatching','ambiguous') ORDER BY created_at");
       for(const row of pendingRewards.rows as Array<{id:string}>){

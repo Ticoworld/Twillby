@@ -1,11 +1,11 @@
 import {PgBoss} from 'pg-boss';
 import type {Pool,PoolClient} from 'pg';
+import {queueDatabase} from './queue-database.js';
 import type {TreasuryAdapter,PaymentResult} from './treasury.js';
 import {expireCommerceSponsorship,expireSessionConsent,bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
 
 export type CommerceDependencies={treasury:TreasuryAdapter;treasuryFor?:(programmeId:string)=>Promise<TreasuryAdapter>;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
 const QUEUE='twillby-commercial-reconciliation';
-const database=(connection:Pick<Pool,'query'>)=>({executeSql:async(text:string,values:any[]=[])=>({rows:(await connection.query(text,values)).rows})});
 
 export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDependencies,queue:CommerceQueue){
  let agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
@@ -71,10 +71,10 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
 }
 
 export async function startCommerceWorker(pool:Pool,dependencies:CommerceDependencies){
- const boss=new PgBoss({db:database(pool),schema:'twillby_jobs',application_name:'twillby-commercial-reconciliation'});
+ const boss=new PgBoss({db:queueDatabase(pool),schema:'twillby_jobs',application_name:'twillby-commercial-reconciliation'});
  boss.on('error',(error)=>console.error('Commercial reconciliation needs attention',JSON.stringify({code:(error as {code?:string}).code??'unclassified'})));
  await boss.start();await boss.createQueue(QUEUE,{policy:'key_strict_fifo',retryLimit:2147483647,retryDelay:1,retryBackoff:false,expireInSeconds:60,heartbeatSeconds:10});
- const queue:CommerceQueue={enqueueCommerce:async(client:PoolClient,id:string)=>{await boss.send(QUEUE,{agreementId:id},{db:database(client),singletonKey:id,startAfter:1});}};
+ const queue:CommerceQueue={enqueueCommerce:async(client:PoolClient,id:string)=>{await boss.send(QUEUE,{agreementId:id},{db:queueDatabase(client),singletonKey:id,startAfter:1});}};
  await boss.work<{agreementId:string}>(QUEUE,{batchSize:1,localConcurrency:20,pollingIntervalSeconds:1},async jobs=>{
   for(const job of jobs)if(await tickCommerce(pool,job.data.agreementId,dependencies,queue)!=='finished')throw Error('Commercial session remains active or pending');
  });
