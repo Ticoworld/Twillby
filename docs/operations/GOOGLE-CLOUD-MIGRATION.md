@@ -1,18 +1,22 @@
-# Google Cloud migration rehearsal
+# Twillby on Google Cloud
 
-The authoritative deployment remains on the retained Windows host. Project `prism-qa-489113` is linked to the authorized billing account. The project-scoped Twillby budget alerts at 25%, 50%, 75%, and 100% of $5 gross spend. It excludes credits so that the alerts reveal underlying usage. Budget alerts do not cap charges. The account also pays for three other projects, so a reported credit balance cannot be assigned to Twillby by that alert.
+The public tunnel now terminates on `twillby-runtime` in `prism-qa-489113`, zone `us-central1-a`. Twillby, Relay, Workshop Planner, the wallet origin, the provider and treasury gateways, PostgreSQL and all six Pudge signer stores run under supervision. LiveKit continues to use the existing cloud project. The Windows recovery task and local financial workers are disabled.
 
-## Rehearsal evidence
+## Release and recovery evidence
 
-- One Ubuntu 24.04 x86-64 E2 medium in Iowa had 3,908 MiB of guest memory and a 30 GB standard persistent boot disk. SSH was restricted to Identity-Aware Proxy and the SSH host key was verified against GCE serial output. Instance OS Login rejected the key during setup. An expiring instance-specific SSH key worked. Project keys remained blocked and the VM had no service account.
-- Four current PostgreSQL 16 dumps restored into an isolated cluster without ownership or grants. The app ledger held 42 commerce agreements and 33 dispatch claims. The guest reported 3,324 MiB available after restore, with 25 GB free. These measurements cover the restored database.
-- After adding `Restart=on-failure` to `postgresql@16-main`, a forced stop caused one automatic restart. The database was active again and the two ledger counts matched. The rehearsed copies carried no signing processes or dispatch authority.
-- The VM used a six-hour delete deadline with boot disk auto-deletion. A rehearsal copy cannot become the authoritative ledger after deployment.
+- Public application assets are from `c4a82a7`. The backend treasury enrollment authorization was built and deployed independently of the frontend assets. The prior backend files and frozen Windows release remain available for release rollback.
+- The cloud stack passed external health workflows [after cutover](https://github.com/Ticoworld/Twillby/actions/runs/48288700728) and [after a full VM stop and start](https://github.com/Ticoworld/Twillby/actions/runs/48290279773). Public checkout settled on the migrated signer. A separate admitted signer later settled through the same provider. See [Founder funding](../design/FUNDING_CONTRACT.md).
+- PostgreSQL retained all existing roles and its original database identity on `127.0.0.1:55433`. The post-settlement ledger contained 45 agreements and 36 physical dispatch claims. The retained databases and original signer stores were copied together while stopped.
+- Daily ledger archives are compressed, validated with `gzip -t` and retained for seven days on the VM. Protected off-host copies include the original stopped native stores, the new dedicated signer snapshot and a post-settlement logical dump. The post-settlement archive restored into an isolated PostgreSQL 16 cluster with a private Unix socket, no TCP listener and no payment processes. It reproduced all 45 agreements and 36 dispatch claims.
+- A ten-minute timer renews the original scoped Biscuit policies using the migrated issuer and restarts consumers when refreshed credentials require it.
+- To move financial authority, first fence public writes, the connector and all signing and dispatch workers. Transfer the current cloud ledger and stopped signer stores to the recovery host. Verify ledger admission, pending claims and payment hashes before resuming. Keep the pre-cutover copies for history. Resume unresolved payments using their original hashes and status queries.
 
-## Cutover requirements
+## Operating window and access
 
-1. Fund the proposed operating window, including IPv4, disk, transfer and backup storage. Record budget alerts and a funded end date before attaching the live workload.
-2. Stage the current application on Linux with its supported Node version, the pinned Fiber release, Postgres 16, and the existing Cloudflare connector. Port Windows-specific paths and service environment files and verify access and expiry for each scoped credential. Restore PostgreSQL roles and grants separately from schema and data. Keep restored rehearsal queues offline.
-3. Pause the local supervisor. Fence public mutations and disable workers. Acquire consistent final database and offline native-store backups. Compare database claims and the original payment hashes, signer identities, channel IDs, balances and pending TLCs at the destination. Preserve the protected original snapshots. No signer may run on two hosts.
-4. Bring up private services and verify connectivity, including LiveKit and the status-only path for `49ca`. Move ingress only after the old connector is stopped. Verify public health and funded flows. Turn on bounded backups and verify restore of the database and stopped signer stores.
-5. If a cutover accepts writes, fence the cloud host and transfer its latest ledger and stopped signer state before local recovery. Starting the pre-cutover copy would omit any intervening claims or changes to channels.
+The host uses an E2 medium with 4 GB RAM and 30 GB of persistent storage. The six-signer stack reported 2,765 MiB available after qualification. The VM retains its disk when stopped. SSH uses Identity-Aware Proxy with a verified host key and an expiring instance-specific key. The VM has no service account.
+
+The Twillby project alerts at 25%, 50%, 75% and 100% of a $5 gross spend budget. The billing account shares credits with other projects. Use the Billing console to verify remaining credits. The VM has no Compute Engine runtime deadline. Park it between public integration tests before December 15, 2026. Begin continuous public operation on December 15 and keep it online through judging.
+
+Before parking the VM, stop the public tunnel. Check for unfinished agreements, commerce units, orders, reward attempts and dispatch claims. Keep the workers up if a live commitment needs reconciliation. Take a fresh ledger backup before stopping the instance. Run public health checks after bringing the VM back up. Pause scheduled public probes during intentional downtime and re-enable them when continuous operation starts.
+
+Install the retained systemd units and deployment scripts under `scripts/`. Keep private service definitions and credentials under `~/twillby-private` and signer stores under `~/twillby-native`. The ledger backup service uses the protected `ledger-backup.pgpass`. Enable the Linux workers only after fencing the source and creating the host's activation marker at `/etc/twillby/live-enabled`.

@@ -13,7 +13,10 @@ export class RemoteTreasury implements TreasuryAdapter {
   if(!response.ok)throw Error('Treasury gateway unavailable');
   return await response.json() as T;
  }
- capacity(destination?:string){return this.request<{available:string;reserved:string;observedAt:string}>('/capacity',{kind:this.kind,destination});}
+ capacity(destination?:string){
+  return this.request<{available:string;reserved:string;observedAt:string;physicalId:string;
+   identity:{genesis:string;publicKey:string;asset:'CKB'}}>('/capacity',{kind:this.kind,destination});
+ }
  decodeInvoice(invoice:string){return this.request<InvoiceDetails>('/invoice',{invoice});}
  async payAuthorized(input:AuthorizedPayment):Promise<PaymentResult>{
   try{return await this.request<PaymentResult>('/payment',input,true);}catch{return {state:'ambiguous',evidence:{paymentHash:input.paymentHash}};}

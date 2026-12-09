@@ -1,0 +1,16 @@
+[Unit]
+Description=Retained public Twillby tunnel
+After=network-online.target twillby-retained-linux@start-pudge-persistent-ingress.service
+Wants=network-online.target
+ConditionPathExists=/etc/twillby/public-enabled
+
+[Service]
+User=twillbyops
+ExecStart=/usr/local/bin/cloudflared tunnel --config /home/twillbyops/twillby-private/files/tunnel.yml --no-autoupdate run
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
