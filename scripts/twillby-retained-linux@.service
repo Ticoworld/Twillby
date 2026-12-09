@@ -1,0 +1,19 @@
+[Unit]
+Description=Twillby retained Linux service %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+ConditionPathExists=/etc/twillby/live-enabled
+
+[Service]
+Type=simple
+User=twillbyops
+WorkingDirectory=/home/twillbyops/twillby
+ExecStart=/usr/bin/python3 /home/twillbyops/twillby/run-retained-linux-service.py %i /home/twillbyops/twillby /home/twillbyops/twillby-private
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
