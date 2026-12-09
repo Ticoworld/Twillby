@@ -32,6 +32,8 @@ function Shell({member}: {member: Member}) {
   const seg = path.split('/');
   const section = seg[2] ?? 'home';
   const active = section === 'explore' ? 1 : section === 'communities' || section === 'join' ? 2 : section === 'wallet' ? 3 : section === 'organizer' || section === 'provider' ? -1 : 0;
+  const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk'} as Record<string, string>)[section] ?? 'Home';
+  useEffect(() => { document.title = pageName + ' · Twillby'; }, [pageName]);
   const nav = (cls: string) => <nav className={cls} aria-label="Main">
     <span className="pill" style={{['--py' as string]: active * 62 + 'px', ['--px' as string]: active * 100 + '%', opacity: active < 0 ? 0 : 1} as React.CSSProperties} />
     {NAV.map(([label, url, icon], i) => <a key={url} href={url} aria-current={i === active ? 'page' : undefined}><Icon name={icon} size={22} fill={i === active} /><span>{label}</span></a>)}
