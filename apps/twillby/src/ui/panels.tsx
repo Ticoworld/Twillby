@@ -115,9 +115,9 @@ export function TreasuryPanel({communityId, run, refresh}: {communityId: string;
   const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
   return <div className="col">
     <details className="more" open={!treasuries.length && !t.loading}><summary>{treasuries.length ? 'Treasury connected' : 'Connect a funding treasury'}</summary>
-      <p className="small muted">Your infrastructure operator verifies the native account and admits its ledger before issuing enrollment details. Funds stay under the disclosed operator's control.</p>
+      <p className="small muted">On Pudge testnet, campaign funds come from a treasury account the Twillby operator verifies and admits. The operator gives you a <b>route ID</b> and a one-time <b>enrollment code</b>. Paste them here once and the campaign can draw on that treasury. Funds stay under the disclosed operator&apos;s control, and your customers never touch them.</p>
       <form className="form" style={{marginTop: 10}} onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/treasury-enrollments', 'POST', d); await t.reload(); }); }}>
-        <label className="field">Admitted route ID<input name="routeId" required /></label><label className="field">Enrollment code<input name="code" type="password" autoComplete="off" required /></label><Button tone="soft" busy={busy}>Enroll treasury</Button></form>
+        <label className="field">Route ID from the operator<input name="routeId" required /></label><label className="field">One-time enrollment code<input name="code" type="password" autoComplete="off" required /></label><Button tone="soft" busy={busy}>Enroll treasury</Button></form>
       {treasuries.map(x => <details key={x.treasury_id} style={{marginTop: 10}}><summary className="small">Custody details</summary><p className="small muted">{x.custody_description}</p><code>{x.node_public_key}</code></details>)}
     </details>
     {treasuries.length > 0 && <details className="more"><summary>New funded programme</summary>
@@ -135,8 +135,7 @@ export function ProviderEnroll({run, refresh, open, label = 'Enroll as a provide
   const [busy, act] = useAction(run);
   const t = f.value?.t ?? [], a = f.value?.a ?? [];
   return <details className="more" open={open}><summary>{label}</summary>
-    <p className="small muted">Verification uses a signed invoice that must never be paid.</p>
-    {!a.length ? <p className="notice" style={{marginTop: 10}}>Verify a receiving account in Funds first, then come back.</p> :
+    {!a.length ? <p className="notice" style={{marginTop: 10}}>You need a verified receiving account first. <a href="/app/wallet?for=payout">Verify one in Funds</a>, then come back here.</p> :
       <form className="form" style={{marginTop: 10}} onSubmit={e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); void act(async () => { await api('/commerce/provider-enrollments', 'POST', d); await refresh(); await f.reload(); }); }}>
         <label className="field">Provider name<input name="name" maxLength={120} required /></label>
         <label className="field">Approved service transport<select name="transportId">{t.map(x => <option key={x.id} value={x.id}>{x.id} · {x.destination}</option>)}</select></label>

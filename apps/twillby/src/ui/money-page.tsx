@@ -16,7 +16,8 @@ export function Money() {
   const {data, run, toast, mine} = useApp();
   const d = data!;
   const earn = useEarnings();
-  const [tools, setTools] = useState(false);
+  const payoutSetup = location.search.includes('for=payout');
+  const [tools, setTools] = useState(payoutSetup);
   const [payout, setPayout] = useState<MemberReward | null>(null);
   const [busy, act] = useAction(run);
   const s = earn.summary;
@@ -37,7 +38,7 @@ export function Money() {
       <div className="pass"><span className="mark"><Mark size={30} /></span><Amount value={String(allowance)} className="" /><p>sponsored for you. Paid to experts directly, never held by you.</p></div>
       <div className="ledger">
         {earn.ready ? <><Amount value={earn.ready.observedLocalShannons ?? '0'} className="" /><p>in your own account · {networkName(earn.ready.network)}</p></> :
-          <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>Optional. Sponsored help works without one.</p></>}
+          <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>{payoutSetup ? 'Sponsors pay you here once it is verified.' : 'Optional. Sponsored help works without one.'}</p></>}
         <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : 'Set up'}</button></div>
     </div>
 

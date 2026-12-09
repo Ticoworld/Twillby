@@ -91,7 +91,7 @@ function Journey({onClose}: {onClose: () => void}) {
         </section>}
 
         {step === 1 && <section key="s1" className="wz-pane"><h1>Set the budget</h1>
-          {treasuries.loading ? <div className="skel" style={{height: 90}} /> : tre.length === 0 ? <div className="panel col"><b>Connect funding first</b><small className="muted">A campaign draws on a verified treasury. Add one, then continue.</small><TreasuryPanel communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div> : <>
+          {treasuries.loading ? <div className="skel" style={{height: 90}} /> : tre.length === 0 ? <div className="panel col"><b>Connect funding first</b><small className="muted">A campaign draws on a funded treasury. No route ID yet? Ask the Twillby operator for one, then continue here.</small><TreasuryPanel communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div> : <>
             <label className="field">Total budget<span className="unit"><input value={f.budget} onChange={e => set({budget: e.target.value})} inputMode="decimal" placeholder="0.5" autoFocus /><i>CKB</i></span><small>A spending limit. Each payment also checks real treasury capacity.</small></label>
             <label className="field">Allowance per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder="0.02" /><i>CKB</i></span><small>One shared allowance, however many experts they use.</small></label>
             <div className="two">
