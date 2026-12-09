@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$ReleaseRoot)
+param([Parameter(Mandatory)][string]$ReleaseRoot, [string]$RelayEntry = "examples/sponsor-relay/server.mjs")
 $ErrorActionPreference = 'Stop'
 $ReleaseRoot = (Resolve-Path -LiteralPath $ReleaseRoot).Path
 $runtime = Join-Path $ReleaseRoot '.runtime'
@@ -35,6 +35,24 @@ if (!(Get-NetTCPConnection -State Listen -LocalPort 18116 -ErrorAction SilentlyC
 $nativeScript = (Join-Path $PSScriptRoot 'resume-retained-public-fiber.py')
 Get-Content -LiteralPath $nativeScript -Raw | wsl.exe -d Ubuntu -- python3 -
 if ($LASTEXITCODE) { throw 'Retained Fiber startup failed' }
+$renewalScript = Join-Path $PSScriptRoot 'Renew-RetainedPublicFiber.py'
+Get-Content -LiteralPath $renewalScript -Raw | wsl.exe -d Ubuntu -- python3 -
+if ($LASTEXITCODE) { throw 'Retained Fiber credential renewal failed' }
+# Runtime clients read scoped credentials at startup. Restart only this release's
+# clients when an RPC credential is newer than their process.
+$fiberCredential = '\\wsl.localhost\Ubuntu\home\timot\twillby-work\tw-wo005b-pudge\secrets\observer.biscuit'
+$rotatedAt = (Get-Item -LiteralPath $fiberCredential).LastWriteTimeUtc
+$reloadPorts = @(18906,18907,18934,18948,18953,18936)
+$listeners = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+    Where-Object LocalPort -in $reloadPorts | Select-Object -ExpandProperty OwningProcess -Unique
+foreach ($pidToReload in $listeners) {
+    $candidate = Get-Process -Id $pidToReload -ErrorAction SilentlyContinue
+    if (!$candidate -or $candidate.StartTime.ToUniversalTime() -ge $rotatedAt) { continue }
+    $details = Get-CimInstance Win32_Process -Filter "ProcessId=$pidToReload"
+    if ($details.Name -eq 'node.exe' -and $details.CommandLine.Contains($ReleaseRoot)) {
+        Stop-Process -Id $pidToReload -ErrorAction Stop
+    }
+}
 Ensure-Service commerce-gateway 18907 { & $launcher -Action start-pudge-gateway }
 Ensure-Service reward-gateway 18953 { & $launcher -Action start-pudge-reward-gateway }
 Ensure-Service provider 18906 { & $launcher -Action start-pudge-provider }

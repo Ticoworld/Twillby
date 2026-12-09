@@ -37,7 +37,7 @@ export function verifyInventory({deduplicate,ordering,eventFilter}) {
     passed:stockA===9&&stockB===3&&writes===3&&duplicates===2&&stale===2&&ignored===1};
 }
 
-export function referenceApp(config) {
+export function referenceApp(config, readiness) {
   const origin = new URL(config.origin).origin;
   const twillby = new URL(config.twillby).origin;
   if (!origin.startsWith('https://') || !twillby.startsWith('https://') ||
@@ -74,7 +74,11 @@ export function referenceApp(config) {
     res.setHeader('Content-Security-Policy',`default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${twillby}; frame-ancestors 'none'; base-uri 'none'`);
     res.setHeader('X-Content-Type-Options','nosniff');
     const path = new URL(req.url,origin).pathname;
-    if (req.method === 'GET' && path === '/health') { res.writeHead(200);return res.end('ok'); }
+    if (req.method === 'GET' && path === '/health') {
+      const ready = readiness ? await readiness().catch(() => false) : true;
+      res.writeHead(ready ? 200 : 503);
+      return res.end(ready ? 'ok' : 'unavailable');
+    }
     const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-relay=([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})(?:;|$)/);
     let key = cookie && allowed.has(cookie[1]) && equal(cookie[2],mac('cookie:'+cookie[1])) ? cookie[1] : undefined;
     let notice = '', result = null, progress = null;
@@ -144,5 +148,9 @@ ${key?`<form action="/help" method="post"><button>${progress?'Reopen Twillby':'R
 
 if (process.argv[2]) {
   const config = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-  referenceApp(config).listen(config.port ?? 18964,'127.0.0.1',()=>console.log('Relay sandbox listening'));
+  const readiness = async () => {
+    const response = await fetch('http://127.0.0.1:18934/api/public-readiness', {signal: AbortSignal.timeout(4000)});
+    return response.ok && (await response.json()).runtimeVerified === true;
+  };
+  referenceApp(config, readiness).listen(config.port ?? 18964,'127.0.0.1',()=>console.log('Relay sandbox listening'));
 }

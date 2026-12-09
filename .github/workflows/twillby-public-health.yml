@@ -27,6 +27,7 @@ jobs:
           check https://twillby.getmatterkeep.com/manifest.webmanifest Twillby
           check https://twillby.getmatterkeep.com/api/auth/get-session '^null$'
           check https://twillby-relay.getmatterkeep.com/ 'inventory sync'
+          check https://twillby-relay.getmatterkeep.com/health '^ok$'
           check https://twillby-planner.getmatterkeep.com/ 'Workshop Planner'
           check https://twillby-wallet.getmatterkeep.com/config 'productOrigin'
           title='Twillby public health incident'

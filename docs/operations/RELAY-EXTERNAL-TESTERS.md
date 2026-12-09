@@ -56,3 +56,19 @@ The Twillby app, ingress and Relay serve `9ce7ccb050e75bf8c23387aa0b43031e2bc55e
 - Founder. Open the [campaign workspace](https://twillby.getmatterkeep.com/app/organizer) using a campaign organizer account. Review Outcomes and the integration workflow. A founder connecting a separate sandbox needs a funded campaign and approved services. Follow the [integration guide](https://twillby.getmatterkeep.com/sponsor-integration.md).
 
 The December 9 run used operator-controlled browsers. Independent customer, provider and founder testing remains pending.
+
+## Independent tester and judge access
+
+Give each judge one privately issued invitation. Open it, create a Twillby account, and accept sponsored access. Then open [Workshop Planner](https://twillby-planner.getmatterkeep.com/), select **Check price and funding in Twillby**, confirm the sponsor is paying, and approve. Planner will open the kit when the provider verifies settlement. If payment is pending, keep the Twillby receipt and check that purchase again.
+
+Five passes were issued with a 160,000 shannon cap each, a single eligible kit, and six days to redeem. The dress rehearsal consumed one pass and settled 150,000 shannons with zero fees and zero reserved. Native Fiber returned Success and Paid. Agreement `bf04ec13-301d-4b70-aa51-9895c3aa09b9`, payment ending `90995ac8`. Four passes are available in the protected operator record. Each pass can fund only one kit under its allowance and expires. The shared commerce channel reported 9,998,400,000 shannons of outbound balance after the test.
+
+Customers can also try the [Relay sandbox](https://twillby-relay.getmatterkeep.com/) with a private tester code. Providers use the [expert desk](https://twillby.getmatterkeep.com/app/provider) and a verified provider profile. Founders use the [campaign workspace](https://twillby.getmatterkeep.com/app/organizer) and the [integration guide](https://twillby.getmatterkeep.com/sponsor-integration.md). Independent founder funding needs an enrolled commerce treasury. The dedicated reward payer remains scoped to rewards.
+
+## Host recovery
+
+Windows logged a system-initiated power-off before the outage. On the retained Windows host, Task Scheduler checks listeners every two minutes and at the operator's sign-in. During the scheduled recovery drill Relay restarted at 09:38 WAT and served HTTPS again. GitHub Actions detected the earlier controlled outage and opened an incident. A later successful probe closed it. The external check covers Twillby auth, Relay, Planner, wallet and the boolean commerce readiness served through Relay. Use the workflow's **Run workflow** action to verify after an incident.
+
+The workstation still has to be powered on, online and signed into the existing Windows account. Power-off recovery was not demonstrated. LiveKit credentials remained usable. The Fiber RPC credentials had expired independently. Renewal preserved every signed policy block and replaced only the expiry. Its files and the supervisor are published with the release. The current cloud authentication failed with `invalid_grant`, so the testnet deployment remains on the retained host.
+
+The independent sponsor payment requirement is open. The current Pudge deployment has one enrolled commerce treasury. A second commerce sponsor needs a separately authorized funded route that reaches the provider. The verified rewards route is scoped to a different purpose. Keep the retained `49ca` claim in status-only reconciliation.
