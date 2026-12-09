@@ -8,6 +8,7 @@ export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:
 const grantOption = 'twillby-pudge-commerce';
 const grantCustody = 'Shared operator-held Pudge test CKB. This grant authorizes sponsored commerce for one campaign.';
 type GrantPolicy = {routeId:string;provider:string;perFounder:bigint;total:bigint};
+export class DedicatedFundingUnavailable extends Error {}
 
 export class CommunityTreasuries{
  private rewards=new Map<string,TreasuryAdapter>();
@@ -125,10 +126,15 @@ export class CommunityTreasuries{
    WHERE treasury_id=$1 AND community_id=$2`,[treasuryId,community])).rows[0];
   const route=this.routes.find(item=>item.id===enrollment?.route_id&&item.physicalId===enrollment.physical_account_id);
   if(!route?.pudgeDepositAddress||!routes.some(item=>item.id===route.id))return null;
-  const view=await this.adapters.get(route.id)!.capacity();
+  const view=await this.adapters.get(route.id)!.capacity().catch((cause:unknown)=>{
+   throw new DedicatedFundingUnavailable('Dedicated treasury capacity unavailable',{cause});
+  });
+  const age=Date.now()-Date.parse(view.observedAt);
   if(view.physicalId!==route.physicalId||view.identity?.genesis!==route.genesis||
-    view.identity?.publicKey!==route.publicKey||view.identity?.asset!=='CKB')
-   throw Error('Treasury identity unavailable');
+    view.identity?.publicKey!==route.publicKey||view.identity?.asset!=='CKB'||
+    !Number.isFinite(age)||age>15000||age< -2000||
+    !/^\d+$/.test(view.available)||!/^\d+$/.test(view.reserved))
+   throw new DedicatedFundingUnavailable('Dedicated treasury capacity unavailable');
   return {network:'pudge',asset:'CKB',pudgeDepositAddress:route.pudgeDepositAddress,
    custodyDescription:route.custody,availableShannons:view.available,reservedShannons:view.reserved,
    observedAt:view.observedAt};

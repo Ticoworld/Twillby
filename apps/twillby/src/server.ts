@@ -25,7 +25,7 @@ import {activationInvitePreview,redeemActivationInvite,recordSponsorMilestone,sp
 import {CommercialProviderClient} from './commerce-provider-client.js';
 import {startCommerceWorker} from './commerce-worker.js';
 import type {CommerceQueue} from './commerce-engine.js';
-import {CommunityTreasuries,type EnrolledRoute} from './community-treasury.js';
+import {CommunityTreasuries,DedicatedFundingUnavailable,type EnrolledRoute} from './community-treasury.js';
 import {ownerFundingContext} from './member-wallet-connection.js';
 import {browserWalletProduct,type BrowserWalletConfig} from './browser-wallet-product.js';
 import {HostedAccountViewClient} from './hosted-account-view.js';
@@ -202,8 +202,13 @@ app.get('/api/communities/:id/treasuries/:treasuryId/funding',requireAuth,route(
  res.set('Cache-Control','no-store');
  const treasuryId=String(req.params.treasuryId);
  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(treasuryId))throw Error('Invalid input');
- const funding=await enrolledTreasuries.dedicatedFunding(req.userId!,String(req.params.id),treasuryId);
- return funding?res.json(funding):res.status(404).json({error:'Dedicated treasury funding unavailable'});
+ try{
+  const funding=await enrolledTreasuries.dedicatedFunding(req.userId!,String(req.params.id),treasuryId);
+  return funding?res.json(funding):res.status(404).json({error:'Dedicated treasury funding unavailable'});
+ }catch(error){
+  if(!(error instanceof DedicatedFundingUnavailable))throw error;
+  return res.status(503).json({error:error.message});
+ }
 }));
 app.get('/api/communities/:id/treasuries',requireAuth,route(async(req,res)=>{await organizer(req.userId!,String(req.params.id));return res.json((await pool.query('SELECT e.treasury_id,e.custody_description,a.node_public_key,a.network_genesis FROM treasury_enrollments e JOIN physical_treasury_accounts a ON a.id=e.physical_account_id WHERE e.community_id=$1',[req.params.id])).rows);}));
 app.post('/api/communities/:id/programmes',requireAuth,route(async(req,res)=>{const community=String(req.params.id); await organizer(req.userId!,community); if(req.body.treasuryId)return res.status(201).json(await enrolledTreasuries.createProgramme(req.userId!,community,clean(req.body.treasuryId,36),clean(req.body.name),amount(req.body.allocation))); if(await isConfiguredTreasuryOwner(req.userId!))await live!.readiness(); const name=clean(req.body.name), allocation=amount(req.body.allocation), custody=clean(req.body.custody,500), tid=randomUUID(), id=randomUUID(), client=await pool.connect(); try {await client.query('BEGIN'); let treasuryId=tid; if(await isConfiguredTreasuryOwner(req.userId!)){const existing=await client.query('SELECT id,community_id FROM treasury_accounts WHERE adapter_reference=$1 FOR UPDATE',[live!.reference]);if(existing.rowCount){if(existing.rows[0].community_id!==community)throw new Error('Treasury already assigned');treasuryId=existing.rows[0].id;}else await client.query('INSERT INTO treasury_accounts VALUES($1,$2,$3,$4)',[tid,community,custody,live!.reference]);}else await client.query('INSERT INTO treasury_accounts VALUES($1,$2,$3,$4)',[tid,community,custody,'unconfigured']); await client.query("INSERT INTO programmes(id,community_id,treasury_id,name,status,allocation) VALUES($1,$2,$3,$4,'draft',$5)",[id,community,treasuryId,name,allocation]); await client.query('COMMIT');}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();} res.status(201).json({id,name,status:'draft',allocation,readiness:'unverified'});}));
