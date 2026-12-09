@@ -6,8 +6,8 @@ import subprocess
 from datetime import datetime, timezone, timedelta
 
 root = Path.home() / "twillby-work"
-cli = Path.home() / ".cargo/bin/biscuit"
-signer = root / "tw-wo003-devnet/tests/nodes/biscuit-test-private-key"
+cli = Path(os.environ.get("TWILLBY_BISCUIT_CLI", Path.home() / ".cargo/bin/biscuit"))
+signer = Path(os.environ.get("TWILLBY_BISCUIT_SIGNER", root / "tw-wo003-devnet/tests/nodes/biscuit-test-private-key"))
 public = "ed25519/17b172749be74276f0ed35a5d0685752684a3c5722114bba447a2f301136db79"
 credentials = {
     "tw-wo005b-pudge": ("observer", "payer", "invoice-manager", "gateway-observer", "gateway-payer"),
@@ -27,30 +27,35 @@ def inspect(path):
     return [block.strip() for block in blocks]
 
 prepared = []
-for directory, roles in credentials.items():
-    for role in roles:
-        active = root / directory / "secrets" / (role + ".biscuit")
-        original = inspect(active)
-        old = datetime.fromisoformat(expiry.search(original[0])[2].replace("Z", "+00:00"))
-        if old > now + timedelta(hours=2):
-            continue
-        expected = original.copy()
-        renewed = (now + timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        expected[0] = expiry.sub(lambda match: match[1] + renewed + match[3], expected[0])
-        policy = active.with_suffix(".renewing-policy-" + stamp)
-        policy.write_text(expected[0] + "\n")
-        candidate = active.with_suffix(".renewing-" + stamp)
-        with candidate.open("xb") as output:
-            subprocess.run([cli, "generate", "--private-key-file", signer, policy], stdout=output, stderr=subprocess.DEVNULL, check=True)
-        policy.unlink()
-        for index, block in enumerate(expected[1:]):
-            attenuated = active.with_suffix(f".attenuating-{stamp}-{index}")
-            with attenuated.open("xb") as output:
-                subprocess.run([cli, "attenuate", candidate, "--block", block], stdout=output, stderr=subprocess.DEVNULL, check=True)
-            attenuated.replace(candidate)
-        if inspect(candidate) != expected:
-            raise RuntimeError(f"Renewed policy differs for {role}")
-        prepared.append((active, candidate))
+manifest = os.environ.get("TWILLBY_RPC_CREDENTIAL_FILES")
+if manifest:
+    paths = [Path(value) for value in manifest.split(":")]
+else:
+    paths = [root / directory / "secrets" / (role + ".biscuit")
+             for directory, roles in credentials.items() for role in roles]
+for active in paths:
+    role = active.name
+    original = inspect(active)
+    old = datetime.fromisoformat(expiry.search(original[0])[2].replace("Z", "+00:00"))
+    if old > now + timedelta(hours=2):
+        continue
+    expected = original.copy()
+    renewed = (now + timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    expected[0] = expiry.sub(lambda match: match[1] + renewed + match[3], expected[0])
+    policy = active.with_suffix(".renewing-policy-" + stamp)
+    policy.write_text(expected[0] + "\n")
+    candidate = active.with_suffix(".renewing-" + stamp)
+    with candidate.open("xb") as output:
+        subprocess.run([cli, "generate", "--private-key-file", signer, policy], stdout=output, stderr=subprocess.DEVNULL, check=True)
+    policy.unlink()
+    for index, block in enumerate(expected[1:]):
+        attenuated = active.with_suffix(f".attenuating-{stamp}-{index}")
+        with attenuated.open("xb") as output:
+            subprocess.run([cli, "attenuate", candidate, "--block", block], stdout=output, stderr=subprocess.DEVNULL, check=True)
+        attenuated.replace(candidate)
+    if inspect(candidate) != expected:
+        raise RuntimeError(f"Renewed policy differs for {role}")
+    prepared.append((active, candidate))
 for active, candidate in prepared:
     backup = active.with_suffix(".previous-" + stamp)
     os.link(active, backup)

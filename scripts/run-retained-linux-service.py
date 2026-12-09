@@ -15,9 +15,12 @@ root = Path(deployment).resolve(strict=True)
 definition = Path(private) / "services" / (service + ".json")
 config = json.loads(definition.read_text(encoding="utf-8"))
 app = root / "apps/twillby"
-entrypoint = (app / config["entrypoint"]).resolve(strict=True)
-if not entrypoint.is_relative_to(app / "build"):
+reference = config["entrypoint"]
+entrypoint = ((root if reference.startswith(("apps/", "scripts/", "examples/")) else app) / reference).resolve(strict=True)
+if not (entrypoint.is_relative_to(app / "build") or entrypoint in {
+    root / "scripts/pudge-rpc-relay.mjs", root / "examples/sponsor-relay/server.mjs"
+}):
     raise SystemExit("Invalid runtime entrypoint")
 os.chdir(app)
 node = "/opt/twillby-node/bin/node"
-os.execve(node, [node, str(entrypoint)], {**os.environ, **config["environment"]})
+os.execve(node, [node, str(entrypoint), *config.get("args", [])], {**os.environ, **config["environment"]})

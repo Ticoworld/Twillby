@@ -117,16 +117,22 @@ export class CommunityTreasuries{
    .map(route=>({id:route.id,custodyDescription:route.custody}));
  }
  async enroll(user:string,community:string,routeId:string,code:string){
-  const route=this.routes.find(r=>r.id===routeId);if(!route||typeof code!=='string'||code.length>256)throw Error('Treasury enrollment rejected');
+  const route=this.routes.find(r=>r.id===routeId);
+  if(!route||typeof code!=='string'||code.length>256)throw Error('Treasury enrollment rejected');
+  const allowed=[route.ownerEmail,...(route.sharedWithEmails??[])].map(email=>email.toLowerCase());
+  const membershipQuery=`SELECT u.email FROM users u JOIN memberships m ON m.user_id=u.id
+   WHERE u.id=$1 AND m.community_id=$2 AND m.role='organizer'`;
+  const authorize=(member:{email:string}|undefined)=>{
+   if(!member||!allowed.includes(member.email.toLowerCase()))throw Error('Organizer access required');
+  };
+  authorize((await this.pool.query(membershipQuery,[user,community])).rows[0]);
   const digest=createHash('sha256').update(code).digest();if(!timingSafeEqual(digest,Buffer.from(route.enrollmentHash,'hex')))throw Error('Treasury enrollment rejected');
   // Authenticated gateway capacity verifies native identity and canonical admission.
   const capacity=await this.adapters.get(route.id)!.capacity() as any;
   if(capacity.physicalId!==route.physicalId||capacity.identity?.genesis!==route.genesis||capacity.identity?.publicKey!==route.publicKey||capacity.identity?.asset!=='CKB')throw Error('Gateway physical identity mismatch');
   const client=await this.pool.connect();try{
    await client.query('BEGIN');
-   const member=(await client.query("SELECT u.email FROM users u JOIN memberships m ON m.user_id=u.id WHERE u.id=$1 AND m.community_id=$2 AND m.role='organizer'",[user,community])).rows[0];
-   const allowed=[route.ownerEmail,...(route.sharedWithEmails??[])].map(x=>x.toLowerCase());
-   if(!member||!allowed.includes(member.email.toLowerCase()))throw Error('Treasury owner authorization required');
+   authorize((await client.query(membershipQuery+' FOR SHARE OF m,u',[user,community])).rows[0]);
    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['treasury-enrollment:'+route.physicalId]);
    const physical=(await client.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[route.physicalId])).rows[0];
    if(!physical?.enabled||physical.network_genesis!==route.genesis||physical.node_public_key!==route.publicKey||physical.asset!=='CKB')throw Error('Admitted treasury identity mismatch');
