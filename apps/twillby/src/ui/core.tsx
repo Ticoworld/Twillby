@@ -96,7 +96,8 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
 }
 
 /* ───────── small building blocks ───────── */
-export const money = (v: string) => formatShannons(v).replace(/\.0 CKB$/, ' CKB');
+/** The server can return averages as decimals such as "1020.00". Shannons are whole units, so drop the fraction rather than crash. */
+export const money = (v: string) => formatShannons(/^-?\d+(\.\d*)?$/.test(v) ? v.split('.')[0] : '0').replace(/\.0 CKB$/, ' CKB');
 export function Amount({value, className, tone}: {value: string; className?: string; tone?: 'sun' | 'mint'}) {
   const [shown, setShown] = useState(value);
   const prev = useRef(value);

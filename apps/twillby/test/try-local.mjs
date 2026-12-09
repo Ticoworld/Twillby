@@ -14,6 +14,18 @@ const pg = '/home/timot/.local/opt/twillby-postgres16-16.15-20261206/usr/lib/pos
 say('Starting the local database...');
 sh('wsl.exe', ['-e', 'bash', '-lc', `mkdir -p /tmp/uiqual; cd ~/.local/share/twillby-ui-qual && (${pg}/pg_ctl -D data status >/dev/null 2>&1 || ${pg}/pg_ctl -D data -l pg.log -w start >/dev/null 2>&1)`]);
 
+// Bring the schema up to date after pulling new backend work, and let the application role use any new tables.
+const admin = {...process.env, PGHOST: '127.0.0.1', PGPORT: '55440', PGUSER: 'uiqual', PGPASSWORD: 'uiqual-local-only', PGDATABASE: 'twillby_activation_test', TWILLBY_TEST_DATABASE: '1'};
+sh(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['tsx', 'src/migrate-test-database.ts'], {env: admin, shell: true});
+{
+  const {default: pgm} = await import('pg');
+  const c = new pgm.Client({host: '127.0.0.1', port: 55440, user: 'uiqual', password: 'uiqual-local-only', database: 'twillby_activation_test'});
+  await c.connect();
+  await c.query('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO twillby_app');
+  await c.query('GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO twillby_app');
+  await c.end();
+}
+
 // 2. Free the ports from any earlier run.
 for (const port of [18961, 19998]) sh('powershell.exe', ['-NoProfile', '-Command', `(Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction SilentlyContinue).OwningProcess | ForEach-Object { Stop-Process -Id $_ -Force }`]);
 if (existsSync(info)) rmSync(info);

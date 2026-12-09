@@ -393,7 +393,8 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
    linear-gradient(160deg,#25233f,#12111f 70%);
   box-shadow:0 22px 40px -22px rgba(18,17,40,.7),inset 0 1px 0 rgba(255,255,255,.12)}
 .pass::before{content:'';position:absolute;inset:10px;border-radius:18px;border:2px dashed color-mix(in srgb,var(--sun) 70%,transparent);pointer-events:none}
-.pass .num{font-size:clamp(2rem,1.4rem + 2.6vw,3.2rem);line-height:1}
+.pass{container-type:inline-size}
+.pass .num{font-size:clamp(1.6rem,10.5cqi,3.2rem);line-height:1;overflow-wrap:anywhere}
 .pass p{color:#c9c6d6;max-width:36ch;font-size:.95rem}
 .pass .mark{position:absolute;right:26px;top:24px;opacity:.9}
 .pass .grain,.stage-live .grain{position:absolute;inset:0;opacity:.06;pointer-events:none;mix-blend-mode:overlay}

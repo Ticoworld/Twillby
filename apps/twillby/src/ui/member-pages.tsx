@@ -76,6 +76,7 @@ export function Home({member}: {member: Member}) {
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{money(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
       <ResolveNudge />
+      {d.communities.some(c => c.role === 'organizer') && <a className="resume run" href="/app/organizer"><span className="grow"><b>Your campaign workspace</b><small>Funding, customers, experts and verified results for {d.communities.filter(c => c.role === 'organizer').map(c => c.name).join(', ')}</small></span><Icon name="chevron" size={20} fill={false} /></a>}
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
           <MyProblems />

@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {ckbToShannons} from '../money.js';
 import type {Activation, ActivationAllowance, ActivationInvitation, ProgrammeView} from '../consumer-data.js';
@@ -145,11 +145,14 @@ export function GoalPanel({programmeId, milestone, reload}: {programmeId: string
   const [busy, act] = useAction(run);
   const [edit, setEdit] = useState(!milestone);
   const [text, setText] = useState(milestone ?? '');
+  const touched = useRef(false);
+  // The goal arrives after first render. Show it as saved unless the founder has already started typing.
+  useEffect(() => { if (milestone && !touched.current) { setText(milestone); setEdit(false); } }, [milestone]);
   const ok = text.trim().length >= 5 && text.trim() !== (milestone ?? '');
   return <div className="panel col"><h2>Activation goal</h2>
     {!edit && milestone ? <><p style={{margin: 0, whiteSpace: 'pre-line'}}>{milestone}</p><div><Button tone="line" small onClick={() => setEdit(true)}>Change</Button></div><small className="muted">Changes apply to problems filed from now on.</small></> :
       <form className="form" onSubmit={e => { e.preventDefault(); if (!ok) return; void act(async () => { await activationApi.defineMilestone(programmeId, text.trim()); await reload(); setEdit(false); toast('Goal saved'); }); }}>
-        <label className="field">What counts as activated?<textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={MILESTONE_MAX} placeholder="e.g. A successful first API request in production" /><small>A finished session is not activation. This is the result you count.</small></label>
+        <label className="field">What counts as activated?<textarea rows={3} value={text} onChange={e => { touched.current = true; setText(e.target.value); }} maxLength={MILESTONE_MAX} placeholder="e.g. A successful first API request in production" /><small>A finished session is not activation. This is the result you count.</small></label>
         <div className="row"><Button tone="primary" busy={busy} disabled={!ok}>{busy ? 'Saving…' : 'Save goal'}</Button>{milestone && <Button type="button" tone="line" onClick={() => { setText(milestone); setEdit(false); }}>Cancel</Button>}</div></form>}
   </div>;
 }

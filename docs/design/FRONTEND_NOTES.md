@@ -268,3 +268,16 @@ A stranger cannot fund a campaign without an operator-issued route ID and one-ti
 ## v5.8 Funding
 
 No new funding capability exists on `origin/main` (`dc84783`), only Relay judging passes. Merged it (kept Relay's tester-code explanation next to the judge-pass line); real-stack integration and edge suites pass at both sizes on the merged build. The contract the founder path needs is in `docs/design/FUNDING_CONTRACT.md`. It is deliberately the smallest backend change: a grant that appears as an ordinary treasury, so the existing wizard completes without further UI work.
+
+## v6 Funding, balances and hands-on testing
+
+Merged `b75aa25` (self-service grants, dedicated funding, funding endpoint).
+
+- **Founder funding:** the budget step is a choice of two sources. "Twillby testnet funding" (shared) claims the grant in one action and carries the grant amount into the budget field. "Your own funded account" (dedicated) keeps the operator route and code behind a disclosure.
+- **Campaign Funding panel** (`src/ui/funding.tsx`): per treasury, the source is classified by the funding endpoint, not guessed. 404 means shared grant, 200 means dedicated (Available now, Held for open help, live reading time, deposit address with Copy and the capacity caveat), 503 means "Balance temporarily unavailable", explicitly not zero, with Check again. Campaign budget (Budget panel) and treasury balance (Funding panel) are kept apart.
+- **api errors** now carry `status`.
+- **Bug found against the real backend:** the server returns some metric averages as decimals ("0.00"); `money()` threw on BigInt and crashed founder Recipients and Outcomes. `money()` now drops the fraction. Cost per verified milestone uses it.
+- **Bug:** the Activation goal panel showed an empty edit form for a goal that existed, because it initialised before the goal loaded. It now syncs unless the founder has started typing.
+- **Founder Home:** a founder landing on Home saw only the customer view of their own campaign. A "Your campaign workspace" link now leads the page. Allowance amounts fit their card at any length. Invitation and expert-invitation arrival pages show their own next steps instead of the Relay example.
+- **Local testing:** `npm run try` starts the real server on a seeded campaign with friendly accounts, a customer invitation and a suggested run; `npm run dev:fixtures` serves the sample scenarios. See `docs/design/TRY-LOCALLY.md`. It applies migrations itself (migration 041 was missing from my local database and surfaced as a 503).
+- **Not verifiable locally:** the grant and dedicated funding paths need a registered treasury route, which the local stack does not have. They are covered by fixtures (`funding-grant`, `funding-states` flows) and by Codex's public qualification.
