@@ -197,11 +197,13 @@ export function recordSponsorMilestone(pool:Pool,secret:string,input:any){
  });
 }
 
-export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus=false,rawIssue?:unknown,rawPrevious?:unknown){
+export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus=false,rawIssue?:unknown,rawPrevious?:unknown,rawInviteThrough?:unknown){
  if(!/^[A-Za-z0-9_-]{43}$/.test(secret))throw Error('Sponsor credential unavailable');
  const requestKey=sponsorRequestKey(rawKey);
  const issue=rawIssue===undefined?undefined:description(rawIssue,4000);
  const previous=rawPrevious===undefined?null:sponsorRequestKey(rawPrevious);
+ const inviteThrough=rawInviteThrough===undefined?undefined:new Date(description(rawInviteThrough,40));
+ if(inviteThrough&&(!Number.isFinite(+inviteThrough)||previous))throw Error('Invalid activation input');
  if(previous&&(!issue||previous===requestKey))throw Error('Invalid activation input');
  return activationTransaction(pool,async client=>{
   const row=await authenticatedIntegration(client,secret);
@@ -280,7 +282,8 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
   }
   const invite=await issueInvite(client,row.organizer_id,row.programme_id,{
    spendingLimit:row.spending_limit,offers:row.offer_terms,
-   expiresAt:new Date(now+30*60_000).toISOString(),allowanceExpiresAt:new Date(now+7*86400000).toISOString(),
+   expiresAt:(inviteThrough??new Date(now+30*60_000)).toISOString(),
+   allowanceExpiresAt:new Date(inviteThrough?+inviteThrough+86400000:now+7*86400000).toISOString(),
   },token,row.id);
   if(!issue)return invite;
   const caseId=randomUUID();

@@ -101,7 +101,7 @@ app.post([handoffPath,handoffStatusPath,milestonePath],route(async(req,res)=>{
  try{
   if(req.path===milestonePath)return res.json(await recordSponsorMilestone(pool,credential,req.body));
   const readStatus=req.path===handoffStatusPath;
-  const result=await sponsorHandoff(pool,credential,req.body?.requestKey,readStatus,readStatus?undefined:req.body?.issue,readStatus?undefined:req.body?.previousRequestKey);
+  const result=await sponsorHandoff(pool,credential,req.body?.requestKey,readStatus,readStatus?undefined:req.body?.issue,readStatus?undefined:req.body?.previousRequestKey,readStatus?undefined:req.body?.inviteThrough);
   if(readStatus)return res.json(result);
   const {token,...terms}=result;
   return res.json({...terms,url:new URL('/app/join/'+token,origin).href});
