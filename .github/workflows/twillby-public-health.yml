@@ -1,0 +1,45 @@
+name: Twillby public health
+on:
+  schedule:
+    - cron: '13,28,43,58 * * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+concurrency:
+  group: twillby-public-health
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check public origins and report failures
+        shell: bash
+        run: |
+          errors=()
+          check() {
+            if ! curl -fsS --max-time 12 --retry 2 --retry-delay 3 "$1" | grep -qiE "$2"; then
+              errors+=("$1")
+            fi
+          }
+          check https://twillby.getmatterkeep.com/manifest.webmanifest Twillby
+          check https://twillby.getmatterkeep.com/api/auth/get-session '^null$'
+          check https://twillby-relay.getmatterkeep.com/ 'inventory sync'
+          check https://twillby-relay.getmatterkeep.com/health '^ok$'
+          check https://twillby-planner.getmatterkeep.com/ 'Workshop Planner'
+          check https://twillby-wallet.getmatterkeep.com/config 'productOrigin'
+          title='Twillby public health incident'
+          incident=$(gh issue list --state open --search "in:title $title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if (( ${#errors[@]} )); then
+            printf 'External probes failed for %s\n' "${errors[@]}" > "$RUNNER_TEMP/failures"
+            if [[ -z "$incident" ]]; then
+              gh issue create --title "$title" --body-file "$RUNNER_TEMP/failures" --assignee '${{ github.repository_owner }}'
+            fi
+            cat "$RUNNER_TEMP/failures"
+            exit 1
+          fi
+          if [[ -n "$incident" ]]; then
+            gh issue close "$incident" --comment 'All external probes recovered.'
+          fi
