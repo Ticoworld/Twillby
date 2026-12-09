@@ -2,6 +2,15 @@
 
 In Twillby, publish a funded campaign, set a measurable activation goal, and approve the offers customers can use. Open **Integration**, set a per-customer allowance and the HTTPS URL where customers should resume their original task, then create a key. Save the displayed key in your server's secrets store. The Integration page lists existing keys across browsers and lets campaign organizers rotate or revoke them.
 
+## Quickstart
+
+1. In Twillby, publish a campaign, set the activation goal and approve at least one expert.
+2. Open **Your product**, name a key, set the per-request allowance and your return address, then copy the key once. It is shown a single time; rotate it if lost.
+3. Run the `curl` below from your server with a made-up request key. You get back a `url`. Open it in a private window to see exactly what your customer sees.
+4. Redirect real customers to the `url` when they get stuck. When your product verifies the task, send the milestone call.
+
+Keep the key on your server only. Never put it in browser code, a mobile app or a support macro.
+
 ## Start a case
 
 Authenticate your customer in your own application. Store a random, stable request key under that customer's support ticket. Send a short, sanitized technical description. Keep the returned case ID with your support record and redirect only that customer to the returned invitation URL.
@@ -36,3 +45,11 @@ POST `/api/sponsor-integrations/handoff/status` with the request key to check ac
 Keys work for 30 days. Rotation replaces the old key immediately and preserves case IDs, new-style handoff links and observations. Invitation links issued by older releases still redeem during their original validity. For pre-case integrations, use original credentials to read legacy status before rotating. Revocation blocks subsequent partner calls. Existing invitations and allowances retain their issued terms.
 
 [Relay sandbox](https://twillby-relay.getmatterkeep.com/) · [Reference server](https://github.com/Ticoworld/Twillby/blob/main/examples/sponsor-relay/server.mjs)
+
+## Troubleshooting
+
+- **401**: the key is unknown, revoked or older than 30 days. Rotate it in **Your product** and update your server.
+- **400**: check that `requestKey` and `eventId` are 16 to 128 characters from `A-Z a-z 0-9 _ -`, and that `issue` is present for a handoff.
+- **Customer sees an expired or exhausted allowance**: the sponsor can add budget or renew it from the campaign's Recipients tab.
+- **Same link returned twice**: that is intended. Retrying with the same `requestKey` and payload returns the same case, so retries are safe.
+- **Repeat customer**: send a new `requestKey` with `previousRequestKey` set to the earlier one so both cases stay linked.

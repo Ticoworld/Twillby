@@ -1,14 +1,19 @@
 {
   "id": "/",
-  "name": "Twillby Community Economy",
+  "name": "Twillby: sponsored customer activation",
   "short_name": "Twillby",
-  "description": "Fund programmes, sponsor services and let members earn and keep what they make.",
+  "description": "Fund expert help for customers who get stuck in your product. Pay only for delivered work, and see independently verified activation, with time and cost per verified milestone.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f2f0ea",
   "theme_color": "#12111a",
   "icons": [
-    { "src": "/icons/twillby.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "/icons/twillby.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }

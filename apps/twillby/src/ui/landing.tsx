@@ -34,18 +34,19 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
             <p className="lede">It may have expired, been used already, or be meant for another account. If you already have an account, sign in. Otherwise ask the sender for a new link.</p></>
           : <>
           <h1>Don't lose customers because <em>they're stuck.</em></h1>
-          <p className="lede">Fund expert help for users who get stuck. Pay only for what is delivered.</p></>}
+          <p className="lede">When a customer hits a blocker in your product, you fund an expert to fix it. They pay nothing, and your product verifies it worked.</p></>}
           <div className="row wrap">
-            <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : invited ? 'Accept sponsored access' : 'Create a campaign'}</Button>
-            <Button tone="line" onClick={() => start(true)}>{invited ? 'I have an account' : 'Access sponsored help'}</Button>
+            <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : invited ? 'Accept sponsored access' : 'Start a campaign'}</Button>
+            {invited ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">See it live</a>}
           </div>
+          {!invited && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Customers never need a wallet.</p>}
                   </div>
         <Showcase />
       </section>
 
       <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}>
         <ol className="loop" aria-label="How it works">
-          {['Fund a campaign', 'Invite users', 'Expert helps live', 'Paid on delivery'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}
+          {['A customer gets stuck', 'You fund an expert', 'Expert is paid on delivery', 'Your product verifies it worked'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}
         </ol>
       </section>
 
@@ -104,6 +105,6 @@ function Showcase() {
     <div className="sc live"><div className="row" style={{gap: 12}}><span className="face"><Art seed="sample-expert" kind="session" /></span><div className="grow"><b>Auth setup help</b><small>Expert · live</small></div><span className="live-dot"><i />Live</span></div>
       <div className="meter-row"><div className="num big">{spent}<small> CKB</small></div><div className="cap"><i style={{width: (n / 20 * 100) + '%'}} /></div><div className="row between small"><span>Sponsor pays</span><span>Limit 0.020</span></div></div>
       <button type="button" tabIndex={-1} className="btn danger small">End session</button></div>
-    <div className="sc paid"><span className="tick"><Icon name="check" size={20} /></span><div><b>Paid to expert</b><small>Receipt kept</small></div><Mark size={26} /></div>
+    <div className="sc paid"><span className="tick"><Icon name="check" size={20} /></span><div><b>Paid, then verified</b><small>Fixed in 4 min · sample</small></div><Mark size={26} /></div>
   </div>;
 }

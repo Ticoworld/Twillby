@@ -43,7 +43,7 @@ if (purchase) {
   history.replaceState(null, '', location.pathname + location.search);
   const status = document.querySelector('#receipt-status');
   const purchased = document.querySelector('#purchased');
-  status.textContent = 'Checking payment with the provider…';
+  status.textContent = 'Checking payment with the providerâ€¦';
   try {
     const response = await fetch('/api/redeem', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purchase }),

@@ -1,4 +1,4 @@
-# Twillby community economy
+# Twillby: sponsored customer activation
 
 This is a loopback-only testnet development product. It is not ready for production, custody, public access or real-money payments. Keep Fiber administration, signer material and provider credentials server-side. Never expose this service beyond its local development boundary.
 

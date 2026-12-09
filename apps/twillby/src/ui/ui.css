@@ -794,3 +794,10 @@ small.good{color:var(--mint-ink)}
 .rp-verified>div{display:grid;gap:2px}.rp-verified b{font-size:1.35rem;line-height:1.2}.rp-verified .na{font-size:.95rem;color:var(--ink-3);font-weight:600}.rp-verified small{color:var(--ink-3);font-size:.78rem}
 .problem-quote{margin:0;padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);max-width:46ch}
 .problem-quote blockquote{margin:6px 0 0;font-weight:650;white-space:pre-line;overflow-wrap:anywhere}
+
+/* v5.5 expert earnings by sponsor */
+.paid-by{margin:4px 0 18px}
+.paid-by h3{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px;font-weight:600}
+.paid-by ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.paid-by li{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+.paid-by li small{color:var(--ink-3)}

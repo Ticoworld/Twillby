@@ -48,7 +48,7 @@ if (purchase) {
   async function redeemPurchase() {
     retry.hidden = true;
     const started = performance.now();
-    status.textContent = 'Checking payment with the provider…';
+    status.textContent = 'Checking payment with the providerâ€¦';
     try {
       const response = await fetch('/api/redeem', {
         method: 'POST',

@@ -234,3 +234,12 @@ Verified against the real stack: `ui-real-integration` (handoff, retry, verified
 2. **Relay itself** requires HTTPS origins, so it cannot run against the local HTTP stack; I exercised its server-side calls (handoff, milestone, repeat) directly and the customer and sponsor screens in the browser. A walk through the deployed Relay by a human is still needed.
 3. **No real human sessions yet.** Usability is judged from scripted journeys and automated accessibility checks only; no screen-reader pass.
 4. External-checkout return from a separate planner origin needs the deployed Planner.
+
+## v5.5 First impression, metadata and expert earnings
+
+- **Positioning:** HTML title, description, Open Graph and Twitter cards, manifest name and description, README title and the landing hero now describe sponsored customer activation. A 1200x630 `og.png` was added. Each section sets its own `document.title`. `package.json` still has the legacy package name `twillby-community-economy` (Codex's area; renaming it touches the lockfile).
+- **Landing:** hero reads problem, funded expert, verified result. The four-step strip is "A customer gets stuck, You fund an expert, Expert is paid on delivery, Your product verifies it worked". Secondary action is "See it live" (Relay). A one-line testnet note replaces implied production claims.
+- **Relay and Planner encoding:** the "Relay · Developer sandbox" header, the result separators and the Planner "…" status had been saved as single-byte Latin-1 (invalid UTF-8), which rendered as the replacement character. Re-encoded as UTF-8. `test/utf8-check.mjs` now fails on any tracked text file that is not valid UTF-8. Needs a Relay redeploy to show on the live URL.
+- **Expert desk:** cases list the sponsor, finished cases read "Paid by {sponsor}", a "Paid by" breakdown appears when an expert has been paid by more than one sponsor, and a case verified by the sponsor's product shows that with time to milestone. Payment is still described as delivered work, separate from resolution.
+- **Integration doc:** `sponsor-integration.md` gained a Quickstart and Troubleshooting section.
+- **Keyboard:** `test/keyboard.mjs` (tab order, focus rings, modal focus containment, Escape and focus return, headings, names, landmarks) passes at 1360 and 390. No real screen reader (NVDA, VoiceOver) was available; this is an accessibility-tree check only.
