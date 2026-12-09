@@ -293,3 +293,23 @@ Driven by the first human walkthrough. Frontend only; no backend change is requi
 - **Customers**: invitations show status, allowance and expiry; the empty state no longer pushes them down. Single-service access is a collapsed advanced option.
 - **Landing** is a full product site for visitors: problem, how it works, who it is for, verified results, controls, FAQ, final call to action. Invited customers and experts keep the focused page.
 - **Local sample data**: `npm run try` renames the seeded sponsor, people and services (Northwind API, Maya Okafor, Daniel Reyes...). Amounts stay tiny because the simulated treasury holds 0.00001 CKB; that is the backend fixture, not a display choice.
+
+## v8 — whole-product pass (invited customer journey, money language, founder clarity)
+
+Integrated Codex `45ee9c7`. Frontend only. Findings that need Codex are at the end.
+
+- **Invited customer: one journey.** Accept once, before sign-up. The consent is remembered for the session, so after the account exists the join happens automatically (no second invitation page). The next screen is the problem form with the service choice and one line saying the sponsor pays. A review or guide is requested from that screen directly; only a live session goes on to the service page to pick a length. A signed-in person opening a link sees one compact card and one button.
+- **Services.** A sponsored guide (resource) the invitation covers is now offered in the immediate flow. Earlier code excluded resources unless the customer came from a product handoff.
+- **Navigation.** A customer with no activity and no personal funds sees Home and Find help only. Sponsors and Funds appear once they matter.
+- **Checkout wording.** Sponsored requests say "You pay 0 CKB" and "{sponsor} covers up to (fees included)". The button names the action (Request help, Start session, Get resource); "Authorize payment" is only for personal funds. Service page has no hero illustration and shows "What you get" open.
+- **Money display.** `money()` rounds ordinary summaries to two decimals (130 CKB, not 129.99999996). `moneyExact()` keeps full precision for receipts. Amounts under 0.01 CKB stay exact.
+- **Claims.** Landing and expert pages no longer say "pay only when your product confirms" or "Twillby never holds funds". Verification of the customer's result is described as separate from payment, and shared testnet grants are described as operator-held.
+- **Founder.** KPI order leads with "Customers activated", then customers, spent, "Open for new customers". "Activation goal" is "What counts as success". The invite sheet leads with services, suggests the allowance from the selected services' prices (no more 0.02 CKB), folds per-service caps away, and labels link validity ("valid for N days to accept") separately from allowance lifetime ("N days after accepting"). After creating, the sheet states what was granted.
+- **Campaign wizard.** If the only treasury is a used shared grant and the community already has a campaign, the budget step says so up front and offers dedicated funding instead of failing at the end. Server errors go through `explain()`. Realistic placeholders (500 / 20 CKB).
+- **Expert.** Onboarding and the publish form use plain words (Paid to, Campaign, Time to deliver, The customer / The sponsor).
+
+### Needs Codex
+1. **Grant eligibility up front.** `GET /communities/:id/funding-options` marks `already_used`. A field such as `blocks_new_campaign` (or campaign count against the grant) would let the wizard stop a second campaign without inferring it from the programme list.
+2. **Invitation resend/replace.** There is no endpoint to reissue an unused invitation. Founders must revoke and create a new one. A `reissue` that revokes and returns a fresh token atomically would let the UI offer "Send a new link".
+3. **Provider availability and response time.** The API does not expose typical response time or availability for non-session services, so the expert picker cannot show them. No credentials, reviews or ratings are invented in the UI.
+4. **Verified amounts.** Receipts mix price and maximum network fee. A `paid_to_expert` and `fee` split on the agreement receipt would remove the need to infer which is which.

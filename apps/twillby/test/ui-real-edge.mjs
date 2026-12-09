@@ -32,10 +32,9 @@ async function invite(sp, limit) {
   const goal = sp.getByLabel('What counts as activated?');
   if (await goal.count()) { await goal.fill('A successful first request in production'); const save = sp.getByRole('button', {name: 'Save goal'}); if (await save.isEnabled()) { await save.click({timeout: 5000}).catch(() => {}); await sp.getByText('Goal saved').waitFor({timeout: 5000}).catch(() => {}); } }
   await sp.getByRole('button', {name: 'Invite a customer'}).first().click();
-  await sp.getByLabel('Allowance per customer').fill(limit);
-  for (const t of [/Integration help/, /Configuration review/, /Practical working session/]) { const el = sp.locator('dialog').getByText(t).first(); if (await el.count()) await el.click().catch(() => {}); }
+  await sp.getByLabel('Allowance for this customer').fill(limit);
   await sp.getByRole('button', {name: 'Create invitation'}).click();
-  return new URL(await sp.getByLabel('Invitation link').inputValue()).pathname;
+  return new URL(await sp.getByLabel('Invitation link', {exact: true}).inputValue()).pathname;
 }
 const email = tag => `edge-${tag}-${Date.now()}@test.invalid`;
 
@@ -45,9 +44,9 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     /* single-use link: second person is refused with a clear message */
     const path = await invite(sp, '0.000002');
     const a = await open(size, 'a'); await signIn(a, email('a'), true);
-    await a.goto(origin + path); await a.getByRole('button', {name: 'Accept sponsored access'}).click(); await a.getByText("You're in").waitFor({timeout: 15000});
+    await a.goto(origin + path); await a.getByRole('button', {name: 'Accept and describe my problem'}).click(); await a.getByRole('heading', {name: /What are you stuck on|You're in/}).waitFor({timeout: 15000});
     const b = await open(size, 'b'); await signIn(b, email('b'), true);
-    await b.goto(origin + path); await b.getByRole('button', {name: 'Accept sponsored access'}).click();
+    await b.goto(origin + path); await b.getByRole('button', {name: 'Accept and describe my problem'}).click();
     await b.getByRole('heading', {name: 'We could not use this invitation'}).waitFor({timeout: 15000});
     await b.getByText(/not valid any more|Ask your sponsor/).first().waitFor(); await b.shot('reused-link');
     console.log('PASS reused-link', size);
@@ -69,7 +68,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await a.shot('home-after-spend');
     /* withdrawn: sponsor withdraws, the customer sees it and cannot start new help */
     await sp.goto(origin + '/app/organizer'); await sp.getByRole('link', {name: 'Customers'}).click();
-    await sp.getByRole('button', {name: 'Withdraw'}).first().click(); await sp.getByRole('button', {name: 'Withdraw'}).first().click();
+    await sp.getByRole('button', {name: 'Revoke allowance'}).first().click(); await sp.getByRole('button', {name: 'Revoke allowance'}).first().click();
     await sp.getByText('Allowance withdrawn').waitFor({timeout: 10000}); await sp.shot('withdrawn');
     await a.reload(); await a.getByText(/Good (morning|afternoon|evening)|Still up/).waitFor(); await a.shot('home-withdrawn');
     await a.goto(origin + '/app/wallet'); await a.getByText(/Withdrawn by your sponsor|Expired/).first().waitFor({timeout: 15000}); await a.shot('funds-withdrawn');
@@ -77,7 +76,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     /* exhausted: an allowance too small for any service says so plainly and offers no sponsored purchase */
     const tinyPath = await invite(sp, '0.00000010');
     const t = await open(size, 't'); await signIn(t, email('t'), true);
-    await t.goto(origin + tinyPath); await t.getByRole('button', {name: 'Accept sponsored access'}).click(); await t.getByText("You're in").waitFor({timeout: 15000});
+    await t.goto(origin + tinyPath); await t.getByRole('button', {name: 'Accept and describe my problem'}).click(); await t.getByRole('heading', {name: /What are you stuck on|You're in/}).waitFor({timeout: 15000});
     const tc = (await t.evaluate(() => fetch('/api/communities').then(r => r.json())))[0];
     const tp = (await t.evaluate(id => fetch('/api/communities/' + id + '/programmes').then(r => r.json()), tc.id))[0];
     const to = (await t.evaluate(id => fetch('/api/commerce/programmes/' + id + '/offers').then(r => r.json()), tp.id)).find(o => o.kind === 'review');

@@ -37,11 +37,10 @@ const flows = {
     await p.getByRole('link', {name: 'Customers'}).click();
     await p.getByText('Anyone with the link').first().waitFor(); await s('recipients');
     await p.getByRole('button', {name: 'Invite a customer'}).click();
-    await p.getByLabel('Allowance per customer').fill('0.05');
-    await p.getByText(/Turn an idea into a workshop/).first().click();
+    await p.getByLabel('Allowance for this customer').fill('0.05');
     await s('terms');
     await p.getByRole('button', {name: 'Create invitation'}).click();
-    if (!(await p.getByLabel('Invitation link').inputValue()).includes('/app/join/')) throw Error('no invite link');
+    if (!(await p.getByLabel('Invitation link', {exact: true}).inputValue()).includes('/app/join/')) throw Error('no invite link');
     await s('link');
   },
   async integration(p, s) {
@@ -58,7 +57,7 @@ const flows = {
     await p.getByRole('button', {name: /Get expert help, paid by/}).click();
     await p.getByText('POST /api/sponsor-integrations/handoff').waitFor();
     await p.getByRole('button', {name: 'Redirect the customer'}).click();
-    await p.getByRole('button', {name: 'Accept sponsored access'}).waitFor(); await s('demo');
+    await p.getByRole('button', {name: 'Accept and describe my problem'}).waitFor(); await s('demo');
     await p.getByRole('button', {name: 'Revoke'}).first().click();
     await p.getByText('Revoked').first().waitFor();
   },
@@ -103,24 +102,18 @@ const flows = {
   },
   async 'invite-preview'(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
-    await p.getByRole('heading', {name: /Builders Guild set aside expert help for you/}).waitFor(); await s('preview');
+    await p.getByRole('heading', {name: /Builders Guild will pay an expert to help you/}).waitFor(); await s('preview');
   },
   async invite(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
-    await p.getByRole('heading', {name: /set aside expert help/}).waitFor(); await s('preview');
-    await p.getByRole('button', {name: 'Accept sponsored access'}).click();
-    await p.getByText("You're in").waitFor(); await p.getByText(/Sponsored for you/).waitFor();
-    await p.getByText(/Shared across every expert/).waitFor(); await s('arrived');
-    await p.getByRole('button', {name: 'Get help now'}).click();
+    await p.getByRole('heading', {name: /will pay an expert to help you/}).waitFor(); await s('preview');
+    await p.getByRole('button', {name: 'Accept and describe my problem'}).click();
+    await p.getByRole('heading', {name: 'What are you stuck on?'}).waitFor(); await s('arrived');
     await p.getByLabel('What is blocking you?').fill('Sign-in loops after redirect. After the OAuth callback the app returns to the login page.');
     await p.getByLabel(/Ticket or reference/).fill('SUP-2001');
     await s('brief');
-    await p.getByRole('button', {name: 'Choose an expert'}).click();
-    await s('pick');
-    await p.getByRole('button', {name: /Northlight Studio.*Turn an idea/}).click();
-    await p.getByRole('button', {name: /Join session|Start/}).first().click();
-    await p.getByText('Your problem').first().waitFor(); await s('checkout');
-    await p.getByRole('button', {name: 'Authorize and continue'}).click();
+    await p.getByRole('button', {name: /Choose session length|Request help/}).click();
+    if (!/activity/.test(p.url())) { await p.getByRole('button', {name: /Join session|Start/}).first().click(); await p.getByRole('button', {name: /Start session|Request help/}).click(); }
     await p.waitForURL(/activity/); await p.getByText('Sign-in loops after redirect').first().waitFor();
     await p.getByText('SUP-2001').first().waitFor(); await s('session');
   },

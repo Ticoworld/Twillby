@@ -99,7 +99,18 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
 
 /* ───────── small building blocks ───────── */
 /** The server can return averages as decimals such as "1020.00". Shannons are whole units, so drop the fraction rather than crash. */
-export const money = (v: string) => formatShannons(/^-?\d+(\.\d*)?$/.test(v) ? v.split('.')[0] : '0').replace(/\.0 CKB$/, ' CKB');
+/** Exact amount, for receipts and anywhere a figure must be checked to the last shannon. */
+export const moneyExact = (v: string) => formatShannons(/^-?\d+(\.\d*)?$/.test(v) ? v.split('.')[0] : '0').replace(/\.0 CKB$/, ' CKB');
+/** Ordinary summaries: whole amounts at or above 0.01 CKB are shown to two decimals at most, so a balance reads 130 CKB, not 129.99999996. Smaller amounts stay exact. */
+export const money = (v: string) => {
+  if (!/^-?\d+(\.\d*)?$/.test(v)) return '0 CKB';
+  const n = BigInt(v.split('.')[0]);
+  const abs = n < 0n ? -n : n;
+  if (abs < 1_000_000n) return moneyExact(v);
+  const cents = (abs + 500_000n) / 1_000_000n, whole = cents / 100n, frac = cents % 100n;
+  const text = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac ? '.' + frac.toString().padStart(2, '0').replace(/0$/, '') : '');
+  return (n < 0n ? '-' : '') + text + ' CKB';
+};
 export function Amount({value, className, tone}: {value: string; className?: string; tone?: 'sun' | 'mint'}) {
   const [shown, setShown] = useState(value);
   const prev = useRef(value);

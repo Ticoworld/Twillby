@@ -204,7 +204,6 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
     <Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], [offer.title]]} />
     <div className="cockpit">
       <div className="col" style={{gap: 20}}>
-        <div className="card" style={{boxShadow: 'var(--shadow-2)'}}><Art seed={offer.id} kind={offer.kind} vt="hero-art" ratio="21/8" /></div>
         <div>
           <div className="row wrap" style={{marginBottom: 10}}><span className="tag violet"><Icon name={info.icon} size={14} fill={false} />{info.label}</span>{allow.covers && <span className="tag sun">{view.community.name} pays</span>}</div>
           <h1>{offer.title}</h1>
@@ -212,8 +211,8 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
           <div className="row" style={{marginTop: 14}}><span className="avatar">{offer.host.slice(0, 1).toUpperCase()}</span><span><b>{offer.host}</b><br /><small className="faint">in {view.community.name}</small></span></div>
         </div>
         <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))'}}>{HOW[offer.kind].map(([icon, text], i) => <div key={text} className="panel flat row"><span className="dot"><Icon name={icon} size={20} /></span><span><span className="tiny faint">Step {i + 1}</span><br /><b className="small">{text}</b></span></div>)}</div>
-        {offer.kind === 'review' && <p className="notice"><Icon name="clock" size={20} /><span>Review window: <b>{offer.review_seconds >= 120 ? Math.round(offer.review_seconds / 60) + ' minutes' : offer.review_seconds + ' seconds'}</b> after funds are held. {offer.outcome_authority === 'requester' ? 'You decide whether to accept the result.' : offer.outcome_authority === 'organizer' ? 'The organizer decides whether to accept it.' : 'The published checklist decides.'}</span></p>}
-        {offer.requirements?.length > 0 && <details className="more"><summary>What is included</summary><ul style={{margin: 0, paddingLeft: 20}}>{offer.requirements.map((l, i) => <li key={i}>{l}</li>)}</ul></details>}
+        {offer.kind === 'review' && <p className="notice"><Icon name="clock" size={20} /><span>The expert has <b>{offer.review_seconds >= 120 ? Math.round(offer.review_seconds / 60) + ' minutes' : offer.review_seconds + ' seconds'}</b> to deliver once you request it. {offer.outcome_authority === 'requester' ? 'You decide whether to accept the result.' : offer.outcome_authority === 'organizer' ? 'The organizer decides whether to accept it.' : 'The published checklist decides.'}</span></p>}
+        {offer.requirements?.length > 0 && <div><h2 style={{fontSize: '1.1rem'}}>What you get</h2><ul style={{margin: '8px 0 0', paddingLeft: 20}}>{offer.requirements.map((l, i) => <li key={i}>{l}</li>)}</ul></div>}
       </div>
       <aside className="panel" style={{position: 'sticky', top: 84}}>
         <div className="num" style={{fontSize: '2rem', margin: '0 0 2px'}}>{money(offer.rate_shannons)}</div>
@@ -297,9 +296,10 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
         <div className="v"><b>{units} {units === 1 ? 'block' : 'blocks'}</b><small className="muted">up to {units * offer.unit_seconds} seconds</small></div>
         <button type="button" aria-label="More blocks" disabled={units >= Math.min(offer.max_units, maxFit)} onClick={() => setUnits(u => Math.min(offer.max_units, u + 1))}>+</button>
       </div><p className="small faint" style={{marginTop: 8}}>You only pay for blocks that actually run.</p></div>}
-      <div className="panel flat row between"><span className="muted">Spending limit, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>
+      {funding === 'sponsored' ? <div className="panel flat col" style={{gap: 6}}><div className="row between"><span>You pay</span><b className="num">0 CKB</b></div><div className="row between muted small"><span>{view.community.name} covers up to (fees included)</span><span className="num">{money(cap)}</span></div></div>
+        : <div className="panel flat row between"><span className="muted">Most you can be charged, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>}
       {funding === 'sponsored' && !covering && <p className="notice warn" role="status">Choose a shorter session to fit your sponsorship.</p>}
-      <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Authorizing…' : offer.kind === 'resource' && funding === 'sponsored' ? 'Get resource' : 'Authorize and continue'}</Button>
+      <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Sending…' : funding === 'sponsored' ? (offer.kind === 'resource' ? 'Get resource' : offer.kind === 'session' ? 'Start session' : 'Request help') : 'Authorize payment'}</Button>
       <p className="tiny faint" style={{textAlign: 'center'}}>{offer.kind === 'review' ? 'Funds are held and paid only if you accept the review.' : offer.kind === 'resource' ? 'You are charged once, when it is delivered.' : 'Nothing is charged until the session runs.'}{funding === 'sponsored' ? ' Unused allowance stays with your sponsor.' : ''}</p>
     </form>
   </Sheet>;

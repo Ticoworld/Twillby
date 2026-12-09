@@ -65,10 +65,10 @@ function Headline({pid, published, onGo}: {pid: string; published: boolean; onGo
   const customers = act?.allowances.length ?? 0, waiting = (act?.invitations ?? []).filter(i => !i.used_by && !i.revoked_at && Date.parse(i.expires_at) > Date.now()).length;
   const verified = m?.verified_milestones != null;
   return <section className="kpis" aria-label="Campaign at a glance">
-    <Kpi label="Available to assign" value={free != null ? money(String(free)) : v ? money(v.allocation) : '—'} na={!v} sub={v ? 'of ' + money(v.allocation) + ' campaign budget' : undefined} />
+    <Kpi tone="key" label={verified ? 'Customers activated' : 'Goals reached'} value={m ? (verified ? m.verified_milestones : m.blockers_with_achieved_milestone) : '—'} na={!m} sub={<>{verified ? 'Verified by your product' : 'Confirmed by you'} · <button className="link" onClick={() => onGo('outcomes')}>See outcomes</button></>} />
+    <Kpi label="Open for new customers" value={free != null ? money(String(free)) : v ? money(v.allocation) : '—'} na={!v} sub={v ? 'not yet promised to a customer · budget ' + money(v.allocation) : undefined} />
     <Kpi label="Customers" value={act ? customers : '—'} na={!act} sub={act ? (waiting ? waiting + (waiting === 1 ? ' invitation' : ' invitations') + ' waiting' : customers ? 'with an active allowance' : 'None invited yet') : undefined} />
     <Kpi label="Spent on help" value={m ? money(m.programme_spent_shannons) : v ? money(v.spent) : '—'} na={!m && !v} sub={v && BigInt(v.reserved) > 0n ? money(v.reserved) + ' reserved for ongoing work' : 'Paid to experts so far'} />
-    <Kpi tone="key" label={verified ? 'Verified activations' : 'Goals reached'} value={m ? (verified ? m.verified_milestones : m.blockers_with_achieved_milestone) : '—'} na={!m} sub={<>{verified ? 'Confirmed by your product' : 'Confirmed by you'} · <button className="link" onClick={() => onGo('outcomes')}>See outcomes</button></>} />
   </section>;
 }
 
@@ -97,7 +97,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
         <details className="panel more manage"><summary>Manage funding</summary><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></details>
       </div>
       <div className="col" style={{gap: 18}}>
-        {published && <div className="panel col"><h2>Sponsored access</h2><p className="muted" style={{margin: 0}}>Invite a customer with an allowance they can spend on the experts you approved.</p>
+        {published && <div className="panel col"><h2>Invite customers</h2><p className="muted" style={{margin: 0}}>Give a stuck customer a spending allowance for the experts you approved. They get a private, single-use link.</p>
           <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set the goal first.</small>}</div></div>}
         {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 130}} aria-hidden="true" />}
         {published && <div className="panel col"><h2>Product integration</h2><p className="muted" style={{margin: 0}}>Offer sponsored help at the moment a customer gets stuck, from inside your own app.</p><div><Button tone="soft" small onClick={() => onGo('product')}>Set up the integration</Button></div></div>}
@@ -219,11 +219,11 @@ export function Provider({member}: {member: Member}) {
 function ExpertStart() {
   return <section className="panel" aria-label="Get set up">
     <h2 style={{margin: '0 0 4px'}}>Get paid to unblock customers</h2>
-    <p className="muted" style={{margin: '0 0 18px'}}>Sponsors fund your help for their stuck customers. You are paid directly for delivered work, and Twillby never holds your money.</p>
+    <p className="muted" style={{margin: '0 0 18px'}}>Sponsors fund your help for their stuck customers. You are paid to your own payout account for delivered work.</p>
     <ol className="setup">
-      <li><div className="setup-n">1</div><div className="setup-b"><h3>Connect a payout account</h3><p className="small muted">The Fiber account you are paid to. You prove it is yours by signing a test invoice in Funds. Never pay that invoice.</p><a className="btn primary small" href="/app/wallet?for=payout">Set up in Funds</a></div></li>
-      <li><div className="setup-n">2</div><div className="setup-b"><h3>Publish a service</h3><p className="small muted">A live session, a written review or a resource, with your price. You can do this once your payout account is verified.</p></div></li>
-      <li><div className="setup-n">3</div><div className="setup-b"><h3>A sponsor approves it</h3><p className="small muted">Customers pick you from the sponsor&apos;s approved list, and their problem arrives here. If a sponsor invited you, open their link instead.</p></div></li>
+      <li><div className="setup-n">1</div><div className="setup-b"><h3>Add where you get paid</h3><p className="small muted">Link the Fiber account that receives your earnings. To prove it is yours you sign a small test invoice in Funds. You never pay it.</p><a className="btn primary small" href="/app/wallet?for=payout">Add payout account</a></div></li>
+      <li><div className="setup-n">2</div><div className="setup-b"><h3>Describe what you offer</h3><p className="small muted">A live session, a written review or a guide. Say what the customer receives and set your price. Available once your payout account is verified.</p></div></li>
+      <li><div className="setup-n">3</div><div className="setup-b"><h3>A sponsor approves it</h3><p className="small muted">Approved services are offered to the sponsor&apos;s customers, and their problems arrive here. If a sponsor invited you, open their invitation link first.</p></div></li>
     </ol>
   </section>;
 }
@@ -233,24 +233,24 @@ function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose:
   const [busy, act] = useAction(run);
   const [kind, setKind] = useState<'session' | 'review' | 'resource'>('session');
   const [resource, setResource] = useState<any>(null);
-  return <Sheet open={open} onClose={onClose} title="Publish an offer">
+  return <Sheet open={open} onClose={onClose} title="Publish a service">
     <Segmented label="Kind" value={kind} onChange={setKind} options={[['session', 'Live session'], ['review', 'Review'], ['resource', 'Resource']] as const} />
     {kind === 'resource' && !resource && <form className="form" onSubmit={e => { const v = form(e); void act(async () => setResource(await api('/commerce/resources', 'POST', v))); }}>
-      <label className="field">Provider<select name="profileId">{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label className="field">Paid to<select name="profileId">{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label className="field">Resource title<input name="title" required minLength={3} maxLength={120} /></label>
-      <label className="field">Content (Markdown)<textarea name="markdown" minLength={40} maxLength={48000} required rows={8} /><small>Published content is immutable; publish a new resource for revisions. Members receive it only after you verify payment.</small></label>
+      <label className="field">Content (Markdown)<textarea name="markdown" minLength={40} maxLength={48000} required rows={8} /><small>Published content is immutable; publish a new resource for revisions. Customers receive it only once payment is confirmed.</small></label>
       <Button tone="primary" busy={busy}>Save resource content</Button></form>}
     {(kind !== 'resource' || resource) && <form className="form" onSubmit={e => { const v = form(e); const profile = profiles.find(p => p.id === v.profileId); void act(async () => {
       await api('/commerce/offers', 'POST', {programmeId: v.programmeId, profileId: profile.id, hostAccountId: profile.host_account_id, kind, resourceId: resource?.id, title: v.title, brief: v.brief, rate: ckbToShannons(v.rate), unitSeconds: Number(v.unitSeconds ?? 30), maxUnits: Number(v.maxUnits ?? 12), reviewSeconds: Number(v.reviewSeconds ?? 90), authority: v.authority ?? 'requester', requirements: (v.requirements ?? '').split('\n').map(l => l.trim()).filter(Boolean)});
-      await refresh(); onClose(); toast('Sent to the organizer for approval.');
+      await refresh(); onClose(); toast('Sent to the sponsor for approval.');
     }); }}>
-      <div className="two"><label className="field">Provider<select name="profileId">{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label className="field">Programme<select name="programmeId">{views.map(v => <option key={v.programme.id} value={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label></div>
+      <div className="two"><label className="field">Paid to<select name="profileId">{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label className="field">Campaign<select name="programmeId">{views.map(v => <option key={v.programme.id} value={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label></div>
       <label className="field">Title<input name="title" maxLength={120} required defaultValue={kind === 'resource' ? resource?.title : undefined} /></label>
-      <label className="field">What members get<textarea name="brief" minLength={20} maxLength={12000} required rows={3} /></label>
-      <label className="field">{kind === 'session' ? 'Price per block (CKB)' : 'Price (CKB)'}<input name="rate" inputMode="decimal" required placeholder="0.001" /></label>
+      <label className="field">What the customer will receive<textarea name="brief" minLength={20} maxLength={12000} required rows={3} /></label>
+      <label className="field">{kind === 'session' ? 'Price per block (CKB)' : 'Price (CKB)'}<input name="rate" inputMode="decimal" required placeholder="e.g. 15" /></label>
       {kind === 'session' && <div className="two"><label className="field">Block length (s)<input name="unitSeconds" type="number" min="5" max="300" defaultValue="30" required /></label><label className="field">Max blocks<input name="maxUnits" type="number" min="1" max="240" defaultValue="12" required /></label></div>}
-      {kind === 'review' && <><div className="two"><label className="field">Review window (s)<input name="reviewSeconds" type="number" min="15" max="300" defaultValue="90" required /></label><label className="field">Accepted by<select name="authority"><option value="requester">The requesting member</option><option value="organizer">The organizer</option></select></label></div>
+      {kind === 'review' && <><div className="two"><label className="field">Time to deliver (seconds)<input name="reviewSeconds" type="number" min="15" max="300" defaultValue="90" required /></label><label className="field">Accepted by<select name="authority"><option value="requester">The customer</option><option value="organizer">The sponsor</option></select></label></div>
         <label className="field">Deliverables (one per line)<textarea name="requirements" required rows={3} defaultValue={'Explain the main finding with a concrete example\nProvide actionable next steps and a verification plan'} /></label></>}
       <Button tone="primary" busy={busy}>Send for approval</Button></form>}
   </Sheet>;
