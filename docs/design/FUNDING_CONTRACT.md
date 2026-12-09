@@ -1,0 +1,13 @@
+# Founder funding contract
+
+Pudge founders can claim a bounded grant from the shared operator-held commerce treasury. The grant supports sponsored commerce for one campaign. It does not assign a payment account or withdrawable funds to the organizer.
+
+Both endpoints require an authenticated organizer of the community.
+
+- `GET /api/communities/:id/funding-options` returns `{options:[{id,kind,label,description,max_allocation_shannons,already_used}]}`. The grant option ID is `twillby-pudge-commerce`. The operator code option remains available.
+- `POST /api/communities/:id/funding-grants` accepts `{optionId, allocation, key}`. `allocation` is a positive integer string in shannons. Send an opaque key of 16 to 128 letters, digits, underscores or hyphens. The same key can also be sent in the `Idempotency-Key` header. Repeating the original request returns the original treasury.
+- A successful claim returns `201` and `{treasury_id,custody_description,node_public_key,network_genesis}`. This treasury appears in the existing treasury list. Pass its ID to the existing programme creation endpoint with an allocation at or below the grant. A different claim, exhausted capacity or an allocation limit returns `409`. Invalid input returns `400`.
+
+The initial policy permits up to 500,000 shannons per organizer and community, with 10,000,000 shannons across the grant pool. The aggregate cap is lifetime issuance. The grant has no automatic expiry. Sponsored checkout still checks real physical liquidity and reserves the maximum fee through the existing payment ledger. The custody notice discloses the shared payer. Invite an expert and approve a service using the existing campaign flow.
+
+The independently funded route uses an operator-admitted gateway and separate native payer. The shared grant path does not qualify that route.

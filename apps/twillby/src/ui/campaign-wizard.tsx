@@ -34,6 +34,25 @@ function Journey({onClose}: {onClose: () => void}) {
   const setT = (p: Partial<Terms>) => setF(v => ({...v, terms: {...v.terms, ...p}}));
   const community = orgs.find(c => c.id === communityId);
   const treasuries = useFetch(() => communityId ? api<any[]>('/communities/' + communityId + '/treasuries') : Promise.resolve([]), [communityId]);
+  const funding = useFetch(() => communityId ? api<{options:{id:string;kind:string;description:string;
+    max_allocation_shannons:string;already_used:boolean}[]}>('/communities/' + communityId + '/funding-options') :
+    Promise.resolve({options:[]}), [communityId]);
+  const grant = funding.value?.options.find(option => option.kind === 'testnet_grant' && !option.already_used &&
+    option.max_allocation_shannons !== '0');
+  const grantAttempt = useRef<{community:string;key:string;allocation:string}|null>(null);
+  const claimGrant = () => void act(async () => {
+    if (!grant) return;
+    const allocation = grant.max_allocation_shannons;
+    if (grantAttempt.current?.community !== communityId) {
+      grantAttempt.current = {community:communityId,key:crypto.randomUUID(),allocation};
+    }
+    const attempt = grantAttempt.current;
+    const claimed = await api<{treasury_id:string}>('/communities/' + communityId + '/funding-grants', 'POST',
+      {optionId:grant.id,allocation:attempt.allocation,key:attempt.key});
+    setTreasuryId(claimed.treasury_id);
+    set({budget:money(attempt.allocation).replace(/ CKB$/, '')});
+    await treasuries.reload();
+  });
   const [treasuryId, setTreasuryId] = useState('');
   const tre = treasuries.value ?? [];
   useEffect(() => { if (!treasuryId && tre[0]) setTreasuryId(tre[0].treasury_id); }, [tre.length]);
@@ -91,14 +110,15 @@ function Journey({onClose}: {onClose: () => void}) {
         </section>}
 
         {step === 1 && <section key="s1" className="wz-pane"><h1>Set the budget</h1>
-          {treasuries.loading ? <div className="skel" style={{height: 90}} /> : tre.length === 0 ? <div className="panel col"><b>Connect funding first</b><small className="muted">A campaign draws on a funded treasury. No route ID yet? Ask the Twillby operator for one, then continue here.</small><TreasuryPanel communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div> : <>
+          {treasuries.loading ? <div className="skel" style={{height: 90}} /> : tre.length === 0 ? <div className="panel col"><b>Fund this campaign</b>{grant && <><small className="muted">{grant.description}</small>
+            <Button tone="primary" busy={busy} onClick={claimGrant}>Use {money(grant.max_allocation_shannons)} of testnet funding</Button></>}<TreasuryPanel communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div> : <>
             <label className="field">Total budget<span className="unit"><input value={f.budget} onChange={e => set({budget: e.target.value})} inputMode="decimal" placeholder="0.5" autoFocus /><i>CKB</i></span><small>A spending limit. Each payment also checks real treasury capacity.</small></label>
             <label className="field">Allowance per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder="0.02" /><i>CKB</i></span><small>One shared allowance, however many experts they use.</small></label>
             <div className="two">
               <label className="field">Link works for<select value={f.terms.inviteDays} onChange={e => { const n = Number(e.target.value); setT({inviteDays: n, allowDays: Math.max(f.terms.allowDays, n)}); }}>{INVITE_DAYS.map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}</select></label>
               <label className="field">Allowance lasts<select value={f.terms.allowDays} onChange={e => setT({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= f.terms.inviteDays).map(n => <option key={n} value={n}>{n} days</option>)}</select></label></div>
             {per > budget && budget > 0 && <p className="notice bad" role="alert">One customer's allowance is more than the whole budget.</p>}
-            {per > 0 && budget >= per && <p className="fits"><b>{fits}</b> {fits === 1 ? 'customer' : 'customers'} can be fully covered. Unspent budget stays with you.</p>}
+            {per > 0 && budget >= per && <p className="fits"><b>{fits}</b> {fits === 1 ? 'customer' : 'customers'} can be fully covered.</p>}
             {tre.length > 1 && <label className="field">Funding treasury<select value={treasuryId} onChange={e => setTreasuryId(e.target.value)}>{tre.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description}</option>)}</select></label>}
           </>}
         </section>}

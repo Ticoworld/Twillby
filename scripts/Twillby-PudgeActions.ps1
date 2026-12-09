@@ -179,7 +179,15 @@ switch($Action){
    if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_BROWSER_WALLET_CONFIG_FILE=$walletConfig}
    if(Test-Path -LiteralPath $walletConfig){$env:TWILLBY_MAX_FEE_SHANNONS='10000'}
    $env:PORT='18914';$env:TWILLBY_ORIGIN=$public.origin;$env:BETTER_AUTH_URL=$public.origin;$env:BETTER_AUTH_SECRET=[IO.File]::ReadAllText((Economy-SecretFile 'pudgePublicAuthSecret')).Trim();$env:NODE_ENV='production';$env:TWILLBY_PUBLIC_ACCESS='explicit-testnet-only'
-   if($Action -eq 'start-pudge-persistent-app'){$env:PORT='18934'}
+   if($Action -eq 'start-pudge-persistent-app'){
+    $env:PORT='18934'
+    $grantConfig=Join-Path $runtimeDirectory 'pudge-founder-grant.private.json'
+    if(Test-Path -LiteralPath $grantConfig){
+     $grant=Get-Content -LiteralPath $grantConfig -Raw | ConvertFrom-Json
+     $env:TWILLBY_TESTNET_GRANT_ROUTE=$grant.routeId
+     $env:TWILLBY_TESTNET_GRANT_PROVIDER=$pudgeProvider.info.pubkey -replace '^0x',''
+    }
+   }
    if($Action -eq 'start-pudge-reward-app'){
     $env:PORT='18955'
     $env:TWILLBY_ENROLLED_TREASURIES_FILE=Join-Path $runtimeDirectory 'pudge-treasuries-reward-qualification.private.json'
