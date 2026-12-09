@@ -35,7 +35,8 @@ function Shell({member}: {member: Member}) {
   const {data, error, path, search, refresh, signOut, mine, go} = useApp();
   const seg = path.split('/');
   const section = seg[2] ?? 'home';
-  const mode = section === 'organizer' ? 'campaigns' : section === 'provider' ? 'expert' : 'customer';
+  const payout = section === 'wallet' && new URLSearchParams(search).get('for') === 'payout';
+  const mode = section === 'organizer' ? 'campaigns' : section === 'provider' || payout ? 'expert' : 'customer';
   const isFounder = !!data?.communities.some(c => c.role === 'organizer');
   // A founder signs in to run a campaign, not to buy help: open the campaign workspace unless they chose the customer view or already use help themselves.
   useEffect(() => {
@@ -43,9 +44,11 @@ function Shell({member}: {member: Member}) {
     let chose = false; try { chose = !!sessionStorage.getItem(CUSTOMER_VIEW); } catch { /* private mode */ }
     if (!chose) go('/app/organizer');
   }, [data, path, isFounder, mine.length]);
+  const isExpert = !!data?.programmes.some(v => v.offers.some(o => o.host_id === member.id));
+  const multi = isFounder || isExpert || mode !== 'customer';
   const tab = orgTab(search);
   const items: readonly (readonly [string, string, string])[] = mode === 'campaigns' ? ORG_NAV.map(([k, label, icon]) => [label, '/app/organizer' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'expert' ? EXPERT_NAV : NAV;
-  const active = mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (section === 'provider' ? 0 : -1) : section === 'explore' ? 1 : section === 'communities' || section === 'join' ? 2 : section === 'wallet' ? 3 : 0;
+  const active = mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (payout ? 1 : 0) : section === 'explore' ? 1 : section === 'communities' || section === 'join' ? 2 : section === 'wallet' ? 3 : 0;
   const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk'} as Record<string, string>)[section] ?? 'Home';
   useEffect(() => { document.title = pageName + ' · Twillby'; }, [pageName]);
   const home = mode === 'campaigns' ? '/app/organizer' : mode === 'expert' ? '/app/provider' : '/app';
@@ -57,9 +60,9 @@ function Shell({member}: {member: Member}) {
   const spaces = [['Campaigns', '/app/organizer', 'campaigns'], ['Expert desk', '/app/provider', 'expert'], ['Customer view', '/app', 'customer']] as const;
   return <div className={'shell mode-' + mode}>
     <aside className="rail" aria-label="Twillby"><a href={home} aria-label="Twillby home" className="brand"><Mark size={34} /></a>{nav('nav')}<div className="spacer" />
-      <div className="roles" role="group" aria-label="Switch workspace"><span className="roles-h">Workspace</span>{spaces.map(([label, url, m]) => <a key={url} href={url} aria-current={m === mode ? 'page' : undefined} onClick={m === 'customer' ? chooseCustomer : undefined}>{label}</a>)}</div></aside>
+      {multi && <div className="roles" role="group" aria-label="Switch workspace"><span className="roles-h">Workspace</span>{spaces.map(([label, url, m]) => <a key={url} href={url} aria-current={m === mode ? 'page' : undefined} onClick={m === 'customer' ? chooseCustomer : undefined}>{label}</a>)}</div>}</aside>
     <div className="main">
-      <header className="top"><a href={home} className="brand-m" aria-label="Twillby home"><Logo size={26} /></a><span className="grow" /><span className="tag" title="Test funds only"><i style={{background: 'var(--mint)'}} />Pudge testnet</span><Profile member={member} onSignOut={() => void signOut()} /><nav className="ws-bar" aria-label="Workspaces">{spaces.map(([label, url, m]) => <a key={url} href={url} aria-current={m === mode ? 'page' : undefined} onClick={m === 'customer' ? chooseCustomer : undefined}>{m === 'customer' ? 'Customer' : label}</a>)}</nav></header>
+      <header className="top"><a href={home} className="brand-m" aria-label="Twillby home"><Logo size={26} /></a><span className="grow" /><span className="tag" title="Test funds only"><i style={{background: 'var(--mint)'}} />Pudge testnet</span><Profile member={member} onSignOut={() => void signOut()} />{multi && <nav className="ws-bar" aria-label="Workspaces">{spaces.map(([label, url, m]) => <a key={url} href={url} aria-current={m === mode ? 'page' : undefined} onClick={m === 'customer' ? chooseCustomer : undefined}>{m === 'customer' ? 'Customer' : label}</a>)}</nav>}</header>
       <ConnectionBar stale={!!data && !!error} retry={() => void refresh()} />
       <ErrorBoundary key={path}><main>{!data ? (error ? <div className="page"><ErrorPanel message={error} retry={() => void refresh()} /></div> : <PageSkeleton />) : <Route member={member} seg={seg} />}</main></ErrorBoundary>
     </div>

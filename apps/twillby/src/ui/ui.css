@@ -847,9 +847,9 @@ small.good{color:var(--mint-ink)}
 .kpi.key .kpi-v{color:var(--mint)}
 
 .kpi .link{font-size:inherit}
-.next{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:18px 22px;border-radius:var(--r-l);background:color-mix(in srgb,var(--violet) 14%,var(--surface));color:var(--ink)}
+.next-step{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:18px 22px;border-radius:var(--r-l);background:color-mix(in srgb,var(--violet) 14%,var(--surface));color:var(--ink)}
 
-.next b{font-size:1.05rem}.next p{margin:4px 0 0;opacity:.85;max-width:60ch}
+.next-step b{font-size:1.05rem}.next-step p{margin:4px 0 0;opacity:.85;max-width:60ch}
 .manage>summary{font-weight:700;cursor:pointer}
 .manage[open]>summary{margin-bottom:12px}
 .report .rp-verified{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center;padding:28px 30px;border-radius:var(--r-xl)}

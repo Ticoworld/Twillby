@@ -85,7 +85,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
     : !milestone ? {t: 'Say what counts as activated', p: 'Describe the result you want customers to reach. It is how Twillby measures whether help worked.', go: null}
     : act1.value && customers === 0 && invitations === 0 ? {t: 'Invite your first customer', p: 'Create an invitation with an allowance. They sign in and can ask an expert straight away.', go: null} : null;
   return <div className="col" style={{gap: 22}}>
-    {next && <div className="next" role="note"><div><b>{next.t}</b><p>{next.p}</p></div>
+    {next && <div className="next-step" role="note"><div><b>{next.t}</b><p>{next.p}</p></div>
       {!published ? <Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign live.'); })}>Activate campaign</Button>
         : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>Go to experts</Button>
         : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
@@ -99,7 +99,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
       <div className="col" style={{gap: 18}}>
         {published && <div className="panel col"><h2>Sponsored access</h2><p className="muted" style={{margin: 0}}>Invite a customer with an allowance they can spend on the experts you approved.</p>
           <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set the goal first.</small>}</div></div>}
-        <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} />
+        {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 130}} aria-hidden="true" />}
         {published && <div className="panel col"><h2>Product integration</h2><p className="muted" style={{margin: 0}}>Offer sponsored help at the moment a customer gets stuck, from inside your own app.</p><div><Button tone="soft" small onClick={() => onGo('product')}>Set up the integration</Button></div></div>}
       </div>
     </div>
@@ -201,7 +201,7 @@ export function Provider({member}: {member: Member}) {
   const reload = async () => { await refresh(); await profiles.reload(); };
   const firstRun = !profiles.loading && !enrolled && incoming.length === 0 && mineOffers.length === 0;
   return <div className="page">
-    <div className="page-head"><h1>Expert workspace</h1><Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
+    <div className="page-head"><h1>Expert desk</h1><Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
     {firstRun ? <ExpertStart /> : <ExpertDesk cases={incoming} />}
     <div className="bench" style={{marginTop: 28}}>
       {!firstRun && <section><h2 style={{marginBottom: 10}}>Your services</h2>

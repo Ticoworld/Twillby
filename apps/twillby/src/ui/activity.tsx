@@ -9,6 +9,7 @@ import {Ring} from './widgets.js';
 const Room = lazy(() => import('./room.js'));
 const Doc = lazy(() => import('./doc.js'));
 const readForm = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
+const timeLeft = (iso: string) => { const t = Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000)); return t >= 60 ? Math.floor(t / 60) + ' min ' + String(t % 60).padStart(2, '0') + ' s' : t + ' s'; };
 const unitState = (s: string) => s === 'settled' ? 'Paid' : s === 'failed' ? 'Not charged' : s === 'held' ? 'Funds held' : 'Being checked';
 
 import {BlockerCard} from './blocker.js';
@@ -149,16 +150,19 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         {kind === 'review' && isMember && agreement.state === 'authorized' && <form className="panel form" onSubmit={e => { const v = readForm(e); void act(async () => { await beginConsent(v); }); }}>
           <h2>What should the expert look at?</h2>
           <label className="field">Paste the config, code or logs<textarea name="body" rows={9} minLength={40} maxLength={12000} required placeholder="At least a few lines. Remove keys, passwords and tokens first." /><small>The expert reviews this against the problem you described.</small></label>
-          <div className="two"><label className="field">Title<input name="title" required maxLength={200} defaultValue={agreement.blocker ? issueTitle(agreement.blocker.issue) : ''} /></label>
+          {agreement.blocker ? <>
+            <input type="hidden" name="title" value={issueTitle(agreement.blocker.issue)} /><input type="hidden" name="question" value={agreement.blocker.issue} />
+            <label className="field">What are you sending?<select name="kind"><option value="code">Code or config</option><option value="document">Document</option><option value="design">Design</option><option value="learning">Learning assignment</option></select></label></> : <>
+          <div className="two"><label className="field">Title<input name="title" required maxLength={200} /></label>
             <label className="field">Type<select name="kind"><option value="code">Code or config</option><option value="document">Document</option><option value="design">Design</option><option value="learning">Learning assignment</option></select></label></div>
-          <label className="field">What should they help you resolve?<textarea name="question" rows={3} required maxLength={2000} defaultValue={agreement.blocker?.issue ?? ''} /></label>
+          <label className="field">What should they help you resolve?<textarea name="question" rows={3} required maxLength={2000} /></label></>}
           <p className="small muted">The expert starts once your sponsor's payment is held. You decide whether to accept the review; they are paid only if you do.</p>
-          <Button tone="primary" busy={busy}>Submit funded request</Button></form>}
+          <Button tone="primary" busy={busy}>Send to the expert</Button></form>}
         {kind === 'review' && unit && <div className="panel col">
           <ol className="steps" style={{margin: 0, padding: 0}}>
             <li className={['held', 'settled'].includes(unit.state) ? 'done' : unit.state === 'failed' ? 'bad' : 'now'}>{unit.state === 'failed' ? 'Cancelled or not completed' : 'Funds held'}<small>Held, not spent</small></li>
-            <li className={unit.delivery ? 'done' : unit.state === 'held' ? 'now' : ''}>Provider delivers<small>{unit.outcome_deadline && !terminal ? `${Math.max(0, Math.ceil((Date.parse(unit.outcome_deadline) - Date.now()) / 1000))} seconds left in the window` : 'Review of your work'}</small></li>
-            <li className={unit.state === 'settled' ? 'done' : unit.decision === 'cancel' ? 'bad' : ''}>{unit.state === 'settled' ? 'Accepted and paid' : 'Decision'}<small>Acceptance is the named authority's judgment</small></li>
+            <li className={unit.delivery ? 'done' : unit.state === 'held' ? 'now' : ''}>Provider delivers<small>{unit.outcome_deadline && !terminal ? `${timeLeft(unit.outcome_deadline)} left for the expert to deliver` : 'Review of your work'}</small></li>
+            <li className={unit.state === 'settled' ? 'done' : unit.decision === 'cancel' ? 'bad' : ''}>{unit.state === 'settled' ? 'Accepted and paid' : 'Decision'}<small>{agreement.outcome_authority === 'requester' ? (isMember ? 'You decide whether the review is good enough to pay' : 'The customer decides whether to accept it') : 'The sponsor decides whether to accept it'}</small></li>
           </ol>
           {host && unit.input && <div className="panel flat"><h3>{unit.input.title}</h3><p className="muted" style={{margin: '4px 0 10px'}}>{unit.input.question}</p><Suspense fallback={<Skeletons rows={1} h={80} />}><Doc body={unit.input.kind === 'code' ? '```\n' + unit.input.body + '\n```' : unit.input.body} /></Suspense></div>}
           {host && unit.state === 'held' && !unit.decision && <form className="form" onSubmit={e => { const v = readForm(e); void act(async () => { await api('/commerce/units/' + unit.id + '/delivery', 'POST', {delivery: {summary: v.summary, strengths: v.strengths, actions: v.actions, criteria: agreement.requirements.map((requirement: string, i: number) => ({requirement, met: v['met' + i] === 'on', note: v['note' + i]}))}}); await load(); }); }}>
@@ -170,9 +174,9 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
             <Button tone="primary" busy={busy}>Publish delivery</Button></form>}
           <div className="row wrap">
             {unit.state === 'held' && unit.delivery && !unit.decision && (isMember && agreement.outcome_authority === 'requester' || role === 'organizer' && agreement.outcome_authority === 'organizer') && <Button tone="mint" busy={busy} onClick={() => void act(async () => { await api('/commerce/units/' + unit.id + '/decision', 'POST', {decision: 'settle'}); await load(); })}>Accept and release payment</Button>}
-            {!terminal && !unit.decision && (isMember || role === 'organizer') && <Button tone="line" busy={busy} onClick={() => void act(async () => { await api('/commerce/units/' + unit.id + '/decision', 'POST', {decision: 'cancel'}); await load(); })}>Cancel review payment</Button>}
+            {!terminal && !unit.decision && (isMember || role === 'organizer') && <Button tone="line" busy={busy} onClick={() => void act(async () => { await api('/commerce/units/' + unit.id + '/decision', 'POST', {decision: 'cancel'}); await load(); })}>Cancel and release funds</Button>}
           </div>
-          <p className="tiny faint">Settlement does not prove the quality of human work.</p>
+          <p className="tiny faint">Paying does not prove the advice was right. That is why you say whether it solved your problem.</p>
         </div>}
 
         {terminal && <div className="panel" style={{textAlign: 'center'}}><Spot name={agreement.state === 'failed' ? 'error' : 'success'} /><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px auto 0', maxWidth: '40ch'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by your community.' : '.'}</>}</p>{plannerChallenge && agreement.state === 'finished' && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
@@ -182,7 +186,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
 
       <aside className="col" style={{gap: 16}}>
         {kind !== 'session' && <div className="panel"><div className="eyebrow">Spending limit</div><div className="num" style={{fontSize: '1.6rem'}}>{money(String(cap))}</div><div className="small muted">Spent <b>{money(String(spent))}</b>{!terminal && <> · {sponsored ? 'reserved' : 'authorized'} {money(agreement.reserved_shannons)}</>}</div></div>}
-        <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? view.community.name + ' pays the expert. You pay nothing and need no account.' : 'Paid from your independently controlled account. This limit is permission to spend, not a balance.'}</span></div>
+        <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? view.community.name + ' pays the expert. You pay nothing.' : 'Paid from your independently controlled account. This limit is permission to spend, not a balance.'}</span></div>
         {!!agreement.units?.length && <div><h3 style={{marginBottom: 12}}>Receipts</h3>
           {agreement.units.map((u: any) => <div className="receipt" key={u.id}>
             <div className="row between"><b>{kind === 'session' ? 'Block ' + u.sequence : kind === 'resource' ? 'Resource' : 'Review'}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span></div>

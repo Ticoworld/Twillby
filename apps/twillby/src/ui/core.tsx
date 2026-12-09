@@ -237,7 +237,7 @@ export function sponsoredTotal(data: ConsumerData) {
 }
 export const sponsoredFor = (data: ConsumerData, offer: Offer) => allowanceFor(data, offer).covers;
 
-export const statusText = (state: string) => ({authorized: 'Ready to start', active: 'In progress', stopping: 'Checking committed payments', finished: 'Finished', failed: 'Payment not completed'} as Record<string, string>)[state] ?? 'Checking status';
+export const statusText = (state: string, kind?: string) => kind === 'review' && state === 'stopping' ? 'Review in progress' : ({authorized: 'Ready to start', active: 'In progress', stopping: 'Checking committed payments', finished: 'Finished', failed: 'Payment not completed'} as Record<string, string>)[state] ?? 'Checking status';
 export const base = (v: ProgrammeView) => '/app/communities/' + v.community.id + '/programmes/' + v.programme.id;
 export const servicePath = (v: ProgrammeView, id: string) => base(v) + '/services/' + id;
 export const receiptPath = (v: ProgrammeView, id: string) => base(v) + '/activity/' + id;

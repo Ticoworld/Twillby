@@ -28,11 +28,11 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await sp.locator('form').getByRole('button', {name: 'Sign in', exact: true}).click();
     await sp.getByRole('button', {name: 'Account menu'}).waitFor({timeout: 20000});
     await sp.goto(`${origin}/app/organizer`);
-    await sp.getByRole('link', {name: 'Product'}).waitFor();
+    await sp.getByRole('heading', {name: 'Activation goal'}).waitFor({timeout: 20000});
     const goal = sp.getByLabel('What counts as activated?');
     if (await goal.count()) { await goal.fill('A successful first request in production'); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
     /* budget breakdown comes from the new budget fields */
-    await sp.getByText('Free to promise').waitFor({timeout: 15000}); await sp.shot('budget');
+    await sp.getByText('Available to assign').first().waitFor({timeout: 15000}); await sp.shot('budget');
     await sp.getByRole('link', {name: 'Product'}).click();
     await sp.getByLabel(/Per request/).fill('0.000002');
     await sp.getByLabel(/Where should customers return/).fill('https://relay.example.test/resume');
@@ -96,6 +96,6 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await sp.getByRole('button', {name: 'Revoke'}).first().click(); await sp.getByText('Key revoked').waitFor();
     if ((await handoff(secret, 'ticket-' + Date.now() + '-attempt-2')).status !== 401) throw Error('revoked key must be refused');
     console.log('PASS revoke', size);
-  } catch (e) { failures++; await sp?.shot('FAIL'); console.log('FAIL', size, String(e.message).split('\n')[0]); }
+  } catch (e) { failures++; await sp?.shot('FAIL'); console.log('FAIL', size, String(e.stack).split('\n').slice(0, 4).join(' | ')); }
 }
 await browser.close(); process.exit(failures ? 1 : 0);

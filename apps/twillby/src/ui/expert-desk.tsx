@@ -27,11 +27,11 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
       <div><b className="num">{open}</b><small>{open === 1 ? 'case open' : 'cases open'}</small></div>
       <div><b className="num">{done}</b><small>{done === 1 ? 'case finished' : 'cases finished'}</small></div></div>
     {bySponsor.length > 1 && <div className="paid-by"><h3 aria-level={2}>Paid by</h3><ul>{bySponsor.map(([name, e]) => <li key={name}><span>{name}</span><small>{e.n} {e.n === 1 ? 'case' : 'cases'}</small><b className="num">{money(String(e.sum))}</b></li>)}</ul></div>}
-    {cases.length === 0 ? <div className="desk-empty"><Spot name="activity" /><b>No cases yet</b><small>When a recipient picks you, their problem shows up here.</small></div> :
+    {cases.length === 0 ? <div className="desk-empty"><Spot name="activity" /><b>No cases yet</b><small>When a customer picks you, their problem shows up here.</small></div> :
       <div className="desk">
         <nav className="desk-list" aria-label="Cases list">{groups.map(([name, list]) => list.length > 0 && <div key={name}><h3 aria-level={2}>{name} <span>{list.length}</span></h3>
           {list.map(c => <button key={c.item.id} className={'case' + (current?.item.id === c.item.id ? ' on' : '')} onClick={() => setSel(c.item.id)} aria-current={current?.item.id === c.item.id}>
-            <span className={'sd ' + c.item.state} aria-hidden="true" /><span className="grow"><b>{c.item.title}</b><small>{statusText(c.item.state)} · {c.view.community.name} · {ago(c.item.created_at)}</small></span>
+            <span className={'sd ' + c.item.state} aria-hidden="true" /><span className="grow"><b>{c.item.title}</b><small>{statusText(c.item.state, c.view.offers.find(o => o.id === c.item.offer_id)?.kind)} · {c.view.community.name} · {ago(c.item.created_at)}</small></span>
           </button>)}</div>)}</nav>
         {!narrow && (current ? <CaseDetail key={current.item.id} c={current} /> : <div className="desk-empty">Pick a case</div>)}
         {narrow && <Sheet open={!!current} onClose={() => setSel('')} title={current?.item.title || 'Case'}>{current && <CaseDetail c={current} bare />}</Sheet>}
@@ -46,19 +46,21 @@ function CaseDetail({c, bare}: {c: Case; bare?: boolean}) {
   const state = g?.state ?? item.state;
   const spent = BigInt(g?.spent_shannons ?? item.spent_shannons), cap = BigInt(g?.cap_shannons ?? item.spent_shannons);
   const unit = g?.units?.at(-1);
+  const unpaid = state === 'finished' && spent === 0n;
+  const needsDelivery = g?.kind === 'review' && unit?.state === 'held' && !unit?.delivery;
   return <div className={bare ? 'cd bare' : 'cd panel'}>
-    {!bare && <div className="row between wrap"><h2>{item.title}</h2><span className={'status ' + (live(state) ? 'on' : 'wait')}>{statusText(state)}</span></div>}
+    {!bare && <div className="row between wrap"><h2>{item.title}</h2><span className={'status ' + (live(state) ? 'on' : 'wait')}>{unpaid ? 'Closed, not paid' : statusText(state, g?.kind ?? view.offers.find(o => o.id === item.offer_id)?.kind)}</span></div>}
     {a.loading && !g ? <Skeletons rows={2} h={80} /> : a.error && !g ? <ErrorPanel message="This case could not be opened." retry={() => void a.reload()} /> : <>
       {g?.blocker ? <BlockerCard issue={g.blocker.issue} ticket={g.blocker.ticket_reference} who="Their problem" /> : <p className="muted small">No written problem was sent with this request.</p>}
       <ol className="trail">
         <li className="done"><span />Requested {ago(item.created_at)}</li>
         <li className={state === 'authorized' ? 'now' : 'done'}><span />{g?.kind === 'review' ? 'Funds held' : 'Funds reserved'} · limit {money(String(cap))}</li>
-        <li className={state === 'active' || state === 'stopping' ? 'now' : state === 'authorized' ? '' : 'done'}><span />{g?.kind === 'review' ? (unit?.delivery ? 'Delivered' : 'Deliver the review') : state === 'active' ? 'Session running' : 'Session'}</li>
-        <li className={state === 'finished' ? 'done' : ''}><span />{state === 'finished' ? 'Paid by ' + view.community.name : 'Paid on delivery'} · <b className="num">{money(String(spent))}</b></li>
+        <li className={state === 'active' || state === 'stopping' ? 'now' : state === 'authorized' ? '' : 'done'}><span />{g?.kind === 'review' ? (unit?.delivery ? 'Delivered' : unpaid ? 'Not delivered in time' : 'Deliver the review') : state === 'active' ? 'Session running' : 'Session'}</li>
+        <li className={state === 'finished' ? 'done' : ''}><span />{unpaid ? 'Closed without payment' : state === 'finished' ? 'Paid by ' + view.community.name : 'Paid on delivery'} · <b className="num">{money(String(spent))}</b></li>
         {g?.blocker?.verified_milestone && <li className="done"><span />Customer activated, verified by the sponsor&apos;s product{typeof g.blocker.verified_milestone.time_to_milestone_seconds === 'number' ? ' · ' + duration(g.blocker.verified_milestone.time_to_milestone_seconds) : ''}</li>}
       </ol>
       <div className="row wrap">
-        <a className="btn primary" href={receiptPath(view, item.id)}><Icon name={state === 'authorized' || state === 'active' ? 'live' : 'receipt'} size={18} fill={false} />{state === 'active' ? 'Open room' : state === 'authorized' ? (g?.kind === 'review' ? 'Open and deliver' : 'Open room') : 'Receipt and details'}</a>
+        <a className="btn primary" href={receiptPath(view, item.id)}><Icon name={state === 'authorized' || state === 'active' ? 'live' : 'receipt'} size={18} fill={false} />{state === 'active' ? 'Open room' : state === 'authorized' || needsDelivery ? (g?.kind === 'review' ? 'Open and deliver' : 'Open room') : 'Receipt and details'}</a>
         <span className="muted small">{kindInfo[(g?.kind ?? 'session') as 'session'].label} · {view.community.name}</span></div>
       {state === 'finished' && <p className="small muted">Payment shows delivered work, not a resolved problem. The customer and the sponsor report resolution separately; you are paid either way.{g?.blocker?.verified_milestone ? ' This case was also verified by the sponsor’s product.' : ''}</p>}
     </>}

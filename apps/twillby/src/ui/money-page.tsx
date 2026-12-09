@@ -33,7 +33,7 @@ export function Money() {
     await reload(); toast('Payment status: ' + result.state);
   });
   return <div className="page">
-    <div className="page-head"><div><h1>Funds</h1></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
+    <div className="page-head"><div><h1>{payoutSetup ? "Payouts" : "Funds"}</h1></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
     <div className="hello">
       <div className="pass"><span className="mark"><Mark size={30} /></span><Amount value={String(allowance)} className="" /><p>sponsored for you. Paid to experts directly, never held by you.</p></div>
       <div className="ledger">

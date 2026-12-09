@@ -33,7 +33,7 @@ async function invite(sp, limit) {
   if (await goal.count()) { await goal.fill('A successful first request in production'); const save = sp.getByRole('button', {name: 'Save goal'}); if (await save.isEnabled()) { await save.click({timeout: 5000}).catch(() => {}); await sp.getByText('Goal saved').waitFor({timeout: 5000}).catch(() => {}); } }
   await sp.getByRole('button', {name: 'Invite a customer'}).first().click();
   await sp.getByLabel('Allowance per customer').fill(limit);
-  for (const t of [/Integration help/, /Configuration review/, /Practical working session/]) { const el = sp.getByText(t).first(); if (await el.count()) await el.click().catch(() => {}); }
+  for (const t of [/Integration help/, /Configuration review/, /Practical working session/]) { const el = sp.locator('dialog').getByText(t).first(); if (await el.count()) await el.click().catch(() => {}); }
   await sp.getByRole('button', {name: 'Create invitation'}).click();
   return new URL(await sp.getByLabel('Invitation link').inputValue()).pathname;
 }

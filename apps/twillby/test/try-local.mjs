@@ -48,6 +48,8 @@ for (const [old, name] of [[s.sponsorEmail, 'founder'], [s.providerEmail, 'exper
   await db.query('UPDATE users SET email=$1 WHERE email=$2', [name + '@twillby.test', old]);
 }
 // Believable names for the sample sponsor, experts and services. Amounts stay tiny: the simulated treasury only holds 0.00001 CKB.
+// Published offers are immutable through the app, so the seed edits bypass triggers for this local-only session.
+await db.query('SET session_replication_role = replica').catch(() => {});
 const rename = (sql, args) => db.query(sql, args).catch(() => {});
 await rename(`UPDATE communities SET name='Northwind API' WHERE name='Commerce fixture'`);
 await rename(`UPDATE programmes SET name='Developer onboarding' WHERE name='Commercial programme'`);
@@ -58,6 +60,7 @@ await rename(`UPDATE providers SET name='Daniel Reyes' WHERE name='Independent f
 await rename(`UPDATE commerce_offers SET title='Live integration help', brief='Screen-share with an integration engineer and get your first request working.' WHERE title='Integration help'`);
 await rename(`UPDATE commerce_offers SET title='Setup review', brief='A written review of your configuration with the exact changes to make.' WHERE title='Configuration review'`);
 await rename(`UPDATE commerce_offers SET title='Webhook recovery guide', brief='Step-by-step guide to recover from failed webhook deliveries.' WHERE title='Practical working session'`);
+await rename(`UPDATE commerce_offers SET review_seconds=300`);
 await db.end();
 s.sponsorEmail = 'founder@twillby.test'; s.providerEmail = 'expert@twillby.test'; s.customerEmail = 'customer@twillby.test';
 

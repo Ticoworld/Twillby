@@ -46,7 +46,7 @@ const journey = async (size, tag) => {
   await sp.getByText(GOAL).first().waitFor(); await sp.shot('goal');
   await sp.getByRole('button', {name: 'Invite a customer'}).first().click();
   await sp.getByLabel('Allowance per customer').fill('0.000004');
-  for (const t of [/Integration help/, /Configuration review/]) await sp.getByText(t).first().click();
+  for (const t of [/Integration help/, /Configuration review/]) await sp.locator('dialog').getByText(t).first().click();
   await sp.shot('terms');
   await sp.getByRole('button', {name: 'Create invitation'}).click();
   const link = await sp.getByLabel('Invitation link').inputValue();
@@ -84,7 +84,7 @@ for (const size of only) {
     /* customer sends the material; the provider worker holds the funds */
     await cu.getByLabel('Paste the config, code or logs').fill(['app.config: callbackUrl = "https://app.example.com/auth/callback"', 'redirect = "/login"', 'session.cookie.sameSite = "strict"', '// sign-in returns to the login page after the callback'].join('\n'));
     await cu.shot('brief-filled');
-    await cu.getByRole('button', {name: 'Submit funded request'}).click();
+    await cu.getByRole('button', {name: 'Send to the expert'}).click();
     await cu.getByText(/Funds held|held|Provider/i).first().waitFor({timeout: 30000}); await cu.shot('submitted');
     console.log('PASS customer-brief', size);
     /* expert: sees the problem, delivers */
@@ -114,12 +114,12 @@ for (const size of only) {
     /* sponsor confirms; persisted */
     await sp.goto(origin + '/app/organizer');
     await sp.getByRole('link', {name: 'Outcomes'}).click();
-    await sp.getByRole('button', {name: /Sign-in loops after redirect/}).click(); await sp.shot('case');
+    await sp.getByRole('button', {name: /Sign-in loops after redirect/}).first().click(); await sp.shot('case');
     await sp.getByLabel('Evidence').first().fill('Reproduced the sign-in after the fix.');
     await sp.getByRole('button', {name: 'Record'}).first().click();
     await sp.getByText('You confirmed it is resolved').waitFor({timeout: 10000});
     await sp.reload(); await sp.getByRole('link', {name: 'Outcomes'}).click();
-    await sp.getByText(/1 confirmed by you/).waitFor({timeout: 15000}); await sp.shot('metrics');
+    await sp.getByText('Sponsor confirmed').first().waitFor({timeout: 15000}); await sp.shot('metrics');
     await cu.reload(); await cu.getByText('Sponsor confirmed it is resolved').first().waitFor(); await cu.shot('persisted');
     console.log('PASS sponsor-confirms-persisted', size);
     await ex.context().close();
