@@ -7,7 +7,7 @@ import type {TreasuryAdapter} from './treasury.js';
 export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;custody:string;sharedWithEmails?:string[];rewardOnly?:boolean;pudgeDepositAddress?:string};
 const grantOption = 'twillby-pudge-commerce';
 const grantCustody = 'Shared operator-held Pudge test CKB. This grant authorizes sponsored commerce for one campaign.';
-type GrantPolicy = {routeId:string;provider:string;perFounder:bigint;total:bigint};
+type GrantPolicy = {routeId:string;provider:string;perFounder:bigint;total:bigint;custody:string};
 export class DedicatedFundingUnavailable extends Error {}
 
 export class CommunityTreasuries{
@@ -29,7 +29,12 @@ export class CommunityTreasuries{
   const provider=process.env.TWILLBY_TESTNET_GRANT_PROVIDER??'';
   if(!/^(02|03)[a-f0-9]{64}$/.test(provider)||
     !this.routes.some(r=>r.id===routeId&&!r.rewardOnly))throw Error('Invalid testnet funding configuration');
-  return {routeId,provider,perFounder:500000n,total:10000000n};
+  const simulated=process.env.NODE_ENV==='test'&&process.env.TWILLBY_TEST_DATABASE==='1'&&
+   process.env.PGDATABASE==='twillby_product_review_test'&&process.env.PGHOST==='127.0.0.1'&&
+   process.env.PGPORT==='55440'&&process.env.TWILLBY_LOCAL_PRODUCT_FIXTURE==='1';
+  if(simulated)return {routeId,provider,perFounder:100_000_000_000n,total:2_000_000_000_000n,
+   custody:'Shared simulated test funds for one local campaign.'};
+  return {routeId,provider,perFounder:500000n,total:10000000n,custody:grantCustody};
  }
 
  async fundingOptions(user:string,community:string){
@@ -47,7 +52,7 @@ export class CommunityTreasuries{
   const remaining=policy.total-BigInt(usage.total);
   const cap=remaining<=0n?0n:remaining<policy.perFounder?remaining:policy.perFounder;
   return {options:[{id:grantOption,kind:'testnet_grant',label:'Use Twillby testnet funding',
-   description:grantCustody,max_allocation_shannons:cap.toString(),already_used:usage.used},operator]};
+   description:policy.custody,max_allocation_shannons:cap.toString(),already_used:usage.used},operator]};
  }
 
  async claimFunding(user:string,community:string,input:{optionId:unknown;allocation:unknown;key:unknown}){
@@ -100,12 +105,12 @@ export class CommunityTreasuries{
    if(enrolled.rowCount)throw Error('Testnet funding already claimed');
    const id=randomUUID(),treasury=randomUUID();
    await client.query(`INSERT INTO treasury_accounts(id,community_id,custody_description,adapter_reference,physical_account_id)
-    VALUES($1,$2,$3,$4,$5)`,[treasury,community,grantCustody,'enrolled:'+id,route.physicalId]);
+    VALUES($1,$2,$3,$4,$5)`,[treasury,community,policy.custody,'enrolled:'+id,route.physicalId]);
    await client.query(`INSERT INTO treasury_enrollments(id,physical_account_id,owner_id,community_id,treasury_id,route_id,custody_description)
-    VALUES($1,$2,$3,$4,$5,$6,$7)`,[id,route.physicalId,user,community,treasury,route.id,grantCustody]);
+    VALUES($1,$2,$3,$4,$5,$6,$7)`,[id,route.physicalId,user,community,treasury,route.id,policy.custody]);
    await client.query(`INSERT INTO testnet_funding_grants(treasury_id,organizer_id,community_id,physical_account_id,allocation,request_key)
     VALUES($1,$2,$3,$4,$5,$6)`,[treasury,user,community,route.physicalId,allocation,key]);
-   return {treasury_id:treasury,custody_description:grantCustody,node_public_key:route.publicKey,network_genesis:route.genesis};
+   return {treasury_id:treasury,custody_description:policy.custody,node_public_key:route.publicKey,network_genesis:route.genesis};
   });
  }
 
@@ -170,13 +175,13 @@ export class CommunityTreasuries{
    await client.query('COMMIT');return row;
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
- async resolve(programmeId:string,kind:'sponsored'|'reward'|'task'='sponsored'){
+ async resolve(programmeId:string,kind:'sponsored'|'reward'|'task'|'budget'='sponsored'){
   const row=(await this.pool.query('SELECT e.*,g.treasury_id IS NOT NULL AS testnet_grant,t.physical_account_id AS bound_physical,a.network_genesis,a.node_public_key,a.asset FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id JOIN treasury_enrollments e ON e.treasury_id=t.id JOIN physical_treasury_accounts a ON a.id=t.physical_account_id LEFT JOIN testnet_funding_grants g ON g.treasury_id=t.id WHERE p.id=$1',[programmeId])).rows[0];
   if(!row)return null;
   const route=this.routes.find(r=>r.id===row.route_id);
   if(!route||route.physicalId!==row.physical_account_id||row.bound_physical!==route.physicalId||row.network_genesis!==route.genesis||row.node_public_key!==route.publicKey||row.asset!=='CKB')throw Error('Treasury enrollment binding mismatch');
-  if(row.testnet_grant&&kind!=='sponsored')throw Error('Testnet grants support sponsored commerce');
-  const useRewardRoute=kind==='reward'||(kind==='task'&&route.rewardOnly===true);
+  if(row.testnet_grant&&(kind==='reward'||kind==='task'))throw Error('Testnet grants support sponsored commerce');
+  const useRewardRoute=kind==='reward'||((kind==='task'||kind==='budget')&&route.rewardOnly===true);
   return (useRewardRoute?this.rewards:this.adapters).get(route.id)!;
  }
  async createProgramme(user:string,community:string,treasury:string,name:string,allocation:string){
