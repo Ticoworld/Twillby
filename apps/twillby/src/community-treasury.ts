@@ -4,18 +4,20 @@ import type {Pool} from 'pg';
 import {RemoteTreasury} from './remote-treasury.js';
 import {activationTransaction} from './customer-activation.js';
 import type {TreasuryAdapter} from './treasury.js';
-export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;custody:string;sharedWithEmails?:string[];rewardOnly?:boolean};
+export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;custody:string;sharedWithEmails?:string[];rewardOnly?:boolean;pudgeDepositAddress?:string};
 const grantOption = 'twillby-pudge-commerce';
 const grantCustody = 'Shared operator-held Pudge test CKB. This grant authorizes sponsored commerce for one campaign.';
 type GrantPolicy = {routeId:string;provider:string;perFounder:bigint;total:bigint};
 
 export class CommunityTreasuries{
  private rewards=new Map<string,TreasuryAdapter>();
- private adapters=new Map<string,TreasuryAdapter>();
+ private adapters=new Map<string,RemoteTreasury>();
  constructor(private pool:Pool,private routes:EnrolledRoute[]){
   if(new Set(routes.map(r=>r.id)).size!==routes.length)throw Error('Duplicate treasury route');
   for(const r of routes){
    if(!/^[a-z0-9-]{3,80}$/.test(r.id)||!/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(r.gateway)||!/^[a-f0-9]{64}$/.test(r.enrollmentHash)||!r.ownerEmail||!r.custody||!r.physicalId||!/^(02|03)[a-f0-9]{64}$/.test(r.publicKey))throw Error('Invalid admitted treasury route');
+   if(r.pudgeDepositAddress&&(!/^ckt1[023456789acdefghjklmnpqrstuvwxyz]{40,120}$/.test(r.pudgeDepositAddress)||r.rewardOnly||r.sharedWithEmails?.length))
+    throw Error('Invalid dedicated Pudge deposit configuration');
    this.rewards.set(r.id,new RemoteTreasury(r.gateway,readFileSync(r.observerFile,'utf8').trim(),readFileSync(r.payerFile,'utf8').trim(),'reward'));
    this.adapters.set(r.id,new RemoteTreasury(r.gateway,readFileSync(r.observerFile,'utf8').trim(),readFileSync(r.payerFile,'utf8').trim(),'sponsored_order'));
   }
@@ -114,7 +116,22 @@ export class CommunityTreasuries{
   const email=member.email.toLowerCase();
   return this.routes.filter(route=>!route.rewardOnly&&
    [route.ownerEmail,...(route.sharedWithEmails??[])].some(owner=>owner.toLowerCase()===email))
-   .map(route=>({id:route.id,custodyDescription:route.custody}));
+   .map(route=>({id:route.id,custodyDescription:route.custody,
+    ...(route.pudgeDepositAddress&&{pudgeDepositAddress:route.pudgeDepositAddress})}));
+ }
+ async dedicatedFunding(user:string,community:string,treasuryId:string){
+  const routes=await this.availableRoutes(user,community);
+  const enrollment=(await this.pool.query(`SELECT route_id,physical_account_id FROM treasury_enrollments
+   WHERE treasury_id=$1 AND community_id=$2`,[treasuryId,community])).rows[0];
+  const route=this.routes.find(item=>item.id===enrollment?.route_id&&item.physicalId===enrollment.physical_account_id);
+  if(!route?.pudgeDepositAddress||!routes.some(item=>item.id===route.id))return null;
+  const view=await this.adapters.get(route.id)!.capacity();
+  if(view.physicalId!==route.physicalId||view.identity?.genesis!==route.genesis||
+    view.identity?.publicKey!==route.publicKey||view.identity?.asset!=='CKB')
+   throw Error('Treasury identity unavailable');
+  return {network:'pudge',asset:'CKB',pudgeDepositAddress:route.pudgeDepositAddress,
+   custodyDescription:route.custody,availableShannons:view.available,reservedShannons:view.reserved,
+   observedAt:view.observedAt};
  }
  async enroll(user:string,community:string,routeId:string,code:string){
   const route=this.routes.find(r=>r.id===routeId);
