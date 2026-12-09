@@ -71,7 +71,7 @@ export function HeroScene() {
   const cls = `scene p${phase}${phase >= 1 ? ' s1' : ''}${phase >= 2 ? ' s2' : ''}${phase >= 3 ? ' s3' : ''}`;
   return (
     <figure className={'hs' + (idle ? ' idle' : '')} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <div className="scene-wrap" onPointerMove={e => { if (reduced || e.pointerType !== 'mouse') return; const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', String(((e.clientX - r.left) / r.width - 0.5) * 2)); e.currentTarget.style.setProperty('--my', String(((e.clientY - r.top) / r.height - 0.5) * 2)); }} onPointerLeave={e => { e.currentTarget.style.setProperty('--mx', '0'); e.currentTarget.style.setProperty('--my', '0'); }}>
+      <div className="scene-wrap">
         <div className={cls} role="img" aria-label="Illustration. A customer is stuck in a product, the product sponsors an expert, the expert helps, and the product verifies the result.">
           <svg className="sc-stream" viewBox="0 0 36 34" aria-hidden="true"><path pathLength="1" d="M27.5 4.6C27.5 8.6 27.5 11 27.5 15.4" /></svg>
           <svg className="sc-stream sm" viewBox="0 0 26 29" aria-hidden="true"><path pathLength="1" d="M16 4.4C16 8 16 10.4 16 13.6" /></svg>
@@ -80,7 +80,7 @@ export function HeroScene() {
             <div className="sc-bar"><i /><i /><i /><span>relay.app/inventory</span></div>
             <div className="sc-body">
               <div className="sc-h"><b /><u /></div>
-              <div className="sc-rows"><span /><span /><span /><span /></div>
+              <div className="sc-rows">{[0, 1, 2, 3].map(i => <span key={i}><i /><b /><u /></span>)}</div>
               <div className="sc-alert bad">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z" /><path d="M12 10v4.5M12 17.2v.1" /></svg>
                 <div><b>Stock sync failed</b><small>Old updates overwrite new stock</small></div>
@@ -138,11 +138,12 @@ export function HeroScene() {
 export function StepArt({n}: {n: 1 | 2 | 3 | 4}) {
   if (n === 1) return (
     <svg className="il il-fund" viewBox="0 0 160 120" aria-hidden="true">
-      <rect className="il-card" x="18" y="14" width="64" height="92" rx="14" />
-      <rect className="il-level f-v" x="24" y="20" width="52" height="80" rx="9" />
-      <path className="il-line" d="M30 36h18M30 52h12M30 68h18" />
-      <path className="il-dash" pathLength="1" d="M82 40C96 40 98 34 108 34M82 60h26M82 80C96 80 98 86 108 86" />
-      {[26, 52, 78].map((y, i) => <g key={y} className="il-tok" style={{['--i' as string]: i}}><rect className="il-card" x="108" y={y} width="38" height="18" rx="9" /><circle className="f-s" cx="119" cy={y + 9} r="4.5" /><path className="il-line" d={`M128 ${y + 9}h12`} /></g>)}
+      <rect className="il-card" x="14" y="10" width="132" height="100" rx="14" />
+      <path className="il-line" d="M28 27h34" />
+      <rect className="il-track" x="28" y="40" width="104" height="14" rx="7" />
+      <rect className="il-seg f-v" x="28" y="40" width="62" height="14" rx="7" />
+      <rect className="il-seg s2 f-s" x="94" y="40" width="24" height="14" rx="7" />
+      {[0, 1, 2].map(i => <g key={i} className="il-tok" style={{['--i' as string]: i}}><circle className="il-card" cx={46 + i * 34} cy="84" r="13" /><circle className="f-m" cx={46 + i * 34} cy="80" r="4.2" /><path className="f-m" d={`M${39 + i * 34} 92a7 7 0 0 1 14 0z`} /></g>)}
     </svg>
   );
   if (n === 2) return (
@@ -229,7 +230,7 @@ export function Limits() {
 export function OutcomeSample() {
   return <figure className="oc" aria-label="Sample outcomes view">
     <figcaption><span>Outcomes</span><em>Sample</em></figcaption>
-    <div className="oc-big"><b><CountUp to={38} /></b><span>verified activations</span></div>
+    <div className="oc-big"><b>38</b><span>verified activations</span></div>
     <svg className="oc-chart" viewBox="0 0 300 110" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id="ocg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".28" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
       <path className="oc-area" fill="url(#ocg)" d="M0 96C30 92 40 80 70 78S110 70 130 58S170 52 190 38S240 30 300 12V110H0z" />
@@ -299,4 +300,20 @@ export function Thread() {
   return <svg ref={root} className="thread" width={geo?.w ?? 0} height={geo?.h ?? 0} viewBox={`0 0 ${geo?.w ?? 0} ${geo?.h ?? 0}`} aria-hidden="true">
     {geo && <><path className="t-a" d={geo.a} /><path className="t-b" d={geo.b} /><circle r="5" className="t-n" /></>}
   </svg>;
+}
+
+/* ───────── marquee that moves only when you scroll ───────── */
+
+export function ScrollMarquee({items}: {items: string[]}) {
+  const box = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    const el = box.current; if (!el || reduced) return;
+    let raf = 0;
+    const draw = () => { raf = 0; const half = el.scrollWidth / 2; const r = el.parentElement!.getBoundingClientRect(); const t = (innerHeight - r.top) * 0.45; el.style.transform = `translate3d(${-(t % half)}px,0,0)`; };
+    const on = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    draw(); addEventListener('scroll', on, {passive: true}); addEventListener('resize', on);
+    return () => { removeEventListener('scroll', on); removeEventListener('resize', on); cancelAnimationFrame(raf); };
+  }, [reduced]);
+  return <div className="lp-marq" aria-hidden="true"><div ref={box}>{[0, 1].map(k => <ul key={k}>{items.map(w => <li key={w + k}>{w}<svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" /></svg></li>)}</ul>)}</div></div>;
 }

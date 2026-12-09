@@ -3,7 +3,7 @@ import {api} from '../api.js';
 import {Art, Icon, Logo, Mark} from './art.js';
 import {Button, Sheet, kindInfo, money, type Member} from './core.js';
 import {invitePreview, type InvitePreview} from './activation.js';
-import {HeroScene, Layers, Limits, OutcomeSample, Reveal, RoleArt, StepArt, Thread} from './landing-visuals.js';
+import {HeroScene, Layers, Limits, OutcomeSample, Reveal, RoleArt, StepArt} from './landing-visuals.js';
 import './landing.css';
 
 type Preview = {name: string; offers: {title: string; brief: string; kind: keyof typeof kindInfo; amount: string; unitSeconds: number}[]};
@@ -127,14 +127,12 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
         <a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try the Relay demo</a>
       </div>
       <ul className="lp-trust" style={{['--d' as string]: 3}}>
-        {['Customers pay nothing', 'Experts paid on delivery', 'Results verified by you'].map(t => <li key={t}><Icon name="check" size={16} fill={false} />{t}</li>)}
+        {['Customers pay nothing', 'Experts paid on delivery', 'Results verified by your product'].map(t => <li key={t}><Icon name="check" size={16} fill={false} />{t}</li>)}
       </ul>
     </div>
     <HeroScene />
   </section>;
 }
-
-const STUCK = ['First API call', 'OAuth redirect loops', 'Webhook retries', 'Data import stalls', 'Field mapping', 'SSO setup', 'Billing sync', 'Go-live checklist'];
 
 const FAQ: [string, string][] = [
   ['Does my customer need a wallet?', 'No. They sign in, ask for help, and your allowance covers it.'],
@@ -150,19 +148,11 @@ const P = ({k, c = ''}: {k: string; c?: string}) => <i className={`pt pt-${k} ${
 /** The product site: one idea per section, shown before it is told. A single thread runs down the margin and ties the sections together. */
 function Marketing({start}: {start: (signIn: boolean) => void}) {
   return <div className="lp">
-    <Thread />
-    <section className="lp-tick" aria-label="Where customers get stuck">
-      <p className="lp-tick-l">Where customers stall</p>
-      <div className="lp-marq" aria-hidden="true"><div>{[0, 1].map(k => <ul key={k}>{STUCK.map(w => <li key={w + k}>{w}<svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" /></svg></li>)}</ul>)}</div></div>
-      <ul className="sr-only">{STUCK.map(w => <li key={w}>{w}</li>)}</ul>
-    </section>
-
     <section id="how" className="lp-sec lp-how" aria-labelledby="lp-how">
-      <P k="plus" c="a" />
-      <Reveal className="lp-head"><h2 id="lp-how">From stuck to <em>verified</em> in four steps.</h2></Reveal>
+      <Reveal className="lp-head"><h2 id="lp-how">From stuck to verified in four steps.</h2></Reveal>
       <ol className="lp-steps">
-        {([['Fund', 'Set a budget and an allowance per customer.', 'dots'], ['Invite', 'Send a link, or offer help inside your product.', 'hatch'], ['Help', 'An expert helps live, by review or with a guide.', 'plus'], ['Verify', 'Your server confirms the goal was reached.', 'rings']] as const).map(([h, t, pat], i) => (
-          <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><P k={pat} /><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
+        {([['Fund', 'Set a budget and an allowance per customer.', 'dots'], ['Invite', 'Send a link, or offer help inside your product.', 'hatch'], ['Help', 'A live session, a written review or a guide.', 'plus'], ['Verify', 'Your server confirms the goal was reached.', 'rings']] as const).map(([h, t, pat], i) => (
+          <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
         ))}
       </ol>
     </section>
@@ -170,15 +160,15 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     <section id="proof" className="lp-sec lp-proof" aria-labelledby="lp-proof">
       <div className="lp-frame">
         <P k="hatch" c="a" />
-        <Reveal className="lp-proof-l"><h2 id="lp-proof">A finished session isn&apos;t an <em>activated</em> customer.</h2><Layers /></Reveal>
+        <Reveal className="lp-proof-l"><h2 id="lp-proof">A finished session isn&apos;t an activated customer.</h2><Layers /></Reveal>
         <Reveal d={1} className="lp-proof-r"><OutcomeSample /></Reveal>
       </div>
     </section>
 
     <section className="lp-dark" aria-labelledby="lp-lim">
-      <P k="rings" c="a" /><P k="plus" c="b" />
+      <P k="rings" c="a" />
       <div className="lp-dark-in">
-        <Reveal className="lp-head"><h2 id="lp-lim">Every payment passes <em>three limits.</em></h2></Reveal>
+        <Reveal className="lp-head"><h2 id="lp-lim">Every payment passes three limits.</h2></Reveal>
         <Limits />
         <Reveal as="ul" className="lp-facts" d={1}>
           <li><Icon name="lock" size={18} fill={false} />Experts are paid directly. Twillby never holds funds.</li>
@@ -189,24 +179,22 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     </section>
 
     <section id="roles" className="lp-sec" aria-labelledby="lp-roles">
-      <Reveal className="lp-head"><h2 id="lp-roles">Three people. <em>One loop.</em></h2></Reveal>
+      <Reveal className="lp-head"><h2 id="lp-roles">Three people. One loop.</h2></Reveal>
       <div className="lp-roles">
-        <Reveal as="article" className="lp-role t1"><span className="lp-art"><P k="grid" /><RoleArt role="team" /></span><h3>Software teams</h3><p>Turn stuck customers into activated ones.</p><Button tone="primary" onClick={() => start(false)}>Start a campaign</Button></Reveal>
-        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><P k="dots" /><RoleArt role="customer" /></span><h3>Customers</h3><p>Get real help. Pay nothing.</p><a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try it as a customer</a></Reveal>
-        <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><P k="hatch" /><RoleArt role="expert" /></span><h3>Experts</h3><p>Get paid for the help you deliver.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
+        <Reveal as="article" className="lp-role t1"><span className="lp-art"><RoleArt role="team" /></span><h3>Software teams</h3><p>Turn stuck customers into activated ones.</p><Button tone="primary" onClick={() => start(false)}>Start a campaign</Button></Reveal>
+        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Get real help. Pay nothing.</p><a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try it as a customer</a></Reveal>
+        <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><RoleArt role="expert" /></span><h3>Experts</h3><p>Get paid for the help you deliver.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
       </div>
     </section>
 
     <section id="faq" className="lp-sec lp-faq" aria-labelledby="lp-faq">
-      <P k="plus" c="c" />
-      <Reveal className="lp-head"><h2 id="lp-faq">Before you <em>start.</em></h2></Reveal>
+      <Reveal className="lp-head"><h2 id="lp-faq">Before you start.</h2></Reveal>
       <Reveal className="lp-faq-l" d={1}>{FAQ.map(([q, a]) => <details key={q}><summary>{q}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></summary><p>{a}</p></details>)}</Reveal>
     </section>
 
     <Reveal as="section" className="lp-end" aria-label="Get started">
-      <P k="weave" c="a" /><P k="rings" c="b" />
-      <Mark size={48} animate />
-      <h2>Help your next <em>stuck</em> customer.</h2>
+      <Mark size={44} />
+      <h2>Help your next stuck customer.</h2>
       <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => start(false)}>Start a campaign</Button><a className="btn line" href="/sponsor-integration.md">Read the integration guide</a></div>
     </Reveal>
   </div>;
