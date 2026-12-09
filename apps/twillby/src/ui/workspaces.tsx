@@ -174,19 +174,33 @@ export function Provider({member}: {member: Member}) {
   const [sheet, setSheet] = useState(false);
   const enrolled = (profiles.value ?? []).length > 0;
   const reload = async () => { await refresh(); await profiles.reload(); };
+  const firstRun = !profiles.loading && !enrolled && incoming.length === 0 && mineOffers.length === 0;
   return <div className="page">
     <div className="page-head"><h1>Expert workspace</h1><Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
-    <ExpertDesk cases={incoming} />
+    {firstRun ? <ExpertStart /> : <ExpertDesk cases={incoming} />}
     <div className="bench" style={{marginTop: 28}}>
-      <section><h2 style={{marginBottom: 10}}>Your services</h2>
+      {!firstRun && <section><h2 style={{marginBottom: 10}}>Your services</h2>
         {profiles.loading ? <Skeletons rows={2} h={64} /> : !mineOffers.length ? <div className="stub-empty"><Icon name="plus" size={22} fill={false} /><b>{enrolled ? 'Publish your first service' : 'No services yet'}</b>{enrolled ? <Button tone="primary" small onClick={() => setSheet(true)}>New service</Button> : <small>Add a payout account to start</small>}</div> :
-          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>
+          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>}
       <section><div className="panel"><div className="row between"><b>Payout account</b><span className={'status ' + (enrolled ? 'on' : 'wait')}>{enrolled ? 'Verified' : 'Not added'}</span></div>
         {enrolled && <p className="small muted" style={{margin: '6px 0 0'}}>{(profiles.value ?? []).map(p => p.name).join(', ')}</p>}
-        <ProviderEnroll run={run} refresh={reload} open={!enrolled && !profiles.loading} label={enrolled ? 'Add another' : 'Add payout account'} /></div></section>
+        <ProviderEnroll run={run} refresh={reload} open={enrolled ? false : undefined} label={enrolled ? 'Add another' : 'Add payout account'} /></div></section>
     </div>
     <PublishSheet open={sheet} onClose={() => setSheet(false)} profiles={profiles.value ?? []} views={views} />
   </div>;
+}
+
+/** First run for an independent expert: what happens, in order, and what to do now. */
+function ExpertStart() {
+  return <section className="panel" aria-label="Get set up">
+    <h2 style={{margin: '0 0 4px'}}>Get paid to unblock customers</h2>
+    <p className="muted" style={{margin: '0 0 18px'}}>Sponsors fund your help for their stuck customers. You are paid directly for delivered work, and Twillby never holds your money.</p>
+    <ol className="setup">
+      <li><div className="setup-n">1</div><div className="setup-b"><h3>Connect a payout account</h3><p className="small muted">The Fiber account you are paid to. You prove it is yours by signing a test invoice in Funds. Never pay that invoice.</p><a className="btn primary small" href="/app/wallet?for=payout">Set up in Funds</a></div></li>
+      <li><div className="setup-n">2</div><div className="setup-b"><h3>Publish a service</h3><p className="small muted">A live session, a written review or a resource, with your price. You can do this once your payout account is verified.</p></div></li>
+      <li><div className="setup-n">3</div><div className="setup-b"><h3>A sponsor approves it</h3><p className="small muted">Customers pick you from the sponsor&apos;s approved list, and their problem arrives here. If a sponsor invited you, open their link instead.</p></div></li>
+    </ol>
+  </section>;
 }
 
 function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose: () => void; profiles: any[]; views: ProgrammeView[]}) {

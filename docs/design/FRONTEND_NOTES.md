@@ -251,3 +251,16 @@ Verified against the real stack: `ui-real-integration` (handoff, retry, verified
 - **Relay help section:** now says why to use it (a sponsor pays an expert, no wallet) and, for visitors without a code, that access is by private tester code. Previously a judge hit an unexplained password box.
 - **Planner:** "Workshop Commons members ... community sponsorship" replaced with sponsored-pass wording; removed a duplicate checkout link and stray `</form>` from the root `index.html`.
 - **Multi-sponsor provider view:** the frontend is ready (Paid by breakdown), but the backend has one enrolled commerce treasury, so it cannot be exercised on Pudge until a second funded sponsor route exists.
+
+## v5.7 Public release `fe7514d` inspected; first-run for strangers
+
+Deployed and confirmed: new title, UTF-8 Relay header, social image. Not yet deployed (commits after `793aea3`): Relay result and help copy, Planner wording.
+
+Real-stack walk of a brand-new founder and a brand-new expert (no seeded data), which found:
+- **Visual defect:** every empty state with a button rendered a huge stretched pill and giant icon (`.empty svg` sized the button's icon to 160px). Fixed (`.empty>svg`).
+- **Landing:** the hero visual was a budget card and a session control that did not tell the story. It is now one readable example (stuck customer, who pays, verified result), labelled as an example from Relay, no invented amounts. Signed-out `/app/organizer` and `/app/provider` now show founder and expert headlines and sign-up actions instead of the generic page.
+- **Expert first run:** zeros, an empty case list, a disabled button and a payout form saying "must never be paid" gave no path. Now a three-step start (payout account, service, sponsor approval) with a link to Funds that opens the account setup and says sponsors pay there. The Funds line no longer says "Optional" for an expert.
+- **Founder first run:** the budget step was a dead end of "Admitted route ID / Enrollment code" under "infrastructure operator". The wording now says what the two values are and who issues them.
+
+### Blocker for Codex (independent sponsor onboarding)
+A stranger cannot fund a campaign without an operator-issued route ID and one-time code, so self-serve sponsor onboarding is not possible on Pudge today. The frontend is honest about this but cannot remove it. A sponsor-facing way to obtain funding (an operator-issued code with a request form, or a demo treasury attached to new campaigns with a low cap) would complete the independent path. The multi-sponsor "Paid by" earnings view also still needs a second sponsor treasury to qualify.

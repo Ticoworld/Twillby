@@ -61,6 +61,8 @@ export async function commerceFixture(kind='session',network='isolated-devnet'){
   await pool.query('DELETE FROM activation_blocker_agreements WHERE agreement_id=ANY($1::uuid[])',[ids]);
   await pool.query('DELETE FROM commerce_units WHERE agreement_id=ANY($1::uuid[])',[ids]);await pool.query('DELETE FROM commerce_agreements WHERE programme_id=$1',[f.programme]);
   await pool.query('DELETE FROM commerce_sponsorships WHERE offer_id IN (SELECT id FROM commerce_offers WHERE programme_id=$1)',[f.programme]);
+  await pool.query('DELETE FROM sponsor_milestone_observations WHERE integration_id IN (SELECT id FROM sponsor_integrations WHERE programme_id=$1)',[f.programme]);
+  await pool.query('DELETE FROM sponsor_activation_cases WHERE integration_id IN (SELECT id FROM sponsor_integrations WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM customer_allowance_adjustments WHERE allowance_id IN (SELECT id FROM customer_allowances WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM customer_allowances WHERE programme_id=$1',[f.programme]);
   await pool.query('DELETE FROM activation_invitation_offers WHERE invitation_id IN (SELECT id FROM invitations WHERE programme_id=$1)',[f.programme]);
