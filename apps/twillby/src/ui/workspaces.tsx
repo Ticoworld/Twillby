@@ -21,64 +21,87 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-const OTABS = [['overview', 'Campaign'], ['outcomes', 'Outcomes'], ['access', 'Recipients'], ['offers', 'Experts & services'], ['connect', 'Your product'], ['rewards', 'Rewards']] as const;
+export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['rewards', 'Rewards', 'gift']] as const;
+export type OrgTab = (typeof ORG_NAV)[number][0];
+export const orgTab = (search: string): OrgTab => { const t = new URLSearchParams(search).get('tab'); return ORG_NAV.some(([k]) => k === t) ? t as OrgTab : 'overview'; };
+
 export function Organizer() {
-  const {data} = useApp();
+  const {data, search} = useApp();
   const d = data!;
   const orgs = d.communities.filter(c => c.role === 'organizer');
   const views = d.programmes.filter(v => v.community.role === 'organizer');
-  const [sel, setSel] = useState(''), [tab, setTab] = useState<(typeof OTABS)[number][0]>('overview'), [create, setCreate] = useState(false);
+  const [sel, setSel] = useState(''), [create, setCreate] = useState(false);
+  const tab = orgTab(search);
   const view = views.find(v => v.programme.id === sel) ?? views[0];
-  const {run, refresh} = useApp();
-  if (!orgs.length) return <div className="page"><div className="page-head"><h1>Activation campaigns</h1></div><Empty spot="community" title="No campaign yet"><p>Start one to fund expert help for users who are stuck, within a budget you control.</p><Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></Empty><CampaignWizard open={create} onClose={() => setCreate(false)} /></div>;
+  const {run, refresh, go} = useApp();
+  if (!orgs.length) return <div className="page"><div className="page-head"><h1>Campaigns</h1></div><Empty spot="community" title="Sponsor help for your customers"><p>A campaign pays experts to unblock customers who are stuck, inside a budget you set. You only pay for help that is used.</p><Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></Empty><CampaignWizard open={create} onClose={() => setCreate(false)} /></div>;
+  const label = ORG_NAV.find(([k]) => k === tab)![1];
   return <div className="page">
-    <div className="page-head"><div><h1>Activation campaigns</h1><p>{orgs.map(o => o.name).join(', ')}</p></div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
-    {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these communities'}, but no programme exists yet. Connect a treasury and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
+    <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {view.programme.name}</p>}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
+    {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />
-      <div className="workspace-tabs"><Segmented label="Campaign sections" value={tab} onChange={setTab} options={OTABS} /><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status}</span></div>
-      {tab === 'overview' && <Overview view={view} orgs={orgs} onConnect={() => setTab('connect')} />}
+      {tab === 'overview' && <Overview view={view} onGo={t => go('/app/organizer' + (t === 'overview' ? '' : '?tab=' + t))} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
-      {tab === 'access' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Single-service access</summary><Access key={view.programme.id} view={view} /></details></div>}
-      {tab === 'offers' && <OrgOffers view={view} />}
-      {tab === 'connect' && <Integration key={view.programme.id} view={view} />}
+      {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Give one customer access to one service</summary><Access key={view.programme.id} view={view} /></details></div>}
+      {tab === 'experts' && <OrgOffers view={view} />}
+      {tab === 'product' && <Integration key={view.programme.id} view={view} />}
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}
     </>}
     <CampaignWizard open={create} onClose={() => setCreate(false)} />
   </div>;
 }
 
-function Overview({view, orgs, onConnect}: {view: ProgrammeView; orgs: {id: string; name: string}[]; onConnect: () => void}) {
+function Kpi({label, value, sub, tone, na}: {label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: 'key'; na?: boolean}) {
+  return <div className={'kpi' + (tone ? ' ' + tone : '')}><span className="kpi-l">{label}</span>{na ? <b className="kpi-v na">{value}</b> : <b className="kpi-v num">{value}</b>}{sub && <small>{sub}</small>}</div>;
+}
+
+/** The four numbers a founder checks first. Every figure is read from the server. */
+function Headline({pid, published, onGo}: {pid: string; published: boolean; onGo: (t: OrgTab) => void}) {
+  const b = useFetch(() => api<any>('/commerce/programmes/' + pid + '/budget'), [pid], 6000);
+  const a = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 8000);
+  const met = useFetch(() => published ? activationApi.metrics(pid) : Promise.resolve(null), [pid, published], 15000);
+  const v = b.value, m = met.value, act = a.value;
+  const free = v && v.uncommitted_allocation != null ? (() => { const un = BigInt(v.uncommitted_allocation), pr = BigInt(v.unreserved_permissions ?? '0'); return un > pr ? un - pr : 0n; })() : null;
+  const customers = act?.allowances.length ?? 0, waiting = (act?.invitations ?? []).filter(i => !i.used_by && !i.revoked_at && Date.parse(i.expires_at) > Date.now()).length;
+  const verified = m?.verified_milestones != null;
+  return <section className="kpis" aria-label="Campaign at a glance">
+    <Kpi label="Available to assign" value={free != null ? money(String(free)) : v ? money(v.allocation) : '—'} na={!v} sub={v ? 'of ' + money(v.allocation) + ' campaign budget' : undefined} />
+    <Kpi label="Customers" value={act ? customers : '—'} na={!act} sub={act ? (waiting ? waiting + (waiting === 1 ? ' invitation' : ' invitations') + ' waiting' : customers ? 'with an active allowance' : 'None invited yet') : undefined} />
+    <Kpi label="Spent on help" value={m ? money(m.programme_spent_shannons) : v ? money(v.spent) : '—'} na={!m && !v} sub={v && BigInt(v.reserved) > 0n ? money(v.reserved) + ' reserved for ongoing work' : 'Paid to experts so far'} />
+    <Kpi tone="key" label={verified ? 'Verified activations' : 'Goals reached'} value={m ? (verified ? m.verified_milestones : m.blockers_with_achieved_milestone) : '—'} na={!m} sub={<>{verified ? 'Confirmed by your product' : 'Confirmed by you'} · <button className="link" onClick={() => onGo('outcomes')}>See outcomes</button></>} />
+  </section>;
+}
+
+function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}) {
   const {run, refresh, toast} = useApp();
   const [busy, act] = useAction(run);
   const [invite, setInvite] = useState(false);
   const pid = view.programme.id, published = view.programme.status === 'published';
   const act1 = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 30000);
-  const met = useFetch(() => published ? activationApi.metrics(pid) : Promise.resolve(null), [pid, published], 30000);
-  const m = met.value;
   const milestone = act1.value?.milestone?.definition ?? null;
-  return <div className="bench">
-    <div className="col" style={{gap: 18}}>
-    <Budget key={pid} id={pid} />
-    <FundingPanel communityId={view.community.id} />
-    <div className="panel"><h2>Outcomes</h2>
-      {met.loading && !m && published ? <div className="skel" style={{height: 120}} /> : <dl className="outcomes">
-        <div><dt>Spent on problems</dt><dd className="num">{m ? money(m.blocker_linked_spent_shannons) : '—'}</dd></div>
-        <div><dt>Confirmed resolved</dt>{m ? <dd className="num">{m.confirmed_resolved_blockers}</dd> : <dd className="na">Not yet recorded</dd>}</div>
-        <div><dt>Sponsor marked goal achieved</dt>{m ? <dd className="num">{m.blockers_with_achieved_milestone}</dd> : <dd className="na">Not yet recorded</dd>}</div>
-        {m?.verified_milestones != null && <div><dt>Verified by product</dt><dd className="num">{m.verified_milestones}</dd></div>}
-        {m?.cost_per_verified_milestone_shannons != null && <div><dt>Cost per verified milestone</dt><dd className="num">{money(m.cost_per_verified_milestone_shannons)}</dd></div>}
-        <div><dt>Cost per confirmed resolution</dt>{m?.cost_per_confirmed_resolution_shannons ? <dd className="num">{money(m.cost_per_confirmed_resolution_shannons.split('.')[0])}</dd> : <dd className="na">Not yet available</dd>}</div>
-      </dl>}</div>
-    </div>
-    <div className="col" style={{gap: 18}}>
-    <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} />
-    {published && <div className="panel col"><h2>Inside your product</h2><p className="muted" style={{margin: 0}}>Offer funded help at the moment a customer gets stuck, from your own app.</p><div><Button tone="soft" small onClick={onConnect}>Set up the integration</Button></div></div>}
-    <div className="panel col"><h2>{view.programme.name}</h2>
-      {view.programme.status === 'draft' && <><p className="muted">This campaign is a draft. Activate it so invited customers can see the experts you approved.</p><div><Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign active.'); })}>Activate campaign</Button></div></>}
-      {published && <><p className="muted">Create a funded invitation. The customer signs in and lands on their allowance.</p>
-        <div className="row wrap"><Button tone="soft" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set the goal first.</small>}</div></>}
-    </div>
-    <div className="panel"><h2 style={{marginBottom: 10}}>Connect funding or start another</h2>{orgs.filter(o => o.id === view.community.id).map(o => <TreasuryPanel key={o.id} communityId={o.id} run={run} refresh={refresh} />)}</div>
+  const customers = act1.value?.allowances.length ?? 0, invitations = act1.value?.invitations?.length ?? 0;
+  const next = !published ? {t: 'Activate your campaign', p: 'It is a draft. Activate it so invited customers can see the experts you approved.', go: null}
+    : !view.offers.some(o => o.state === 'published') ? {t: 'Approve an expert', p: 'Customers need someone to ask. Invite an expert, or offer a service yourself.', go: 'experts' as OrgTab}
+    : !milestone ? {t: 'Say what counts as activated', p: 'Describe the result you want customers to reach. It is how Twillby measures whether help worked.', go: null}
+    : act1.value && customers === 0 && invitations === 0 ? {t: 'Invite your first customer', p: 'Create an invitation with an allowance. They sign in and can ask an expert straight away.', go: null} : null;
+  return <div className="col" style={{gap: 22}}>
+    {next && <div className="next" role="note"><div><b>{next.t}</b><p>{next.p}</p></div>
+      {!published ? <Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign live.'); })}>Activate campaign</Button>
+        : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>Go to experts</Button>
+        : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
+    <Headline pid={pid} published={published} onGo={onGo} />
+    <div className="bench">
+      <div className="col" style={{gap: 18}}>
+        <Budget key={pid} id={pid} />
+        <FundingPanel communityId={view.community.id} />
+        <details className="panel more manage"><summary>Manage funding</summary><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></details>
+      </div>
+      <div className="col" style={{gap: 18}}>
+        {published && <div className="panel col"><h2>Sponsored access</h2><p className="muted" style={{margin: 0}}>Invite a customer with an allowance they can spend on the experts you approved.</p>
+          <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set the goal first.</small>}</div></div>}
+        <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} />
+        {published && <div className="panel col"><h2>Product integration</h2><p className="muted" style={{margin: 0}}>Offer sponsored help at the moment a customer gets stuck, from inside your own app.</p><div><Button tone="soft" small onClick={() => onGo('product')}>Set up the integration</Button></div></div>}
+      </div>
     </div>
     <InviteSheet view={view} open={invite} onClose={() => setInvite(false)} milestone={!!milestone} onIssued={() => void act1.reload()} />
   </div>;
@@ -91,15 +114,15 @@ function Access({view}: {view: ProgrammeView}) {
   const people = useFetch(() => api<{id: string; display_name: string}[]>('/communities/' + view.community.id + '/members'), [view.community.id]);
   const published = view.offers.filter(o => o.state === 'published');
   return <div className="cockpit">
-    <div className="panel"><h2>Who has access</h2><p className="small muted" style={{marginBottom: 6}}>A limit is permission to use a service, not cash. Revoking stops new charges; reserved payments stay until reconciled.</p>
-      {grants.loading ? <Skeletons rows={2} h={60} /> : !(grants.value ?? []).length ? <Empty spot="activity" title="Nobody has access yet"><p>Give a recipient a limit for an approved service and it appears here.</p></Empty> :
+    <div className="panel"><h2>Who can use what</h2><p className="small muted" style={{marginBottom: 6}}>A limit is permission to use a service, not cash. Revoking stops new charges; reserved payments stay until reconciled.</p>
+      {grants.loading ? <Skeletons rows={2} h={60} /> : !(grants.value ?? []).length ? <Empty spot="activity" title="No one yet"><p>Give a customer a limit for an approved service and it appears here.</p></Empty> :
         <div className="list">{grants.value!.map(g => { const gone = g.revoked_at || new Date(g.expires_at).getTime() <= Date.now(); return <div className="item" key={g.id} style={{flexWrap: 'wrap'}}><span className="dot sun"><Icon name="shield" size={20} /></span><span className="grow"><b>{g.title} · {g.display_name}</b><small>{money(g.spending_limit)} limit · {money(g.reserved)} reserved · {money(g.spent)} spent · {g.revoked_at ? 'Revoked' : gone ? 'Expired' : 'Expires ' + new Date(g.expires_at).toLocaleString()}</small></span>
           {!g.revoked_at && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/commerce/sponsorships/' + g.id + '/revoke', 'POST', {}); await grants.reload(); await refresh(); })}>Revoke</Button>}</div>; })}</div>}</div>
     <form className="panel form" onSubmit={e => { const v = form(e); void act(async () => { await api('/commerce/offers/' + v.offer + '/sponsorships', 'POST', {memberId: v.member, limit: ckbToShannons(v.limit), expiresAt: new Date(Date.now() + 86400000).toISOString()}); await grants.reload(); toast('Access granted for 24 hours.'); }); }}>
       <h2>Give access</h2>
-      {!published.length ? <p className="notice">Approve an expert or service first, then give recipients access to it.</p> : people.error ? <p className="notice bad">Members could not be loaded.</p> : !(people.value ?? []).length ? <p className="notice">No recipients yet. Share an invitation from the Campaign tab.</p> : <>
+      {!published.length ? <p className="notice">Approve an expert or service first, then give customers access to it.</p> : people.error ? <p className="notice bad">Members could not be loaded.</p> : !(people.value ?? []).length ? <p className="notice">No customers yet. Invite one from Overview.</p> : <>
         <label className="field">Expert or service<select name="offer">{published.map(o => <option key={o.id} value={o.id}>{o.title}</option>)}</select></label>
-        <label className="field">Recipient<select name="member">{people.value!.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
+        <label className="field">Customer<select name="member">{people.value!.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
         <label className="field">24-hour limit (CKB)<input name="limit" inputMode="decimal" required /></label>
         <Button tone="sun" busy={busy}>Give access</Button></>}
     </form>

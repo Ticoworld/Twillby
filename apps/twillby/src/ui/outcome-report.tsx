@@ -69,28 +69,30 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
   const review = rows.filter(x => x.r.sponsor === null && x.b.assistance.length > 0);
   const noHelp = rows.filter(x => x.r.sponsor === null && x.b.assistance.length === 0);
   const shown = rows.filter(x => filter === 'all' || (filter === 'review' ? review.includes(x) : filter === 'confirmed' ? confirmed.includes(x) : !confirmed.includes(x)));
-  const bar = (n: number) => ({width: (rows.length ? Math.max(n ? 6 : 0, Math.round(n / rows.length * 100)) : 0) + '%'});
   const current = blockers.find(b => b.id === openId) ?? null;
   const timeTo = medianSeconds(blockers);
 
+  const customerSays = rows.filter(x => x.r.customer === 'resolved').length;
+  const verifiedN = m?.verified_milestones != null ? Number(m.verified_milestones) : null;
   return <div className="report">
-    <div className="rp-head">
-      <div className="rp-hero"><span className="eyebrow">Cost per confirmed resolution</span>
-        {m?.cost_per_confirmed_resolution_shannons ? <span className="num rp-big">{money(whole(m.cost_per_confirmed_resolution_shannons))}</span> : <span className="rp-big na">Not yet available</span>}
-        <small>{m ? <>{money(m.blocker_linked_spent_shannons)} spent on problems · <b>{m.confirmed_resolved_blockers}</b> confirmed by you</> : 'Metrics are unavailable right now.'}</small></div>
-      <div className="rp-bars" role="img" aria-label={`${confirmed.length} confirmed resolved, ${review.length} awaiting your review, ${unresolved.length} not resolved, ${noHelp.length} without help`}>
-        <div><span>Confirmed</span><i className="g" style={bar(confirmed.length)} /><b>{confirmed.length}</b></div>
-        <div><span>To review</span><i className="s" style={bar(review.length)} /><b>{review.length}</b></div>
-        <div><span>Not resolved</span><i className="r" style={bar(unresolved.length)} /><b>{unresolved.length}</b></div>
-        <div><span>No help yet</span><i className="n" style={bar(noHelp.length)} /><b>{noHelp.length}</b></div>
-      </div></div>
-    {m?.verified_milestones != null && <div className="rp-verified" aria-label="Verified by your product">
-      <div><span className="eyebrow">Verified by your product</span><b className="num">{m.verified_milestones}</b><small>{rows.length ? 'of ' + rows.length + (rows.length === 1 ? ' case' : ' cases') : 'cases'}</small></div>
-      <div><span className="eyebrow">Time to milestone</span>{timeTo != null ? <b>{duration(timeTo)}</b> : <b className="na">Not yet available</b>}<small>median, from request to verification</small></div>
-      <div><span className="eyebrow">Cost per verified milestone</span>{m.cost_per_verified_milestone_shannons ? <b className="num">{money(whole(m.cost_per_verified_milestone_shannons))}</b> : <b className="na">Not yet available</b>}<small>settled spend on verified cases</small></div></div>}
-    {m && <div className="rp-plan"><span className="eyebrow">Goal</span><b>{milestone ?? 'No goal set'}</b>
-      <span className="muted"> · <b className="num">{m.blockers_with_achieved_milestone}</b> marked reached by you · {money(m.programme_spent_shannons)} spent in total{m.sponsored_commerce_spent_shannons !== m.blocker_linked_spent_shannons && <>, {money(m.blocker_linked_spent_shannons)} tied to a problem</>}</span></div>}
-    {rows.length === 0 ? <Empty spot="activity" title="No problems filed yet"><p>When a recipient describes what is blocking them, the case appears here with every payment and answer.</p></Empty> : <>
+    {m && <section className={'rp-verified' + (verifiedN ? ' has' : '')} aria-label="Verified outcomes">
+      <div className="rpv-main"><span className="eyebrow">{verifiedN != null ? 'Verified outcomes' : 'Goals reached'}</span>
+        <b className="rpv-n num">{verifiedN != null ? verifiedN : m.blockers_with_achieved_milestone}</b>
+        <small>{verifiedN != null ? 'customers your own product confirmed reached the goal' + (rows.length ? ', out of ' + rows.length + (rows.length === 1 ? ' request' : ' requests') : '') : 'customers you confirmed reached the goal'}</small></div>
+      {verifiedN != null && <div className="rpv-side">
+        <div><span className="eyebrow">Time to activation</span>{timeTo != null ? <b>{duration(timeTo)}</b> : <b className="na">Not yet available</b>}<small>median, from request to verified</small></div>
+        <div><span className="eyebrow">Cost per activation</span>{m.cost_per_verified_milestone_shannons ? <b className="num">{money(whole(m.cost_per_verified_milestone_shannons))}</b> : <b className="na">Not yet available</b>}<small>settled spend on verified cases</small></div></div>}
+    </section>}
+    {m && <section className="rp-trust" aria-label="How each outcome is known">
+      <div><b className="num">{customerSays}</b><span>Customer says solved</span></div>
+      <div><b className="num">{confirmed.length}</b><span>Sponsor confirmed</span></div>
+      <div className="key"><b className="num">{verifiedN ?? 0}</b><span>Product-verified</span></div>
+      <p>Three separate checks. Only product-verified comes from your own system, not from anyone&apos;s say-so.</p></section>}
+    {m && <p className="rp-line"><span><b className="num">{money(m.blocker_linked_spent_shannons)}</b> spent on customer requests</span>
+      <span>{m.cost_per_confirmed_resolution_shannons ? <><b className="num">{money(whole(m.cost_per_confirmed_resolution_shannons))}</b> per sponsor-confirmed resolution</> : 'Cost per resolution appears once you confirm one'}</span>
+      <span>Goal: <b>{milestone ?? 'not set'}</b></span></p>}
+    {!m && <p className="notice">Metrics are unavailable right now.</p>}
+    {rows.length === 0 ? <Empty spot="activity" title="No customer requests yet"><p>When a customer asks for help, the request appears here with every payment, the expert&apos;s answer and the result.</p><a className="btn primary" href="/app/organizer?tab=customers">Invite a customer</a></Empty> : <>
       <div className="chips" role="group" aria-label="Filter cases">{([['all', 'All'], ['review', 'To review'], ['confirmed', 'Confirmed'], ['open', 'Not confirmed']] as const).map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '')} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}</div>
       <div className="panel list" style={{padding: '4px 16px'}}>{shown.length === 0 ? <p className="muted" style={{padding: 16}}>Nothing in this view.</p> : shown.map(({b, r}) => <button type="button" className="item rowbtn" key={b.id} onClick={() => setOpenId(b.id)}>
         <span className={'sd ' + (r.sponsor === 'resolved' ? 'active' : b.assistance.length ? 'finished' : 'authorized')} aria-hidden="true" />

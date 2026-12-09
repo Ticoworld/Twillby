@@ -10,7 +10,7 @@ import {ConnectionBar, ErrorBoundary} from './resilience.js';
 import {Landing} from './landing.js';
 import {Communities, ContributionPage, Explore, Home, ServicePage} from './member-pages.js';
 import {Money} from './money-page.js';
-import {Organizer, Provider} from './workspaces.js';
+import {ORG_NAV, Organizer, Provider, orgTab} from './workspaces.js';
 import './ui.css';
 import './tailwind.css';
 
@@ -27,22 +27,39 @@ export default function Twillby({fixture}: {fixture?: string}) {
   return <>{bar}<AppProvider member={member} onSignOut={() => setMember(null)}>{() => <Shell member={member} />}</AppProvider></>;
 }
 
+/** Which workspace the person is in decides what the rail offers: a founder runs a campaign, an expert works cases, a customer finds help. */
+const EXPERT_NAV = [['Cases', '/app/provider', 'bolt'], ['Payouts', '/app/wallet?for=payout', 'money']] as const;
+const CUSTOMER_VIEW = 'twillby:customer-view';
+
 function Shell({member}: {member: Member}) {
-  const {data, error, loading, path, refresh, live, signOut} = useApp();
+  const {data, error, path, search, refresh, signOut, mine, go} = useApp();
   const seg = path.split('/');
   const section = seg[2] ?? 'home';
-  const active = section === 'explore' ? 1 : section === 'communities' || section === 'join' ? 2 : section === 'wallet' ? 3 : section === 'organizer' || section === 'provider' ? -1 : 0;
+  const mode = section === 'organizer' ? 'campaigns' : section === 'provider' ? 'expert' : 'customer';
+  const isFounder = !!data?.communities.some(c => c.role === 'organizer');
+  // A founder signs in to run a campaign, not to buy help: open the campaign workspace unless they chose the customer view or already use help themselves.
+  useEffect(() => {
+    if (!data || path !== '/app' || !isFounder || mine.length > 0) return;
+    let chose = false; try { chose = !!sessionStorage.getItem(CUSTOMER_VIEW); } catch { /* private mode */ }
+    if (!chose) go('/app/organizer');
+  }, [data, path, isFounder, mine.length]);
+  const tab = orgTab(search);
+  const items: readonly (readonly [string, string, string])[] = mode === 'campaigns' ? ORG_NAV.map(([k, label, icon]) => [label, '/app/organizer' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'expert' ? EXPERT_NAV : NAV;
+  const active = mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (section === 'provider' ? 0 : -1) : section === 'explore' ? 1 : section === 'communities' || section === 'join' ? 2 : section === 'wallet' ? 3 : 0;
   const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk'} as Record<string, string>)[section] ?? 'Home';
   useEffect(() => { document.title = pageName + ' · Twillby'; }, [pageName]);
-  const nav = (cls: string) => <nav className={cls} aria-label="Main">
-    <span className="pill" style={{['--py' as string]: active * 62 + 'px', ['--px' as string]: active * 100 + '%', opacity: active < 0 ? 0 : 1} as React.CSSProperties} />
-    {NAV.map(([label, url, icon], i) => <a key={url} href={url} aria-current={i === active ? 'page' : undefined}><Icon name={icon} size={22} fill={i === active} /><span>{label}</span></a>)}
+  const home = mode === 'campaigns' ? '/app/organizer' : mode === 'expert' ? '/app/provider' : '/app';
+  const chooseCustomer = () => { try { sessionStorage.setItem(CUSTOMER_VIEW, '1'); } catch { /* private mode */ } };
+  const nav = (cls: string) => <nav className={cls} aria-label={mode === 'campaigns' ? 'Campaign' : mode === 'expert' ? 'Expert desk' : 'Main'} style={{['--n' as string]: items.length} as React.CSSProperties}>
+    <span className="pill" style={{['--py' as string]: Math.max(active, 0) * 62 + 'px', ['--px' as string]: Math.max(active, 0) * 100 + '%', opacity: active < 0 ? 0 : 1} as React.CSSProperties} />
+    {items.map(([label, url, icon], i) => <a key={url} href={url} aria-current={i === active ? 'page' : undefined}><Icon name={icon as never} size={22} fill={i === active} /><span>{label}</span></a>)}
   </nav>;
-  return <div className="shell">
-    <aside className="rail" aria-label="Twillby"><a href="/app" aria-label="Twillby home" className="brand"><Mark size={34} /></a>{nav('nav')}<div className="spacer" />
-      <div className="roles" aria-label="Workspaces"><a href="/app/organizer" aria-current={section === 'organizer' ? 'page' : undefined}>Campaigns</a><a href="/app/provider" aria-current={section === 'provider' ? 'page' : undefined}>Expert</a></div></aside>
+  const spaces = [['Campaigns', '/app/organizer', 'campaigns'], ['Expert desk', '/app/provider', 'expert'], ['Customer view', '/app', 'customer']] as const;
+  return <div className={'shell mode-' + mode}>
+    <aside className="rail" aria-label="Twillby"><a href={home} aria-label="Twillby home" className="brand"><Mark size={34} /></a>{nav('nav')}<div className="spacer" />
+      <div className="roles" role="group" aria-label="Switch workspace"><span className="roles-h">Workspace</span>{spaces.map(([label, url, m]) => <a key={url} href={url} aria-current={m === mode ? 'page' : undefined} onClick={m === 'customer' ? chooseCustomer : undefined}>{label}</a>)}</div></aside>
     <div className="main">
-      <header className="top"><a href="/app" className="brand-m" aria-label="Twillby home"><Logo size={26} /></a><span className="grow" /><span className="tag" title="Test funds only"><i style={{background: 'var(--mint)'}} />Pudge testnet</span><Profile member={member} onSignOut={() => void signOut()} /><nav className="ws-bar" aria-label="Workspaces">{([['Me', '/app', section !== 'organizer' && section !== 'provider'], ['Campaigns', '/app/organizer', section === 'organizer'], ['Expert desk', '/app/provider', section === 'provider']] as const).map(([label, url, on]) => <a key={url} href={url} aria-current={on ? 'page' : undefined}>{label}</a>)}</nav></header>
+      <header className="top"><a href={home} className="brand-m" aria-label="Twillby home"><Logo size={26} /></a><span className="grow" /><span className="tag" title="Test funds only"><i style={{background: 'var(--mint)'}} />Pudge testnet</span><Profile member={member} onSignOut={() => void signOut()} /><nav className="ws-bar" aria-label="Workspaces">{spaces.map(([label, url, m]) => <a key={url} href={url} aria-current={m === mode ? 'page' : undefined} onClick={m === 'customer' ? chooseCustomer : undefined}>{m === 'customer' ? 'Customer' : label}</a>)}</nav></header>
       <ConnectionBar stale={!!data && !!error} retry={() => void refresh()} />
       <ErrorBoundary key={path}><main>{!data ? (error ? <div className="page"><ErrorPanel message={error} retry={() => void refresh()} /></div> : <PageSkeleton />) : <Route member={member} seg={seg} />}</main></ErrorBoundary>
     </div>
@@ -89,8 +106,8 @@ function Profile({member, onSignOut}: {member: Member; onSignOut: () => void}) {
     <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" onClick={() => setOpen(!open)} style={{border: 0, cursor: 'pointer'}}>{(member.display_name || '?').slice(0, 1).toUpperCase()}</button>
     {open && <div className="menu" role="menu">
       <div style={{padding: '8px 12px'}}><b>{member.display_name}</b></div><hr />
-      <a role="menuitem" href="/app/organizer"><Icon name="store" size={20} />Activation campaigns</a>
-      <a role="menuitem" href="/app/provider"><Icon name="bolt" size={20} />Expert workspace</a><hr />
+      <a role="menuitem" href="/app/organizer"><Icon name="store" size={20} />Campaigns</a>
+      <a role="menuitem" href="/app/provider"><Icon name="bolt" size={20} />Expert desk</a><hr />
       <button role="menuitem" onClick={() => setTheme(next)}><Icon name={theme === 'dark' ? 'moon' : 'sun'} size={20} />Appearance: {theme}</button>
       <button role="menuitem" onClick={onSignOut}><Icon name="logout" size={20} />Sign out</button>
     </div>}

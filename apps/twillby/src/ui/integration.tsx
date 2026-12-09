@@ -88,20 +88,20 @@ export function Integration({view}: {view: ProgrammeView}) {
     catch (e) { toast(explain((e as Error).message)); }
   });
 
-  if (view.programme.status !== 'published') return <Empty spot="community" title="Activate the campaign first"><p>Integrations create funded invitations, so the campaign has to be active with a goal and approved experts.</p></Empty>;
+  if (view.programme.status !== 'published') return <Empty spot="community" title="Activate the campaign first"><p>Integrations create sponsored invitations, so the campaign has to be active with a goal and approved experts.</p></Empty>;
 
   return <div className="integ">
-    <header className="integ-h"><span className="eyebrow">Inside your product</span><h2>Offer funded help where customers get stuck</h2>
+    <header className="integ-h"><span className="eyebrow">Product integration</span><h2>Offer sponsored help where customers get stuck</h2>
       <p className="muted">When a customer hits a blocker in your app, your server asks Twillby for a private link. They land here with an allowance already attached. You pay only for help that is delivered, inside the budget you set.</p></header>
 
-    <ol className="preflight" aria-label="Before you start">{([['Campaign is active', view.programme.status === 'published', 'Campaign tab'], ['Activation goal is set', !!milestone, 'Campaign tab'], ['At least one expert is approved', offers.length > 0, 'Experts & services tab']] as const).map(([t, ok, where]) => <li key={t} className={ok ? 'ok' : ''}><span aria-hidden="true">{ok ? <Icon name="check" size={14} /> : null}</span><b>{t}</b>{!ok && <small>Do this on the {where}</small>}</li>)}</ol>
-    {!ready && <p className="notice" role="status"><Icon name="alert" size={18} /><span>{!milestone ? 'Set an activation goal on the Campaign tab. ' : ''}{offers.length === 0 ? 'Approve at least one expert under Experts & services. ' : ''}You can create a key once both are in place.</span></p>}
+    <ol className="preflight" aria-label="Before you start">{([['Campaign is active', view.programme.status === 'published', 'Overview'], ['Activation goal is set', !!milestone, 'Overview'], ['At least one expert is approved', offers.length > 0, 'Experts tab']] as const).map(([t, ok, where]) => <li key={t} className={ok ? 'ok' : ''}><span aria-hidden="true">{ok ? <Icon name="check" size={14} /> : null}</span><b>{t}</b>{!ok && <small>Do this on {where}</small>}</li>)}</ol>
+    {!ready && <p className="notice" role="status"><Icon name="alert" size={18} /><span>{!milestone ? 'Set an activation goal on Overview. ' : ''}{offers.length === 0 ? 'Approve at least one expert on the Experts tab. ' : ''}You can create a key once both are in place.</span></p>}
 
     <div className="integ-grid">
       <div className="col" style={{gap: 20}}>
         <ol className="setup">
           <li><div className="setup-n">1</div><div className="setup-b"><h3>Create a key</h3>
-            <p className="muted small">The key can only start funded help for this campaign, with the terms below. It cannot read customer data or move money. It lasts 30 days.</p>
+            <p className="muted small">The key can only start sponsored help for this campaign, with the terms below. It cannot read customer data or move money. It lasts 30 days.</p>
             {secret ? <div className="secret" role="status"><b>Copy your key now. It is shown once.</b><code>{secret}</code>
                 <div className="row wrap"><Button tone="primary" small onClick={() => void copy('key', secret)}>{copied === 'key' ? 'Copied' : 'Copy key'}</Button><Button tone="line" small onClick={() => setSecret('')}>I have stored it</Button></div></div>
               : <form className="form" onSubmit={e => { e.preventDefault(); if (ready && amount && name.trim()) void create(); }}>
@@ -124,7 +124,7 @@ export function Integration({view}: {view: ProgrammeView}) {
           <li><div className="setup-n">4</div><div className="setup-b"><h3>Report the result from your product</h3>
             <p className="muted small">Your server checks that the customer's task really works, then reports it once. This is the one fact Twillby cannot know on its own, and it is shown to you as <b>Verified by your product</b>, separate from what the customer or you say.</p>
             <div className="code"><pre tabIndex={0}>{MILESTONE}</pre><button type="button" className="link small" onClick={() => void copy('ms', MILESTONE)}>{copied === 'ms' ? 'Copied' : 'Copy'}</button></div>
-            <ul className="rules"><li>Use a stable <code>eventId</code> and keep it with your support record. An identical retry returns the original receipt. A second event for the same case returns <b>409</b>.</li><li>Twillby records the time from request to verification and the settled spend on that case, so you see time to milestone and cost per verified milestone on the Outcomes tab.</li><li><b>Returning customer?</b> Send a new <code>requestKey</code> with <code>previousRequestKey</code> from their earlier case. They keep their allowance, and the new case is tracked separately.</li></ul></div></li>
+            <ul className="rules"><li>Use a stable <code>eventId</code> and keep it with your support record. An identical retry returns the original receipt. A second event for the same case returns <b>409</b>.</li><li>Twillby records the time from request to verification and the settled spend on that case, so you see time to activation and cost per activation on the Outcomes tab.</li><li><b>Returning customer?</b> Send a new <code>requestKey</code> with <code>previousRequestKey</code> from their earlier case. They keep their allowance, and the new case is tracked separately.</li></ul></div></li>
         </ol>
 
         <section className="panel"><h3 style={{margin: '0 0 6px'}}>Your keys</h3>

@@ -40,7 +40,7 @@ const journey = async (size, tag) => {
   const sp = await open(size, 'sponsor');
   await signIn(sp, info.sponsorEmail);
   await sp.goto(`${origin}/app/organizer`);
-  await sp.getByRole('heading', {name: 'Activation campaigns'}).waitFor(); await sp.shot('organizer');
+  await sp.getByRole('heading', {name: /Commerce fixture|Northwind API/}).waitFor(); await sp.shot('organizer');
   const goal = sp.getByLabel('What counts as activated?');
   if (await goal.count()) { await goal.fill(GOAL); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
   await sp.getByText(GOAL).first().waitFor(); await sp.shot('goal');
@@ -113,12 +113,12 @@ for (const size of only) {
     console.log('PASS customer-report', size);
     /* sponsor confirms; persisted */
     await sp.goto(origin + '/app/organizer');
-    await sp.getByRole('button', {name: 'Outcomes'}).click();
+    await sp.getByRole('link', {name: 'Outcomes'}).click();
     await sp.getByRole('button', {name: /Sign-in loops after redirect/}).click(); await sp.shot('case');
     await sp.getByLabel('Evidence').first().fill('Reproduced the sign-in after the fix.');
     await sp.getByRole('button', {name: 'Record'}).first().click();
     await sp.getByText('You confirmed it is resolved').waitFor({timeout: 10000});
-    await sp.reload(); await sp.getByRole('button', {name: 'Outcomes'}).click();
+    await sp.reload(); await sp.getByRole('link', {name: 'Outcomes'}).click();
     await sp.getByText(/1 confirmed by you/).waitFor({timeout: 15000}); await sp.shot('metrics');
     await cu.reload(); await cu.getByText('Sponsor confirmed it is resolved').first().waitFor(); await cu.shot('persisted');
     console.log('PASS sponsor-confirms-persisted', size);

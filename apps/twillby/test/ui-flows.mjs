@@ -34,7 +34,7 @@ const flows = {
   },
   async 'invite-customer'(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
-    await p.getByRole('button', {name: 'Recipients'}).click();
+    await p.getByRole('link', {name: 'Customers'}).click();
     await p.getByText('Anyone with the link').first().waitFor(); await s('recipients');
     await p.getByRole('button', {name: 'Invite a customer'}).click();
     await p.getByLabel('Allowance per customer').fill('0.05');
@@ -46,8 +46,8 @@ const flows = {
   },
   async integration(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
-    await p.getByRole('button', {name: 'Your product'}).click();
-    await p.getByRole('heading', {name: 'Offer funded help where customers get stuck'}).waitFor();
+    await p.getByRole('link', {name: 'Product'}).click();
+    await p.getByRole('heading', {name: 'Offer sponsored help where customers get stuck'}).waitFor();
     await s('setup');
     await p.getByLabel(/Per request/).fill('0.00002');
     await p.getByRole('button', {name: 'Create key'}).click();
@@ -64,7 +64,7 @@ const flows = {
   },
   async 'invite-expert'(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
-    await p.getByRole('button', {name: 'Experts & services'}).click();
+    await p.getByRole('link', {name: 'Experts', exact: true}).click();
     await p.getByRole('heading', {name: 'Invite an expert'}).waitFor();
     await p.getByRole('button', {name: 'Create expert link'}).click();
     if (!(await p.getByLabel('Expert invitation link').inputValue()).includes('as=expert')) throw Error('no expert link'); await s('link');
@@ -75,7 +75,7 @@ const flows = {
   },
   async 'top-up'(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
-    await p.getByRole('button', {name: 'Recipients'}).click();
+    await p.getByRole('link', {name: 'Customers'}).click();
     await p.getByText('Mara Lindqvist').first().waitFor();
     await p.getByRole('button', {name: 'Add budget'}).first().click();
     await p.getByLabel('Add (CKB)').fill('0.00001');
@@ -148,10 +148,10 @@ const flows = {
   },
   async report(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
-    await p.getByRole('button', {name: 'Outcomes'}).click();
-    await p.getByText('Cost per confirmed resolution').first().waitFor();
-    await p.getByText(/1 confirmed by you/).waitFor();
-    await p.getByText('Cost per verified milestone').waitFor(); await p.getByText('Time to milestone').waitFor(); await s('report');
+    await p.getByRole('link', {name: 'Outcomes'}).click();
+    await p.getByText('Verified outcomes').first().waitFor();
+    await p.getByText('Sponsor confirmed').first().waitFor();
+    await p.getByText('Time to activation').waitFor(); await p.getByText('Time to activation').waitFor(); await s('report');
     await p.getByRole('button', {name: 'To review', exact: true}).click();
     await p.getByRole('button', {name: /API key rejected in production/}).click();
     await p.getByText('Has not reported yet').or(p.getByText('Says it is resolved')).first().waitFor();

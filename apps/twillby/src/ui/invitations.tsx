@@ -63,7 +63,7 @@ export function TermsFields({t, set, view, people}: {t: Terms; set: (p: Partial<
   </div>;
 }
 
-/** Organizer: create a funded invitation. */
+/** Organizer: create a sponsored invitation. */
 export function InviteSheet({view, open, onClose, milestone, onIssued}: {view: ProgrammeView; open: boolean; onClose: () => void; milestone: boolean; onIssued: () => void}) {
   const {run} = useApp();
   const [busy, act] = useAction(run);
@@ -84,7 +84,7 @@ export function InviteSheet({view, open, onClose, milestone, onIssued}: {view: P
 
 /** Whether an allowance can still be used, in words. */
 const allowanceState = (a: ActivationAllowance) => a.revoked_at ? 'Withdrawn' : Date.parse(a.expires_at) <= Date.now() ? 'Expired' : 'Active';
-const inviteState = (i: ActivationInvitation) => i.revoked_at ? 'Revoked' : i.used_by ? 'Used' : Date.parse(i.expires_at) <= Date.now() ? 'Expired' : 'Waiting';
+const inviteState = (i: ActivationInvitation) => i.revoked_at ? 'Revoked' : i.used_by ? 'Used' : Date.parse(i.expires_at) <= Date.now() ? 'Expired' : 'Awaiting acceptance';
 
 /** Organizer: canonical customer allowances and the invitations that created them. */
 export function Recipients({view}: {view: ProgrammeView}) {
@@ -109,13 +109,13 @@ export function Recipients({view}: {view: ProgrammeView}) {
     } catch (e) { setAdjError(explain((e as Error).message) || (e as Error).message); }
   });
   if (a.loading && !a.value) return <Skeletons rows={3} h={84} />;
-  if (a.error && !a.value) return <ErrorPanel message="Recipients could not be loaded right now." retry={() => void a.reload()} />;
+  if (a.error && !a.value) return <ErrorPanel message="Customers could not be loaded right now." retry={() => void a.reload()} />;
   const act1 = a.value!;
   const waiting = (act1.invitations ?? []).filter(i => !i.used_by);
   return <div className="col" style={{gap: 18}}>
     <div className="row between wrap"><h2>Customers</h2><Button tone="primary" small onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}><Icon name="plus" size={16} fill={false} />Invite a customer</Button></div>
     {view.programme.status !== 'published' && <p className="notice">Activate the campaign to invite customers.</p>}
-    {act1.allowances.length === 0 ? <Empty spot="activity" title="No customers yet"><p>Create a funded invitation. Each customer gets one shared allowance across the experts you choose.</p></Empty> :
+    {act1.allowances.length === 0 ? (waiting.length ? <p className="muted" style={{margin: 0}}>No one has accepted yet. Customers appear here once they sign in with an invitation.</p> : <Empty spot="activity" title="No customers yet"><p>Create a sponsored invitation. Each customer gets one allowance to spend across the experts you choose.</p><Button tone="primary" onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}>Invite a customer</Button></Empty>) :
       <div className="panel list" style={{padding: '4px 16px'}}>{act1.allowances.map(al => { const limit = BigInt(al.spending_limit); const used = BigInt(al.spent), held = BigInt(al.reserved); const st = allowanceState(al);
         return <div className="item" key={al.id} style={{flexWrap: 'wrap'}}>
           <span className={'dot ' + (st === 'Active' ? 'sun' : '')}><Icon name="shield" size={20} /></span>
@@ -133,8 +133,8 @@ export function Recipients({view}: {view: ProgrammeView}) {
                 : <Button tone="line" small onClick={() => setConfirm(al.id)}>Withdraw</Button>)}</>}
         </div>; })}</div>}
     {waiting.length > 0 && <section><h3 className="sh-h">Invitations</h3><div className="panel list" style={{padding: '4px 16px'}}>{waiting.map(i => { const st = inviteState(i); return <div className="item" key={i.id}>
-      <span className="dot"><Icon name="link" size={20} /></span><span className="grow"><b>{money(i.spending_limit)} allowance</b><small>{i.recipient_id ? 'For ' + name(i.recipient_id) : 'Anyone with the link'} · {st}{st === 'Waiting' ? ' · until ' + short(i.expires_at) : ''}</small></span>
-      {st === 'Waiting' && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeInvitation(i.id); await a.reload(); toast('Invitation revoked'); })}>Revoke</Button>}</div>; })}</div></section>}
+      <span className={'dot ' + (st === 'Awaiting acceptance' ? 'sun' : '')}><Icon name="link" size={20} /></span><span className="grow"><b>{money(i.spending_limit)} allowance</b><small>{i.recipient_id ? 'For ' + name(i.recipient_id) : 'Anyone with the link'} · {st}{st === 'Awaiting acceptance' ? ', expires ' + short(i.expires_at) : ''}</small></span>
+      {st === 'Awaiting acceptance' && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeInvitation(i.id); await a.reload(); toast('Invitation revoked'); })}>Revoke</Button>}</div>; })}</div></section>}
     <InviteSheet view={view} open={invite} onClose={() => setInvite(false)} milestone={!!act1.milestone} onIssued={() => void a.reload()} />
   </div>;
 }

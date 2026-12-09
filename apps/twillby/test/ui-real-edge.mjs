@@ -68,7 +68,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await a.goto(`${origin}/app`); await a.getByText(/Good (morning|afternoon|evening)|Still up/).waitFor();
     await a.shot('home-after-spend');
     /* withdrawn: sponsor withdraws, the customer sees it and cannot start new help */
-    await sp.goto(origin + '/app/organizer'); await sp.getByRole('button', {name: 'Recipients'}).click();
+    await sp.goto(origin + '/app/organizer'); await sp.getByRole('link', {name: 'Customers'}).click();
     await sp.getByRole('button', {name: 'Withdraw'}).first().click(); await sp.getByRole('button', {name: 'Withdraw'}).first().click();
     await sp.getByText('Allowance withdrawn').waitFor({timeout: 10000}); await sp.shot('withdrawn');
     await a.reload(); await a.getByText(/Good (morning|afternoon|evening)|Still up/).waitFor(); await a.shot('home-withdrawn');
@@ -90,7 +90,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await db.query("UPDATE customer_allowances SET expires_at = clock_timestamp() - interval '1 minute' WHERE member_id = (SELECT id FROM users WHERE email = $1)", [t.__email]).catch(e => { throw Error('expire: ' + e.message); });
     await db.end();
     await t.goto(origin + '/app'); await t.getByText(/Allowance ended|expired/i).first().waitFor({timeout: 15000}); await t.shot('expired-home');
-    await sp.goto(origin + '/app/organizer'); await sp.getByRole('button', {name: 'Recipients'}).click();
+    await sp.goto(origin + '/app/organizer'); await sp.getByRole('link', {name: 'Customers'}).click();
     await sp.getByRole('button', {name: 'Renew'}).first().waitFor({timeout: 15000}); await sp.shot('expired-renew');
     console.log('PASS expired', size);
     for (const p of pages.splice(0)) await p.context().close();

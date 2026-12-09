@@ -281,3 +281,15 @@ Merged `b75aa25` (self-service grants, dedicated funding, funding endpoint).
 - **Founder Home:** a founder landing on Home saw only the customer view of their own campaign. A "Your campaign workspace" link now leads the page. Allowance amounts fit their card at any length. Invitation and expert-invitation arrival pages show their own next steps instead of the Relay example.
 - **Local testing:** `npm run try` starts the real server on a seeded campaign with friendly accounts, a customer invitation and a suggested run; `npm run dev:fixtures` serves the sample scenarios. See `docs/design/TRY-LOCALLY.md`. It applies migrations itself (migration 041 was missing from my local database and surfaced as a 503).
 - **Not verifiable locally:** the grant and dedicated funding paths need a registered treasury route, which the local stack does not have. They are covered by fixtures (`funding-grant`, `funding-states` flows) and by Codex's public qualification.
+
+## v7 — founder-first product pass (hands-on review feedback)
+
+Driven by the first human walkthrough. Frontend only; no backend change is required.
+
+- **Role-aware shell.** The rail follows the workspace: *Campaigns* (Overview, Outcomes, Customers, Experts, Product, Rewards), *Expert desk* (Cases, Payouts) or the customer view. A founder who signs in with no help of their own lands on `/app/organizer`; choosing "Customer view" is remembered for the session. Campaign sections are `?tab=` on `/app/organizer` because the server whitelists `/app` paths. `go()` and the link handler now keep the query string.
+- **One vocabulary.** Customers (not recipients), Campaigns (not Activation campaigns), Sponsored access/invitation, Assigned to customers, Available to assign, Reserved for ongoing work, Verified outcomes, Time to activation, Cost per activation, Product integration, Manage funding. API field names are unchanged.
+- **Overview leads with four numbers** (available to assign, customers, spent, verified activations), then a "next step" card that follows the founder's setup (activate, approve an expert, set the goal, invite). Goal, integration and funding follow. The duplicated Outcomes panel is gone.
+- **Outcomes puts product-verified first**, then a three-line "how each outcome is known" strip (customer says / sponsor confirmed / product-verified). The empty state offers "Invite a customer".
+- **Customers**: invitations show status, allowance and expiry; the empty state no longer pushes them down. Single-service access is a collapsed advanced option.
+- **Landing** is a full product site for visitors: problem, how it works, who it is for, verified results, controls, FAQ, final call to action. Invited customers and experts keep the focused page.
+- **Local sample data**: `npm run try` renames the seeded sponsor, people and services (Northwind API, Maya Okafor, Daniel Reyes...). Amounts stay tiny because the simulated treasury holds 0.00001 CKB; that is the backend fixture, not a display choice.

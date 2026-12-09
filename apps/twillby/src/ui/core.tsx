@@ -21,7 +21,7 @@ export function transition(update: () => void, hero?: HTMLElement | null) {
 
 /* ───────── context ───────── */
 type Ctx = {
-  member: Member; data?: ConsumerData; error: string; loading: boolean; path: string;
+  member: Member; data?: ConsumerData; error: string; loading: boolean; path: string; search: string;
   go: (to: string, hero?: HTMLElement | null) => void; refresh: () => Promise<void>; run: Run; toast: (m: string, tone?: 'bad') => void;
   signOut: () => Promise<void>; views: ProgrammeView[]; mine: {view: ProgrammeView; item: Activity}[]; live: {view: ProgrammeView; item: Activity}[];
 };
@@ -42,21 +42,23 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [path, setPath] = useState(location.pathname.replace(/\/$/, '') || '/');
+  const [search, setSearch] = useState(location.search);
   const [toasts, setToasts] = useState<{id: number; text: string; tone?: 'bad'}[]>([]);
   const seq = useRef(0);
 
   const go = useCallback((to: string, hero?: HTMLElement | null) => {
-    if (to === location.pathname) return;
-    transition(() => { history.pushState(null, '', to); setPath(to.replace(/\/$/, '') || '/'); window.scrollTo(0, 0); }, hero);
+    if (to === location.pathname + location.search) return;
+    const u = new URL(to, location.origin);
+    transition(() => { history.pushState(null, '', to); setPath(u.pathname.replace(/\/$/, '') || '/'); setSearch(u.search); window.scrollTo(0, 0); }, hero);
   }, []);
   useEffect(() => {
-    const pop = () => transition(() => setPath(location.pathname.replace(/\/$/, '') || '/'));
+    const pop = () => transition(() => { setPath(location.pathname.replace(/\/$/, '') || '/'); setSearch(location.search); });
     const follow = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="/app"]');
       if (!link || link.target || link.hasAttribute('download')) return;
       event.preventDefault();
-      go(new URL(link.href).pathname, link.querySelector<HTMLElement>('[data-hero]'));
+      const u = new URL(link.href); go(u.pathname + u.search, link.querySelector<HTMLElement>('[data-hero]'));
     };
     document.addEventListener('click', follow); window.addEventListener('popstate', pop);
     return () => { document.removeEventListener('click', follow); window.removeEventListener('popstate', pop); };
@@ -88,7 +90,7 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
   }, [inflight]);
   useEffect(() => { const f = () => { if (!document.hidden) void refresh(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [refresh]);
 
-  const value: Ctx = {member, data, error, loading, path, go, refresh, run, toast, signOut, views, mine, live};
+  const value: Ctx = {member, data, error, loading, path, search, go, refresh, run, toast, signOut, views, mine, live};
   return <Context.Provider value={value}>
     {children(value)}
     <div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={'toast' + (t.tone ? ' ' + t.tone : '')}>{t.text}<button aria-label="Dismiss" onClick={() => setToasts(x => x.filter(y => y.id !== t.id))}>×</button></div>)}</div>

@@ -81,7 +81,7 @@ function Journey({onClose}: {onClose: () => void}) {
           const created = await api<{id?: string}>('/communities/' + cid + '/programmes', 'POST', {treasuryId, name: f.name.trim(), allocation: ckbToShannons(f.budget)});
           await refresh();
           made.current.programme = created?.id ?? (await api<any[]>('/communities/' + cid + '/programmes')).find(p => p.name === f.name.trim())?.id;
-          if (!made.current.programme) throw Error('The campaign was created but could not be found. Refresh and check Activation campaigns.');
+          if (!made.current.programme) throw Error('The campaign was created but could not be found. Refresh and check Campaigns.');
         }
         if (id === 'publish') await api('/programmes/' + made.current.programme + '/publish', 'POST', {});
         if (id === 'goal') await activationApi.defineMilestone(made.current.programme!, f.milestone.trim());

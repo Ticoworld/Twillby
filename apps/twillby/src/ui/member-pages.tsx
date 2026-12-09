@@ -82,7 +82,7 @@ export function Home({member}: {member: Member}) {
           <MyProblems />
           {sessions.length > 0 && <section className="section" style={{marginTop: 0}}><header><h2>Talk to an expert</h2><a href="/app/explore">Find help</a></header>
             <div className="experts">{sessions.slice(0, 4).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
-          {reviews.length + tools.length > 0 && <section className="section"><header><h2>Done for you</h2></header>
+          {reviews.length + tools.length > 0 && <section className="section"><header><h2>Reviews &amp; resources</h2></header>
             <div className="grid">{[...reviews, ...tools].slice(0, 4).map((l, i) => <OfferCard key={l.key} l={l} data={d} i={i} />)}</div></section>}
           {sessions.length + reviews.length + tools.length === 0 && <Empty spot="search" title="No help yet" />}
           {tasks.length > 0 && <section className="section"><header><h2>Earn while you are here</h2><a href="/app/explore">More</a></header>
@@ -96,7 +96,7 @@ export function Home({member}: {member: Member}) {
                 // An ended allowance is a different situation from never having one: say who ended it and what to do.
                 const ended = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, name: d.programmes.find(v => v.programme.id === pid)?.community.name ?? 'Your sponsor'}))).find(x => x.al.revoked_at || Date.parse(x.al.expires_at) <= Date.now());
                 return ended ? <><span className="display" style={{fontSize: '1.7rem'}}>{ended.al.revoked_at ? 'Allowance withdrawn' : 'Allowance ended'}</span><p>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
-                  : <><span className="display" style={{fontSize: '1.7rem'}}>No access yet</span><p>Use a sponsor invitation</p></>; })()}
+                  : <><span className="display" style={{fontSize: '1.7rem'}}>No active allowance</span><p>Use a sponsor invitation</p></>; })()}
           </div>
           {(earn.loading || (earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n) && <div className="ledger">
             {earn.loading ? <div className="skel" style={{height: 44}} /> : <>

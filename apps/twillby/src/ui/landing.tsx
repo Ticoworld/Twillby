@@ -19,11 +19,12 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
   const token = invited ? path.split('/join/')[1]?.split('/')[0] ?? '' : '';
   useEffect(() => { if (token) void invitePreview(token).then(setOffer); }, [token]);
   useEffect(() => { void api<Preview>('/preview').then(setPreview).catch(() => {}); }, []);
+  const site = !invited && !desk;
   const start = (mode: boolean) => { setSignIn(mode); setOpen(true); };
   return (
     <div className="landing">
       <div className="wash" />
-      <div className="bar-top"><Logo /><Button tone="soft" small onClick={() => start(true)}>Sign in</Button></div>
+      <div className="bar-top"><Logo />{site && <nav className="mk-nav" aria-label="Sections"><a href="#how">How it works</a><a href="#roles">Who it is for</a><a href="#proof">Verified results</a><a href="#faq">FAQ</a></nav>}<Button tone="soft" small onClick={() => start(true)}>Sign in</Button></div>
       <section className="hero">
         <div>
           {invited && !expert && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />{offer ? offer.sponsor_name + ' invited you' : 'A sponsor has invited you to get help'}</p>}
@@ -48,11 +49,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
           : <Showcase />}
       </section>
 
-      <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}>
-        <ol className="loop" aria-label="How it works">
-          {['A customer gets stuck', 'You fund an expert', 'Expert is paid on delivery', 'Your product verifies it worked'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}
-        </ol>
-      </section>
+      {site ? <Marketing start={start} /> : <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}><ol className="loop" aria-label="How it works">{['A customer gets stuck', 'You fund an expert', 'Expert is paid on delivery', 'Your product verifies it worked'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}</ol></section>}
 
       {preview && preview.offers.length > 0 && <section id="preview" style={{maxWidth: 1520, margin: '0 auto', padding: '26px clamp(16px,4vw,48px) 80px'}}>
         <div className="eyebrow">A sample campaign</div><h2 style={{margin: '4px 0 14px'}}>{preview.name}</h2>
@@ -111,4 +108,74 @@ function Showcase() {
     <div className="st st-2"><span className="who">Relay pays an expert</span><p>The customer asks for help in Relay and an expert reviews their policy. They pay nothing and need no wallet.</p></div>
     <div className="st st-3"><span className="tick"><Icon name="check" size={20} /></span><div><span className="who">Verified by Relay</span><p>Relay re-ran the real deliveries and the inventory is correct. Expert paid, time and cost recorded.</p></div></div>
   </figure>;
+}
+
+const FAQ: [string, string][] = [
+  ['Does my customer need a wallet or any crypto?', 'No. They sign in, describe the problem and pick a sponsored expert. The allowance you set covers it and they never see a payment screen.'],
+  ['How much can I lose?', 'Only what you decide to spend. You set a campaign budget, an allowance per customer and optional caps per expert. Each payment is checked against all three before it happens.'],
+  ['When is an expert paid?', 'When they deliver. Sessions are paid in small blocks as they run, reviews and resources on delivery. Experts are paid straight to their own account. Twillby never holds their money.'],
+  ['How do I know the help actually worked?', 'Three separate answers are kept. What the customer says, what you confirm, and what your own product verifies. The last one is reported by your server, so it cannot be argued with.'],
+  ['What does it take to connect my product?', 'Create a key in Twillby, start sponsored help from your server when a customer gets stuck, and report the result when your product sees the goal reached. The guide has copy-paste examples.'],
+  ['Is this real money?', 'Not yet. Twillby runs on the Pudge test network with test funds, so you can try the whole loop with no risk.'],
+];
+
+/** The rest of the product site: what it is, how it works, who it serves, why the result can be trusted. */
+function Marketing({start}: {start: (signIn: boolean) => void}) {
+  return <div className="mk">
+    <section className="mk-sec mk-problem" aria-labelledby="mk-p">
+      <span className="eyebrow">The problem</span>
+      <h2 id="mk-p">Customers rarely tell you they are stuck. They just leave.</h2>
+      <p>The first setup, the first integration, the first real request: that is where new customers stall. Support queues are slow, docs do not cover their case, and a stuck customer never reaches the moment your product pays off for them.</p>
+    </section>
+
+    <section id="how" className="mk-sec" aria-labelledby="mk-h">
+      <span className="eyebrow">How it works</span>
+      <h2 id="mk-h">Pay for help that gets customers over the line.</h2>
+      <ol className="mk-steps">
+        {[['store', 'Fund a campaign', 'Set a budget and an allowance per customer. Choose which experts they can use.'], ['link', 'Invite your customers', 'Send a link, or start help from inside your product the moment someone gets stuck.'], ['live', 'An expert helps', 'A live session, a written review or a guide. The customer pays nothing and needs no wallet.'], ['shield', 'Your product verifies it', 'Your server reports when the customer reaches the goal. You see time and cost for every case.']].map(([icon, h, t], i) => <li key={h}><span className="mk-ico"><Icon name={icon as never} size={24} fill={false} /></span><span className="mk-n">0{i + 1}</span><h3>{h}</h3><p>{t}</p></li>)}
+      </ol>
+    </section>
+
+    <section id="roles" className="mk-sec" aria-labelledby="mk-r">
+      <span className="eyebrow">Who it is for</span>
+      <h2 id="mk-r">One loop, three people who each get what they need.</h2>
+      <div className="mk-roles">
+        <article><h3>Software teams</h3><p>Turn stuck customers into activated ones, and see what each activation cost.</p><ul><li>Budget and allowances you control</li><li>Results verified by your own product</li><li>No customer data leaves your system</li></ul><Button tone="primary" onClick={() => start(false)}>Start a campaign</Button></article>
+        <article><h3>Customers</h3><p>Describe what is blocking you and get real help from someone who knows the product.</p><ul><li>Nothing to pay, no wallet</li><li>Live help, a review or a guide</li><li>You say whether it worked</li></ul><a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try it as a customer</a></article>
+        <article><h3>Experts</h3><p>Get paid for the work you deliver, by the sponsors whose customers you help.</p><ul><li>Paid straight to your own account</li><li>See who paid and what was verified</li><li>Set your price and your format</li></ul><a className="btn line" href="/app/provider">Become an expert</a></article>
+      </div>
+    </section>
+
+    <section id="proof" className="mk-sec mk-proof" aria-labelledby="mk-v">
+      <div><span className="eyebrow">Verified results</span>
+        <h2 id="mk-v">A finished session is not an activated customer.</h2>
+        <p>Twillby keeps three answers apart so you can tell opinion from proof.</p>
+        <ol className="mk-layers"><li><b>The customer says</b><span>Whether they feel it is solved.</span></li><li><b>You confirm</b><span>Your own judgement, with a note.</span></li><li className="key"><b>Your product verifies</b><span>Your server reports the goal was reached. This is the one that counts.</span></li></ol></div>
+      <figure className="mk-card" aria-label="Example outcomes view"><figcaption className="eyebrow">Example outcomes view</figcaption>
+        <div className="mk-big"><b>38</b><span>verified activations</span></div>
+        <div className="mk-pair"><div><b>2 hours</b><span>median time to activation</span></div><div><b>Every case</b><span>time and settled cost recorded</span></div></div>
+        <p className="tiny faint">Illustration only. Your real figures come from your own campaign.</p></figure>
+    </section>
+
+    <section className="mk-sec" aria-labelledby="mk-t">
+      <span className="eyebrow">You stay in control</span>
+      <h2 id="mk-t">Money moves only inside the limits you set.</h2>
+      <ul className="mk-trust">
+        <li><b>Three limits on every payment</b><span>Campaign budget, customer allowance and optional per-expert caps.</span></li>
+        <li><b>Experts are paid directly</b><span>To their own account, on delivery. Twillby never holds anyone&apos;s money.</span></li>
+        <li><b>Customers never need a wallet</b><span>Your sponsorship is the only thing they use.</span></li>
+        <li><b>Testnet today</b><span>Everything runs with test funds on Pudge, so you can try it risk free.</span></li>
+      </ul>
+    </section>
+
+    <section id="faq" className="mk-sec mk-faq" aria-labelledby="mk-f">
+      <span className="eyebrow">Questions</span><h2 id="mk-f">Before you start</h2>
+      <div>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+    </section>
+
+    <section className="mk-cta" aria-label="Get started">
+      <h2>Help your next stuck customer get unstuck.</h2>
+      <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => start(false)}>Start a campaign</Button><a className="btn line" href="/sponsor-integration.md">Read the integration guide</a></div>
+    </section>
+  </div>;
 }

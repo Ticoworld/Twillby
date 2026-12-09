@@ -60,7 +60,7 @@ export function ActivityRow({view, item}: {view: ProgrammeView; item: Activity})
 export function BudgetBar({allocation, spent, held, tasks}: {allocation: bigint; spent: bigint; held: bigint; tasks: bigint}) {
   const free = allocation - spent - held - tasks;
   const pct = (v: bigint) => (allocation > 0n ? Number((v > 0n ? v : 0n) * 10000n / allocation) / 100 : 0);
-  const parts = [['Paid to experts', spent, 'var(--violet)'], ['Held for work in progress', held, 'var(--sun)'], ['Reserved for rewards', tasks, 'var(--mint)'], ['Left to use', free, 'var(--surface-2)']] as const;
+  const parts = [['Paid to experts', spent, 'var(--violet)'], ['Reserved for ongoing work', held, 'var(--sun)'], ['Reserved for rewards', tasks, 'var(--mint)'], ['Left to use', free, 'var(--surface-2)']] as const;
   return <>
     <div className="bar" role="img" aria-label={parts.map(([n, v]) => `${n}: ${money(String(v > 0n ? v : 0n))}`).join('. ')}>{parts.map(([n, v, c]) => <i key={n} style={{width: pct(v) + '%', background: c}} />)}</div>
     <div className="legend" style={{marginTop: 10}}>{parts.map(([n, v, c]) => <span key={n}><i style={{background: c, boxShadow: n === 'Left to use' ? 'inset 0 0 0 1px var(--line-2)' : undefined}} />{n} <b className="num" style={{color: 'var(--ink)'}}>{money(String(v > 0n ? v : 0n))}</b></span>)}</div>

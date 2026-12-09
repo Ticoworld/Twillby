@@ -49,7 +49,7 @@ export function Money() {
         return <div className="panel" key={al.id}><span className="pay sponsored">{view!.community.name}</span><h3 style={{margin: '6px 0 4px'}}>{view!.programme.name}</h3>
           <p className="small muted" style={{margin: '0 0 10px'}}>{gone || 'One shared allowance across ' + al.offers.filter(o => !o.revoked_at).length + ' experts · until ' + new Date(al.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</p>
           <div className="bar"><i style={{width: (lim > 0n ? Number(left * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left))}</b> left</span><span>of {money(al.spending_limit)}</span></div>
-          {BigInt(al.reserved) > 0n && <p className="tiny faint" style={{marginTop: 6}}>{money(al.reserved)} held for work in progress</p>}
+          {BigInt(al.reserved) > 0n && <p className="tiny faint" style={{marginTop: 6}}>{money(al.reserved)} reserved for ongoing work</p>}
           {milestone && <p className="tiny faint" style={{marginTop: 6}}>Goal: {milestone.definition}</p>}</div>; })}
       {grants.map(({g, offer}) => { const lim = BigInt(g.spending_limit), left = lim - BigInt(g.spent) - BigInt(g.reserved);
         return <div className="panel" key={g.offer_id}><span className="pay sponsored">Sponsor-paid pass</span><h3 style={{margin: '6px 0 10px'}}>{offer!.title}</h3>

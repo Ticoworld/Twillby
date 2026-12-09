@@ -28,12 +28,12 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await sp.locator('form').getByRole('button', {name: 'Sign in', exact: true}).click();
     await sp.getByRole('button', {name: 'Account menu'}).waitFor({timeout: 20000});
     await sp.goto(`${origin}/app/organizer`);
-    await sp.getByRole('button', {name: 'Your product'}).waitFor();
+    await sp.getByRole('link', {name: 'Product'}).waitFor();
     const goal = sp.getByLabel('What counts as activated?');
     if (await goal.count()) { await goal.fill('A successful first request in production'); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
     /* budget breakdown comes from the new budget fields */
     await sp.getByText('Free to promise').waitFor({timeout: 15000}); await sp.shot('budget');
-    await sp.getByRole('button', {name: 'Your product'}).click();
+    await sp.getByRole('link', {name: 'Product'}).click();
     await sp.getByLabel(/Per request/).fill('0.000002');
     await sp.getByLabel(/Where should customers return/).fill('https://relay.example.test/resume');
     await sp.getByRole('button', {name: 'Create key'}).click();
@@ -71,17 +71,17 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await c.goto(again.url); await c.getByRole('button', {name: 'Accept sponsored access'}).first().click(); await c.getByText("You're in").waitFor({timeout: 15000}); await c.shot('repeat-case');
     console.log('PASS verified-milestone+repeat', size);
     /* sponsor sees the customer by name, tops the allowance up, then revokes the key */
-    await sp.goto(`${origin}/app/organizer`); await sp.getByRole('button', {name: 'Recipients'}).click();
+    await sp.goto(`${origin}/app/organizer`); await sp.getByRole('link', {name: 'Customers'}).click();
     await sp.getByText('Handoff Customer').first().waitFor({timeout: 15000});
-    await sp.getByRole('button', {name: 'Outcomes'}).click(); await sp.getByText('Verified by your product').first().waitFor({timeout: 15000}); await sp.shot('verified');
-    await sp.getByRole('button', {name: 'Recipients'}).click();
+    await sp.getByRole('link', {name: 'Outcomes'}).click(); await sp.getByText('Verified outcomes').first().waitFor({timeout: 15000}); await sp.shot('verified');
+    await sp.getByRole('link', {name: 'Customers'}).click();
     await sp.getByRole('button', {name: 'Add budget'}).first().click();
     await sp.getByLabel('Add (CKB)').fill('0.000001');
     await sp.locator('form').getByRole('button', {name: 'Add budget'}).click();
     await sp.getByText('Budget added').waitFor({timeout: 15000}); await sp.shot('topped-up');
     console.log('PASS top-up', size);
     /* expert onboarding: the sponsor creates an expert link, a new person joins as an expert */
-    await sp.getByRole('button', {name: 'Experts & services'}).click();
+    await sp.getByRole('link', {name: 'Experts', exact: true}).click();
     await sp.getByRole('button', {name: 'Create expert link'}).click();
     const expertUrl = await sp.getByLabel('Expert invitation link').inputValue(); await sp.shot('expert-link');
     const x = await open(size, 'expert');
@@ -92,7 +92,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await x.getByRole('button', {name: 'Accept invitation'}).first().waitFor({timeout: 20000}); await x.getByRole('button', {name: 'Accept invitation'}).first().click();
     await x.getByRole('link', {name: 'Set up my expert profile'}).waitFor({timeout: 15000}); await x.shot('expert-joined');
     console.log('PASS expert-invite', size);
-    await sp.getByRole('button', {name: 'Your product'}).click();
+    await sp.getByRole('link', {name: 'Product'}).click();
     await sp.getByRole('button', {name: 'Revoke'}).first().click(); await sp.getByText('Key revoked').waitFor();
     if ((await handoff(secret, 'ticket-' + Date.now() + '-attempt-2')).status !== 401) throw Error('revoked key must be refused');
     console.log('PASS revoke', size);

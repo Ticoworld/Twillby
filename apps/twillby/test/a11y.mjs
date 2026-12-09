@@ -8,8 +8,8 @@ const C = '00000000-0000-4000-8000-0000000000';
 const pages = [
   ['home', '/app?fixture=member'], ['explore', '/app/explore?fixture=member'], ['funds', '/app/wallet?fixture=member'],
   ['invite', `/app/join/${'a'.repeat(43)}?fixture=invite`], ['organizer', '/app/organizer?fixture=organizer', null],
-  ['organizer-recipients', '/app/organizer?fixture=organizer', 'Recipients'], ['organizer-outcomes', '/app/organizer?fixture=organizer', 'Outcomes'],
-  ['organizer-product', '/app/organizer?fixture=organizer', 'Your product'], ['organizer-experts', '/app/organizer?fixture=organizer', 'Experts & services'],
+  ['organizer-customers', '/app/organizer?fixture=organizer', 'Customers'], ['organizer-outcomes', '/app/organizer?fixture=organizer', 'Outcomes'],
+  ['organizer-product', '/app/organizer?fixture=organizer', 'Product'], ['organizer-experts', '/app/organizer?fixture=organizer', 'Experts'],
   ['expert', '/app/provider?fixture=provider'],
 ];
 const browser = await chromium.launch({executablePath: exe});
@@ -18,7 +18,7 @@ for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {w
   const ctx = await browser.newContext({viewport: vp, colorScheme: scheme, reducedMotion: 'reduce'});
   for (const [name, url, tab] of pages) {
     const p = await ctx.newPage(); await p.goto(origin + url); await p.waitForTimeout(2200);
-    if (tab) await p.getByRole('button', {name: tab, exact: true}).click().then(() => p.waitForTimeout(600)).catch(() => {});
+    if (tab) await p.getByRole('link', {name: tab, exact: true}).click().then(() => p.waitForTimeout(600)).catch(() => {});
     await p.evaluate(axe);
     const res = await p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']}));
     for (const v0 of res.violations.filter(v => ['serious', 'critical', 'moderate'].includes(v.impact))) {
