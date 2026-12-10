@@ -72,23 +72,24 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
   useEffect(() => { const id = setInterval(() => void reload().catch(() => {}), 8000); return () => clearInterval(id); }, [reload]);
 
   const reward = rewardOf(c);
+  const spentAll = !gone && left <= 0n;
   const used = b.assistance.some(x => ['finished', 'active', 'stopping'].includes(x.state));
   if (reward) return <>
     <section className="sp-card sp-reward" aria-label="Your benefit">
       <span className="eyebrow">Your benefit · from {c.sponsorName}</span>
-      <h1>{gone ? 'This benefit has ended' : 'You unlocked help paid for by ' + c.sponsorName}</h1>
-      <p className="muted">You earned this for <b>{plain(reward.activity)}</b>{'progress' in reward && reward.threshold ? ' (' + reward.progress + ' of ' + reward.threshold + ' verified by ' + c.sponsorName + ')' : ''}. Choose a service below to use it. Nothing is charged until you approve one.</p>
-      <ol className="taskprog" aria-label="Progress">{[['Earned', 2], ['Choose a service', used ? 2 : 1], ['Use it', used && !t.active ? 2 : 0]].map(([label, st], n) => <li key={label as string} className={st === 2 ? 'done' : st === 1 ? 'now' : ''} aria-current={st === 1 ? 'step' : undefined}><span className="n">{st === 2 ? <Icon name="check" size={12} /> : n + 1}</span>{label}</li>)}</ol>
+      <h1>{gone ? 'This benefit has ended' : spentAll ? 'You have used your benefit' : 'You unlocked help paid for by ' + c.sponsorName}</h1>
+      <p className="muted">{gone ? 'It ended on ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '. ' : ''}You earned this for <b>{plain(reward.activity)}</b>{'progress' in reward && reward.threshold ? ' (' + reward.progress + ' of ' + reward.threshold + ' verified by ' + c.sponsorName + ')' : ''}.{gone ? ' What you already used stays below.' : spentAll ? ' Everything it covered has been used.' : ' Choose a service below to use it. Nothing is charged until you approve one.'}</p>
+      {!gone && !spentAll && <ol className="taskprog" aria-label="Progress">{[['Earned', 2], ['Choose a service', used ? 2 : 1], ['Use it', used && !t.active ? 2 : 0]].map(([label, st], n) => <li key={label as string} className={st === 2 ? 'done' : st === 1 ? 'now' : ''} aria-current={st === 1 ? 'step' : undefined}><span className="n">{st === 2 ? <Icon name="check" size={12} /> : n + 1}</span>{label}</li>)}</ol>}
       <p className="sp-pay">You pay <b>0 CKB</b>. {gone ? 'Your benefit is no longer available.' : left <= 0n ? 'You have used all of this benefit.' : c.sponsorName + ' covers up to ' + money(String(left)) + ' of your benefit until ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.'}</p>
     </section>
     {notice && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>{notice}</span></p>}
     <External c={c} fee={fee} run={run} reload={reload} />
     {focus && <Agreement key={focus.id} id={focus.id} c={c} run={run} reload={reload} />}
-    {!t.active && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} reward={used ? 'more' : 'first'} retry={b.assistance.some(a => a.state === 'failed')} />}
+    {!t.active && !gone && !spentAll && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} reward={used ? 'more' : 'first'} retry={b.assistance.some(a => a.state === 'failed')} />}
     <div className="sp-actions">
       {back && <a className={'btn ' + (used ? 'primary' : 'soft')} href={back.url} rel="noreferrer">Back to {back.host || c.sponsorName}</a>}
       <button className="link small" onClick={onLogout}>End this session</button>
-      <small className="faint">This session ends {until(c.expiresAt)}. Your benefit stays available until {new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'})}; open it again from {c.sponsorName}.</small>
+      <small className="faint">This session ends {until(c.expiresAt)}.{gone || spentAll ? '' : ' Your benefit stays available until ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '; open it again from ' + c.sponsorName + '.'}</small>
     </div>
   </>;
 
@@ -146,6 +147,7 @@ function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload
 function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case; fee: bigint; left: bigint; gone: boolean; run: Run; reload: () => Promise<Case>; retry?: boolean; more?: boolean; reward?: 'first' | 'more'}) {
   const [busy, setBusy] = useState('');
   const offers = c.offers.filter(o => o.state === 'published');
+  if (gone && !reward) return <section className="sp-card"><h2>{c.sponsorName} is no longer covering new help</h2><p className="muted">Anything already delivered stays on this page. Go back to the product you came from to ask for more.</p></section>;
   const remainingFor = (offer: Offer) => {
     const grant = c.allowance.offers?.find(item => item.offer_id === offer.id);
     if (!grant) return left;

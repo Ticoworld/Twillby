@@ -68,7 +68,7 @@ const flows = {
     await p.getByRole('button', {name: 'Create expert link'}).click();
     if (!(await p.getByLabel('Expert invitation link').inputValue()).includes('as=expert')) throw Error('no expert link'); await s('link');
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite&as=expert`);
-    await p.getByRole('heading', {name: /invited to help customers get unstuck/}).waitFor(); await s('arrive');
+    await p.getByRole('heading', {name: /invited to help customers succeed/}).waitFor(); await s('arrive');
     await p.getByRole('button', {name: 'Accept invitation'}).click();
     await p.getByRole('link', {name: 'Set up my expert profile'}).waitFor(); await s('joined');
   },
@@ -224,11 +224,17 @@ const flows = {
     await p.getByText('order completed').first().waitFor(); await s('benefit');
     await p.getByRole('button', {name: 'Use'}).first().waitFor();
   },
+  async 'benefit-ended'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=reward-gone`);
+    await p.getByRole('heading', {name: 'This benefit has ended'}).waitFor(); await s('ended');
+    if (await p.getByRole('button', {name: 'Use'}).count()) throw new Error('an ended benefit must not offer services');
+  },
   async 'benefit-founder'(p, s) {
     await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer`);
     await p.getByRole('heading', {name: 'Reward customers who keep succeeding with you'}).waitFor();
     await p.getByRole('button', {name: 'Complete a purchase'}).click();
-    await p.getByLabel('Most each customer can use (CKB)').fill('20');
+    await p.getByLabel('Most each customer can use (CKB)').fill('0.002');
+    await p.getByLabel('Customers who can unlock').fill('5');
     await p.getByRole('button', {name: 'Publish benefit'}).click();
     await p.getByRole('heading', {name: 'Your benefit is live'}).waitFor(); await s('benefit-live');
   },
