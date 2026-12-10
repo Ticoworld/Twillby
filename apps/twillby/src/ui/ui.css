@@ -874,3 +874,24 @@ small.good{color:var(--mint-ink)}
 .bar-top{display:flex;align-items:center}.bar-top>.btn{margin-left:auto}
 .guided{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding:8px 0 40px}
 .guided h1{font-size:clamp(1.6rem,4vw,2.1rem);margin:10px 0 6px}
+.allow-n{font-size:1.9rem;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+.panel.allow{gap:8px}
+
+/* ── Layout system (final word): one content width, readable text, one heading scale ── */
+.page{max-width:1200px!important;padding-top:20px}
+.page.narrow{max-width:760px!important}
+.page-head{margin:0 0 24px}
+h1{font-size:clamp(1.6rem,1.3rem + 1vw,2rem)}
+h2{font-size:1.15rem}
+.muted,.faint{color:var(--ink-2)}
+.small{font-size:.92rem}.tiny{font-size:.82rem}
+.panel small,.pick small,.field small{color:var(--ink-2)}
+.split{grid-template-columns:minmax(0,1fr)}
+@media (min-width:1000px){.split{grid-template-columns:minmax(0,1fr) 320px;gap:32px}}
+.section>header{margin-bottom:12px}
+.section>header h2{font-size:1.15rem}
+.trio{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.trio{grid-template-columns:repeat(3,minmax(0,1fr))}.bench.two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.trio>.panel{justify-content:space-between}
+.side>.panel{width:100%;box-sizing:border-box}
+@media (max-width:560px){.expert .face{display:none}.expert{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"who rate"!important}.expert .who b{white-space:normal}}

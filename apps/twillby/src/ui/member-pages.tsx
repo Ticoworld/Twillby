@@ -6,7 +6,7 @@ import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, Mark, Spot, useTilt} from './art.js';
 import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotal, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
-import {ActivityRow, ExpertRow, OfferCard, Ticket} from './widgets.js';
+import {ActivityRow, ExpertRow, Ticket} from './widgets.js';
 import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker, isOpen, loadDraft, saveDraft, type Draft} from './blocker.js';
 import {issueTitle, useMyBlockers} from './activation.js';
 import {MyProblems, ResolveNudge} from './problems.js';
@@ -80,29 +80,21 @@ export function Home({member}: {member: Member}) {
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
           <MyProblems />
-          {sessions.length > 0 && <section className="section" style={{marginTop: 0}}><header><h2>Talk to an expert</h2><a href="/app/explore">Find help</a></header>
-            <div className="experts">{sessions.slice(0, 4).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
-          {reviews.length + tools.length > 0 && <section className="section"><header><h2>Reviews &amp; resources</h2></header>
-            <div className="grid">{[...reviews, ...tools].slice(0, 4).map((l, i) => <OfferCard key={l.key} l={l} data={d} i={i} />)}</div></section>}
-          {sessions.length + reviews.length + tools.length === 0 && <Empty spot="search" title="No help yet" />}
-          {tasks.length > 0 && <section className="section"><header><h2>Earn while you are here</h2><a href="/app/explore">More</a></header>
-            <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.slice(0, 4).map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+          {sessions.length + reviews.length + tools.length > 0 ? <section className="section" style={{marginTop: 0}}><header><h2>Ways to get help</h2><a href="/app/explore">See all</a></header>
+            <div className="experts">{[...sessions, ...reviews, ...tools].slice(0, 6).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>
+            : <Empty spot="search" title="No help yet"><p>Open a sponsor invitation to see what is available to you.</p></Empty>}
+          {tasks.length > 0 && <p className="small muted" style={{marginTop: 18}}>{tasks.length} {tasks.length === 1 ? 'way' : 'ways'} to earn rewards from your sponsors. <a className="link" href="/app/explore">See them</a></p>}
         </div>
         <aside className="side">
-          <div className="pass"><span className="mark"><Mark size={30} /></span>
-            {allowance > 0n ? <><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>{sponsors.length === 1 ? 'Sponsored by ' + sponsors[0] : 'Sponsored access'}</span><Amount value={String(allowance)} className="" /><p>to use on help</p>
-              {helpNow && <button className="btn sun" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get live help</button>}</>
+          <div className="panel col allow">
+            {allowance > 0n ? <><span className="eyebrow">{sponsors.length === 1 ? 'Covered by ' + sponsors[0] : 'Covered by your sponsors'}</span><b className="num allow-n">{money(String(allowance))}</b><p className="small muted" style={{margin: 0}}>available for help. You pay nothing.</p>
+              {helpNow && <Button tone="primary" onClick={() => setHelp(true)}>Get help</Button>}</>
               : (() => {
-                // An ended allowance is a different situation from never having one: say who ended it and what to do.
                 const ended = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, name: d.programmes.find(v => v.programme.id === pid)?.community.name ?? 'Your sponsor'}))).find(x => x.al.revoked_at || Date.parse(x.al.expires_at) <= Date.now());
-                return ended ? <><span className="display" style={{fontSize: '1.7rem'}}>{ended.al.revoked_at ? 'Allowance withdrawn' : 'Allowance ended'}</span><p>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
-                  : <><span className="display" style={{fontSize: '1.7rem'}}>No active allowance</span><p>Use a sponsor invitation</p></>; })()}
+                return ended ? <><b>{ended.al.revoked_at ? 'Allowance withdrawn' : 'Allowance ended'}</b><p className="small muted" style={{margin: 0}}>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
+                  : <><b>No active allowance</b><p className="small muted" style={{margin: 0}}>Open a sponsor invitation to get started.</p></>; })()}
           </div>
-          {(earn.loading || (earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n) && <div className="ledger">
-            {earn.loading ? <div className="skel" style={{height: 44}} /> : <>
-              <Amount value={earn.summary?.rewards.settled_lifetime_shannons ?? '0'} className="" /><p>earned</p>
-              {unpaid > 0n && <div className="unpaid"><span>On its way</span><b className="num" style={{color: 'var(--ink)'}}>{money(String(unpaid))}</b></div>}</>}
-          </div>}
+          {(earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n ? <div className="panel col"><span className="eyebrow">Rewards earned</span><b className="num allow-n">{money(earn.summary?.rewards.settled_lifetime_shannons ?? '0')}</b>{unpaid > 0n && <p className="small muted" style={{margin: 0}}>{money(String(unpaid))} on its way</p>}</div> : null}
           {mine.length > 0 && <section><header className="side-h"><h2>Recent help</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mine.slice(0, 5).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
           <section><header className="side-h"><h2>Your sponsors</h2><a href="/app/communities">All</a></header>
             <div className="sponsor-list">{d.communities.map(c => <a key={c.id} href={'/app/communities/' + c.id}><span className="sw"><Art seed={c.id} kind="community" /></span><b>{c.name}</b><small>{c.role === 'organizer' ? 'You run this' : 'Sponsor'}</small></a>)}
@@ -138,7 +130,7 @@ export function Explore() {
     {views.length === 0 ? <Welcome /> : none ? <Empty spot="search" title={needle || kind !== 'all' ? 'No match' : 'Nothing here yet'}>{(needle || kind !== 'all') && <Button tone="soft" onClick={() => { setQ(''); setKind('all'); }}>Clear filters</Button>}</Empty> : <>
       {(() => { const live = rows.filter(l => l.offer.kind === 'session'), other = rows.filter(l => l.offer.kind !== 'session'); return <div key={kind + needle + fixtures}>
         {live.length > 0 && <section className="section" style={{marginTop: 0}}>{kind === 'all' && <header><h2>Live help</h2></header>}<div className="experts">{live.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
-        {other.length > 0 && <section className="section">{kind === 'all' && live.length > 0 && <header><h2>Reviews, tools & guides</h2></header>}<div className="grid">{other.map((l, i) => <OfferCard key={l.key} l={l} data={d} i={i} />)}</div></section>}
+        {other.length > 0 && <section className="section">{kind === 'all' && live.length > 0 && <header><h2>Reviews, tools & guides</h2></header>}<div className="experts">{other.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
       </div>; })()}
       {tasks.length > 0 && <section className="section"><header><h2>Earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
     </>}
@@ -176,7 +168,7 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
     {!programmeId && all.filter(v => v.programme.status === 'published').length > 1 && <div className="chips" style={{marginBottom: 18}}>{all.filter(v => v.programme.status === 'published').map(v => <a key={v.programme.id} className="chip" href={base(v)}>{v.programme.name}</a>)}</div>}
     {left > 0n && <p className="notice warn" style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{money(String(left))} sponsored</b> for you here. {community.name} pays the expert; it is not money in your account.</span></p>}
     {found.length === 0 && tasks.length === 0 ? (organizer ? <Empty spot="community" title="Nothing published yet"><p>Publish a programme, a service or a funded task so members have something to do.</p><a className="btn primary" href="/app/organizer">Open organizer workspace</a></Empty> : <Empty spot="community" title="Nothing here yet"><p>Your organizer has not published services or rewards. They will show up here.</p></Empty>) : <>
-      {found.length > 0 && <div className="grid">{found.map((l, i) => <OfferCard key={l.key} l={l} data={d} feature={i === 0 && found.length > 2} i={i} />)}</div>}
+      {found.length > 0 && <div className="experts">{found.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div>}
       {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
       {mineHere.length > 0 && <section className="section"><header><h2>Your activity here</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mineHere.slice(0, 6).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
     </>}

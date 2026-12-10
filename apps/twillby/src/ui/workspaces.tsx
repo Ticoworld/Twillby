@@ -39,7 +39,7 @@ export function Organizer() {
   return <div className="page">
     <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {view.programme.name}</p>}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
-      <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />
+      {views.length > 1 && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}
       {tab === 'overview' && <Overview view={view} onGo={t => go('/app/organizer' + (t === 'overview' ? '' : '?tab=' + t))} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
       {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Give one customer access to one service</summary><Access key={view.programme.id} view={view} /></details></div>}
@@ -90,17 +90,17 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
         : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>Go to experts</Button>
         : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
     <Headline pid={pid} published={published} onGo={onGo} />
-    <div className="bench">
+    <div className="trio">
+      {published && <div className="panel col"><h2>Invite customers</h2><p className="muted" style={{margin: 0}}>Give a stuck customer an allowance for the experts you approved. They get a private, single-use link.</p>
+        <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set what counts as success first.</small>}</div></div>}
+      {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 130}} aria-hidden="true" />}
+      {published && <div className="panel col"><h2>Product integration</h2><p className="muted" style={{margin: 0}}>Offer sponsored help inside your own app, the moment a customer gets stuck.</p><div><Button tone="soft" small onClick={() => onGo('product')}>Set up the integration</Button></div></div>}
+    </div>
+    <div className="bench two">
+      <Budget key={pid} id={pid} />
       <div className="col" style={{gap: 18}}>
-        <Budget key={pid} id={pid} />
         <FundingPanel communityId={view.community.id} />
         <details className="panel more manage"><summary>Manage funding</summary><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></details>
-      </div>
-      <div className="col" style={{gap: 18}}>
-        {published && <div className="panel col"><h2>Invite customers</h2><p className="muted" style={{margin: 0}}>Give a stuck customer a spending allowance for the experts you approved. They get a private, single-use link.</p>
-          <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set the goal first.</small>}</div></div>}
-        {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 130}} aria-hidden="true" />}
-        {published && <div className="panel col"><h2>Product integration</h2><p className="muted" style={{margin: 0}}>Offer sponsored help at the moment a customer gets stuck, from inside your own app.</p><div><Button tone="soft" small onClick={() => onGo('product')}>Set up the integration</Button></div></div>}
       </div>
     </div>
     <InviteSheet view={view} open={invite} onClose={() => setInvite(false)} milestone={!!milestone} onIssued={() => void act1.reload()} />
