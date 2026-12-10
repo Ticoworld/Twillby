@@ -135,7 +135,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
             {agreement.state === 'stopping' ? <span className="checking" role="status"><i />Confirming payments. Nothing new is charged.</span> : <Button tone="primary" busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
             {(host || isMember) && agreement.state !== 'stopping' && <Button tone="danger" onClick={() => { stopped.current = true; consenting.current = false; setMedia(null); void run(stop); }}><Icon name="stop" size={18} fill={false} />Stop</Button>}
           </div>
-          <p className="small" style={{color: '#cfc6ff'}}>Charged only while both of you are connected.</p>
+          <p className="small" style={{color: '#cfc6ff'}}>You are charged only while you and the expert are both connected.</p>
         </div>}
         {media?.url && <div className="lk"><Suspense fallback={<Skeletons rows={1} h={300} />}><Room url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (isMember && consenting.current && !stopped.current) void run(stop); }} /></Suspense></div>}
         {host && kind === 'session' && !terminal && <form className="panel form" onSubmit={e => { e.preventDefault(); void act(async () => { await api('/commerce/agreements/' + id + '/notes', 'POST', {notes}); }); }}>

@@ -32,7 +32,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     const goal = sp.getByLabel('What counts as activated?');
     if (await goal.count()) { await goal.fill('A successful first request in production'); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
     /* budget breakdown comes from the new budget fields */
-    await sp.getByText('Available to assign').first().waitFor({timeout: 15000}); await sp.shot('budget');
+    await sp.getByText('Open for new customers').first().waitFor({timeout: 15000}); await sp.shot('budget');
     await sp.getByRole('link', {name: 'Product'}).click();
     await sp.getByLabel(/Per request/).fill('0.000002');
     await sp.getByLabel(/Where should customers return/).fill('https://relay.example.test/resume');

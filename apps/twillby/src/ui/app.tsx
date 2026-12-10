@@ -51,7 +51,7 @@ function Shell({member}: {member: Member}) {
   const seasoned = mine.length > 0 || !!data?.personalReady;
   const customerNav = seasoned ? NAV : NAV.slice(0, 2);
   const items: readonly (readonly [string, string, string])[] = mode === 'campaigns' ? ORG_NAV.map(([k, label, icon]) => [label, '/app/organizer' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'expert' ? EXPERT_NAV : customerNav;
-  const active = mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (payout ? 1 : 0) : section === 'explore' ? 1 : (section === 'communities' || section === 'join') && seasoned ? 2 : section === 'wallet' && seasoned ? 3 : (section === 'communities' || section === 'join' || section === 'wallet') ? -1 : 0;
+  const active = mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (payout ? 1 : 0) : section === 'explore' || (section === 'communities' && seg[6] === 'services') ? 1 : section === 'communities' && (seg[6] === 'activity') ? 0 : (section === 'communities' || section === 'join') && seasoned ? 2 : section === 'wallet' && seasoned ? 3 : (section === 'communities' || section === 'join' || section === 'wallet') ? -1 : 0;
   const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk'} as Record<string, string>)[section] ?? 'Home';
   useEffect(() => { document.title = pageName + ' · Twillby'; }, [pageName]);
   const home = mode === 'campaigns' ? '/app/organizer' : mode === 'expert' ? '/app/provider' : '/app';

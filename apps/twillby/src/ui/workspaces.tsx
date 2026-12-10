@@ -34,7 +34,14 @@ export function Organizer() {
   const tab = orgTab(search);
   const view = views.find(v => v.programme.id === sel) ?? views[0];
   const {run, refresh, go} = useApp();
-  if (!orgs.length) return <div className="page"><div className="page-head"><h1>Campaigns</h1></div><Empty spot="community" title="Sponsor help for your customers"><p>A campaign pays experts to unblock customers who are stuck, inside a budget you set. You only pay for help that is used.</p><Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></Empty><CampaignWizard open={create} onClose={() => setCreate(false)} /></div>;
+  if (!orgs.length) return <div className="page narrow"><div className="page-head"><div><h1>Help your stuck customers succeed</h1><p>Fund expert help for the moment a customer gets stuck, and see whether it got them to the result you care about.</p></div></div>
+    <section className="panel" aria-label="How a campaign works"><ol className="setup">
+      <li><div className="setup-n">1</div><div className="setup-b"><h3>Set a budget</h3><p className="small muted">Use Twillby test funds to start, or connect your own funded account. Your budget caps everything that is spent.</p></div></li>
+      <li><div className="setup-n">2</div><div className="setup-b"><h3>Approve experts</h3><p className="small muted">Invite an expert, or offer a service yourself. Customers only see services you approve.</p></div></li>
+      <li><div className="setup-n">3</div><div className="setup-b"><h3>Invite customers or connect your product</h3><p className="small muted">Send a private link with an allowance, or offer help inside your app when a customer is stuck. You define what counts as success.</p></div></li>
+    </ol>
+    <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
+    <CampaignWizard open={create} onClose={() => setCreate(false)} /></div>;
   const label = ORG_NAV.find(([k]) => k === tab)![1];
   return <div className="page">
     <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {view.programme.name}</p>}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>

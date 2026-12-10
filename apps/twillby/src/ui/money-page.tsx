@@ -35,9 +35,9 @@ export function Money() {
   return <div className="page">
     <div className="page-head"><div><h1>{payoutSetup ? "Payouts" : "Funds"}</h1></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
     <div className="hello">
-      <div className="pass"><span className="mark"><Mark size={30} /></span><Amount value={String(allowance)} className="" /><p>sponsored for you. Paid to experts directly, never held by you.</p></div>
-      <div className="ledger">
-        {earn.ready ? <><Amount value={earn.ready.observedLocalShannons ?? '0'} className="" /><p>in your own account · {networkName(earn.ready.network)}</p></> :
+      <div className="panel col allow"><span className="eyebrow">Covered by your sponsors</span><b className="num allow-n">{money(String(allowance))}</b><p className="small muted" style={{margin: 0}}>available for help. Sponsors pay experts directly.</p></div>
+      <div className="panel col allow">
+        {earn.ready ? <><span className="eyebrow">Your own account</span><b className="num allow-n">{money(earn.ready.observedLocalShannons ?? '0')}</b><p className="small muted" style={{margin: 0}}>in your own account · {networkName(earn.ready.network)}</p></> :
           <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>{payoutSetup ? 'Sponsors pay you here once it is verified.' : 'Optional. Sponsored help works without one.'}</p></>}
         <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : 'Set up'}</button></div>
     </div>
