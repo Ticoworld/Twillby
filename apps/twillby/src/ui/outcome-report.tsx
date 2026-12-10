@@ -53,13 +53,15 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
   const pid = view.programme.id;
   const act = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 30000);
   const list = useFetch(() => activationApi.blockers(pid), [pid], 20000);
+  const benefits = useFetch(() => api<{unlocked:number; redeemed:number; reserved:string; spent:string}[]>(
+    '/commerce/programmes/' + pid + '/activation/incentive-cycles'), [pid], 20000);
   const met = useFetch(() => activationApi.metrics(pid), [pid], 20000);
   const [filter, setFilter] = useState<Filter>('all');
   const [openId, setOpenId] = useState('');
   const blockers = list.value ?? [];
   const people = useMemo(() => { const m = new Map<string, string>(); for (const b of [...blockers].reverse()) if (b.member_id && !m.has(b.member_id)) m.set(b.member_id, b.member_display_name || 'Customer ' + String.fromCharCode(65 + (m.size % 26))); return m; }, [blockers]);
   const milestone = act.value?.milestone?.definition ?? null;
-  const reload = async () => { await Promise.all([list.reload(), met.reload()]); };
+  const reload = async () => { await Promise.all([list.reload(), met.reload(), benefits.reload()]); };
 
   if ((list.loading && !list.value) || (met.loading && !met.value)) return <Skeletons rows={3} h={110} />;
   if (list.error && !list.value) return <ErrorPanel message="Outcomes could not be loaded right now." retry={() => { void list.reload(); void met.reload(); }} />;
@@ -74,7 +76,14 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
 
   const customerSays = rows.filter(x => x.r.customer === 'resolved').length;
   const verifiedN = m?.verified_milestones != null ? Number(m.verified_milestones) : null;
+  const benefitTotals = benefits.value?.reduce((total, cycle) => ({
+    unlocked: total.unlocked + cycle.unlocked, redeemed: total.redeemed + cycle.redeemed,
+    reserved: total.reserved + BigInt(cycle.reserved), spent: total.spent + BigInt(cycle.spent),
+  }), {unlocked: 0, redeemed: 0, reserved: 0n, spent: 0n});
   return <div className="report">
+    {benefitTotals && !!benefits.value?.length && <section className="panel" aria-label="Customer benefit outcomes">
+      <h2>Customer benefits</h2><p>{benefitTotals.unlocked} unlocked · {benefitTotals.redeemed} redeemed · {money(String(benefitTotals.reserved))} reserved · {money(String(benefitTotals.spent))} spent</p>
+    </section>}
     {m && <section className={'rp-verified' + (verifiedN ? ' has' : '')} aria-label="Verified outcomes">
       <div className="rpv-main"><span className="eyebrow">{verifiedN != null ? 'Verified outcomes' : 'Goals reached'}</span>
         <b className="rpv-n num">{verifiedN != null ? verifiedN : m.blockers_with_achieved_milestone}</b>

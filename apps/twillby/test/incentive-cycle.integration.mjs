@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import {commerceFixture} from './commerce-fixture.mjs';
-import {createIncentiveCycle,sponsorIncentive} from '../build/incentive-cycles.js';
+import {closeIncentiveCycle,createIncentiveCycle,listIncentiveCycles,sponsorIncentive} from '../build/incentive-cycles.js';
 import {createSponsorIntegration,issueSponsoredSession,issueActivationInvite} from '../build/customer-activation.js';
 import {exchangeSponsoredCode,getSponsoredAccess} from '../build/sponsored-session-store.js';
 import {defineMilestone} from '../build/activation-outcomes.js';
@@ -19,7 +19,7 @@ test('verified activity converts a reserved slot exactly once and settles throug
   const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,{
    name:'Product sponsor',spendingLimit:'200',offers:[{offerId:f.offer}],returnUrl:'https://sponsor.example/benefits',
   });
-  const terms={integrationId:integration.id,activity:'invoice.reconciled',threshold:2,maxAwards:2,closesAt:later(180000),redeemBy:later(360000)};
+  const terms={integrationId:integration.id,activity:'invoice.reconciled',label:'Invoices reconciled',threshold:2,maxAwards:2,closesAt:later(180000),redeemBy:later(360000)};
   const published=await createIncentiveCycle(f.pool,f.organizer,f.programme,terms);
   assert.equal((await createIncentiveCycle(f.pool,f.organizer,f.programme,terms)).id,published.id);
   const promised=async()=>(await f.pool.query('SELECT activation_unreserved_permissions($1)::text AS amount',[f.programme])).rows[0].amount;
@@ -55,9 +55,16 @@ test('verified activity converts a reserved slot exactly once and settles throug
   const {rows:[account]}=await f.pool.query('SELECT spent,reserved FROM customer_allowances WHERE id=$1',[access.allowanceId]);
   assert.deepEqual(account,{spent:'102',reserved:'0'});
   assert.equal(await promised(),'298');
-  await f.pool.query("UPDATE incentive_cycles SET closes_at=now()-interval '1 second' WHERE id=$1",[cycleId]);
+  const [listed]=await listIncentiveCycles(f.pool,f.organizer,f.programme);
+  assert.deepEqual([listed.label,listed.unlocked,listed.redeemed,listed.reserved,listed.spent],['Invoices reconciled',1,1,'0','102']);
+  const closed=await closeIncentiveCycle(f.pool,f.organizer,f.programme,cycleId);
+  assert.deepEqual(await closeIncentiveCycle(f.pool,f.organizer,f.programme,cycleId),closed);
   assert.equal(await promised(),'98');
   assert.equal((await sponsorIncentive(f.pool,integration.secret,payload,'status')).state,'unlocked');
   assert.equal((await event(randomUUID(),randomUUID())).state,'expired');
+  const nextCycle=await createIncentiveCycle(f.pool,f.organizer,f.programme,{...terms,closesAt:later(200000),redeemBy:later(400000)});
+  assert.notEqual(nextCycle.id,cycleId);
+  assert.equal(nextCycle.integrationId,integration.id);
+  await assert.rejects(sponsorIncentive(f.pool,integration.secret,{cycleId:nextCycle.id,subject,eventId:first,activity:terms.activity},'events'),/event conflict/);
  }finally{await f.cleanup();}
 });

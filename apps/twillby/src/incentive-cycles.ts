@@ -13,6 +13,8 @@ export function createIncentiveCycle(pool:Pool,user:string,programme:string,inpu
  const existingIntegrationId=input?.integrationId?activationId(input.integrationId):null;
  if(!existingIntegrationId&&!input?.integration)throw Error('Invalid activation input');
  const {activity,threshold,maxAwards}=input;
+ const label=input.label==null?null:typeof input.label==='string'?input.label.trim():'';
+ if(label!==null&&(!label||label.length>120))throw Error('Invalid activation input');
  const redeemBy=date(input.redeemBy),closesAt=input.closesAt==null?redeemBy:date(input.closesAt);
  if(typeof activity!=='string'||!activityPattern.test(activity)||!validCount(threshold,1000)||
     !validCount(maxAwards,100000)||!Number.isFinite(+redeemBy)||!Number.isFinite(+closesAt)||
@@ -26,13 +28,17 @@ export function createIncentiveCycle(pool:Pool,user:string,programme:string,inpu
   if(!integration||+integration.expires_at<+redeemBy||+closesAt<=Date.now())throw Error('Incentive cycle unavailable');
   await organizer(client,integration.organizer_id,programme);
   const existing=(await client.query(`SELECT id,activity,threshold,max_awards,closes_at,redeem_by,award_shannons
-    FROM incentive_cycles WHERE integration_id=$1`,[integrationId])).rows[0];
+    FROM incentive_cycles WHERE integration_id=$1 AND activity=$2 AND threshold=$3 AND max_awards=$4
+      AND closes_at=$5 AND redeem_by=$6 AND label IS NOT DISTINCT FROM $7`,
+   [integrationId,activity,threshold,maxAwards,closesAt,redeemBy,label])).rows[0];
   if(existing){
-   if(existing.activity!==activity||existing.threshold!==threshold||existing.max_awards!==maxAwards||
-      +existing.closes_at!==+closesAt||+existing.redeem_by!==+redeemBy)throw Error('Incentive cycle conflict');
+
    return {id:existing.id,integrationId,activity,threshold,maxAwards,closesAt,redeemBy,awardShannons:existing.award_shannons};
   }
-  if((await client.query('SELECT 1 FROM activation_invitation_policies WHERE sponsor_integration_id=$1 LIMIT 1',[integrationId])).rowCount)
+  if((await client.query(`SELECT 1 FROM incentive_cycles WHERE integration_id=$1 AND closed_at IS NULL AND closes_at>clock_timestamp()
+   UNION ALL
+   SELECT 1 FROM activation_invitation_policies i WHERE i.sponsor_integration_id=$1
+   AND NOT EXISTS (SELECT 1 FROM incentive_cycles c WHERE c.integration_id=$1) LIMIT 1`,[integrationId])).rowCount)
    throw Error('Incentive cycle conflict');
   const campaign=(await client.query(`SELECT p.status,p.activation_milestone_id,t.physical_account_id,
     (p.allocation::numeric-p.reserved-p.task_reserved-p.spent)::text AS headroom
@@ -47,9 +53,9 @@ export function createIncentiveCycle(pool:Pool,user:string,programme:string,inpu
   if(BigInt(budget.promised)+BigInt(integration.spending_limit)*BigInt(maxAwards)>BigInt(campaign.headroom))
    throw Error('Programme allocation exceeded');
   const id=randomUUID();
-  await client.query(`INSERT INTO incentive_cycles(id,integration_id,programme_id,activity,threshold,max_awards,closes_at,redeem_by,award_shannons)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[id,integrationId,programme,activity,threshold,maxAwards,closesAt,redeemBy,integration.spending_limit]);
-  return {id,integrationId,activity,threshold,maxAwards,closesAt,redeemBy,awardShannons:integration.spending_limit,...(created?{secret:created.secret}:{})};
+  await client.query(`INSERT INTO incentive_cycles(id,integration_id,programme_id,activity,threshold,max_awards,closes_at,redeem_by,award_shannons,label)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[id,integrationId,programme,activity,threshold,maxAwards,closesAt,redeemBy,integration.spending_limit,label]);
+  return {id,integrationId,activity,label,threshold,maxAwards,closesAt,redeemBy,awardShannons:integration.spending_limit,...(created?{secret:created.secret}:{})};
  });
 }
 
@@ -58,9 +64,31 @@ export async function listIncentiveCycles(pool:Pool,user:string,programme:string
  await organizer(pool,user,programme);
  return (await pool.query(`SELECT c.id,c.integration_id AS "integrationId",i.name,c.activity,c.threshold,
   c.max_awards AS "maxAwards",c.awarded,c.award_shannons AS "awardShannons",c.closes_at AS "closesAt",
-  c.redeem_by AS "redeemBy",i.revoked_at AS "revokedAt",i.offer_terms AS offers
+  c.redeem_by AS "redeemBy",c.closed_at AS "closedAt",i.revoked_at AS "revokedAt",i.offer_terms AS offers,
+  COALESCE(c.label,regexp_replace(c.activity,'[._:-]+',' ','g')) AS label,
+  c.awarded AS unlocked,m.participants,m.redeemed,m.reserved,m.spent,
+  CASE WHEN c.closed_at IS NULL AND c.closes_at>clock_timestamp() AND i.expires_at>clock_timestamp() AND i.revoked_at IS NULL
+    THEN ((c.max_awards-c.awarded)::numeric*c.award_shannons)::text ELSE '0' END AS "unallocatedShannons"
   FROM incentive_cycles c JOIN sponsor_integrations i ON i.id=c.integration_id
+  CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE p.progress>0)::int AS participants,
+    count(*) FILTER (WHERE a.spent>0)::int AS redeemed,
+    COALESCE(sum(a.reserved),0)::text AS reserved,COALESCE(sum(a.spent),0)::text AS spent
+    FROM incentive_participants p LEFT JOIN sponsor_activation_cases sc ON sc.id=p.case_id
+    LEFT JOIN customer_allowances a ON a.invitation_id=sc.invitation_id WHERE p.cycle_id=c.id) m
   WHERE c.programme_id=$1 ORDER BY c.redeem_by DESC,c.id`,[programme])).rows;
+}
+
+export function closeIncentiveCycle(pool:Pool,user:string,programme:string,id:string){
+ return activationTransaction(pool,async client=>{
+  await organizer(client,user,activationId(programme));
+  const {rows:[cycle]}=await client.query(`SELECT c.id FROM incentive_cycles c JOIN sponsor_integrations i ON i.id=c.integration_id
+    WHERE c.id=$1 AND c.programme_id=$2 FOR UPDATE OF i`,[activationId(id),programme]);
+  if(!cycle)throw Error('Incentive cycle unavailable');
+  await client.query('SELECT 1 FROM programmes WHERE id=$1 FOR UPDATE',[programme]);
+  const {rows:[result]}=await client.query(`UPDATE incentive_cycles SET closed_at=COALESCE(closed_at,clock_timestamp())
+    WHERE id=$1 RETURNING id,closed_at AS "closedAt"`,[id]);
+  return result;
+ });
 }
 
 export async function sponsorIncentive(pool:Pool,secret:string,input:any,action:'events'|'status'|'handoff'){
@@ -76,9 +104,10 @@ export async function sponsorIncentive(pool:Pool,secret:string,input:any,action:
     WHERE cycle_id=$1 AND subject_hash=$2`,[cycleId,subjectHash])).rows[0];
   if(eventHash){
    if(input.activity!==cycle.activity)throw Error('Incentive event conflict');
-   const prior=(await client.query('SELECT subject_hash FROM incentive_events WHERE cycle_id=$1 AND event_hash=$2',[cycleId,eventHash])).rows[0];
-   if(prior&&prior.subject_hash!==subjectHash)throw Error('Incentive event conflict');
-   if(!prior&&+cycle.closes_at>Date.now()){
+   const prior=(await client.query(`SELECT e.subject_hash,e.cycle_id FROM incentive_events e JOIN incentive_cycles c ON c.id=e.cycle_id
+     WHERE c.integration_id=$1 AND e.event_hash=$2`,[integration.id,eventHash])).rows[0];
+   if(prior&&(prior.subject_hash!==subjectHash||prior.cycle_id!==cycleId))throw Error('Incentive event conflict');
+   if(!prior&&!cycle.closed_at&&+cycle.closes_at>Date.now()){
     const campaign=(await client.query(`SELECT status,activation_milestone_id FROM programmes WHERE id=$1 FOR UPDATE`,
      [cycle.programme_id])).rows[0];
     if(campaign?.status!=='published')throw Error('Activation campaign unavailable');
@@ -113,12 +142,12 @@ export async function sponsorIncentive(pool:Pool,secret:string,input:any,action:
   }
   const now=Date.now();
   const state=participant?.case_id&&now<+cycle.redeem_by?'unlocked':
-   now>=+cycle.closes_at?'expired':cycle.awarded>=cycle.max_awards?'capacity_exhausted':'earning';
+   cycle.closed_at||now>=+cycle.closes_at?'expired':cycle.awarded>=cycle.max_awards?'capacity_exhausted':'earning';
   if(action==='handoff'){
    if(state!=='unlocked')throw Error('Incentive award required');
    return {handoff:{requestKey:participant.request_key,subject,issue:issueFor(cycle.activity)}};
   }
-  return {progress:{cycleId,activity:cycle.activity,progress:participant?.progress??0,threshold:cycle.threshold,
+  return {progress:{cycleId,activity:cycle.activity,label:cycle.label??cycle.activity.replace(/[._:-]+/g,' '),progress:participant?.progress??0,threshold:cycle.threshold,
    state,redeemBy:cycle.redeem_by,awardShannons:cycle.award_shannons}};
  });
  return result.handoff?issueSponsoredSession(pool,secret,result.handoff,false):result.progress!;

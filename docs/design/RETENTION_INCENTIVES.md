@@ -1,13 +1,13 @@
 # Retention incentives in Twillby: how they fit
 
-Status: backend implemented by Codex (6e24471, `INCENTIVE_CYCLE_CONTRACT.md`). Frontend built against it on fixtures and unit-level; not yet run against a backend with migration 043.
+Status: integrated and browser-verified on the isolated frontend review stack with migrations 043 and 044. The incentive contract defines the cycle listing, activity label, metrics, close and repeat behavior.
 
 ## As built
 - **Founder, Benefits tab:** business-defined activity (templates for purchase, visit, renewal, referral, review, event, or a custom name), a count, most each customer can use, number of customers, services covered, earn-until and use-until dates. Publishing creates a fresh integration key and the cycle, shows the budget it sets aside before publishing, shows the key once, the cycle ID, and three server calls (events, status, handoff). A preview shows progress in the business's own product, the unlock, and the Twillby page.
 - **Customer progress** is shown by the business's own product from the status call. Twillby does not duplicate it.
 - **Redemption:** `/app/sponsored` recognises a benefit case and shows "You unlocked help paid for by {sponsor}", what it was earned for, the cap and expiry, and the covered services with a "Use" action. No outcome questions.
 
-## Needs from Codex
+## Original integration checklist
 1. `/api/sponsored/case` should return `incentive: {activity, redeemBy, awardShannons}` so the page does not infer a benefit from the issue text ("Redeem the sponsored benefit earned for …").
 2. A customer-facing label for the activity. `activity` is limited to `[a-zA-Z0-9._:-]`, so customers currently read `purchase.completed` as "purchase completed". An optional `label` on the cycle would fix wording.
 3. `GET /api/commerce/programmes/:id/activation/incentive-cycles` returning cycles with awarded count and participants. Until then the Benefits tab keeps created cycles in this browser only, and says so.

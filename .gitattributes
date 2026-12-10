@@ -29,3 +29,4 @@ apps/twillby/sql/member_wallet_002.sql text eol=lf
 docs/evidence/receipts/TW-WO-004-personal-commerce*.json text eol=lf
 docs/evidence/receipts/TW-WO-004-pudge-transport-after-relay-reload-r1.json text eol=lf
 /apps/twillby/sql/043_incentive_cycles.sql -text whitespace=cr-at-eol
+/apps/twillby/sql/044_incentive_management.sql -text whitespace=cr-at-eol
