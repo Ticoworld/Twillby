@@ -77,7 +77,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     return () => { clearInterval(timer); clearInterval(consent); window.removeEventListener('pagehide', leave); if (stopOnLeave && current.current?.kind === 'session') leave(); };
   }, [id]);
 
-  const crumbs = <Crumbs items={view.community.role === 'organizer' || (data && !data.communities.length) ? [['Sponsors', '/app/communities'], [view.community.name, base(view)], ['Activity']] : [['Home', '/app'], ['Your help']]} />;
+  const crumbs = <Crumbs items={view.community.role === 'organizer' || (data && !data.communities.length) ? [['Sponsors', '/app/communities'], [view.community.name, base(view)], ['Activity']] : [['Your task', '/app'], [agreement?.blocker ? issueTitle(agreement.blocker.issue) : 'Your help']]} />;
   if (!agreement && loadError) return <div className="page">{crumbs}<ErrorPanel message="This agreement could not be opened." retry={() => void load().catch(() => setLoadError(true))} /></div>;
   if (!agreement) return <div className="page">{crumbs}<Skeletons rows={2} h={220} /></div>;
 
@@ -107,12 +107,15 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     await api('/commerce/agreements/' + id + path, 'POST', {...extra, ...consent}); await load();
   };
   const status = ((): {tone: string; icon: 'clock' | 'check' | 'alert'; title: string; body: string} | null => {
+    if (kind === 'session' && isMember && !host && ['authorized', 'active'].includes(agreement.state)) return agreement.state === 'authorized' ? {tone: 'warn', icon: 'clock', title: 'Ready when you are.', body: 'Join when you want to start. Nothing is charged until you and the expert are both connected.'} : null;
+    if (kind === 'session' && isMember && agreement.state === 'failed') return {tone: '', icon: 'alert', title: 'The session did not complete.', body: 'Blocks that did not settle were not charged. You can pick another expert and keep working on the same task.'};
     if (host || kind === 'session' || !unit) return kind === 'review' && isMember && agreement.state === 'authorized' ? {tone: 'warn', icon: 'clock', title: 'Next step.', body: 'Send the material below so the expert can start.'} : null;
     if (kind !== 'review' || !isMember) return null;
     if (agreement.state === 'authorized') return {tone: 'warn', icon: 'clock', title: 'Next step.', body: 'Send the material below so the expert can start.'};
     if (unit.state === 'failed' || unit.decision === 'cancel') return {tone: '', icon: 'alert', title: 'Cancelled.', body: 'The funds were released. Nothing was paid to the expert.'};
     if (unit.state === 'settled') return {tone: 'good', icon: 'check', title: 'Accepted and paid.', body: 'Tell us below whether it solved your problem.'};
     if (unit.delivery) return {tone: 'good', icon: 'check', title: 'Your review is ready.', body: 'Read it, then accept it to pay the expert, or cancel to release the funds.'};
+    if (unit.outcome_deadline && !terminal && Date.parse(unit.outcome_deadline) < Date.now()) return {tone: 'warn', icon: 'clock', title: 'Past the delivery time.', body: 'The expert has not delivered in time. Cancel to release the funds, or keep waiting.'};
     return {tone: 'warn', icon: 'clock', title: 'The expert is working on it.', body: (unit.outcome_deadline && !terminal ? timeLeft(unit.outcome_deadline) + ' left to deliver. ' : '') + 'If it is not delivered in time you can cancel and release the funds.'};
   })();
   const statusTag = terminal ? (agreement.state === 'failed' ? <span className="tag rose">Not completed</span> : <span className="tag mint">Finished</span>)
@@ -190,7 +193,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
           <p className="tiny faint">Paying does not prove the advice was right. That is why you say whether it solved your problem.</p>
         </div>}
 
-        {terminal && <div className="panel"><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px 0 0'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by ' + view.community.name + '.' : '.'}</>}</p>{plannerChallenge && agreement.state === 'finished' && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
+        {terminal && <div className="panel"><h2>{agreement.state === 'failed' ? 'This did not complete' : 'All done'}</h2><p className="muted" style={{margin: '6px 0 0'}}>{agreement.state === 'failed' ? 'Payments that did not settle were not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by ' + view.community.name + '.' : '.'}</>}</p>{isMember && !plannerChallenge && <a className="btn primary" style={{marginTop: 14}} href="/app">{agreement.state === 'failed' ? 'Choose other help' : 'Back to your task'}</a>}{plannerChallenge && agreement.state === 'finished' && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
           {plannerChallenge && agreement.state === 'failed' && <a className="btn soft" style={{marginTop: 14}} href="/app">Close</a>}</div>}
         {plannerError && <div className="notice warn"><span>We could not hand you back automatically.</span><button className="link" onClick={() => void returnToPlanner()}>Try again</button></div>}
       </div>

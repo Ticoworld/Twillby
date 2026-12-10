@@ -9,7 +9,7 @@ import {useEarnings} from './earnings.js';
 import {ActivityRow, ExpertRow, Ticket} from './widgets.js';
 import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker, isOpen, loadDraft, saveDraft, type Draft} from './blocker.js';
 import {issueTitle, useMyBlockers} from './activation.js';
-import {MyProblems, ResolveNudge} from './problems.js';
+import {MyProblems, TaskHero} from './problems.js';
 import {ExternalCheckout} from './external-checkout.js';
 
 /* ───────── shared: join / create ───────── */
@@ -75,12 +75,12 @@ export function Home({member}: {member: Member}) {
         <span className="pulse" aria-hidden="true" />
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{money(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
-      <ResolveNudge />
+      <TaskHero />
       {d.communities.some(c => c.role === 'organizer') && <a className="resume run" href="/app/organizer"><span className="grow"><b>Your campaign workspace</b><small>Funding, customers, experts and verified results for {d.communities.filter(c => c.role === 'organizer').map(c => c.name).join(', ')}</small></span><Icon name="chevron" size={20} fill={false} /></a>}
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
           <MyProblems />
-          {sessions.length + reviews.length + tools.length > 0 ? <section className="section" style={{marginTop: 0}}><header><h2>Ways to get help</h2><a href="/app/explore">See all</a></header>
+          {sessions.length + reviews.length + tools.length > 0 ? <section className="section" style={{marginTop: 0}}><header><h2>{mine.length > 0 ? 'Other help available' : 'Ways to get help'}</h2><a href="/app/explore">See all</a></header>
             <div className="experts">{[...sessions, ...reviews, ...tools].slice(0, 6).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>
             : <Empty spot="search" title="No help yet"><p>Open a sponsor invitation to see what is available to you.</p></Empty>}
           {tasks.length > 0 && <p className="small muted" style={{marginTop: 18}}>{tasks.length} {tasks.length === 1 ? 'way' : 'ways'} to earn rewards from your sponsors. <a className="link" href="/app/explore">See them</a></p>}
