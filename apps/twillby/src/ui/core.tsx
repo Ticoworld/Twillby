@@ -79,7 +79,7 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
 
   const views = useMemo(() => data?.programmes.filter(v => v.programme.status === 'published') ?? [], [data]);
   const mine = useMemo(() => (data?.programmes ?? []).flatMap(view => view.activity.filter(i => i.member_id === member.id).map(item => ({view, item}))).sort((a, b) => Date.parse(b.item.created_at) - Date.parse(a.item.created_at)), [data, member.id]);
-  const live = useMemo(() => mine.filter(({item}) => ['active', 'stopping'].includes(item.state)), [mine]);
+  const live = useMemo(() => mine.filter(({view, item}) => ['active', 'stopping'].includes(item.state) && view.offers.find(o => o.id === item.offer_id)?.kind === 'session'), [mine]);
 
   // Keep money honest: while anything is in flight, re-read the backend rather than trusting local state.
   const inflight = mine.some(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));

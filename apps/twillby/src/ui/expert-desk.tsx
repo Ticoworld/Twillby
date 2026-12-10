@@ -43,7 +43,7 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
 /** What needs the expert now, before any totals. */
 function UpNext({cases}: {cases: Case[]}) {
   const kindOf = (c: Case) => c.view.offers.find(o => o.id === c.item.offer_id)?.kind;
-  const deliver = cases.find(c => kindOf(c) === 'review' && c.item.state === 'stopping');
+  const deliver = cases.find(c => kindOf(c) === 'review' && ['active', 'stopping'].includes(c.item.state));
   const live = cases.find(c => kindOf(c) === 'session' && c.item.state === 'active');
   const waiting = cases.filter(c => c.item.state === 'authorized');
   if (!deliver && !live && !waiting.length) return cases.length ? <p className="upnext quiet" role="status"><Icon name="check" size={18} />Nothing needs you right now. New requests appear here.</p> : null;

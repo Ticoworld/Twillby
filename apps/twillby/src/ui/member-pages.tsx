@@ -61,7 +61,8 @@ export function Home({member}: {member: Member}) {
   const allowance = sponsoredTotal(d);
   const tasks = views.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})))
     .sort((a, b) => Number(!!a.task.my_submission_state) - Number(!!b.task.my_submission_state));
-  const inflight = mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
+  const myTasks = useMyBlockers(0).items.length > 0;
+  const inflight = myTasks ? undefined : mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
   const unpaid = earn.summary ? BigInt(earn.summary.rewards.approved_unpaid_shannons) + BigInt(earn.summary.rewards.payout_pending_shannons) : 0n;
   const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session');
   const reviews = sponsoredFirst.filter(l => l.offer.kind === 'review');
