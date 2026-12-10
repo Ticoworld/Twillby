@@ -22,12 +22,14 @@ export function matchesAppliedMigration(name:string,source:string,stored:string)
   if(sha256(source)===stored)return true;
   const lf=source.replace(/\r\n/g,'\n');
   if(historicalLineEndings.has(name))return [lf,lf.replace(/\n/g,'\r\n')].some(bytes=>sha256(bytes)===stored);
-  // These two files were applied with LF statements and a CRLF at EOF.
+  // These files were applied with LF statements and a CRLF at EOF.
   const mixed=sha256(lf.replace(/\n$/,'\r\n'));
   if(name==='003_fees.sql')return [
     '06cbb93b10d1bd67e92f4eed7d1adc561117af22a9a4ca373b4a33b9fb0d527c',
     '1e0ecb6a82a7417602254bcc4e949f1090b3a66eb31d242bc6a812d8140acba6',
   ].includes(stored)&&[mixed,sha256(lf.replace(/\n/g,'\r\n'))].includes(stored);
+  if(name==='042_sponsored_sessions.sql')return stored==='51866c50513619944e4cdcf63eac09686468d2b8315cbb99c5fabbf1e58ae8b5'
+    && mixed===stored;
   return name==='041_testnet_funding_grants.sql'
     && stored==='2f5e7547e9a1b6a815f4f25c9532335c1caf632f4bb4706ecba516899aa07ad6'
     && mixed===stored;
