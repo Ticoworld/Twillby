@@ -112,6 +112,10 @@ export async function issueInvite(client:PoolClient,user:string,programme:string
 }
 
 export function createSponsorIntegration(pool:Pool,user:string,programme:string,input:any){
+ return activationTransaction(pool,client=>createSponsorIntegrationInTransaction(client,user,programme,input));
+}
+
+export async function createSponsorIntegrationInTransaction(client:PoolClient,user:string,programme:string,input:any){
  programme=activationId(programme);
  const name=description(input?.name,120),cap=limit(input?.spendingLimit);
  const offers=[...offerTerms(input.offers,cap)].map(([offerId,spendingLimit])=>({offerId,spendingLimit}));
@@ -121,7 +125,6 @@ export function createSponsorIntegration(pool:Pool,user:string,programme:string,
   if(!url||url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error('Invalid activation input');
   returnUrl=url.href;
  }
- return activationTransaction(pool,async client=>{
   await organizer(client,user,programme);
   const eligible=await client.query(`SELECT o.id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id
    JOIN treasury_accounts t ON t.id=p.treasury_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id
@@ -134,7 +137,6 @@ export function createSponsorIntegration(pool:Pool,user:string,programme:string,
    VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '30 days',$8) RETURNING id,name,expires_at,return_url`,
    [randomUUID(),programme,user,name,digest(secret),cap,JSON.stringify(offers),returnUrl])).rows[0];
   return {...integration,secret};
- });
 }
 
 export function revokeSponsorIntegration(pool:Pool,user:string,programme:string,id:string){

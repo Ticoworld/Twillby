@@ -6,6 +6,10 @@ The first release supports one independently funded cycle per sponsor integratio
 
 `POST /api/commerce/programmes/:programmeId/activation/incentive-cycles` takes `{integrationId, activity, threshold, maxAwards, closesAt?, redeemBy}`. Use the existing organizer session. `activity` is a stable event type. `threshold` and `maxAwards` are positive integers. Dates are ISO timestamps. Omit `closesAt` to allow activity through `redeemBy`. `redeemBy` must be in the next 60 days. The integration must remain valid through that date. New integrations expire after 30 days. The campaign commits the full award capacity at publication. Unused slots release at the activity deadline and unused award permission releases at redemption expiry.
 
+The same endpoint also accepts `integration: {name, spendingLimit, offers, returnUrl?}` in place of `integrationId`. This creates the integration and publishes the cycle in one transaction. That response also includes the server key in `secret`.
+
+`GET /api/commerce/programmes/:programmeId/activation/incentive-cycles` lists the organizer’s published cycles with their terms and award counts.
+
 The response contains `{id, integrationId, activity, threshold, maxAwards, closesAt, redeemBy, awardShannons}`. Amounts are decimal shannon strings.
 
 ## Sponsor product
@@ -18,4 +22,4 @@ Use the existing integration bearer token from the sponsor's server. The sponsor
 
 ## Redemption
 
-Use the existing scoped sponsored session and checkout. The unlocked allowance covers the integration's eligible services under a common ceiling. The customer explicitly approves the service. Checkout reserves the cap and settlement uses the original commerce agreement and payment identity. Qualifying activity unlocks permission to spend and causes no payment by itself.
+Use the existing scoped sponsored session and checkout. Its case response includes the benefit name, verified count, threshold, and redemption deadline in `incentive`. Customers view pre-unlock progress in the sponsor’s signed-in product. For an example, Relay can report one verified replay to a configured benefit cycle. The unlocked allowance covers the integration's eligible services under a common ceiling. The customer explicitly approves the service. Checkout reserves the cap and settlement uses the original commerce agreement and payment identity. Qualifying activity unlocks permission to spend and causes no payment by itself.

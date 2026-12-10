@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import type {Pool} from 'pg';
-import {activationId,activationTransaction,authenticatedIntegration,issueInvite,issueSponsoredSession,organizer,sponsorRequestKey} from './customer-activation.js';
+import {activationId,activationTransaction,authenticatedIntegration,createSponsorIntegrationInTransaction,issueInvite,issueSponsoredSession,organizer,sponsorRequestKey} from './customer-activation.js';
 
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 const activityPattern=/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/;
@@ -10,7 +10,8 @@ const issueFor=(activity:string)=>'Redeem the sponsored benefit earned for '+act
 
 export function createIncentiveCycle(pool:Pool,user:string,programme:string,input:any){
  programme=activationId(programme);
- const integrationId=activationId(input?.integrationId);
+ const existingIntegrationId=input?.integrationId?activationId(input.integrationId):null;
+ if(!existingIntegrationId&&!input?.integration)throw Error('Invalid activation input');
  const {activity,threshold,maxAwards}=input;
  const redeemBy=date(input.redeemBy),closesAt=input.closesAt==null?redeemBy:date(input.closesAt);
  if(typeof activity!=='string'||!activityPattern.test(activity)||!validCount(threshold,1000)||
@@ -18,6 +19,8 @@ export function createIncentiveCycle(pool:Pool,user:string,programme:string,inpu
     +redeemBy<+closesAt||+redeemBy>Date.now()+60*86400000)throw Error('Invalid activation input');
  return activationTransaction(pool,async client=>{
   await organizer(client,user,programme);
+  const created=existingIntegrationId?null:await createSponsorIntegrationInTransaction(client,user,programme,input.integration);
+  const integrationId=existingIntegrationId??created.id;
   const integration=(await client.query(`SELECT id,spending_limit,offer_terms,expires_at,organizer_id FROM sponsor_integrations
     WHERE id=$1 AND programme_id=$2 AND revoked_at IS NULL FOR UPDATE`,[integrationId,programme])).rows[0];
   if(!integration||+integration.expires_at<+redeemBy||+closesAt<=Date.now())throw Error('Incentive cycle unavailable');
@@ -46,8 +49,18 @@ export function createIncentiveCycle(pool:Pool,user:string,programme:string,inpu
   const id=randomUUID();
   await client.query(`INSERT INTO incentive_cycles(id,integration_id,programme_id,activity,threshold,max_awards,closes_at,redeem_by,award_shannons)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[id,integrationId,programme,activity,threshold,maxAwards,closesAt,redeemBy,integration.spending_limit]);
-  return {id,integrationId,activity,threshold,maxAwards,closesAt,redeemBy,awardShannons:integration.spending_limit};
+  return {id,integrationId,activity,threshold,maxAwards,closesAt,redeemBy,awardShannons:integration.spending_limit,...(created?{secret:created.secret}:{})};
  });
+}
+
+export async function listIncentiveCycles(pool:Pool,user:string,programme:string){
+ programme=activationId(programme);
+ await organizer(pool,user,programme);
+ return (await pool.query(`SELECT c.id,c.integration_id AS "integrationId",i.name,c.activity,c.threshold,
+  c.max_awards AS "maxAwards",c.awarded,c.award_shannons AS "awardShannons",c.closes_at AS "closesAt",
+  c.redeem_by AS "redeemBy",i.revoked_at AS "revokedAt",i.offer_terms AS offers
+  FROM incentive_cycles c JOIN sponsor_integrations i ON i.id=c.integration_id
+  WHERE c.programme_id=$1 ORDER BY c.redeem_by DESC,c.id`,[programme])).rows;
 }
 
 export async function sponsorIncentive(pool:Pool,secret:string,input:any,action:'events'|'status'|'handoff'){

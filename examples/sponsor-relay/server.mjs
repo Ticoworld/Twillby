@@ -63,10 +63,15 @@ export function referenceApp(config, readiness) {
   if(qualification&&(!opaque.test(qualification.code)||!opaque.test(qualification.secret)||
       cases.has(mac('access:'+qualification.code))))throw Error('Invalid qualification configuration');
   if(qualificationKey)cases.set(mac('access:'+qualification.code),qualificationKey);
+  const benefit = config.incentive;
+  const benefitKey = benefit ? mac('incentive:' + benefit.code) : undefined;
+  if (benefit && (!opaque.test(benefit.code) || !opaque.test(benefit.secret) ||
+      !/^[0-9a-f-]{36}$/i.test(benefit.cycleId) || cases.has(mac('access:' + benefit.code)))) throw Error('Invalid benefit configuration');
+  if (benefitKey) cases.set(mac('access:' + benefit.code), benefitKey);
   const allowed = new Set(cases.values());
   const equal = (left,right) => left.length===right.length && timingSafeEqual(Buffer.from(left),Buffer.from(right));
   async function sponsor(path,body,credential=config.sponsorSecret) {
-    const endpoint=path==='/session'?'session':'handoff'+path;
+    const endpoint=path.startsWith('/incentives/')?path.slice(1):path==='/session'?'session':'handoff'+path;
     const response = await fetch(twillby+'/api/sponsor-integrations/'+endpoint,{
       method:'POST', redirect:'error', signal:AbortSignal.timeout(9000),
       headers:{authorization:'Bearer '+credential,'content-type':'application/json'},
@@ -76,6 +81,10 @@ export function referenceApp(config, readiness) {
     if(!response.ok)throw Error('Sponsored help is temporarily unavailable');
     return response.json();
   }
+
+  const incentive = (action, key, event) => sponsor('/incentives/'+action, {
+    cycleId: benefit.cycleId, subject: mac('benefit-subject:'+key), ...event,
+  }, benefit.secret);
 
   async function supportStatus(requestKey) {
     const body={requestKey};
@@ -116,7 +125,7 @@ export function referenceApp(config, readiness) {
     }
     const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-relay=([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})(?:;|$)/);
     let key = cookie && allowed.has(cookie[1]) && equal(cookie[2],mac('cookie:'+cookie[1])) ? cookie[1] : undefined;
-    let notice = '', result = null, progress = null;
+    let notice = '', result = null, progress = null, benefitProgress = null;
     try {
       if (req.method === 'POST') {
         if (req.headers.origin !== origin) {res.writeHead(403);return res.end();}
@@ -137,6 +146,16 @@ export function referenceApp(config, readiness) {
           if(key)res.setHeader('Set-Cookie','__Host-relay='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
           notice=key?'Your sponsored test access is ready.':'This tester code is unavailable.';
         }else if(path==='/help' && key){
+          if (key===benefitKey) {
+            const current=await incentive('status',key);
+            if(current.state!=='unlocked'){res.writeHead(409);return res.end('This benefit is not available to redeem.');}
+            const handoff=await incentive('handoff',key);
+            const target=new URL(handoff.url);
+            if(target.origin!==twillby || target.pathname!=='/app/sponsored' || !/^#handoff=[A-Za-z0-9_-]{43}$/.test(target.hash))
+              throw Error('Unexpected benefit handoff URL');
+            res.writeHead(303,{Location:target.href});
+            return res.end();
+          }
           const {progress:prior,credential}=await supportStatus(key);
           const isJudge=judgeKeys.has(key);
           if (isJudge && !prior && Date.now() >= Date.parse(judge.endsAt)) {
@@ -161,7 +180,9 @@ export function referenceApp(config, readiness) {
           }
           result=verifyInventory(policy);
           notice=result.passed?'Inventory sync passed every delivery check.':'A replay changed inventory or produced unexpected writes. Inspect the result and revise the policy.';
-          if (result.passed && key) {
+          if (result.passed && key && key===benefitKey) {
+            benefitProgress=await incentive('events',key,{activity:'inventory.replay.verified',eventId:mac('inventory-sync-v1:'+key)});
+          }else if (result.passed && key) {
             const {progress:prior,credential}=await supportStatus(key);
             progress=prior;
             if (progress?.accepted && progress.case_id) {
@@ -173,7 +194,9 @@ export function referenceApp(config, readiness) {
         }else{res.writeHead(404);return res.end();}
       }else if(req.method!=='GET'|| !['/','/resume'].includes(path)){res.writeHead(404);return res.end();}
     }catch{notice='Twillby is temporarily unavailable. Retry this action to recover the same request.';}
-    if(key && req.method==='GET') {
+    if(key && key===benefitKey && !benefitProgress){
+      try{benefitProgress=await incentive('status',key);}catch{notice='Benefit progress is temporarily unavailable.';}
+    }else if(key && req.method==='GET') {
       try{({progress}=await supportStatus(key));}
       catch{notice='Support status is temporarily unavailable. You can still run the inventory replay.';}
     }
@@ -190,12 +213,12 @@ ${notice?`<p class="state" role="status">${escape(notice)}</p>`:''}
 <button>Replay deliveries</button></form>
 ${result?(()=>{const want=[['Inventory A',result.stockA,9],['Inventory B',result.stockB,3],['Writes',result.writes,3],['Duplicates caught',result.duplicates,2],['Stale updates skipped',result.stale,2],['Unrelated events ignored',result.ignored,1]];const good=result.passed===true;return `<div class="state" role="status"><b>${good?'Every check passes. Inventory is correct.':'Not yet. '+want.filter(([,got,exp])=>got!==exp).length+' of 6 checks differ from what the retailer needs.'}</b><ul>${want.map(([name,got,exp])=>`<li>${got===exp?'Pass':'Needs work'}: ${name} is ${got ?? 'unset'}${got===exp?'':', expected '+exp}</li>`).join('')}</ul></div>`;})():''}
 <details><summary>Delivery log and acceptance checks</summary><p>The final inventory must be A=9 and B=3, with exactly three writes, two duplicate deliveries, two stale revisions and one unrelated event.</p><pre>${deliveries.map(event=>escape(JSON.stringify(event))).join('\n')}</pre></details></section>
-<section><h2>Stuck? Get sponsored help</h2><p>${key && judgeKeys.has(key) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet.</p>${status?`<p class="state">${escape(status)}</p>`:''}
+${key && key===benefitKey ? `<section><h2>Your benefit progress</h2>${benefitProgress ? `<p>${benefitProgress.progress} of ${benefitProgress.threshold} activities verified.</p><progress aria-label="Verified activities" value="${benefitProgress.progress}" max="${benefitProgress.threshold}"></progress>${benefitProgress.state==='unlocked' ? '<p>Your funded benefit is available.</p><form action="/help" method="post"><button>Use benefit in Twillby</button></form>' : benefitProgress.state==='expired' ? '<p>This benefit has expired.</p>' : benefitProgress.state==='capacity_exhausted' ? '<p>All funded benefits have been allocated.</p>' : '<p>Relay counts a successful verification once.</p>'}` : '<p>Progress is temporarily unavailable.</p>'}</section>` : `<section><h2>Stuck? Get sponsored help</h2><p>${key && judgeKeys.has(key) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet.</p>${status?`<p class="state">${escape(status)}</p>`:''}
 ${progress?.case_id?`<ul><li>Customer reported resolution: ${progress.customer_reported_resolution?'yes':'no'}</li><li>Sponsor confirmed resolution: ${progress.confirmed_resolution?'yes':'no'}</li><li>Relay verified inventory sync: ${progress.verified_at?'yes · '+Number(progress.time_to_milestone_seconds)+' seconds from request':'pending'}</li><li>Reconciled sponsor expenditure: ${escape(progress.spent_shannons)} shannons</li></ul>`:''}
 ${key?`<form action="/help" method="post"><button>${progress?'Reopen Twillby':'Request sponsored help'}</button></form>`:
 '<form action="/access" method="post"><label for="code">Tester access code</label><input id="code" name="code" type="password" required maxlength="128"><button>Unlock sponsored help</button><p><small>Access is by private tester code while this is in testing. Ask whoever sent you this link.</small></p></form>'}
 ${key && judgeKeys.has(key)?'<p>Your pass covers the Inventory Webhook Recovery Guide. Open it in Twillby, then apply its recovery steps here.</p>':''}
-<p>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB.</p></section></main></html>`);
+<p>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB.</p></section>`}</main></html>`);
   });
 }
 

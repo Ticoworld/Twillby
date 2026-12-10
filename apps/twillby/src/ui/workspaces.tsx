@@ -7,6 +7,7 @@ import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, rec
 import {CampaignWizard} from './campaign-wizard.js';
 import {GoalPanel, InviteSheet, Recipients} from './invitations.js';
 import {activationApi} from './activation.js';
+import {Incentives} from './incentives.js';
 import {Integration} from './integration.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
@@ -21,7 +22,7 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['rewards', 'Rewards', 'gift']] as const;
+export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['incentives', 'Benefits', 'gift'], ['rewards', 'Rewards', 'gift']] as const;
 export type OrgTab = (typeof ORG_NAV)[number][0];
 export const orgTab = (search: string): OrgTab => { const t = new URLSearchParams(search).get('tab'); return ORG_NAV.some(([k]) => k === t) ? t as OrgTab : 'overview'; };
 
@@ -52,6 +53,7 @@ export function Organizer() {
       {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Give one customer access to one service</summary><Access key={view.programme.id} view={view} /></details></div>}
       {tab === 'experts' && <OrgOffers view={view} />}
       {tab === 'product' && <Integration key={view.programme.id} view={view} />}
+      {tab === 'incentives' && <Incentives key={view.programme.id} view={view} />}
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}
     </>}
     <CampaignWizard open={create} onClose={() => setCreate(false)} />
