@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
 import {createHmac,timingSafeEqual} from 'node:crypto';
+import {isIP} from 'node:net';
 import {readFileSync} from 'node:fs';
 
 const escape = value => String(value).replace(/[&<>"']/g, character =>
@@ -82,6 +83,20 @@ export function referenceApp(config, readiness) {
     return {progress:legacy,credential:legacy?config.legacySponsorSecret:config.sponsorSecret};
   }
 
+  const attempts=new Map();
+  const allowedAttempt=(address,limit)=>{
+    const window=Math.floor(Date.now()/60000);
+    for(const [key,entry] of attempts)if(entry.window!==window)attempts.delete(key);
+    const existing=attempts.get(address);
+    if(existing){
+      if(existing.count>=limit)return false;
+      existing.count++;
+      return true;
+    }
+    if(attempts.size>=4096)return false;
+    attempts.set(address,{window,count:1});
+    return true;
+  };
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','same-origin');
@@ -99,6 +114,12 @@ export function referenceApp(config, readiness) {
     try {
       if (req.method === 'POST') {
         if (req.headers.origin !== origin) {res.writeHead(403);return res.end();}
+        const remote=req.socket.remoteAddress??'';
+        const forwarded=req.headers['cf-connecting-ip'];
+        const client=remote==='127.0.0.1'&&typeof forwarded==='string'&&isIP(forwarded)?forwarded:remote;
+        const limited=path==='/access'?!allowedAttempt('access:'+client,10)
+          :path==='/help'&&key?!allowedAttempt('help:'+key,8):false;
+        if(limited){res.writeHead(429,{'Retry-After':'60'});return res.end('Wait a minute before trying again.');}
         let body='';
         for await (const chunk of req) {
           body+=chunk;

@@ -21,10 +21,14 @@ export function externalPlanner(options: {
     next();
   });
   app.use(express.json({ limit: '1kb' }));
-  app.get('/checkout', (_req, res) => {
+  app.get('/checkout', (req, res) => {
     const challenge = plannerChallenge();
     res.cookie('__Host-planner', challenge, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 3_600_000 });
     const destination = new URL(options.checkout);
+    if(req.query.mode==='sponsored'){
+      destination.pathname='/app/sponsored';
+      destination.searchParams.set('offerId',options.planner.offerId);
+    }
     destination.searchParams.set('planner', challenge);
     destination.searchParams.set('planner_request', plannerRequest(options.planner, challenge));
     return res.redirect(303, destination.href);
@@ -41,7 +45,7 @@ export function externalPlanner(options: {
     if (receipt?.state !== 'Paid' || receipt.paymentHash !== purchase.paymentHash || receipt.destination !== options.destination || receipt.currency !== 'Fibt' ||
         receipt.amount !== options.amount || receipt.delivery?.resourceId !== options.planner.resourceId ||
         receipt.evidence?.pendingCount !== 0 || typeof receipt.delivery?.markdown !== 'string') {
-      return res.status(404).json({ error: 'A settled receipt for this planning kit is required.' });
+      return res.status(404).json({ error: 'A settled receipt for this resource is required.' });
     }
     return res.json({ title: receipt.delivery.title, markdown: receipt.delivery.markdown });
   });

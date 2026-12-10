@@ -16,7 +16,7 @@ Use the following existing commerce request and response shapes under `/api/spon
 
 - `POST /agreements` takes the usual idempotency key and cap with `funding: "sponsored"`, `confirm: true` and the case's `blockerId`. Authorization reserves capacity. Continue through the existing explicit customer consent or start operation before spend.
 - `GET /agreements/:id` and `POST /agreements/:id/{start,consent,stop,media-token,planner-return}` apply to the case's own agreements. `POST /units/:id/decision` applies to the case's review units.
-- `POST /external-checkout/context` uses an eligible offer and the existing signed external request proof.
+- `POST /external-checkout/context` uses an eligible offer and the existing signed external request proof. The tool's `/checkout?mode=sponsored` redirects to `/app/sponsored` with `offerId`, `planner` and `planner_request`. Send the last two values as `challenge` and `plannerRequest` respectively. Verify the context before displaying the external app identity and use the agreement's existing `planner-return` operation after settlement.
 - `POST /activation/blockers/:id/outcomes` accepts only the case's `customer_report` event.
 
 The scoped cookie authenticates only the sponsored API. Ordinary users continue to use the existing routes and cookies. A missing, expired or revoked scoped session gets 401. Requests outside the case scope receive 404.
