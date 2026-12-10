@@ -1,6 +1,20 @@
 # Retention incentives in Twillby: how they fit
 
-Status: design proposal for the frontend. Nothing here is implemented. No screen may show progress, benefits or unlocks until Codex's contract exists and returns real records.
+Status: backend implemented by Codex (6e24471, `INCENTIVE_CYCLE_CONTRACT.md`). Frontend built against it on fixtures and unit-level; not yet run against a backend with migration 043.
+
+## As built
+- **Founder, Benefits tab:** business-defined activity (templates for purchase, visit, renewal, referral, review, event, or a custom name), a count, most each customer can use, number of customers, services covered, earn-until and use-until dates. Publishing creates a fresh integration key and the cycle, shows the budget it sets aside before publishing, shows the key once, the cycle ID, and three server calls (events, status, handoff). A preview shows progress in the business's own product, the unlock, and the Twillby page.
+- **Customer progress** is shown by the business's own product from the status call. Twillby does not duplicate it.
+- **Redemption:** `/app/sponsored` recognises a benefit case and shows "You unlocked help paid for by {sponsor}", what it was earned for, the cap and expiry, and the covered services with a "Use" action. No outcome questions.
+
+## Needs from Codex
+1. `/api/sponsored/case` should return `incentive: {activity, redeemBy, awardShannons}` so the page does not infer a benefit from the issue text ("Redeem the sponsored benefit earned for …").
+2. A customer-facing label for the activity. `activity` is limited to `[a-zA-Z0-9._:-]`, so customers currently read `purchase.completed` as "purchase completed". An optional `label` on the cycle would fix wording.
+3. `GET /api/commerce/programmes/:id/activation/incentive-cycles` returning cycles with awarded count and participants. Until then the Benefits tab keeps created cycles in this browser only, and says so.
+4. Redemption must end within the integration's 30 day life, so the form caps it at 29 days.
+5. Founder metrics (unlocked, redeemed, spent) for the Outcomes tab.
+
+
 
 ## Principle
 A retention incentive is the same idea Twillby already has, pointed forward: a sponsor funds what a customer needs to reach an objective. Today the objective is getting unstuck (one case, one goal, help paid from an allowance). Retention extends it to staying successful: the customer keeps completing qualifying activities in the sponsor's product, sees how far along they are, and unlocks more sponsored help or tools. It is not a points shop and not a second wallet.

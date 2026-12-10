@@ -1,125 +1,220 @@
-import React, {useState} from 'react';
-import {api} from '../api.js';
+import React, {useMemo, useState} from 'react';
 import {ckbToShannons} from '../money.js';
 import type {ProgrammeView} from '../consumer-data.js';
-import {Button, Empty, money, useFetch} from './core.js';
-import {explain} from './explain.js';
+import {Icon} from './art.js';
+import {activationApi, explain} from './activation.js';
+import {Button, Empty, Segmented, money, useApp, useAction, useFetch} from './core.js';
+import {api} from '../api.js';
 
-type Cycle = {
-  id: string; integrationId: string; name: string; activity: string; threshold: number;
-  maxAwards: number; awarded: number; awardShannons: string; closesAt: string; redeemBy: string;
-  revokedAt: string | null; offers: {offerId: string}[];
+/** What a business can reward. The key is the stable name its own server reports; the sentence is what customers read. */
+const KINDS = [
+  ['purchase', 'Complete a purchase', 'purchase.completed', 'purchases'],
+  ['visit', 'Come back and use the product', 'visit.completed', 'visits'],
+  ['renewal', 'Renew or stay subscribed', 'subscription.renewed', 'renewals'],
+  ['referral', 'Refer a friend', 'referral.completed', 'referrals'],
+  ['review', 'Leave a review', 'review.published', 'reviews'],
+  ['event', 'Attend an event or class', 'event.attended', 'events'],
+  ['custom', 'Something else', '', 'times'],
+] as const;
+
+type Cycle = {id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; closesAt: string; redeemBy: string; awardShannons: string; name?: string; savedAt?: string};
+const STORE = (pid: string) => 'twillby:cycles:' + pid;
+const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const end = (d: string) => new Date(d + 'T23:59:59').toISOString();
+const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+const saved = (pid: string): Cycle[] => { try { return JSON.parse(localStorage.getItem(STORE(pid)) || '[]'); } catch { return []; } };
+const CAP_DAYS = 29;
+
+const bodyOf = (cycleId: string, activity: string) => ({
+  events: `{"cycleId":"${cycleId}","subject":"customer-8421","eventId":"order-77120","activity":"${activity}"}`,
+  status: `{"cycleId":"${cycleId}","subject":"customer-8421"}`,
+});
+const code = (origin: string, cycleId: string, activity: string, lang: 'curl' | 'node') => {
+  const b = bodyOf(cycleId, activity), root = origin + '/api/sponsor-integrations/incentives/';
+  if (lang === 'node') return `// Server only. Check the activity in your own records first, then report it.
+const call = (action, body) => fetch('${root}' + action, {
+  method: 'POST',
+  headers: {Authorization: 'Bearer ' + process.env.TWILLBY_KEY, 'Content-Type': 'application/json'},
+  body: JSON.stringify({cycleId: '${cycleId}', subject: customer.id, ...body}),
+}).then(r => r.json());
+
+// 1. Your own record shows the customer did it. Use that record's id as eventId.
+await call('events', {eventId: order.id, activity: '${activity}'}); // → {progress, threshold, state}
+
+// 2. Show progress in your product.
+const status = await call('status', {});   // state: earning | unlocked | capacity_exhausted | expired
+
+// 3. When state is "unlocked", send the customer to their benefit.
+const {url} = await call('handoff', {});   // redirect the customer to url`;
+  const head = '-H "Authorization: Bearer $TWILLBY_KEY" -H "Content-Type: application/json"';
+  return `# 1. Report an activity your own records confirm (one eventId per real event)
+curl -X POST ${root}events \\
+  ${head} \\
+  -d '${b.events}'
+# 200 {"progress":2,"threshold":3,"state":"earning","redeemBy":"…","awardShannons":"…"}
+
+# 2. Read progress to show it in your product
+curl -X POST ${root}status \\
+  ${head} \\
+  -d '${b.status}'
+
+# 3. Once state is "unlocked", get the customer's private link
+curl -X POST ${root}handoff \\
+  ${head} \\
+  -d '${b.status}'
+# 200 {"caseId":"…","url":"${origin}/app/sponsored#handoff=…","expiresAt":"…"}`;
 };
 
-const nextWeek = () => {
-  const next = new Date(Date.now() + 7 * 86400000);
-  return new Date(+next - next.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-const dateLabel = (date: string) => new Date(date).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
-
-export function Incentives({view}: {view: ProgrammeView}) {
-  const path = '/commerce/programmes/' + view.programme.id + '/activation/incentive-cycles';
-  const cycles = useFetch<Cycle[]>(() => api(path), [path]);
-  const [amount, setAmount] = useState('');
-  const [capacity, setCapacity] = useState('10');
-  const [selected, setSelected] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+/** Organizer: fund a benefit that customers unlock by doing something that matters to the business, redeemed through the services already approved on the campaign. */
+export function Benefits({view}: {view: ProgrammeView}) {
+  const {run, toast} = useApp();
+  const [busy, act] = useAction(run);
+  const pid = view.programme.id;
+  const offers = view.offers.filter(o => o.state === 'published');
+  const published = view.programme.status === 'published';
+  const budget = useFetch(() => api<any>('/commerce/programmes/' + pid + '/budget'), [pid]);
+  const [kind, setKind] = useState<(typeof KINDS)[number][0]>('purchase');
+  const preset = KINDS.find(k => k[0] === kind)!;
+  const [custom, setCustom] = useState('');
+  const [count, setCount] = useState('3');
+  const [limit, setLimit] = useState('');
+  const [awards, setAwards] = useState('50');
+  const [closes, setCloses] = useState(day(14));
+  const [redeem, setRedeem] = useState(day(CAP_DAYS));
+  const [returnUrl, setReturnUrl] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState('');
-  const [connection, setConnection] = useState<{id: string; secret: string}>();
-  const offers = view.offers.filter(offer => offer.state === 'published');
-  let commitment: string | undefined;
-  try {
-    if (amount && /^\d+$/.test(capacity)) commitment = (BigInt(ckbToShannons(amount)) * BigInt(capacity)).toString();
-  } catch { /* The amount field is still being edited. */ }
+  const [lang, setLang] = useState<'curl' | 'node'>('curl');
+  const [pending, setPending] = useState<{integrationId: string; secret: string} | null>(null);
+  const [made, setMade] = useState<{cycle: Cycle; secret: string} | null>(null);
+  const server = useFetch(() => api<Cycle[]>('/commerce/programmes/' + pid + '/activation/incentive-cycles').catch(() => null), [pid]);
+  const [local, setLocal] = useState(() => saved(pid));
+  const activity = (kind === 'custom' ? custom.trim() : preset[2]);
+  const chosen = picked.length ? picked : offers.map(o => o.id);
+  const n = Number(count), a = Number(awards);
+  const amount = useMemo(() => { try { return ckbToShannons(limit.trim()); } catch { return ''; } }, [limit]);
+  const total = amount && a > 0 ? BigInt(amount) * BigInt(Math.floor(a)) : 0n;
+  const b = budget.value;
+  const room = b ? BigInt(b.allocation) - BigInt(b.spent) - BigInt(b.reserved) - BigInt(b.task_reserved) : null;
+  const over = room !== null && total > room;
+  const valid = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(activity) && Number.isInteger(n) && n >= 1 && n <= 1000 && Number.isInteger(a) && a >= 1 && !!amount && chosen.length > 0 && closes < redeem && redeem <= day(CAP_DAYS) && closes > day(0);
+  const noun = kind === 'custom' ? 'times' : preset[3];
+  const origin = location.origin;
+  const list = server.value ?? local;
 
-  async function publish(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || !selected.length || !commitment) return;
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const value = (name: string) => String(fields.get(name) ?? '').trim();
+  const create = () => act(async () => {
     setError('');
-    setBusy(true);
     try {
-      const result = await api<{id: string; secret: string}>(path, 'POST', {
-        integration: {
-          name: value('name'), spendingLimit: ckbToShannons(amount), returnUrl: value('returnUrl') || undefined,
-          offers: selected.map(offerId => ({offerId})),
-        },
-        activity: value('activity'), threshold: Number(value('threshold')), maxAwards: Number(capacity),
-        ...(value('closesAt') && {closesAt: new Date(value('closesAt')).toISOString()}),
-        redeemBy: new Date(value('redeemBy')).toISOString(),
-      });
-      setConnection(result);
-      form.reset();
-      setAmount('');
-      setCapacity('10');
-      setSelected([]);
-      await cycles.reload();
-    } catch (failure) {
-      setError(explain((failure as Error).message));
-    } finally {
-      setBusy(false);
-    }
-  }
+      let target = pending;
+      if (!target) {
+        const name = ('Benefit · ' + (kind === 'custom' ? activity : preset[1])).slice(0, 120);
+        const r = await activationApi.createIntegration(pid, {name, spendingLimit: amount, returnUrl: returnUrl.trim() || undefined, offers: chosen.map(offerId => ({offerId}))});
+        target = {integrationId: r.id, secret: r.secret}; setPending(target);
+      }
+      const cycle = await api<Cycle>('/commerce/programmes/' + pid + '/activation/incentive-cycles', 'POST', {integrationId: target.integrationId, activity, threshold: n, maxAwards: Math.floor(a), closesAt: end(closes), redeemBy: end(redeem)});
+      const row = {...cycle, name: preset[1], savedAt: new Date().toISOString()};
+      const next = [row, ...saved(pid).filter(x => x.id !== row.id)]; localStorage.setItem(STORE(pid), JSON.stringify(next)); setLocal(next);
+      setMade({cycle: row, secret: target.secret}); setPending(null); void server.reload();
+    } catch (e) { setError(friendly((e as Error).message)); }
+  });
+  const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); toast(what + ' copied'); } catch { toast('Copy failed. Select the text instead.'); } };
 
-  if (view.programme.status !== 'published') return <Empty spot="community" title="Publish this campaign first" />;
-  return <div className="col">
-    {connection && <section className="panel" aria-label="Connect your activity source">
-      <h2>Benefit published</h2>
-      <p>Give your integration team the cycle ID and server key. Save the key now. You can rotate it under Product.</p>
-      <label className="field">Cycle ID<input readOnly value={connection.id} onFocus={event => event.target.select()} /></label>
-      <label className="field">Server key<input readOnly value={connection.secret} onFocus={event => event.target.select()} /></label>
-      <a className="link" href="/incentive-integration.md" target="_blank" rel="noreferrer">Connect your activity source</a>
-      <Button tone="soft" onClick={() => setConnection(undefined)}>Done</Button>
-    </section>}
-    <section className="panel" aria-label="Published benefits">
-      <h2>Customer benefits</h2>
-      {cycles.loading && <p role="status">Loading benefits…</p>}
-      {cycles.error && <p role="alert">Benefits are unavailable. <button className="link" onClick={() => void cycles.reload()}>Try again</button></p>}
-      {cycles.value?.length === 0 && <p className="muted">Published benefits will appear here.</p>}
-      {cycles.value?.map(cycle => {
-        const status = cycle.revokedAt ? 'Closed' : Date.parse(cycle.redeemBy) <= Date.now() ? 'Expired' :
-          Date.parse(cycle.closesAt) <= Date.now() ? 'Redemption only' : 'Accepting activity';
-        return <article className="more" key={cycle.id}>
-          <h3>{cycle.name}</h3>
-          <p>{status} · {cycle.awarded} of {cycle.maxAwards} unlocked · {money(cycle.awardShannons)} per customer</p>
-          <p className="muted small">{cycle.threshold} verified activities · Redeem by {dateLabel(cycle.redeemBy)}</p>
-          <details><summary>Integration details</summary>
-            <p>Event type <code>{cycle.activity}</code></p>
-            <p>Cycle ID <code>{cycle.id}</code></p>
-            <p>Qualifying activity closes {dateLabel(cycle.closesAt)}.</p>
-          </details>
-        </article>;
-      })}
-    </section>
-    <section className="panel">
-      <h2>Create a customer benefit</h2>
-      <p>Choose an activity your business can confirm, such as a completed visit, fulfilled order, or attended class.</p>
-      {!offers.length ? <p>Publish an eligible service in Experts before creating a benefit.</p> :
-        <form className="form" onSubmit={publish}>
-          <label className="field">Benefit name<input name="name" placeholder="After-class coaching" maxLength={120} required /></label>
-          <label className="field">Qualifying event type
-            <input name="activity" placeholder="class.attended" pattern="[a-zA-Z0-9][a-zA-Z0-9._:\\-]{0,79}" maxLength={80} required />
-            <small>Your server sends this exact event type after verifying the activity.</small>
-          </label>
-          <label className="field">Activities to unlock<input type="number" name="threshold" min={1} max={1000} defaultValue={3} required /></label>
-          <label className="field">Funding per customer (CKB)<input value={amount} onChange={event => setAmount(event.target.value)} inputMode="decimal" placeholder="10" required /></label>
-          <label className="field">Number of funded benefits<input type="number" min={1} max={100000} value={capacity} onChange={event => setCapacity(event.target.value)} required /></label>
-          <fieldset className="form"><legend>Eligible services</legend>
-            {offers.map(offer => <label className="row" key={offer.id}>
-              <input type="checkbox" checked={selected.includes(offer.id)} onChange={event => {
-                setSelected(event.target.checked ? [...selected, offer.id] : selected.filter(id => id !== offer.id));
-              }} />{offer.title} · {money(offer.rate_shannons)}
-            </label>)}
-          </fieldset>
-          <label className="field">Qualifying activity ends (optional)<input type="datetime-local" name="closesAt" /><small>Leave blank to count activity through the redemption deadline.</small></label>
-          <label className="field">Redeem by<input type="datetime-local" name="redeemBy" defaultValue={nextWeek()} required /><small>Choose a date within 30 days.</small></label>
-          <label className="field">Return to your product (optional)<input type="url" name="returnUrl" placeholder="https://example.com/benefits" /></label>
-          {commitment && <p><b>{money(commitment)}</b> will be committed from this campaign’s budget when you publish.</p>}
-          {error && <p className="notice warn" role="alert">{error}</p>}
-          <Button tone="primary" disabled={!selected.length || !commitment || busy} busy={busy}>Publish benefit</Button>
-        </form>}
-    </section>
+  if (!published) return <Empty spot="community" title="Activate the campaign first"><p>A benefit is paid from the campaign budget, so the campaign has to be active with experts approved.</p></Empty>;
+  if (!offers.length) return <Empty spot="community" title="Approve a service first"><p>Customers redeem a benefit through the services you approved. Approve at least one expert on the Experts tab, then come back.</p></Empty>;
+
+  return <div className="integ">
+    <header className="integ-h"><span className="eyebrow">Customer benefits</span><h2>Reward customers who keep succeeding with you</h2>
+      <p className="muted">Pick something that matters to your business, such as a repeat purchase, a renewal or a referral. When a customer has done it enough times, they unlock help paid for by you, redeemed through the services you already approved. You decide what counts, how many customers, and the most each can use.</p></header>
+
+    {made ? <section className="panel col" role="status" aria-label="Benefit published" style={{gap: 14}}>
+      <div className="row" style={{gap: 10}}><span className="tick"><Icon name="check" size={18} /></span><h3 style={{margin: 0}}>Your benefit is live</h3></div>
+      <p className="muted" style={{margin: 0}}>Customers unlock it after they {made.cycle.threshold === 1 ? 'do this once' : 'do this ' + made.cycle.threshold + ' times'} before {when(made.cycle.closesAt)}. {made.cycle.maxAwards} {made.cycle.maxAwards === 1 ? 'customer' : 'customers'} can unlock up to {money(made.cycle.awardShannons)} each, and they can use it until {when(made.cycle.redeemBy)}. {money(String(BigInt(made.cycle.awardShannons) * BigInt(made.cycle.maxAwards)))} is set aside now from your campaign budget.</p>
+      <div className="secret" role="status"><b>Copy your key now. It is shown once.</b><code>{made.secret}</code>
+        <div className="row wrap"><Button tone="primary" small onClick={() => void copy(made.secret, 'Key')}>Copy key</Button></div></div>
+      <div className="row wrap" style={{gap: 8}}><span className="tag">Cycle ID</span><code>{made.cycle.id}</code><Button tone="line" small onClick={() => void copy(made.cycle.id, 'Cycle ID')}>Copy</Button></div>
+      <Connect cycle={made.cycle} origin={origin} lang={lang} setLang={setLang} copy={copy} />
+      <div><Button tone="soft" onClick={() => setMade(null)}>Done</Button></div>
+    </section> : <div className="integ-grid">
+      <form className="col" style={{gap: 20}} onSubmit={e => { e.preventDefault(); if (valid && !over) void create(); }}>
+        <section className="panel col" style={{gap: 12}} aria-labelledby="b1"><h3 id="b1" style={{margin: 0}}>1. What should customers do?</h3>
+          <div className="chips" role="group" aria-label="Qualifying activity">{KINDS.map(([k, label]) => <button type="button" key={k} className={'chip' + (kind === k ? ' on' : '')} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}</div>
+          <div className="row wrap" style={{gap: 12}}>
+            <label className="field" style={{flex: '0 0 120px'}}>How many times<input inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} required /></label>
+            {kind === 'custom' ? <label className="field" style={{flex: '1 1 220px'}}>Name your server will report<input value={custom} onChange={e => setCustom(e.target.value)} placeholder="class.attended" maxLength={80} required /><small>Letters, digits, dots and dashes. Customers see it as plain words.</small></label>
+              : <label className="field" style={{flex: '1 1 220px'}}>Name your server will report<input value={activity} readOnly aria-readonly="true" /><small>Your server sends this each time a customer does it.</small></label>}
+          </div>
+          <p className="muted small" style={{margin: 0}}>A customer unlocks the benefit after {n >= 1 ? n : 'a number of'} {n === 1 && kind !== 'custom' ? noun.replace(/s$/, '') : noun}. <b>Your own system confirms each one</b>, not the customer. Each event counts once, even if you report it twice.</p>
+        </section>
+
+        <section className="panel col" style={{gap: 12}} aria-labelledby="b2"><h3 id="b2" style={{margin: 0}}>2. What do they unlock?</h3>
+          <div className="row wrap" style={{gap: 12}}>
+            <label className="field" style={{flex: '1 1 160px'}}>Most each customer can use (CKB)<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /></label>
+            <label className="field" style={{flex: '1 1 140px'}}>Customers who can unlock<input inputMode="numeric" value={awards} onChange={e => setAwards(e.target.value)} required /></label>
+          </div>
+          {offers.length > 1 ? <fieldset className="pick"><legend>Services they can use</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>
+            : <p className="muted small" style={{margin: 0}}>Customers can use <b>{offers[0].title}</b>.</p>}
+          <p className={'notice ' + (over ? 'bad' : '')} role={over ? 'alert' : 'note'}><Icon name={over ? 'alert' : 'lock'} size={20} /><span>{total > 0n ? <>This sets aside <b>{money(String(total))}</b> from your campaign budget as soon as you publish{room !== null ? <>, and you have about {money(String(room > 0n ? room : 0n))} free</> : null}. {over ? 'That is more than is free. Lower the amount or the number of customers.' : 'Slots nobody unlocks are released when activity ends. Unlocked benefits that go unused are released when they expire.'}</> : 'Enter an amount and a number of customers to see what this sets aside.'}</span></p>
+        </section>
+
+        <section className="panel col" style={{gap: 12}} aria-labelledby="b3"><h3 id="b3" style={{margin: 0}}>3. For how long?</h3>
+          <div className="row wrap" style={{gap: 12}}>
+            <label className="field" style={{flex: '1 1 160px'}}>Customers can earn until<input type="date" value={closes} min={day(1)} max={redeem} onChange={e => setCloses(e.target.value)} required /></label>
+            <label className="field" style={{flex: '1 1 160px'}}>They can use it until<input type="date" value={redeem} min={closes} max={day(CAP_DAYS)} onChange={e => setRedeem(e.target.value)} required /></label>
+          </div>
+          <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourapp.example/account" /></label>
+          <p className="muted small" style={{margin: 0}}>Each benefit runs on its own key and lasts up to {CAP_DAYS} days. To run another, create it after this one ends.</p>
+        </section>
+        {error && <p className="notice bad" role="alert"><Icon name="alert" size={18} /><span>{error}{pending ? ' Your key was created. Fix the terms and publish again.' : ''}</span></p>}
+        <div><Button tone="primary" busy={busy} disabled={!valid || over}>Publish benefit</Button>{!valid && <small className="muted" style={{marginLeft: 10}}>{!activity ? 'Name the activity.' : closes >= redeem ? 'Redemption must end after earning ends.' : 'Check the numbers.'}</small>}</div>
+      </form>
+      <Preview company={view.community.name} activity={activity} count={n} kind={kind} noun={noun} limit={amount} until={redeem} />
+    </div>}
+
+    {list.length > 0 && !made && <section className="panel" aria-label="Your benefits"><h3 style={{margin: '0 0 6px'}}>Your benefits</h3>
+      <div className="list">{list.map(c => <div className="item" key={c.id}><span className="grow"><b>{c.name ?? c.activity}</b><small className="muted"> {c.threshold}× · {c.maxAwards} customers · {money(c.awardShannons)} each · earn until {when(c.closesAt)}, use until {when(c.redeemBy)}</small></span>
+        <Button tone="line" small onClick={() => void copy(c.id, 'Cycle ID')}>Copy cycle ID</Button></div>)}</div>
+      {server.value === null && <p className="tiny faint" style={{margin: '10px 0 0'}}>Saved in this browser. Twillby does not list benefits yet, so keep the cycle ID with your key.</p>}</section>}
   </div>;
+}
+
+const friendly = (message: string) => ({
+  'Programme allocation exceeded': 'Your campaign budget cannot cover this many unlocks. Lower the amount or the number of customers, or add funds.',
+  'Incentive cycle conflict': 'This key already has a different benefit. Publish again to create a new key.',
+  'Incentive cycle unavailable': 'The key is no longer valid for these dates. Shorten the dates and publish again.',
+  'Activation offers unavailable': 'One of the selected services is no longer approved.',
+  'Activation campaign unavailable': 'The campaign needs to be active with an activation goal set on Overview.',
+  'Invalid activation input': 'Check the activity name and the dates. Redemption can last at most 29 days.',
+} as Record<string, string>)[message] ?? explain(message);
+
+function Connect({cycle, origin, lang, setLang, copy}: {cycle: Cycle; origin: string; lang: 'curl' | 'node'; setLang: (l: 'curl' | 'node') => void; copy: (t: string, w: string) => Promise<void>}) {
+  const text = code(origin, cycle.id, cycle.activity, lang);
+  return <div className="col" style={{gap: 8}}><h4 style={{margin: 0}}>Connect your product</h4>
+    <p className="muted small" style={{margin: 0}}>Three calls from your server. Never from a browser: the key must stay private, and the activity must come from your own records.</p>
+    <Segmented label="Language" value={lang} onChange={setLang} options={[['curl', 'curl'], ['node', 'Node']]} />
+    <div className="code"><pre tabIndex={0}>{text}</pre><button type="button" className="link small" onClick={() => void copy(text, 'Code')}>Copy</button></div>
+    <ul className="rules"><li>The customer is identified by an opaque <code>subject</code> that you keep the same every time.</li><li>Reusing an <code>eventId</code> for a different customer returns <b>409</b>.</li><li>Unlocking uses up one slot. Twillby never pays anything until the customer approves a service.</li></ul></div>;
+}
+
+/** The customer's path with this business's own activity and terms, from their product to the service they pick. Nothing here moves money. */
+function Preview({company, activity, count, kind, noun, limit, until}: {company: string; activity: string; count: number; kind: string; noun: string; limit: string; until: string}) {
+  const [i, setI] = useState(0);
+  const words = (activity || 'the activity').replace(/[._:-]+/g, ' ');
+  const total = Number.isInteger(count) && count > 0 ? count : 3, at = Math.max(0, total - 1);
+  const steps = ['Progress in your product', 'Benefit unlocks', 'Customer uses it'];
+  return <aside className="demo" aria-label="How it looks to your customer">
+    <div className="demo-h"><span className="eyebrow">Preview</span><span className="tag faint">No money moves</span></div>
+    <ol className="demo-steps" aria-label="Steps">{steps.map((f, n) => <li key={f}><button type="button" aria-current={n === i ? 'step' : undefined} onClick={() => setI(n)}><span>{n + 1}</span>{f}</button></li>)}</ol>
+    <div className="demo-stage" aria-live="polite">
+      {i === 0 && <div className="app-win"><div className="app-bar"><i /><i /><i /><b>{company}</b></div><div className="app-body">
+        <p><b>{at} of {total}</b> {kind === 'custom' ? 'times' : noun} done to unlock your benefit</p>
+        <div className="meter" role="img" aria-label={at + ' of ' + total}><i style={{width: Math.round(at / total * 100) + '%'}} /></div>
+        <p className="muted small">Your product shows this, using the status your server reads from Twillby.</p></div></div>}
+      {i === 1 && <div className="app-win"><div className="app-bar"><i /><i /><i /><b>{company}</b></div><div className="app-body">
+        <p><b>You unlocked a benefit.</b></p><p className="muted small">Your product confirms it and sends the customer to a private link.</p>
+        <button type="button" className="btn primary small" onClick={() => setI(2)}><Icon name="gift" size={16} fill={false} />Use my benefit</button></div></div>}
+      {i === 2 && <div className="tw-win"><span className="tick"><Icon name="check" size={20} /></span><h3>You unlocked help paid for by {company}.</h3>
+        <p className="num">{limit ? money(limit) : '—'}</p><p className="muted small">to use on a service until {when(until + 'T12:00:00')}. Earned for {words}. You pay nothing.</p>
+        <button type="button" className="btn soft small" onClick={() => setI(0)}>Start over</button></div>}
+    </div>
+  </aside>;
 }

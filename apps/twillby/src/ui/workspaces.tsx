@@ -7,8 +7,8 @@ import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, rec
 import {CampaignWizard} from './campaign-wizard.js';
 import {GoalPanel, InviteSheet, Recipients} from './invitations.js';
 import {activationApi} from './activation.js';
-import {Incentives} from './incentives.js';
 import {Integration} from './integration.js';
+import {Benefits} from './incentives.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
@@ -22,7 +22,7 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['incentives', 'Benefits', 'gift'], ['rewards', 'Rewards', 'gift']] as const;
+export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['benefits', 'Benefits', 'refresh'], ['rewards', 'Rewards', 'gift']] as const;
 export type OrgTab = (typeof ORG_NAV)[number][0];
 export const orgTab = (search: string): OrgTab => { const t = new URLSearchParams(search).get('tab'); return ORG_NAV.some(([k]) => k === t) ? t as OrgTab : 'overview'; };
 
@@ -53,7 +53,7 @@ export function Organizer() {
       {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Give one customer access to one service</summary><Access key={view.programme.id} view={view} /></details></div>}
       {tab === 'experts' && <OrgOffers view={view} />}
       {tab === 'product' && <Integration key={view.programme.id} view={view} />}
-      {tab === 'incentives' && <Incentives key={view.programme.id} view={view} />}
+      {tab === 'benefits' && <Benefits key={view.programme.id} view={view} />}
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}
     </>}
     <CampaignWizard open={create} onClose={() => setCreate(false)} />
@@ -103,6 +103,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
       {published && <div className="panel col"><h2>Invite customers</h2><p className="muted" style={{margin: 0}}>Give a stuck customer an allowance for the experts you approved. They get a private, single-use link.</p>
         <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set what counts as success first.</small>}</div></div>}
       {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 130}} aria-hidden="true" />}
+      {published && <div className="panel col"><h2>Customer benefits</h2><p className="muted" style={{margin: 0}}>Fund a benefit customers unlock by doing something you care about, such as repeat purchases or renewals.</p><div><Button tone="soft" onClick={() => onGo('benefits')}>Set up a benefit</Button></div></div>}
       {published && <div className="panel col"><h2>Product integration</h2><p className="muted" style={{margin: 0}}>Offer sponsored help inside your own app, the moment a customer gets stuck.</p><div><Button tone="soft" small onClick={() => onGo('product')}>Set up the integration</Button></div></div>}
     </div>
     <div className="bench two">

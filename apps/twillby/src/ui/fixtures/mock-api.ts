@@ -129,10 +129,12 @@ export function installFixtures(requested: string) {
       if (p === '/sponsored/logout') { sessionStorage.setItem('twillby:sponsored-state', 'ended'); return reply({}, 200); }
       if (state === 'ended') return reply({error: 'Sponsored session required'}, 401);
       if (p === '/sponsored/case') {
-        const b: Json = blockers.find(x => x.member_id === me.id) ?? addBlocker(me.id, uuid(20), 'Sign-in loops after redirect' + String.fromCharCode(10) + 'After the OAuth callback the app returns to /login. Cookies are set but the session is not read.', undefined, 10);
+        const reward = state === 'reward' || state === 'reward-gone';
+        const b: Json = reward ? (blockers.find(x => x.member_id === me.id && x.issue.startsWith('Redeem the sponsored')) ?? addBlocker(me.id, uuid(20), 'Redeem the sponsored benefit earned for order.completed.', undefined, 10)) : blockers.find(x => x.member_id === me.id) ?? addBlocker(me.id, uuid(20), 'Sign-in loops after redirect' + String.fromCharCode(10) + 'After the OAuth callback the app returns to /login. Cookies are set but the session is not read.', undefined, 10);
         const al = mineAllowance(uuid(20)) ?? addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
         if (state === 'check' && agreements[uuid(50)]) link(agreements[uuid(50)], b);
         if (state === 'funds') al.spending_limit = '100000';
+        if (state === 'reward-gone') al.expires_at = iso(-3600e3);
         const av = view(al), covered = (offers[uuid(20)] as Json[]).filter(o => !/test/i.test(o.title));
         return reply({caseId: uuid(310), programmeId: uuid(20), sponsorName: 'Builders Guild', programmeName: 'Workshop Commons', returnUrl: state === 'noreturn' ? null : 'https://app.example-sponsor.test/tasks/42', expiresAt: iso(7 * 3600e3), blocker: blockerRow(b), allowance: av, offers: state === 'none' ? [] : covered, verifiedAt: b.verified_milestone?.observed_at ?? null, maxFeeShannons: '10000'});
       }
@@ -251,6 +253,12 @@ export function installFixtures(requested: string) {
       if (inv && (inv.revoked_at || inv.used_by || Date.parse(inv.expires_at) <= Date.now())) return reply({error: 'Invitation preview unavailable'}, 404);
       const pid = inv?.programme_id ?? uuid(20);
       return reply({sponsor_name: 'Builders Guild', programme_name: 'Workshop Commons', spending_limit: inv?.spending_limit ?? '1200000', milestone_definition: milestones[pid]?.definition ?? null, expires_at: inv?.expires_at ?? iso(3 * 86400e3), allowance_expires_at: inv?.allowance_expires_at ?? iso(14 * 86400e3)});
+    }
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles$/))) {
+      if (method === 'GET') return reply([]);
+      const i = integrations.find(x => x.id === body.integrationId);
+      if (!i) return reply({error: 'Incentive cycle unavailable'}, 404);
+      return reply({id: uuid(900), integrationId: i.id, activity: body.activity, threshold: body.threshold, maxAwards: body.maxAwards, closesAt: body.closesAt, redeemBy: body.redeemBy, awardShannons: '2000'}, 201);
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/integrations$/))) {
       const pr = Object.values(programmes).flat().find((x: any) => x.id === m![1]) as Json | undefined;
