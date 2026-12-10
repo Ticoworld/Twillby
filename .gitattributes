@@ -28,3 +28,4 @@ apps/twillby/sql/member_wallet_002.sql text eol=lf
 # Sealed evidence hashes cover these exact UTF-8/LF bytes across checkouts.
 docs/evidence/receipts/TW-WO-004-personal-commerce*.json text eol=lf
 docs/evidence/receipts/TW-WO-004-pudge-transport-after-relay-reload-r1.json text eol=lf
+/apps/twillby/sql/043_incentive_cycles.sql -text

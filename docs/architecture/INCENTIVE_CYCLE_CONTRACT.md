@@ -1,10 +1,10 @@
 # Incentive cycle contract
 
-The first release supports one independently funded cycle per sponsor integration. Create another integration for a subsequent cycle. The integration supplies its published campaign, eligible offers, per-award cap and approved return URL. The organizer sets the qualifying activity, threshold, award count and dates. Each person can earn one benefit in the cycle.
+The first release supports one independently funded cycle per sponsor integration. Create another integration for a subsequent cycle. Use a fresh integration. Its published campaign, eligible offers, per-award cap and approved return URL become the cycle’s terms. The organizer sets the qualifying activity, threshold, award count and dates. Each person can earn one benefit in the cycle.
 
 ## Organizer
 
-`POST /api/commerce/programmes/:programmeId/activation/incentive-cycles` takes `{integrationId, activity, threshold, maxAwards, closesAt?, redeemBy}`. Use the existing organizer session. `activity` is a stable event type. `threshold` and `maxAwards` are positive integers. Dates are ISO timestamps. Omit `closesAt` to allow activity through `redeemBy`. `redeemBy` must be in the next 60 days. The integration must remain valid through that date. The campaign commits the full award capacity at publication. Unused slots release at the activity deadline and unused award permission releases at redemption expiry.
+`POST /api/commerce/programmes/:programmeId/activation/incentive-cycles` takes `{integrationId, activity, threshold, maxAwards, closesAt?, redeemBy}`. Use the existing organizer session. `activity` is a stable event type. `threshold` and `maxAwards` are positive integers. Dates are ISO timestamps. Omit `closesAt` to allow activity through `redeemBy`. `redeemBy` must be in the next 60 days. The integration must remain valid through that date. New integrations expire after 30 days. The campaign commits the full award capacity at publication. Unused slots release at the activity deadline and unused award permission releases at redemption expiry.
 
 The response contains `{id, integrationId, activity, threshold, maxAwards, closesAt, redeemBy, awardShannons}`. Amounts are decimal shannon strings.
 

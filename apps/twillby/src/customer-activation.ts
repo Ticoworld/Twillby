@@ -57,7 +57,7 @@ export async function activationInvitePreview(pool:Pool,token:string,viewerId?:s
     )`,[digest(token),viewerId??null])).rows[0];
 }
 
-async function organizer(db:Pick<Pool,'query'>,user:string,programme:string){
+export async function organizer(db:Pick<Pool,'query'>,user:string,programme:string){
  const role=await db.query(`SELECT 1 FROM programmes p JOIN memberships m ON m.community_id=p.community_id
   WHERE p.id=$1 AND m.user_id=$2 AND m.role='organizer'`,[programme,user]);
  if(!role.rowCount)throw Error('Organizer access required');
@@ -79,7 +79,7 @@ function offerTerms(input:any,cap:string){
  return offers;
 }
 
-async function issueInvite(client:PoolClient,user:string,programme:string,input:any,token=randomBytes(32).toString('base64url'),integrationId?:string){
+export async function issueInvite(client:PoolClient,user:string,programme:string,input:any,token=randomBytes(32).toString('base64url'),integrationId?:string){
  programme=activationId(programme);
  const cap=limit(input?.spendingLimit);
  const expires=new Date(description(input.expiresAt,40));
@@ -156,12 +156,12 @@ export function rotateSponsorIntegration(pool:Pool,user:string,programme:string,
  });
 }
 
-function sponsorRequestKey(value:unknown){
+export function sponsorRequestKey(value:unknown){
  if(typeof value!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(value))throw Error('Invalid activation input');
  return value;
 }
 
-async function authenticatedIntegration(client:PoolClient,secret:string){
+export async function authenticatedIntegration(client:PoolClient,secret:string){
  const row=(await client.query(`SELECT * FROM sponsor_integrations WHERE secret_hash=$1
    AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE`,[digest(secret)])).rows[0];
  if(!row)throw Error('Sponsor credential unavailable');
@@ -208,6 +208,8 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
  if(previous&&(!issue||previous===requestKey))throw Error('Invalid activation input');
  return activationTransaction(pool,async client=>{
   const row=await authenticatedIntegration(client,secret);
+  if(!readStatus&&(await client.query('SELECT 1 FROM incentive_cycles WHERE integration_id=$1',[row.id])).rowCount)
+   throw Error('Incentive award required');
   if(inviteThrough&&(+inviteThrough+dayMs>+row.expires_at||+inviteThrough>Date.now()+60*dayMs))throw Error('Invalid activation input');
   const legacyToken=createHmac('sha256',secret).update('twillby-sponsor-handoff:v1:'+requestKey).digest('base64url');
   const signingKey=process.env.TWILLBY_HANDOFF_SIGNING_KEY??process.env.BETTER_AUTH_SECRET;
@@ -328,7 +330,7 @@ export function issueSponsoredSession(pool:Pool,secret:string,input:any,revoke:b
  return activationTransaction(pool,async client=>{
   const integration=await authenticatedIntegration(client,secret);
   const existing=(await client.query(`SELECT c.id,c.issue,c.invitation_id,i.used_by,i.expires_at,
-    s.subject_hash,s.revoked_at,policy.revoked_at AS invitation_revoked,
+    s.subject_hash,s.revoked_at,policy.revoked_at AS invitation_revoked,policy.expires_at AS policy_expires_at,
     a.revoked_at AS allowance_revoked,a.expires_at AS allowance_expires_at
     FROM sponsor_activation_cases c JOIN invitations i ON i.id=c.invitation_id
     JOIN activation_invitation_policies policy ON policy.invitation_id=c.invitation_id
@@ -345,8 +347,11 @@ export function issueSponsoredSession(pool:Pool,secret:string,input:any,revoke:b
      SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE invitation_id=$1`,[existing.invitation_id]);
    return {caseId:existing.id};
   }
+  if(!existing&&(await client.query('SELECT 1 FROM incentive_cycles WHERE integration_id=$1',[integration.id])).rowCount)
+   throw Error('Incentive award required');
   const now=Date.now();
-  const expiresAt=new Date(Math.min(now+300000,+integration.expires_at));
+  const expiresAt=new Date(Math.min(now+300000,+integration.expires_at,existing&&!existing.used_by?+existing.policy_expires_at:Infinity));
+  if(+expiresAt<=now)throw Error('Sponsored handoff unavailable');
   let caseId=existing?.id as string|undefined;
   if(existing){
    if(existing.revoked_at||existing.invitation_revoked||existing.allowance_revoked||
@@ -521,6 +526,8 @@ export function adjustCustomerAllowance(pool:Pool,user:string,id:string,input:an
   if(!campaign)throw Error('Customer allowance unavailable');
   await organizer(client,user,campaign.id);
   const allowance=(await client.query('SELECT * FROM customer_allowances WHERE id=$1 FOR UPDATE',[id])).rows[0];
+  if((await client.query(`SELECT 1 FROM sponsor_activation_cases c JOIN incentive_participants p ON p.case_id=c.id
+    WHERE c.invitation_id=$1`,[allowance.invitation_id])).rowCount)throw Error('Customer allowance cannot be adjusted');
   const previous=(await client.query('SELECT terms,result FROM customer_allowance_adjustments WHERE allowance_id=$1 AND request_key=$2',[id,key])).rows[0];
   if(previous){
    if(previous.terms.kind!==kind||previous.terms.amount!==amount||previous.terms.expiresAt!==terms.expiresAt)throw Error('Allowance adjustment key reused');

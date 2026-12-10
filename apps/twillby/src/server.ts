@@ -21,6 +21,7 @@ import {prepareRewardPayout,dispatchRewardPayout,reconcileRewardPayout} from './
 import {readFileSync} from 'node:fs';
 import {plannerConfig} from './planner-return.js';
 import {sponsoredSessionRoutes} from './sponsored-session-routes.js';
+import {sponsorIncentive} from './incentive-cycles.js';
 import {commerceRoutes} from './commerce-routes.js';
 import {activationInvitePreview,redeemActivationInvite,recordSponsorMilestone,sponsorHandoff,issueSponsoredSession} from './customer-activation.js';
 import {CommercialProviderClient} from './commerce-provider-client.js';
@@ -82,7 +83,10 @@ const handoffStatusPath=handoffPath+'/status';
 const milestonePath=handoffPath+'/milestone';
 const sponsoredIssuePath='/api/sponsor-integrations/session';
 const sponsoredRevokePath=sponsoredIssuePath+'/revoke';
-const sponsorPaths=[handoffPath,handoffStatusPath,milestonePath,sponsoredIssuePath,sponsoredRevokePath];
+const incentiveRoot='/api/sponsor-integrations/incentives/';
+const incentiveActions=['events','status','handoff'] as const;
+const sponsorPaths=[handoffPath,handoffStatusPath,milestonePath,sponsoredIssuePath,sponsoredRevokePath,
+ ...incentiveActions.map(action=>incentiveRoot+action)];
 const amount=(v:unknown)=>{const s=clean(v,19); if(!/^[1-9]\d*$/.test(s)||BigInt(s)>9223372036854775807n) throw new Error('Invalid amount'); return s;};
 async function isConfiguredTreasuryOwner(userId:string):Promise<boolean>{if(!live)return false;if(live.ownerId)return live.ownerId===userId;if(!live.ownerEmail)return false;const r=await pool.query('SELECT email FROM users WHERE id=$1',[userId]);return String(r.rows[0]?.email??'').trim().toLowerCase()===live.ownerEmail;}
 const tokenFrom=(req:Request)=>req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('session='))?.slice(8);
@@ -103,6 +107,14 @@ app.post(sponsorPaths,route(async(req,res)=>{
  res.set('Cache-Control','no-store');
  if(!credential||!origin||req.get('origin')||req.get('cookie'))return res.status(401).json({error:'Sponsor credential unavailable'});
  try{
+  const action=incentiveActions.find(value=>req.path===incentiveRoot+value);
+  if(action){
+   if(!commercialEnabled)return res.sendStatus(404);
+   const result=await sponsorIncentive(pool,credential,req.body,action);
+   if(!('code' in result))return res.json(result);
+   const {code,...terms}=result;
+   return res.json({...terms,url:new URL('/app/sponsored#handoff='+code,origin).href});
+  }
   if(req.path===sponsoredIssuePath||req.path===sponsoredRevokePath){
    if(!commercialEnabled)return res.sendStatus(404);
    const result=await issueSponsoredSession(pool,credential,req.body,req.path===sponsoredRevokePath);
@@ -120,8 +132,8 @@ app.post(sponsorPaths,route(async(req,res)=>{
   const message=error instanceof Error?error.message:'';
   if(message==='Sponsor credential unavailable'||message==='Organizer access required')return res.status(401).json({error:'Sponsor credential unavailable'});
   if(message==='Invalid activation input')return res.status(400).json({error:message});
-  if(message==='Sponsor handoff unavailable'||message==='Sponsored handoff unavailable')return res.status(404).json({error:message});
-  if(['Programme allocation exceeded','Activation offers unavailable','Activation campaign unavailable',
+  if(['Sponsor handoff unavailable','Sponsored handoff unavailable','Incentive cycle unavailable'].includes(message))return res.status(404).json({error:message});
+  if(['Incentive award required','Incentive event conflict','Programme allocation exceeded','Activation offers unavailable','Activation campaign unavailable',
    'Sponsor case has not been accepted','Sponsor repeat request unavailable','Sponsor milestone already recorded or event ID reused','Sponsor request key reused with a different issue','Sponsor request key unavailable'].includes(message))
    return res.status(409).json({error:message});
   throw error;
