@@ -58,6 +58,11 @@ export function referenceApp(config, readiness) {
     cases.set(mac('access:'+code), key);
     judgeKeys.add(key);
   }
+  const qualification=config.qualification;
+  const qualificationKey=qualification?mac('qualification:'+qualification.code):undefined;
+  if(qualification&&(!opaque.test(qualification.code)||!opaque.test(qualification.secret)||
+      cases.has(mac('access:'+qualification.code))))throw Error('Invalid qualification configuration');
+  if(qualificationKey)cases.set(mac('access:'+qualification.code),qualificationKey);
   const allowed = new Set(cases.values());
   const equal = (left,right) => left.length===right.length && timingSafeEqual(Buffer.from(left),Buffer.from(right));
   async function sponsor(path,body,credential=config.sponsorSecret) {
@@ -74,6 +79,7 @@ export function referenceApp(config, readiness) {
 
   async function supportStatus(requestKey) {
     const body={requestKey};
+    if(qualificationKey===requestKey)return {progress:await sponsor('/status',body,qualification.secret),credential:qualification.secret};
     if (judgeKeys.has(requestKey)) {
       return {progress:await sponsor('/status',body,judge.secret),credential:judge.secret};
     }
