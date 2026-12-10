@@ -26,7 +26,7 @@ async function open(size, role) {
 }
 async function signIn(p, email, create) {
   await p.goto(`${origin}/app`);
-  await p.getByRole('button', {name: create ? /Create a campaign|Accept sponsored access|Start|Sign in/ : 'Sign in'}).first().click();
+  await p.getByRole('button', {name: create ? /Create a campaign|Accept and describe my problem|Start|Sign in/ : 'Sign in'}).first().click();
   if (create) { const sw = p.getByRole('button', {name: /New here/}); if (await sw.count()) await sw.click(); await p.getByLabel(/name/i).first().fill('Test Customer').catch(() => {}); }
   await p.getByLabel('Email').fill(email);
   await p.getByLabel('Password').fill(info.password);
@@ -45,11 +45,10 @@ const journey = async (size, tag) => {
   if (await goal.count()) { await goal.fill(GOAL); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
   await sp.getByText(GOAL).first().waitFor(); await sp.shot('goal');
   await sp.getByRole('button', {name: 'Invite a customer'}).first().click();
-  await sp.getByLabel('Allowance per customer').fill('0.000004');
-  for (const t of [/Integration help/, /Configuration review/]) await sp.locator('dialog').getByText(t).first().click();
+  await sp.getByLabel('Allowance for this customer').fill('0.000004');
   await sp.shot('terms');
   await sp.getByRole('button', {name: 'Create invitation'}).click();
-  const link = await sp.getByLabel('Invitation link').inputValue();
+  const link = await sp.getByLabel('Invitation link', {exact: true}).inputValue();
   if (!/\/app\/join\//.test(link)) throw Error('no invitation link');
   await sp.shot('link');
   const path = new URL(link).pathname;
@@ -64,21 +63,15 @@ for (const size of only) {
     const cu = await open(size, 'customer');
     await signIn(cu, customerEmail, true);
     await cu.goto(origin + path);
-    await cu.getByRole('button', {name: 'Accept sponsored access'}).click();
-    await cu.getByText("You're in").waitFor({timeout: 15000});
-    await cu.getByText(/Shared across every expert/).waitFor(); await cu.shot('arrived');
+    await cu.getByRole('button', {name: 'Accept and describe my problem'}).click();
+    await cu.getByRole('heading', {name: 'What are you stuck on?'}).waitFor({timeout: 15000}); await cu.shot('arrived');
     console.log('PASS customer-join', size);
     /* customer files a problem and asks for a written review */
-    await cu.getByRole('button', {name: 'Get help now'}).click();
     await cu.getByLabel('What is blocking you?').fill('Sign-in loops after redirect. After the OAuth callback the app returns to the login page.');
     await cu.getByLabel(/Ticket or reference/).fill('SUP-7001');
+    await cu.getByRole('radio', {name: /Configuration review/}).check();
     await cu.shot('problem');
-    await cu.getByRole('button', {name: 'Choose an expert'}).click();
-    await cu.getByRole('button', {name: /Configuration review/}).click();
-    await cu.shot('service');
-    await cu.getByRole('button', {name: /Request review/}).first().click();
-    await cu.getByText('Your problem').first().waitFor(); await cu.shot('checkout');
-    await cu.getByRole('button', {name: 'Authorize and continue'}).click();
+    await cu.getByRole('button', {name: 'Request help'}).click();
     await cu.waitForURL(/activity/, {timeout: 20000}); await cu.shot('review-page');
     console.log('PASS customer-authorize', size, cu.url());
     /* customer sends the material; the provider worker holds the funds */

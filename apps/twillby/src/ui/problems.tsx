@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {Icon} from './art.js';
 import {EVIDENCE_MAX, activationApi, heldOn, issueTitle, resolution, spentOn, type Blocker, type OutcomeEvent, useMyBlockers, type MyBlocker} from './activation.js';
-import {BlockerCard} from './blocker.js';
+import {BlockerCard, HelpSheet, isOpen, saveDraft} from './blocker.js';
 import {Button, Sheet, kindInfo, money, receiptPath, statusText, useAction, useApp, useFetch} from './core.js';
 
 const when = (iso?: string) => iso ? new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : '';
@@ -80,9 +80,10 @@ export function MyProblems() {
   if (!enabled) return null;
   if (loading && !items.length) return <section className="section" style={{marginTop: 0}}><header><h2>Your problems</h2></header><div className="skel" style={{height: 84}} /></section>;
   if (error && !items.length) return null;
-  if (!items.length) return null;
-  return <section className="section" style={{marginTop: 0}}><header><h2>Your problems</h2></header>
-    <div className="panel list" style={{padding: '4px 16px'}}>{items.slice(0, 4).map(it => { const r = resolution(it.blocker); const spent = spentOn(it.blocker);
+  const hero = heroOf(items), others = items.filter(x => x !== hero);
+  if (!others.length) return null;
+  return <section className="section" style={{marginTop: 0}}><header><h2>Earlier tasks</h2></header>
+    <div className="panel list" style={{padding: '4px 16px'}}>{others.slice(0, 4).map(it => { const r = resolution(it.blocker); const spent = spentOn(it.blocker);
       return <button key={it.blocker.id} type="button" className="item rowbtn" onClick={() => setOpen(it)}>
         <span className={'dot ' + (r.sponsor === 'resolved' ? 'mint' : '')}><Icon name={r.sponsor === 'resolved' ? 'check' : 'bolt'} size={20} /></span>
         <span className="grow"><b>{issueTitle(it.blocker.issue)}</b><small>{r.sponsor === 'resolved' ? 'Sponsor confirmed it is resolved' : r.customer === 'resolved' ? 'You reported it resolved · awaiting sponsor' : it.blocker.assistance.length ? it.blocker.assistance.length + (it.blocker.assistance.length === 1 ? ' help' : ' helps') + (spent > 0n ? ' · ' + money(String(spent)) : '') : 'No expert yet'}</small></span>
@@ -116,4 +117,61 @@ export function AgreementOutcome({blockerId, programmeId}: {blockerId: string; p
     {(writing || r.customer === null) ? <ReportForm blocker={b} onDone={() => { setWriting(false); void reload(); }} /> : <Button tone="line" small onClick={() => setWriting(true)}>Change my answer</Button>}
     {b.outcomes.length > 0 && <History events={b.outcomes} />}
   </div>;
+}
+
+
+const heroOf = (items: MyBlocker[]) => items.find(x => isOpen(x.blocker)) ?? items[0];
+const ENDED = ['failed', 'cancelled', 'expired', 'declined'];
+type Phase = 'describe' | 'help' | 'working' | 'check' | 'done';
+/** Where the customer is on their own task, from the records the server already keeps. */
+export function taskPhase(b: Blocker): {phase: Phase; active?: Blocker['assistance'][number]; delivered?: Blocker['assistance'][number]} {
+  const r = resolution(b);
+  const active = b.assistance.find(a => ['authorized', 'active', 'stopping'].includes(a.state));
+  const delivered = b.assistance.find(a => a.state === 'finished');
+  if (r.customer === 'resolved' || r.sponsor === 'resolved') return {phase: 'done', delivered};
+  if (active) return {phase: 'working', active};
+  if (delivered) return {phase: 'check', delivered};
+  return {phase: 'help'};
+}
+const STEPS: [Phase, string][] = [['describe', 'Described'], ['help', 'Get help'], ['check', 'Check the result'], ['done', 'Resolved']];
+
+/** The customer's current objective: what they are doing, who covers it, where they are, and the one next thing to do. */
+export function TaskHero() {
+  const {items, enabled, loading} = useMyBlockers();
+  const {data, go} = useApp();
+  const [help, setHelp] = useState(false), [answer, setAnswer] = useState<MyBlocker | null>(null);
+  if (!enabled || !data) return null;
+  const mine = heroOf(items);
+  if (!mine) {
+    if (loading) return null;
+    const sponsor = data.programmes.find(v => Object.keys(data.activation).includes(v.programme.id) && data.activation[v.programme.id].allowances.length > 0)?.community.name;
+    return <section className="task" aria-label="Start a task"><span className="eyebrow">{sponsor ? 'Covered by ' + sponsor : 'Get started'}</span>
+      <h2 className="task-title">What do you need to get done?</h2>
+      <p className="task-goal">Describe it in a sentence or two. Then pick the help that fits. You pay nothing{sponsor ? '; ' + sponsor + ' covers it' : ''}.</p>
+      <div className="task-next"><p>Takes under a minute. You can stop at any step.</p><Button tone="primary" onClick={() => { saveDraft(null); setHelp(true); }}>Describe your task</Button></div>
+      {help && <HelpSheet open onClose={() => setHelp(false)} />}</section>;
+  }
+  const {blocker: b, programmeId} = mine;
+  const view = data.programmes.find(v => v.programme.id === programmeId);
+  if (!view) return null;
+  const t = taskPhase(b);
+  const cur = t.phase === 'working' ? 'help' : t.phase;
+  const at = STEPS.findIndex(([k]) => k === cur);
+  const spent = spentOn(b), failed = b.assistance.filter(a => ENDED.includes(a.state)).length;
+  const next = t.phase === 'working' ? {label: t.active!.kind === 'session' ? 'Rejoin your session' : 'See progress', go: () => go(receiptPath(view, t.active!.id)), line: t.active!.title + ' is in progress.'}
+    : t.phase === 'check' ? {label: 'Did this solve it?', go: () => setAnswer(mine), line: (t.delivered!.has_delivery ? 'Your result is ready.' : 'Help finished.') + ' Tell your sponsor whether it worked.'}
+    : t.phase === 'done' ? null
+    : {label: failed ? 'Try other help' : 'Get help with this', go: () => { saveDraft({issue: b.issue, ticket: b.ticket_reference ?? '', blockerId: b.id, programmeId}); setHelp(true); }, line: failed ? 'The last attempt did not complete. You were not charged for it.' : 'Pick the help that fits. You can stop at any step.'};
+  const doneAssists = b.assistance.filter(a => !ENDED.includes(a.state) || spentOn({assistance: [a]}) > 0n);
+  return <section className="task" aria-label="Your task">
+    <div className="task-top"><span className="eyebrow">Your task · supported by {view.community.name}</span>{t.phase === 'done' && <span className="tag mint">Resolved</span>}</div>
+    <h2 className="task-title">{issueTitle(b.issue)}</h2>
+    {b.milestone_definition && <p className="task-goal"><b>Goal</b> {b.milestone_definition}</p>}
+    <ol className="taskprog" aria-label="Progress">{STEPS.map(([k, label], i) => <li key={k} className={i < at || t.phase === 'done' ? 'done' : i === at ? 'now' : ''} aria-current={i === at && t.phase !== 'done' ? 'step' : undefined}><span className="n">{i < at || t.phase === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>{label}</li>)}</ol>
+    {next && <div className="task-next"><p>{next.line}</p><Button tone="primary" onClick={next.go}>{next.label}</Button></div>}
+    {t.phase === 'done' && <p className="task-line">Nice work. <button className="link" onClick={() => setAnswer(mine)}>See the outcome</button></p>}
+    {doneAssists.length > 0 && <div className="task-help"><span className="eyebrow">Help on this task</span>{doneAssists.map(a => <a key={a.id} href={receiptPath(view, a.id)}><Icon name={kindInfo[a.kind].icon} size={16} /><span className="grow">{a.title}</span><small>{statusText(a.state, a.kind)}{a.has_delivery ? ' · delivered' : ''}</small></a>)}{spent > 0n && <small className="muted">{view.community.name} has paid {money(String(spent))} so far. You pay nothing.</small>}</div>}
+    {help && <HelpSheet open onClose={() => setHelp(false)} initial="expert" />}
+    <ProblemSheet item={answer} answer onClose={() => setAnswer(null)} />
+  </section>;
 }

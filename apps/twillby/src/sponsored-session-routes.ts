@@ -15,7 +15,7 @@ function browserToken(req:Request,name:string){
  return value&&sponsoredToken.test(value)?value:undefined;
 }
 
-export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:string,programme:string,allowed:ReadonlySet<string>)=>Promise<unknown>){
+export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:string,programme:string,allowed:ReadonlySet<string>)=>Promise<unknown>,maxFeeShannons='0'){
  const router=Router();
  const secure=process.env.TWILLBY_ORIGIN?.startsWith('https://')===true;
  const cookie=secure?'__Secure-twillby-sponsored':'twillby-sponsored';
@@ -58,7 +58,7 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
   const eligible=new Set<string>(allowance.offers.filter((offer:{eligible:boolean})=>offer.eligible)
    .map((offer:{offer_id:string})=>offer.offer_id));
   return res.json({...context,blocker,allowance,offers:await offers(userId,context.programmeId,eligible),
-   verifiedAt:blocker.verified_milestone?.observed_at??null});
+   verifiedAt:blocker.verified_milestone?.observed_at??null,maxFeeShannons});
  });
  router.use('/commerce',async(req:ScopedRequest,res,next)=>{
   const scope=req.sponsored!;

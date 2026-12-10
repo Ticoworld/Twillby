@@ -160,7 +160,7 @@ if(commercialEnabled){
  };
  const commerce=commerceRoutes(pool,{planner:planner?plannerConfig({...planner,key:Buffer.from(readFileSync(planner.keyFile,'utf8').trim(),'base64')}):undefined,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:configured.map((item,index)=>({id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:commercialNetwork.code,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,programmeCapacity,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT o.programme_id, p.destination FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity(String(o.destination).replace(/^0x/, '').toLowerCase());},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop});
  app.use('/api/commerce',requireAuth,commerce);
- app.use('/api/sponsored',sponsoredSessionRoutes(pool,commerce,commerce.programmeOffers));
+ app.use('/api/sponsored',sponsoredSessionRoutes(pool,commerce,commerce.programmeOffers,live?.fee??'0'));
  ensureCommercialWorker=async()=>{
   if(commercialQueue)return;
   try{commercialQueue=await startCommerceWorker(pool,{treasury:live.treasury,treasuryFor:programmeTreasury,provider,personalTreasury,personalStop});console.info('Commercial reconciliation ready');}

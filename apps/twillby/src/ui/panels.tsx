@@ -160,7 +160,7 @@ export function Budget({id}: {id: string}) {
     {v.uncommitted_allocation != null && (() => {
       const promised = BigInt(v.unreserved_permissions ?? '0'), uncommitted = BigInt(v.uncommitted_allocation), free = uncommitted > promised ? uncommitted - promised : 0n;
       if (v.unreserved_permissions == null) return null;
-      const rows: [string, string, string][] = [['Assigned to customers', v.unreserved_permissions, 'Allowances not spent yet'], ['Available to assign', String(free), 'Safe to put into new invitations']];
+      const rows: [string, string, string][] = [['Promised to customers', v.unreserved_permissions, 'Allowances not spent yet'], ['Open for new customers', String(free), 'Safe to put into new invitations']];
       return <dl className="breakdown" style={{marginTop: 14}}>{rows.map(([k, val, hint]) => <div key={k}><dt>{k}{hint && <small>{hint}</small>}</dt><dd className="num">{money(val)}</dd></div>)}</dl>;
     })()}
     {v.funded_liquidity != null && v.uncommitted_allocation != null && BigInt(v.funded_liquidity) < BigInt(v.uncommitted_allocation) && <p className="notice" role="status" style={{marginTop: 12}}>Your funding account can cover {money(v.funded_liquidity)} right now, less than the budget left. Add funds before inviting more customers.</p>}

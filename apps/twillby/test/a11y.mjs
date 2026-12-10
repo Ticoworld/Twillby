@@ -11,6 +11,7 @@ const pages = [
   ['organizer-customers', '/app/organizer?fixture=organizer', 'Customers'], ['organizer-outcomes', '/app/organizer?fixture=organizer', 'Outcomes'],
   ['organizer-product', '/app/organizer?fixture=organizer', 'Product'], ['organizer-experts', '/app/organizer?fixture=organizer', 'Experts'],
   ['expert', '/app/provider?fixture=provider'],
+  ['landing', '/?fixture=signedout'], ['landing-expert', '/app/provider?fixture=signedout'],
 ];
 const browser = await chromium.launch({executablePath: exe});
 let bad = 0;
@@ -18,6 +19,7 @@ for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {w
   const ctx = await browser.newContext({viewport: vp, colorScheme: scheme, reducedMotion: 'reduce'});
   for (const [name, url, tab] of pages) {
     const p = await ctx.newPage(); await p.goto(origin + url); await p.waitForTimeout(2200);
+    if (name.startsWith('landing')) { for (let y = 0; y < 9000; y += 600) { await p.evaluate(v => scrollTo(0, v), y); await p.waitForTimeout(120); } await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500); }
     if (tab) await p.getByRole('link', {name: tab, exact: true}).click().then(() => p.waitForTimeout(600)).catch(() => {});
     await p.evaluate(axe);
     const res = await p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']}));

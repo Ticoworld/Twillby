@@ -39,27 +39,38 @@ export const joinUrl = (token: string) => new URL('/app/join/' + token, location
 
 export function LinkOut({url, expiresAt}: {url: string; expiresAt?: string}) {
   const {toast} = useApp();
-  return <div className="panel invite-out"><b>Send this link</b>
+  return <div className="panel invite-out"><b>Send this private link to your customer</b>
     <div className="row"><input className="input" readOnly value={url} onFocus={e => e.currentTarget.select()} aria-label="Invitation link" />
       <Button tone="primary" small onClick={() => { void navigator.clipboard?.writeText(url); toast('Link copied'); }}><Icon name="copy" size={16} fill={false} />Copy</Button></div>
     <small className="muted">This is the only time the link is shown. Whoever signs in with it gets the allowance{expiresAt ? ' until ' + short(expiresAt) : ''}.</small></div>;
 }
 
-/** The fields shared by the wizard and the organizer's invitation sheet. */
+/** The fields shared by the wizard and the organizer's invitation sheet. Services lead; optional per-service caps stay folded away. */
 export function TermsFields({t, set, view, people}: {t: Terms; set: (p: Partial<Terms>) => void; view: ProgrammeView; people?: {id: string; display_name: string}[]}) {
   const live = view.offers.filter(o => o.state === 'published' && !/test/i.test(o.title));
   const toggle = (id: string) => set({offers: t.offers.includes(id) ? t.offers.filter(x => x !== id) : [...t.offers, id]});
-  return <div className="col" style={{gap: 16}}>
-    <label className="field">Allowance per customer<span className="unit"><input value={t.limit} onChange={e => set({limit: e.target.value})} inputMode="decimal" placeholder="0.02" autoFocus /><i>CKB</i></span><small>One shared allowance across every expert you include. Unused money stays with you.</small></label>
+  const fee = 0n;
+  const priced = live.filter(o => t.offers.includes(o.id)).map(o => BigInt(o.rate_shannons) + fee);
+  const suggest = priced.length ? priced.reduce((x, y) => x + y, 0n) : 0n;
+  const suggestText = suggest > 0n ? money(String(suggest)).replace(' CKB', '') : '';
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || live.length === 0) return; seeded.current = true;
+    if (t.offers.length === 0) set({offers: live.map(o => o.id)});
+  }, [live.length]);
+  const caps = t.offers.some(id => t.caps[id]);
+  return <div className="col" style={{gap: 18}}>
+    <div className="field"><span>What they can get help with</span>
+      {live.length === 0 ? <p className="notice">Approve an expert first. Approved services appear here.</p> : <div className="picks">{live.map(o => { const on = t.offers.includes(o.id); return <label key={o.id} className={'pick' + (on ? ' on' : '')}><input type="checkbox" checked={on} onChange={() => toggle(o.id)} />
+        <span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {money(o.rate_shannons)}{o.kind === 'session' ? ` per ${o.unit_seconds}s` : ''} · {o.host}</small></span></label>; })}</div>}</div>
+    <label className="field">Allowance for this customer<span className="unit"><input value={t.limit} onChange={e => set({limit: e.target.value})} inputMode="decimal" placeholder={suggestText || 'e.g. 20'} autoFocus /><i>CKB</i></span>
+      <small>{suggestText ? <>The selected services cost {suggestText} CKB in total. <button type="button" className="link" onClick={() => set({limit: suggestText.replace(/,/g, '')})}>Use {suggestText} CKB</button>. </> : ''}Shared across every service above. Whatever is not used stays in your budget.</small></label>
     <div className="two">
-      <label className="field">Link works for<select value={t.inviteDays} onChange={e => { const inviteDays = Number(e.target.value); set({inviteDays, allowDays: Math.max(t.allowDays, inviteDays)}); }}>{INVITE_DAYS.map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}</select></label>
-      <label className="field">Allowance lasts<select value={t.allowDays} onChange={e => set({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= t.inviteDays).map(n => <option key={n} value={n}>{n} days</option>)}</select></label></div>
-    <div className="field"><span>Experts they can use</span>
-      {live.length === 0 ? <p className="notice">Approve an expert first. Approved experts appear here.</p> : <div className="picks">{live.map(o => { const on = t.offers.includes(o.id); return <label key={o.id} className={'pick' + (on ? ' on' : '')}><input type="checkbox" checked={on} onChange={() => toggle(o.id)} />
-        <span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.host}</b><small>{o.title} · {money(o.rate_shannons)}{o.kind === 'session' ? ` / ${o.unit_seconds}s` : ''}</small></span>
-        {on && <span className="unit mini" onClick={e => e.preventDefault()}><input aria-label={'Limit for ' + o.title} value={t.caps[o.id] ?? ''} onChange={e => set({caps: {...t.caps, [o.id]: e.target.value}})} inputMode="decimal" placeholder="no cap" /><i>CKB</i></span>}</label>; })}</div>}
-      <small>Optionally cap how much of the allowance one expert can take.</small></div>
-    {people && <label className="field">For<select value={t.recipient} onChange={e => set({recipient: e.target.value})}><option value="">Anyone with the link (single use)</option>{people.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select><small>Pick a person to make the link work only for their account.</small></label>}
+      <label className="field">Invitation link is valid for<select value={t.inviteDays} onChange={e => { const inviteDays = Number(e.target.value); set({inviteDays, allowDays: Math.max(t.allowDays, inviteDays)}); }}>{INVITE_DAYS.map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'} to accept</option>)}</select></label>
+      <label className="field">Allowance can be used for<select value={t.allowDays} onChange={e => set({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= t.inviteDays).map(n => <option key={n} value={n}>{n} days after accepting</option>)}</select></label></div>
+    <details className="more" open={caps || undefined}><summary>Limit how much one service can use (optional)</summary>
+      <div className="col" style={{gap: 10, marginTop: 10}}>{live.filter(o => t.offers.includes(o.id)).map(o => <label key={o.id} className="field">{o.title}<span className="unit"><input aria-label={'Limit for ' + o.title} value={t.caps[o.id] ?? ''} onChange={e => set({caps: {...t.caps, [o.id]: e.target.value}})} inputMode="decimal" placeholder="No separate limit" /><i>CKB</i></span></label>)}</div></details>
+    {people && <label className="field">Who can use it<select value={t.recipient} onChange={e => set({recipient: e.target.value})}><option value="">Anyone with the link (single use)</option>{people.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>}
   </div>;
 }
 
@@ -73,7 +84,7 @@ export function InviteSheet({view, open, onClose, milestone, onIssued}: {view: P
   const problem = termsProblem(t);
   const close = () => { setOut(null); setT(loadTermsDefaults(view.programme.id)); onClose(); };
   return <Sheet open={open} onClose={close} title={out ? 'Invitation ready' : 'Invite a customer'}>
-    {out ? <><LinkOut url={out.url} expiresAt={out.expiresAt} /><Button tone="line" onClick={close}>Done</Button></> :
+    {out ? <><p className="muted" style={{margin: 0}}>{money(ckbToShannons(t.limit))} for {t.offers.length} {t.offers.length === 1 ? 'service' : 'services'}. The link works once and expires in {t.inviteDays} {t.inviteDays === 1 ? 'day' : 'days'}; the allowance lasts {t.allowDays} days after it is accepted.</p><LinkOut url={out.url} expiresAt={out.expiresAt} /><Button tone="line" onClick={close}>Done</Button></> :
       !milestone ? <p className="notice warn"><Icon name="alert" size={20} /><span>Set the activation goal first. Customers describe their problems against it.</span></p> :
       <form className="form" onSubmit={e => { e.preventDefault(); if (problem) return; void act(async () => { const r = await issueInvite(view.programme.id, t); setOut({url: joinUrl(r.token), expiresAt: r.allowanceExpiresAt}); onIssued(); }); }}>
         <TermsFields t={t} set={p => setT(v => ({...v, ...p}))} view={view} people={(people.value ?? []).filter(p => p.id)} />
@@ -129,8 +140,8 @@ export function Recipients({view}: {view: ProgrammeView}) {
             : <>
               {st === 'Active' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'top_up')}>Add budget</Button>}
               {st === 'Expired' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'renew')}>Renew</Button>}
-              {st === 'Active' && (confirm === al.id ? <span className="row"><span className="small muted">Stops new charges. Held payments are settled first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Withdraw</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></span>
-                : <Button tone="line" small onClick={() => setConfirm(al.id)}>Withdraw</Button>)}</>}
+              {st === 'Active' && (confirm === al.id ? <span className="row"><span className="small muted">Stops new charges. Held payments are settled first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Revoke allowance</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></span>
+                : <Button tone="line" small onClick={() => setConfirm(al.id)}>Revoke allowance</Button>)}</>}
         </div>; })}</div>}
     {waiting.length > 0 && <section><h3 className="sh-h">Invitations</h3><div className="panel list" style={{padding: '4px 16px'}}>{waiting.map(i => { const st = inviteState(i); return <div className="item" key={i.id}>
       <span className={'dot ' + (st === 'Awaiting acceptance' ? 'sun' : '')}><Icon name="link" size={20} /></span><span className="grow"><b>{money(i.spending_limit)} allowance</b><small>{i.recipient_id ? 'For ' + name(i.recipient_id) : 'Anyone with the link'} · {st}{st === 'Awaiting acceptance' ? ', expires ' + short(i.expires_at) : ''}</small></span>
@@ -149,7 +160,7 @@ export function GoalPanel({programmeId, milestone, reload}: {programmeId: string
   // The goal arrives after first render. Show it as saved unless the founder has already started typing.
   useEffect(() => { if (milestone && !touched.current) { setText(milestone); setEdit(false); } }, [milestone]);
   const ok = text.trim().length >= 5 && text.trim() !== (milestone ?? '');
-  return <div className="panel col"><h2>Activation goal</h2>
+  return <div className="panel col"><h2>What counts as success</h2>
     {!edit && milestone ? <><p style={{margin: 0, whiteSpace: 'pre-line'}}>{milestone}</p><div><Button tone="line" small onClick={() => setEdit(true)}>Change</Button></div><small className="muted">Changes apply to problems filed from now on.</small></> :
       <form className="form" onSubmit={e => { e.preventDefault(); if (!ok) return; void act(async () => { await activationApi.defineMilestone(programmeId, text.trim()); await reload(); setEdit(false); toast('Goal saved'); }); }}>
         <label className="field">What counts as activated?<textarea rows={3} value={text} onChange={e => { touched.current = true; setText(e.target.value); }} maxLength={MILESTONE_MAX} placeholder="e.g. A successful first API request in production" /><small>A finished session is not activation. This is the result you count.</small></label>

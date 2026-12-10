@@ -37,11 +37,10 @@ const flows = {
     await p.getByRole('link', {name: 'Customers'}).click();
     await p.getByText('Anyone with the link').first().waitFor(); await s('recipients');
     await p.getByRole('button', {name: 'Invite a customer'}).click();
-    await p.getByLabel('Allowance per customer').fill('0.05');
-    await p.getByText(/Turn an idea into a workshop/).first().click();
+    await p.getByLabel('Allowance for this customer').fill('0.05');
     await s('terms');
     await p.getByRole('button', {name: 'Create invitation'}).click();
-    if (!(await p.getByLabel('Invitation link').inputValue()).includes('/app/join/')) throw Error('no invite link');
+    if (!(await p.getByLabel('Invitation link', {exact: true}).inputValue()).includes('/app/join/')) throw Error('no invite link');
     await s('link');
   },
   async integration(p, s) {
@@ -58,7 +57,7 @@ const flows = {
     await p.getByRole('button', {name: /Get expert help, paid by/}).click();
     await p.getByText('POST /api/sponsor-integrations/handoff').waitFor();
     await p.getByRole('button', {name: 'Redirect the customer'}).click();
-    await p.getByRole('button', {name: 'Accept sponsored access'}).waitFor(); await s('demo');
+    await p.getByRole('button', {name: 'Accept and describe my problem'}).waitFor(); await s('demo');
     await p.getByRole('button', {name: 'Revoke'}).first().click();
     await p.getByText('Revoked').first().waitFor();
   },
@@ -103,24 +102,18 @@ const flows = {
   },
   async 'invite-preview'(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
-    await p.getByRole('heading', {name: /Builders Guild set aside expert help for you/}).waitFor(); await s('preview');
+    await p.getByRole('heading', {name: /Builders Guild will pay an expert to help you/}).waitFor(); await s('preview');
   },
   async invite(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
-    await p.getByRole('heading', {name: /set aside expert help/}).waitFor(); await s('preview');
-    await p.getByRole('button', {name: 'Accept sponsored access'}).click();
-    await p.getByText("You're in").waitFor(); await p.getByText(/Sponsored for you/).waitFor();
-    await p.getByText(/Shared across every expert/).waitFor(); await s('arrived');
-    await p.getByRole('button', {name: 'Get help now'}).click();
+    await p.getByRole('heading', {name: /will pay an expert to help you/}).waitFor(); await s('preview');
+    await p.getByRole('button', {name: 'Accept and describe my problem'}).click();
+    await p.getByRole('heading', {name: 'What are you stuck on?'}).waitFor(); await s('arrived');
     await p.getByLabel('What is blocking you?').fill('Sign-in loops after redirect. After the OAuth callback the app returns to the login page.');
     await p.getByLabel(/Ticket or reference/).fill('SUP-2001');
     await s('brief');
-    await p.getByRole('button', {name: 'Choose an expert'}).click();
-    await s('pick');
-    await p.getByRole('button', {name: /Northlight Studio.*Turn an idea/}).click();
-    await p.getByRole('button', {name: /Join session|Start/}).first().click();
-    await p.getByText('Your problem').first().waitFor(); await s('checkout');
-    await p.getByRole('button', {name: 'Authorize and continue'}).click();
+    await p.getByRole('button', {name: /Choose session length|Request help/}).click();
+    if (!/activity/.test(p.url())) { await p.getByRole('button', {name: /Join session|Start/}).first().click(); await p.getByRole('button', {name: /Start session|Request help/}).click(); }
     await p.waitForURL(/activity/); await p.getByText('Sign-in loops after redirect').first().waitFor();
     await p.getByText('SUP-2001').first().waitFor(); await s('session');
   },
@@ -187,6 +180,43 @@ const flows = {
     await p.context().setOffline(false);
     await p.evaluate(() => window.dispatchEvent(new Event('online')));
     await p.getByText(/You are offline/).waitFor({state: 'detached'}); await s('back-online');
+  },
+  async sponsored(p, s) {
+    // Arrival from the sponsor's product: no sign-up, no navigation to the rest of Twillby. Two interactions to a started request.
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored#handoff=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG`);
+    await p.getByRole('heading', {name: 'Sign-in loops after redirect'}).waitFor();
+    if (p.url().includes('handoff')) throw Error('handoff code left in the address bar');
+    if (await p.getByRole('navigation').count()) throw Error('application navigation shown to a case-scoped customer');
+    await p.getByText('You pay 0 CKB').waitFor(); await s('arrive');
+    await p.getByRole('button', {name: 'Request'}).click();
+    await p.getByLabel(/Paste the code/).fill('app.get("/callback",(req,res)=>{ res.cookie("sid",s); res.redirect("/login"); }) // returns to login');
+    await s('material');
+    await p.getByRole('button', {name: 'Send to the expert'}).click();
+    await p.getByText('The expert is working on it.').waitFor(); await s('waiting');
+  },
+  async 'sponsored-check'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=check`);
+    await p.getByRole('heading', {name: 'Your guide'}).waitFor();
+    await p.getByRole('heading', {name: 'Did this get you unstuck?'}).waitFor(); await s('delivered');
+    await p.getByLabel('What now works?').fill('The first request now returns 200');
+    await p.getByRole('button', {name: 'Save my answer'}).click();
+    await p.getByText('You said this is resolved').waitFor(); await s('answered');
+  },
+  async 'sponsored-ended'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=ended`);
+    await p.getByRole('heading', {name: 'Your help session has ended'}).waitFor(); await s('session-ended');
+  },
+  async 'sponsored-link'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=link#handoff=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG`);
+    await p.getByRole('heading', {name: 'This link has been used or has expired'}).waitFor(); await s('link-used');
+  },
+  async 'sponsored-funds'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=funds`);
+    await p.getByText(/Ask Builders Guild for more/).first().waitFor(); await s('underfunded');
+  },
+  async 'sponsored-none'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=none`);
+    await p.getByRole('heading', {name: 'No help is available right now'}).waitFor(); await s('none');
   },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);

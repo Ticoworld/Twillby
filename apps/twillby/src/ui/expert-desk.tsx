@@ -31,7 +31,7 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
       <div className="desk">
         <nav className="desk-list" aria-label="Cases list">{groups.map(([name, list]) => list.length > 0 && <div key={name}><h3 aria-level={2}>{name} <span>{list.length}</span></h3>
           {list.map(c => <button key={c.item.id} className={'case' + (current?.item.id === c.item.id ? ' on' : '')} onClick={() => setSel(c.item.id)} aria-current={current?.item.id === c.item.id}>
-            <span className={'sd ' + c.item.state} aria-hidden="true" /><span className="grow"><b>{c.item.title}</b><small>{statusText(c.item.state, c.view.offers.find(o => o.id === c.item.offer_id)?.kind)} · {c.view.community.name} · {ago(c.item.created_at)}</small></span>
+            <span className={'sd ' + c.item.state} aria-hidden="true" /><span className="grow"><b>{c.item.title}</b><small>{(() => { const k = c.view.offers.find(o => o.id === c.item.offer_id)?.kind; return k ? kindInfo[k].label + ' · ' : ''; })()}{statusText(c.item.state, c.view.offers.find(o => o.id === c.item.offer_id)?.kind)} · {c.view.community.name} · {ago(c.item.created_at)}</small></span>
           </button>)}</div>)}</nav>
         {!narrow && (current ? <CaseDetail key={current.item.id} c={current} /> : <div className="desk-empty">Pick a case</div>)}
         {narrow && <Sheet open={!!current} onClose={() => setSel('')} title={current?.item.title || 'Case'}>{current && <CaseDetail c={current} bare />}</Sheet>}

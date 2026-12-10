@@ -35,16 +35,16 @@ export function Money() {
   return <div className="page">
     <div className="page-head"><div><h1>{payoutSetup ? "Payouts" : "Funds"}</h1></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
     <div className="hello">
-      <div className="pass"><span className="mark"><Mark size={30} /></span><Amount value={String(allowance)} className="" /><p>sponsored for you. Paid to experts directly, never held by you.</p></div>
-      <div className="ledger">
-        {earn.ready ? <><Amount value={earn.ready.observedLocalShannons ?? '0'} className="" /><p>in your own account · {networkName(earn.ready.network)}</p></> :
-          <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>{payoutSetup ? 'Sponsors pay you here once it is verified.' : 'Optional. Sponsored help works without one.'}</p></>}
-        <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : 'Set up'}</button></div>
+      {!payoutSetup && <div className="panel col allow"><span className="eyebrow">Covered by your sponsors</span><b className="num allow-n">{money(String(allowance))}</b><p className="small muted" style={{margin: 0}}>available for help. Sponsors pay experts directly.</p></div>}
+      <div className="panel col allow">
+        {earn.ready ? <><span className="eyebrow">Your own account</span><b className="num allow-n">{money(earn.ready.observedLocalShannons ?? '0')}</b><p className="small muted" style={{margin: 0}}>in your own account · {networkName(earn.ready.network)}</p></> :
+          <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>{payoutSetup ? 'Sponsors pay you here once it is verified. Without it you cannot be paid.' : 'Optional. Sponsored help works without one.'}</p></>}
+        <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : payoutSetup ? 'Add payout account' : 'Set up'}</button></div>
     </div>
 
     <div className="split">
       <div className="col" style={{gap: 6, minWidth: 0}}>
-    {(shared.length > 0 || grants.length > 0) && <section className="section"><header><h2>Sponsored access</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))'}}>
+    {!payoutSetup && (shared.length > 0 || grants.length > 0) && <section className="section"><header><h2>Sponsored access</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))'}}>
       {shared.map(({al, milestone, view}) => { const lim = BigInt(al.spending_limit), left = BigInt(al.remaining); const gone = al.revoked_at ? 'Withdrawn by your sponsor' : Date.parse(al.expires_at) <= Date.now() ? 'Expired' : '';
         return <div className="panel" key={al.id}><span className="pay sponsored">{view!.community.name}</span><h3 style={{margin: '6px 0 4px'}}>{view!.programme.name}</h3>
           <p className="small muted" style={{margin: '0 0 10px'}}>{gone || 'One shared allowance across ' + al.offers.filter(o => !o.revoked_at).length + ' experts · until ' + new Date(al.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</p>
@@ -55,8 +55,8 @@ export function Money() {
         return <div className="panel" key={g.offer_id}><span className="pay sponsored">Sponsor-paid pass</span><h3 style={{margin: '6px 0 10px'}}>{offer!.title}</h3>
           <div className="bar"><i style={{width: (lim > 0n ? Number((left > 0n ? left : 0n) * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left > 0n ? left : 0n))}</b> left</span><span>of {money(g.spending_limit)}</span></div></div>; })}</div></section>}
 
-    <section className="section"><header><h2>Activity</h2></header>
-      {mine.length === 0 ? <Empty spot="activity" title="Nothing yet"><p>Sessions, reviews and purchases appear here with receipts.</p></Empty> : <div className="panel list" style={{padding: '4px 16px'}}>{mine.map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div>}</section>
+    {!payoutSetup && <section className="section"><header><h2>Activity</h2></header>
+      {mine.length === 0 ? <Empty spot="activity" title="Nothing yet"><p>Sessions, reviews and purchases appear here with receipts.</p></Empty> : <div className="panel list" style={{padding: '4px 16px'}}>{mine.map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div>}</section>}
 
       </div>
       <aside className="side">
@@ -79,8 +79,8 @@ export function Money() {
       </aside>
     </div>
 
-    <Sheet open={tools} onClose={() => setTools(false)} title="Your account">
-      <p className="small muted">Optional. Sponsored services and earning rewards work without any of this.</p>
+    <Sheet open={tools} onClose={() => setTools(false)} title={payoutSetup ? 'Payout account' : 'Your account'}>
+      <p className="small muted">{payoutSetup ? 'You need a payout account to be paid for your services. Add a Fiber account you control and prove it is yours by signing a small test invoice. You never pay that invoice.' : 'Optional. Sponsored help and rewards work without any of this.'}</p>
       <BrowserAccount onChange={reload} />
       <OwnerAccount run={run} onChange={async () => { await reload(); }} />
       <ExternalAccount run={run} summary={s} reload={reload} notify={m => toast(m)} />

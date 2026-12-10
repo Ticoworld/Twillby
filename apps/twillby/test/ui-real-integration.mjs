@@ -28,11 +28,11 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await sp.locator('form').getByRole('button', {name: 'Sign in', exact: true}).click();
     await sp.getByRole('button', {name: 'Account menu'}).waitFor({timeout: 20000});
     await sp.goto(`${origin}/app/organizer`);
-    await sp.getByRole('heading', {name: 'Activation goal'}).waitFor({timeout: 20000});
+    await sp.getByRole('heading', {name: 'What counts as success'}).waitFor({timeout: 20000});
     const goal = sp.getByLabel('What counts as activated?');
     if (await goal.count()) { await goal.fill('A successful first request in production'); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
     /* budget breakdown comes from the new budget fields */
-    await sp.getByText('Available to assign').first().waitFor({timeout: 15000}); await sp.shot('budget');
+    await sp.getByText('Open for new customers').first().waitFor({timeout: 15000}); await sp.shot('budget');
     await sp.getByRole('link', {name: 'Product'}).click();
     await sp.getByLabel(/Per request/).fill('0.000002');
     await sp.getByLabel(/Where should customers return/).fill('https://relay.example.test/resume');
@@ -53,14 +53,11 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await c.goto(j1.url);
     await c.getByRole('heading', {name: /will pay an expert to get you unstuck/}).waitFor({timeout: 15000});
     await c.getByText('A successful first request in production').first().waitFor(); await c.shot('preview-signed-out');
-    await c.getByRole('button', {name: 'Accept sponsored access'}).first().click();
+    await c.getByRole('button', {name: 'Accept and describe my problem'}).first().click();
     await c.getByLabel('Your name').fill('Handoff Customer');
     await c.getByLabel('Email').fill(`handoff-${size}-${Date.now()}@test.invalid`); await c.getByLabel('Password').fill(info.password);
     await c.locator('form').getByRole('button', {name: 'Create account', exact: true}).click();
-    await c.getByRole('button', {name: 'Accept sponsored access'}).first().waitFor({timeout: 20000});
-    await c.getByRole('heading', {name: /set aside expert help for you/}).waitFor();
-    await c.getByRole('button', {name: 'Accept sponsored access'}).first().click();
-    await c.getByText("You're in").waitFor({timeout: 15000});
+    await c.getByRole('heading', {name: /What are you stuck on|You're in/}).waitFor({timeout: 15000});
     await c.getByRole('link', {name: /Back to relay.example.test/}).waitFor({timeout: 10000}); await c.shot('joined');
     console.log('PASS customer-join', size);
     /* the product server verifies the task and reports it; a returning customer gets a distinct case */
@@ -68,7 +65,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     const msj = await ms.json(); if (ms.status !== 200 || msj.time_to_milestone_seconds === undefined) throw Error('milestone failed ' + ms.status + ' ' + JSON.stringify(msj));
     const again = await (await fetch(origin + '/api/sponsor-integrations/handoff', {method: 'POST', headers: {Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json'}, body: JSON.stringify({requestKey: 'repeat-' + Date.now() + '-case-two', previousRequestKey: key, issue: 'Second problem: webhook retries.'})})).json();
     if (!again.url) throw Error('repeat handoff failed ' + JSON.stringify(again));
-    await c.goto(again.url); await c.getByRole('button', {name: 'Accept sponsored access'}).first().click(); await c.getByText("You're in").waitFor({timeout: 15000}); await c.shot('repeat-case');
+    await c.goto(again.url); await c.getByRole('button', {name: 'Accept and describe my problem'}).first().click(); await c.getByRole('heading', {name: /What are you stuck on|You're in/}).waitFor({timeout: 15000}); await c.shot('repeat-case');
     console.log('PASS verified-milestone+repeat', size);
     /* sponsor sees the customer by name, tops the allowance up, then revokes the key */
     await sp.goto(`${origin}/app/organizer`); await sp.getByRole('link', {name: 'Customers'}).click();

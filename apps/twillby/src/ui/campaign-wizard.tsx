@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {ckbToShannons} from '../money.js';
 import {Icon, Mark} from './art.js';
-import {MILESTONE_MAX, activationApi} from './activation.js';
+import {MILESTONE_MAX, activationApi, explain} from './activation.js';
 import {Button, ErrorPanel, kindInfo, money, useApp, useAction, useFetch} from './core.js';
 import {ALLOW_DAYS, INVITE_DAYS, blankTerms, saveTermsDefaults, type Terms} from './invitations.js';
 import {TreasuryPanel} from './panels.js';
@@ -57,10 +57,11 @@ function Journey({onClose}: {onClose: () => void}) {
   const tre = treasuries.value ?? [];
   useEffect(() => { if (!treasuryId && tre[0]) setTreasuryId(tre[0].treasury_id); }, [tre.length]);
 
+  const usedGrant = !!funding.value?.options.some(o => o.kind === 'testnet_grant' && o.already_used) && tre.length === 1 && d.programmes.some(v => v.community.id === communityId);
   const budget = num(f.budget), per = num(f.terms.limit), fits = per > 0 ? Math.floor(budget / per) : 0;
   const stepOk = [
     (communityId || f.sponsor.trim().length > 1) && f.name.trim().length > 2 && f.milestone.trim().length >= 5,
-    budget > 0 && per > 0 && per <= budget && tre.length > 0,
+    budget > 0 && per > 0 && per <= budget && tre.length > 0 && !usedGrant,
     true,
   ];
 
@@ -86,7 +87,7 @@ function Journey({onClose}: {onClose: () => void}) {
         if (id === 'publish') await api('/programmes/' + made.current.programme + '/publish', 'POST', {});
         if (id === 'goal') await activationApi.defineMilestone(made.current.programme!, f.milestone.trim());
         patch(id, {state: 'done'});
-      } catch (e) { patch(id, {state: 'failed', error: (e as Error).message}); return; }
+      } catch (e) { patch(id, {state: 'failed', error: explain((e as Error).message)}); return; }
     }
     if (made.current.programme) saveTermsDefaults(made.current.programme, f.terms);
     await refresh();
@@ -119,8 +120,10 @@ function Journey({onClose}: {onClose: () => void}) {
             <div className="panel col fund-choice"><div className="row between wrap"><b>Your own funded account</b><span className="tag violet">Dedicated</span></div>
               <small className="muted">For a campaign beyond a demo. You fund an account with test CKB and the operator verifies it, then gives you an enrollment code.</small>
               <TreasuryPanel compact communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div></div> : <>
-            <label className="field">Total budget<span className="unit"><input value={f.budget} onChange={e => set({budget: e.target.value})} inputMode="decimal" placeholder="0.5" autoFocus /><i>CKB</i></span><small>A spending limit. Each payment also checks real treasury capacity.</small></label>
-            <label className="field">Allowance per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder="0.02" /><i>CKB</i></span><small>One shared allowance, however many experts they use.</small></label>
+            {usedGrant && <div className="panel col fund-choice"><b>Your shared testnet funding already backs a campaign</b><small className="muted">It supports one campaign. To open another, connect your own funded account.</small>
+              <TreasuryPanel compact communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div>}
+            <label className="field">Total budget<span className="unit"><input value={f.budget} onChange={e => set({budget: e.target.value})} inputMode="decimal" placeholder="e.g. 500" autoFocus /><i>CKB</i></span><small>A spending limit. Each payment also checks real treasury capacity.</small></label>
+            <label className="field">Allowance per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder="e.g. 20" /><i>CKB</i></span><small>What one customer can spend across every approved service. A review is typically 5 to 15 CKB.</small></label>
             <div className="two">
               <label className="field">Link works for<select value={f.terms.inviteDays} onChange={e => { const n = Number(e.target.value); setT({inviteDays: n, allowDays: Math.max(f.terms.allowDays, n)}); }}>{INVITE_DAYS.map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}</select></label>
               <label className="field">Allowance lasts<select value={f.terms.allowDays} onChange={e => setT({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= f.terms.inviteDays).map(n => <option key={n} value={n}>{n} days</option>)}</select></label></div>
@@ -154,7 +157,7 @@ function Journey({onClose}: {onClose: () => void}) {
       <aside className="wz-pass" aria-label="Customer preview"><span className="eyebrow">What your users see</span>
         <div className="pass"><span className="mark"><Mark size={30} /></span>
           <span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored by {community?.name || f.sponsor || 'you'}</span>
-          <span className="display" style={{fontSize: '2.2rem'}}>{per ? money(ckbToShannons(f.terms.limit)) : '0 CKB'}</span>
+          <span className="display" style={{fontSize: '2.2rem'}}>{per ? money(ckbToShannons(f.terms.limit)) : 'Your allowance'}</span>
           <p>{f.milestone || 'to get unstuck'}</p>
           <small style={{opacity: .75}}>Allowance lasts {f.terms.allowDays} days</small></div>
         <ul className="pv-list"></ul>

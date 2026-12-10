@@ -6,10 +6,10 @@ import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, Mark, Spot, useTilt} from './art.js';
 import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotal, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
-import {ActivityRow, ExpertRow, OfferCard, Ticket} from './widgets.js';
+import {ActivityRow, ExpertRow, Ticket} from './widgets.js';
 import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker, isOpen, loadDraft, saveDraft, type Draft} from './blocker.js';
 import {issueTitle, useMyBlockers} from './activation.js';
-import {MyProblems, ResolveNudge} from './problems.js';
+import {MyProblems, TaskHero} from './problems.js';
 import {ExternalCheckout} from './external-checkout.js';
 
 /* ───────── shared: join / create ───────── */
@@ -41,10 +41,10 @@ function Welcome() {
 }
 
 function CommunityCover({id, name, role, offers, earn}: {id: string; name: string; role: string; offers: number; earn: number}) {
-  const tilt = useTilt<HTMLAnchorElement>();
-  return <a ref={tilt.ref} onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave} href={'/app/communities/' + id} className="card mini" aria-label={name}>
-    <Art seed={id} kind="community" hero /><span className="badge tag">{role === 'organizer' ? 'You organize' : 'Member'}</span>
-    <div className="body"><h3>{name}</h3><p className="small">{offers} {offers === 1 ? 'service' : 'services'} · {earn} to earn</p></div>
+  return <a href={'/app/communities/' + id} className="expert" aria-label={name} style={{gridTemplateColumns: '56px minmax(0,1fr) auto'}}>
+    <span className="face"><Art seed={id} kind="community" /></span>
+    <span className="who"><b>{name}</b><span>{offers} {offers === 1 ? 'service' : 'services'}{earn ? ' · ' + earn + ' to earn' : ''}</span></span>
+    <span className="rate"><small>{role === 'organizer' ? 'You run this' : 'Sponsor'}</small></span>
   </a>;
 }
 
@@ -75,34 +75,26 @@ export function Home({member}: {member: Member}) {
         <span className="pulse" aria-hidden="true" />
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{money(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
-      <ResolveNudge />
+      <TaskHero />
       {d.communities.some(c => c.role === 'organizer') && <a className="resume run" href="/app/organizer"><span className="grow"><b>Your campaign workspace</b><small>Funding, customers, experts and verified results for {d.communities.filter(c => c.role === 'organizer').map(c => c.name).join(', ')}</small></span><Icon name="chevron" size={20} fill={false} /></a>}
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
           <MyProblems />
-          {sessions.length > 0 && <section className="section" style={{marginTop: 0}}><header><h2>Talk to an expert</h2><a href="/app/explore">Find help</a></header>
-            <div className="experts">{sessions.slice(0, 4).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
-          {reviews.length + tools.length > 0 && <section className="section"><header><h2>Reviews &amp; resources</h2></header>
-            <div className="grid">{[...reviews, ...tools].slice(0, 4).map((l, i) => <OfferCard key={l.key} l={l} data={d} i={i} />)}</div></section>}
-          {sessions.length + reviews.length + tools.length === 0 && <Empty spot="search" title="No help yet" />}
-          {tasks.length > 0 && <section className="section"><header><h2>Earn while you are here</h2><a href="/app/explore">More</a></header>
-            <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.slice(0, 4).map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+          {sessions.length + reviews.length + tools.length > 0 ? <section className="section" style={{marginTop: 0}}><header><h2>{mine.length > 0 ? 'Other help available' : 'Ways to get help'}</h2><a href="/app/explore">See all</a></header>
+            <div className="experts">{[...sessions, ...reviews, ...tools].slice(0, 6).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>
+            : <Empty spot="search" title="No help yet"><p>Open a sponsor invitation to see what is available to you.</p></Empty>}
+          {tasks.length > 0 && <p className="small muted" style={{marginTop: 18}}>{tasks.length} {tasks.length === 1 ? 'way' : 'ways'} to earn rewards from your sponsors. <a className="link" href="/app/explore">See them</a></p>}
         </div>
         <aside className="side">
-          <div className="pass"><span className="mark"><Mark size={30} /></span>
-            {allowance > 0n ? <><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>{sponsors.length === 1 ? 'Sponsored by ' + sponsors[0] : 'Sponsored access'}</span><Amount value={String(allowance)} className="" /><p>to use on help</p>
-              {helpNow && <button className="btn sun" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get live help</button>}</>
+          <div className="panel col allow">
+            {allowance > 0n ? <><span className="eyebrow">{sponsors.length === 1 ? 'Covered by ' + sponsors[0] : 'Covered by your sponsors'}</span><b className="num allow-n">{money(String(allowance))}</b><p className="small muted" style={{margin: 0}}>available for help. You pay nothing.</p>
+              {helpNow && <Button tone="primary" onClick={() => setHelp(true)}>Get help</Button>}</>
               : (() => {
-                // An ended allowance is a different situation from never having one: say who ended it and what to do.
                 const ended = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, name: d.programmes.find(v => v.programme.id === pid)?.community.name ?? 'Your sponsor'}))).find(x => x.al.revoked_at || Date.parse(x.al.expires_at) <= Date.now());
-                return ended ? <><span className="display" style={{fontSize: '1.7rem'}}>{ended.al.revoked_at ? 'Allowance withdrawn' : 'Allowance ended'}</span><p>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
-                  : <><span className="display" style={{fontSize: '1.7rem'}}>No active allowance</span><p>Use a sponsor invitation</p></>; })()}
+                return ended ? <><b>{ended.al.revoked_at ? 'Allowance withdrawn' : 'Allowance ended'}</b><p className="small muted" style={{margin: 0}}>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
+                  : <><b>No active allowance</b><p className="small muted" style={{margin: 0}}>Open a sponsor invitation to get started.</p></>; })()}
           </div>
-          {(earn.loading || (earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n) && <div className="ledger">
-            {earn.loading ? <div className="skel" style={{height: 44}} /> : <>
-              <Amount value={earn.summary?.rewards.settled_lifetime_shannons ?? '0'} className="" /><p>earned</p>
-              {unpaid > 0n && <div className="unpaid"><span>On its way</span><b className="num" style={{color: 'var(--ink)'}}>{money(String(unpaid))}</b></div>}</>}
-          </div>}
+          {(earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n ? <div className="panel col"><span className="eyebrow">Rewards earned</span><b className="num allow-n">{money(earn.summary?.rewards.settled_lifetime_shannons ?? '0')}</b>{unpaid > 0n && <p className="small muted" style={{margin: 0}}>{money(String(unpaid))} on its way</p>}</div> : null}
           {mine.length > 0 && <section><header className="side-h"><h2>Recent help</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mine.slice(0, 5).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
           <section><header className="side-h"><h2>Your sponsors</h2><a href="/app/communities">All</a></header>
             <div className="sponsor-list">{d.communities.map(c => <a key={c.id} href={'/app/communities/' + c.id}><span className="sw"><Art seed={c.id} kind="community" /></span><b>{c.name}</b><small>{c.role === 'organizer' ? 'You run this' : 'Sponsor'}</small></a>)}
@@ -138,7 +130,7 @@ export function Explore() {
     {views.length === 0 ? <Welcome /> : none ? <Empty spot="search" title={needle || kind !== 'all' ? 'No match' : 'Nothing here yet'}>{(needle || kind !== 'all') && <Button tone="soft" onClick={() => { setQ(''); setKind('all'); }}>Clear filters</Button>}</Empty> : <>
       {(() => { const live = rows.filter(l => l.offer.kind === 'session'), other = rows.filter(l => l.offer.kind !== 'session'); return <div key={kind + needle + fixtures}>
         {live.length > 0 && <section className="section" style={{marginTop: 0}}>{kind === 'all' && <header><h2>Live help</h2></header>}<div className="experts">{live.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
-        {other.length > 0 && <section className="section">{kind === 'all' && live.length > 0 && <header><h2>Reviews, tools & guides</h2></header>}<div className="grid">{other.map((l, i) => <OfferCard key={l.key} l={l} data={d} i={i} />)}</div></section>}
+        {other.length > 0 && <section className="section">{kind === 'all' && live.length > 0 && <header><h2>Reviews, tools & guides</h2></header>}<div className="experts">{other.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
       </div>; })()}
       {tasks.length > 0 && <section className="section"><header><h2>Earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
     </>}
@@ -153,8 +145,8 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
   const [join, setJoin] = useState(false);
   const community = d.communities.find(c => c.id === communityId);
   if (!communityId) return <div className="page">
-    <div className="page-head"><h1>Sponsors</h1><div className="row"><Button tone="soft" small onClick={() => setJoin(true)}><Icon name="gift" size={16} fill={false} />Join</Button><a className="btn primary small" href="/app/organizer"><Icon name="plus" size={16} fill={false} />Start a campaign</a></div></div>
-    {d.communities.length === 0 ? <Welcome /> : <div className="grid">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published').length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}</div>}
+    <div className="page-head"><h1>Sponsors</h1><div className="row wrap"><Button tone="soft" small onClick={() => setJoin(true)}><Icon name="gift" size={16} fill={false} />Join</Button><a className="btn primary small" href="/app/organizer"><Icon name="plus" size={16} fill={false} />Start a campaign</a></div></div>
+    {d.communities.length === 0 ? <Welcome /> : <div className="experts">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published').length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}</div>}
     <JoinSheet open={join} onClose={() => setJoin(false)} />
   </div>;
   const all = d.programmes.filter(v => v.community.id === communityId);
@@ -176,7 +168,7 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
     {!programmeId && all.filter(v => v.programme.status === 'published').length > 1 && <div className="chips" style={{marginBottom: 18}}>{all.filter(v => v.programme.status === 'published').map(v => <a key={v.programme.id} className="chip" href={base(v)}>{v.programme.name}</a>)}</div>}
     {left > 0n && <p className="notice warn" style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{money(String(left))} sponsored</b> for you here. {community.name} pays the expert; it is not money in your account.</span></p>}
     {found.length === 0 && tasks.length === 0 ? (organizer ? <Empty spot="community" title="Nothing published yet"><p>Publish a programme, a service or a funded task so members have something to do.</p><a className="btn primary" href="/app/organizer">Open organizer workspace</a></Empty> : <Empty spot="community" title="Nothing here yet"><p>Your organizer has not published services or rewards. They will show up here.</p></Empty>) : <>
-      {found.length > 0 && <div className="grid">{found.map((l, i) => <OfferCard key={l.key} l={l} data={d} feature={i === 0 && found.length > 2} i={i} />)}</div>}
+      {found.length > 0 && <div className="experts">{found.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div>}
       {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
       {mineHere.length > 0 && <section className="section"><header><h2>Your activity here</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mineHere.slice(0, 6).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
     </>}
@@ -201,19 +193,18 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
   if (external && !existing && !own) return <ExternalCheckout {...{view, offer, member, rememberPlanner}} />;
   return <div className="page">
-    <Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], [offer.title]]} />
+    <Crumbs items={[['Find help', '/app/explore'], [offer.title]]} />
     <div className="cockpit">
       <div className="col" style={{gap: 20}}>
-        <div className="card" style={{boxShadow: 'var(--shadow-2)'}}><Art seed={offer.id} kind={offer.kind} vt="hero-art" ratio="21/8" /></div>
         <div>
           <div className="row wrap" style={{marginBottom: 10}}><span className="tag violet"><Icon name={info.icon} size={14} fill={false} />{info.label}</span>{allow.covers && <span className="tag sun">{view.community.name} pays</span>}</div>
           <h1>{offer.title}</h1>
           <p style={{marginTop: 10, fontSize: '1.05rem', color: 'var(--ink-2)', whiteSpace: 'pre-line'}}>{offer.brief}</p>
           <div className="row" style={{marginTop: 14}}><span className="avatar">{offer.host.slice(0, 1).toUpperCase()}</span><span><b>{offer.host}</b><br /><small className="faint">in {view.community.name}</small></span></div>
         </div>
-        <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))'}}>{HOW[offer.kind].map(([icon, text], i) => <div key={text} className="panel flat row"><span className="dot"><Icon name={icon} size={20} /></span><span><span className="tiny faint">Step {i + 1}</span><br /><b className="small">{text}</b></span></div>)}</div>
-        {offer.kind === 'review' && <p className="notice"><Icon name="clock" size={20} /><span>Review window: <b>{offer.review_seconds >= 120 ? Math.round(offer.review_seconds / 60) + ' minutes' : offer.review_seconds + ' seconds'}</b> after funds are held. {offer.outcome_authority === 'requester' ? 'You decide whether to accept the result.' : offer.outcome_authority === 'organizer' ? 'The organizer decides whether to accept it.' : 'The published checklist decides.'}</span></p>}
-        {offer.requirements?.length > 0 && <details className="more"><summary>What is included</summary><ul style={{margin: 0, paddingLeft: 20}}>{offer.requirements.map((l, i) => <li key={i}>{l}</li>)}</ul></details>}
+        <ol className="hows">{HOW[offer.kind].map(([, text], i) => <li key={text}><span className="n">{i + 1}</span>{text}</li>)}</ol>
+        {offer.kind === 'review' && <p className="notice"><Icon name="clock" size={20} /><span>The expert has <b>{offer.review_seconds >= 120 ? Math.round(offer.review_seconds / 60) + ' minutes' : offer.review_seconds + ' seconds'}</b> to deliver once you request it. {offer.outcome_authority === 'requester' ? 'You decide whether to accept the result.' : offer.outcome_authority === 'organizer' ? 'The organizer decides whether to accept it.' : 'The published checklist decides.'}</span></p>}
+        {offer.requirements?.length > 0 && <div><h2 style={{fontSize: '1.1rem'}}>What you get</h2><ul style={{margin: '8px 0 0', paddingLeft: 20}}>{offer.requirements.map((l, i) => <li key={i}>{l}</li>)}</ul></div>}
       </div>
       <aside className="panel" style={{position: 'sticky', top: 84}}>
         <div className="num" style={{fontSize: '2rem', margin: '0 0 2px'}}>{money(offer.rate_shannons)}</div>
@@ -297,9 +288,10 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
         <div className="v"><b>{units} {units === 1 ? 'block' : 'blocks'}</b><small className="muted">up to {units * offer.unit_seconds} seconds</small></div>
         <button type="button" aria-label="More blocks" disabled={units >= Math.min(offer.max_units, maxFit)} onClick={() => setUnits(u => Math.min(offer.max_units, u + 1))}>+</button>
       </div><p className="small faint" style={{marginTop: 8}}>You only pay for blocks that actually run.</p></div>}
-      <div className="panel flat row between"><span className="muted">Spending limit, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>
+      {funding === 'sponsored' ? <div className="panel flat col" style={{gap: 6}}><div className="row between"><span>You pay</span><b className="num">0 CKB</b></div><div className="row between muted small"><span>{view.community.name} covers up to (fees included)</span><span className="num">{money(cap)}</span></div></div>
+        : <div className="panel flat row between"><span className="muted">Most you can be charged, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>}
       {funding === 'sponsored' && !covering && <p className="notice warn" role="status">Choose a shorter session to fit your sponsorship.</p>}
-      <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Authorizing…' : offer.kind === 'resource' && funding === 'sponsored' ? 'Get resource' : 'Authorize and continue'}</Button>
+      <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Sending…' : funding === 'sponsored' ? (offer.kind === 'resource' ? 'Get resource' : offer.kind === 'session' ? 'Start session' : 'Request help') : 'Authorize payment'}</Button>
       <p className="tiny faint" style={{textAlign: 'center'}}>{offer.kind === 'review' ? 'Funds are held and paid only if you accept the review.' : offer.kind === 'resource' ? 'You are charged once, when it is delivered.' : 'Nothing is charged until the session runs.'}{funding === 'sponsored' ? ' Unused allowance stays with your sponsor.' : ''}</p>
     </form>
   </Sheet>;

@@ -151,7 +151,7 @@ function Demo({company, milestone, limit}: {company: string; milestone: string |
       {i === 1 && <div className="trace"><code>POST /api/sponsor-integrations/handoff</code><code>Authorization: Bearer ••••  {'{'} "requestKey": "ticket-…", "issue": "Stock webhook retries overwrite inventory" {'}'}</code><code className="ok">200 {'{'} "url": "…/app/join/Qjdf…" {'}'}</code><p className="muted small">Your server sends a request key and a short description of the blocker. The link expires in 30 minutes and works once.</p><button type="button" className="btn primary small" onClick={() => setI(2)}>Redirect the customer</button></div>}
       {i === 2 && <div className="tw-win"><span className="mark"><Mark size={26} /></span><h3>{company} will pay an expert to get you unstuck.</h3>
         <p className="num">{money(limit)}</p><p className="muted small">set aside for you{milestone ? <>. The goal: <b>{milestone}</b></> : ''}. You never pay.</p>
-        <button type="button" className="btn primary small" onClick={() => setI(3)}>Accept sponsored access</button></div>}
+        <button type="button" className="btn primary small" onClick={() => setI(3)}>Accept and describe my problem</button></div>}
       {i === 3 && <div className="tw-win"><span className="tick"><Icon name="check" size={20} /></span><h3>Back to building</h3>
         <p className="muted small">The customer described the blocker, picked an expert and got help. Your product then verifies the task works and reports it. That shows on the Outcomes tab as verified, apart from what the customer and you say.</p>
         <button type="button" className="btn soft small" onClick={() => setI(0)}>Start over</button></div>}

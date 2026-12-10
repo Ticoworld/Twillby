@@ -4,8 +4,9 @@ import {invitationCode} from '../consumer-routes.js';
 import {Icon, Mark, Spot} from './art.js';
 import {explain} from './explain.js';
 import {invitePreview, type InvitePreview} from './activation.js';
-import {HelpSheet, saveDraft} from './blocker.js';
-import {Amount, Button, allowanceFor, base, listings, useApp, useAction} from './core.js';
+import {BlockerForm, draftReady, emptyDraft, loadDraft, saveDraft, type Draft} from './blocker.js';
+import {authorize} from './member-pages.js';
+import {Amount, Button, allowanceFor, base, kindInfo, listings, money, servicePath, useApp, useAction} from './core.js';
 import {ExpertRow} from './widgets.js';
 
 const STEPS = [['', 'Describe the problem'], ['', 'Pick an expert'], ['', 'Get unstuck']] as const;
@@ -16,7 +17,6 @@ export function Invite({token}: {token: string}) {
   const [busy, act] = useAction(run);
   const [joined, setJoined] = useState<{communityId: string; programmeId: string; allowanceId?: string; blockerId?: string; issue?: string} | null>(null);
   const [error, setError] = useState('');
-  const [help, setHelp] = useState(false);
   const valid = invitationCode.test(token ?? '');
   const asExpert = new URLSearchParams(location.search).get('as') === 'expert';
   const [pv, setPv] = useState<InvitePreview | null>();
@@ -25,10 +25,13 @@ export function Invite({token}: {token: string}) {
   const view = joined && views.find(v => v.community.id === joined.communityId && v.programme.id === joined.programmeId);
   const shared = joined ? data?.activation[joined.programmeId]?.allowances[0] : undefined;
   const scoped = useMemo(() => view ? listings([view], data!).filter(l => !l.fixture &&
-    (shared?.return_url ? allowanceFor(data!, l.offer).covers : l.offer.kind !== 'resource')) : [], [view, data, shared?.return_url]);
+    allowanceFor(data!, l.offer).covers) : [], [view, data, shared?.return_url]);
   const goal = joined ? data?.activation[joined.programmeId]?.milestone?.definition : undefined;
   const left = shared ? BigInt(shared.remaining) : view ? view.offers.reduce((s, o) => { const a = allowanceFor(data!, o).left; return a > s ? a : s; }, 0n) : 0n;
 
+  // Consent was given on the invitation page before sign-up; do not ask again after the account exists.
+  const consented = (() => { try { return sessionStorage.getItem('twillby:invite-consent') === token; } catch { return false; } })();
+  useEffect(() => { if (valid && consented && !joined && !error && !asExpert) { try { sessionStorage.removeItem('twillby:invite-consent'); } catch { /* private mode */ } void accept(); } }, [valid, consented]);
   const accept = () => act(async () => {
     setError('');
     try {
@@ -48,32 +51,61 @@ export function Invite({token}: {token: string}) {
     <p className="muted">Set up your expert profile, then publish a service. {view?.community.name ?? 'The sponsor'} reviews it and, once approved, customers can use it and the sponsor pays you directly.</p>
     <div className="row wrap" style={{justifyContent: 'center'}}><a className="btn primary" href="/app/provider">Set up my expert profile</a><a className="btn soft" href="/app">Not now</a></div></div></div>;
 
-  if (joined) return <div className="page"><div className="arrive">
-    <div className="arrive-main"><span className="eyebrow">You're in</span>
-      <h1>{view?.community.name ?? 'Sponsored help'}</h1>
-      {joined.issue && <figure className="problem-quote"><figcaption className="eyebrow">Your problem, sent from {shared?.return_url ? new URL(shared.return_url).hostname : 'the product'}</figcaption><blockquote>{joined.issue}</blockquote></figure>}
-      {left > 0n ? <div className="pass big"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored for you</span><Amount value={String(left)} className="" /><p>{shared ? 'Shared across every expert here, until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) + '. Your sponsor pays the expert.' : 'Your sponsor pays the expert. You pay nothing.'}</p></div>
-        : <div className="pass pending"><span className="mark"><Mark size={30} /></span><span className="display" style={{fontSize: '1.6rem'}}>Access is being set up</span><p>Your sponsor hasn't released your allowance yet. It appears here and on Home the moment it does.</p></div>}
-      {goal && <p className="small muted" style={{maxWidth: '46ch'}}>Your sponsor wants you to get to: <b>{goal}</b></p>}
-      <div className="row wrap">
-        {left > 0n && scoped.some(l => l.offer.kind !== 'resource') && <Button tone="primary" onClick={() => setHelp(true)}><Icon name="live" size={18} fill={false} />Get help now</Button>}
-        <Button tone="line" onClick={() => go(view ? base(view) : '/app')}>Look around</Button></div>
-      {shared?.return_url && <p><a className="link" href={shared.return_url} rel="noreferrer">Back to {new URL(shared.return_url).hostname} when you are done</a></p>}
-    </div>
-    <div className="arrive-side"><h2>{shared?.return_url ? 'Sponsored services' : 'Experts you can use'}</h2>{scoped.length === 0 ? <p className="muted">{shared?.return_url ? 'No services are available under this allowance.' : 'Your sponsor is still approving experts.'}</p> : <div className="experts one">{scoped.map((l, i) => <ExpertRow key={l.key} l={l} data={data!} i={i} />)}</div>}</div>
-    <HelpSheet open={help} onClose={() => setHelp(false)} />
-  </div></div>;
+  if (joined) return <Arrival {...{joined, scoped, left, goal, shared, go}} view={view || undefined} />;
 
   if (asExpert) return <div className="page narrow"><div className="invite-card"><Spot name="community" />
     <span className="eyebrow">Expert invitation</span><h1>You are invited to help customers get unstuck</h1>
     <p className="muted">Accept to join the campaign. You then publish a service, the sponsor approves it, and you are paid directly for delivered work.</p>
     <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept invitation'}</Button></div></div>;
 
-  return <div className="page"><div className="invite-hero">
-    <div><span className="eyebrow">Sponsored access</span><h1>{pv ? pv.sponsor_name + ' set aside expert help for you.' : 'Someone set aside expert help for you.'}</h1>
-      <p className="lede">{pv?.milestone_definition ? <>The goal: <b>{pv.milestone_definition}</b>. </> : ''}Your sponsor pays. You pick the expert, set the limit and stop any time.</p>
-      <ol className="steps3">{STEPS.map(([icon, t], i) => <li key={t} style={{['--i' as string]: i}}><span className="num" aria-hidden="true">{i + 1}</span>{t}</li>)}</ol>
-      <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept sponsored access'}</Button></div>
-    <div className="pass big" aria-hidden="true"><span className="mark"><Mark size={30} /></span><span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Your sponsored access</span>{pv ? <><Amount value={pv.spending_limit} className="" /><p>for {pv.programme_name}. Until {new Date(pv.allowance_expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})} once you accept.</p></> : <><span className="display" style={{fontSize: '2.4rem'}}>Ready for you</span><p>Revealed once you accept</p></>}</div>
+  return <div className="page narrow"><div className="invite-card">
+    <span className="tag sun">Invitation</span>
+    <h1>{pv ? pv.sponsor_name + ' will pay an expert to help you.' : 'You have been invited to get expert help.'}</h1>
+    {pv?.milestone_definition && <p className="muted">The goal: <b>{pv.milestone_definition}</b></p>}
+    <p>You pay nothing{pv ? <>. {money(pv.spending_limit)} is set aside for you and stays available for {Math.max(1, Math.round((Date.parse(pv.allowance_expires_at) - Date.now()) / 86400000))} days after you accept</> : ''}.</p>
+    <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept and describe my problem'}</Button>
+  </div></div>;
+}
+
+/** One screen from "accepted" to "help requested": say what is stuck, pick the service, confirm. The sponsor's payment is a single line, not a page. */
+function Arrival({view, joined, scoped, left, goal, shared, go}: {view?: ReturnType<typeof useApp>['views'][number]; joined: {programmeId: string; blockerId?: string; issue?: string}; scoped: ReturnType<typeof listings>; left: bigint; goal?: string; shared?: {return_url?: string | null; expires_at: string}; go: (p: string) => void}) {
+  const {data, member, run, refresh} = useApp();
+  const d = data!;
+  const [busy, act] = useAction(run);
+  const [b, setB] = useState<Draft>(() => joined.issue ? {issue: joined.issue, ticket: '', blockerId: joined.blockerId, programmeId: joined.programmeId} : loadDraft() ?? emptyDraft());
+  const [pick, setPick] = useState(scoped[0]?.offer.id);
+  const [error, setError] = useState('');
+  const chosen = scoped.find(l => l.offer.id === pick) ?? scoped[0];
+  const sponsor = view?.community.name ?? 'Your sponsor';
+  const fee = BigInt(d.status.maxFeeShannons);
+  if (!view || left <= 0n || scoped.length === 0) return <div className="page narrow"><div className="invite-card"><Spot name="success" />
+    <h1>You're in{view ? ' with ' + sponsor : ''}</h1>
+    <p className="muted">{left > 0n ? 'Your sponsor is still approving experts. Your allowance will be ready on Home as soon as they do.' : 'Your sponsor has not released your allowance yet. It appears on Home the moment it does.'}</p>
+    <a className="btn primary" href="/app">Go to Home</a></div></div>;
+  const offer = chosen.offer;
+  const isSession = offer.kind === 'session';
+  const send = () => act(async () => {
+    setError('');
+    try {
+      if (isSession) { saveDraft(b); go(servicePath(chosen.view, offer.id)); return; }
+      const cap = String(BigInt(offer.rate_shannons) + fee);
+      await authorize({view: chosen.view, offer, member, funding: 'sponsored', cap, blockerId: b.blockerId && b.programmeId === chosen.view.programme.id ? b.blockerId : undefined, brief: b.blockerId ? undefined : b, rememberPlanner: () => {}, go, refresh});
+    } catch (e) { setError(explain((e as Error).message) || 'We could not send that. Try again.'); }
+  });
+  return <div className="page"><div className="guided">
+    <header><span className="tag sun">{sponsor} is covering this</span><h1>What are you stuck on?</h1>
+      {goal && <p className="muted">{sponsor} wants to help you reach: <b>{goal}</b></p>}</header>
+    <div className="panel col" style={{gap: 20}}>
+      <BlockerForm value={b} onChange={setB} />
+      {scoped.length > 1 && <div className="field"><span>How would you like help?</span>
+        <div className="col" style={{gap: 8}} role="radiogroup" aria-label="Service">{scoped.map(l => <label key={l.key} className={'pick' + (l.offer.id === offer.id ? ' on' : '')}><input type="radio" name="svc" checked={l.offer.id === offer.id} onChange={() => setPick(l.offer.id)} />
+          <span className="grow"><b>{l.offer.title}</b><small>{kindInfo[l.offer.kind].label} · {l.offer.host}{l.offer.brief ? ' · ' + l.offer.brief.slice(0, 90) : ''}</small></span></label>)}</div></div>}
+      {scoped.length === 1 && <p className="small muted"><b>{offer.title}</b> · {kindInfo[offer.kind].label} from {offer.host}</p>}
+      {error && <p className="notice bad" role="alert">{error}</p>}
+      <Button tone="primary" block busy={busy} disabled={!draftReady(b) && !b.blockerId} onClick={() => void send()}>{isSession ? 'Choose session length' : offer.kind === 'resource' ? 'Get the guide' : 'Request help'}</Button>
+      <p className="tiny faint" style={{textAlign: 'center', margin: 0}}>You pay nothing. {sponsor} covers up to {money(String(left))}{shared ? ' until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}. {offer.kind === 'review' ? 'You decide whether to accept the result.' : ''}</p>
+    </div>
+    {shared?.return_url && <p className="small"><a className="link" href={shared.return_url} rel="noreferrer">Back to {new URL(shared.return_url).hostname}</a></p>}
+    <p className="small"><a className="link" href={base(view)}>See everything {sponsor} offers</a></p>
   </div></div>;
 }

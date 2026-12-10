@@ -16,6 +16,7 @@ const EXPLAIN: Record<string, string> = {
   'Allowance adjustment key reused': 'That change was already made with different terms. Reopen the form and try again.',
   'Customer allowance cannot be adjusted': 'This allowance cannot be changed now. Top-ups need an active allowance. Renewals need it to be expired with nothing in progress.',
   'Sponsor credential unavailable': 'That integration key is not valid.',
+  'Testnet grant programme limit exceeded': 'Shared testnet funding supports one campaign. To run another, connect your own funded account.',
   'Invitation invalid or used': 'This invitation is not valid any more. Ask your sponsor for a new one.',
 };
 export const explain = (message: string) => EXPLAIN[message] ?? message;
