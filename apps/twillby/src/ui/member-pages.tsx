@@ -41,10 +41,10 @@ function Welcome() {
 }
 
 function CommunityCover({id, name, role, offers, earn}: {id: string; name: string; role: string; offers: number; earn: number}) {
-  const tilt = useTilt<HTMLAnchorElement>();
-  return <a ref={tilt.ref} onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave} href={'/app/communities/' + id} className="card mini" aria-label={name}>
-    <Art seed={id} kind="community" hero /><span className="badge tag">{role === 'organizer' ? 'You organize' : 'Member'}</span>
-    <div className="body"><h3>{name}</h3><p className="small">{offers} {offers === 1 ? 'service' : 'services'} · {earn} to earn</p></div>
+  return <a href={'/app/communities/' + id} className="expert" aria-label={name} style={{gridTemplateColumns: '56px minmax(0,1fr) auto'}}>
+    <span className="face"><Art seed={id} kind="community" /></span>
+    <span className="who"><b>{name}</b><span>{offers} {offers === 1 ? 'service' : 'services'}{earn ? ' · ' + earn + ' to earn' : ''}</span></span>
+    <span className="rate"><small>{role === 'organizer' ? 'You run this' : 'Sponsor'}</small></span>
   </a>;
 }
 
@@ -145,8 +145,8 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
   const [join, setJoin] = useState(false);
   const community = d.communities.find(c => c.id === communityId);
   if (!communityId) return <div className="page">
-    <div className="page-head"><h1>Sponsors</h1><div className="row"><Button tone="soft" small onClick={() => setJoin(true)}><Icon name="gift" size={16} fill={false} />Join</Button><a className="btn primary small" href="/app/organizer"><Icon name="plus" size={16} fill={false} />Start a campaign</a></div></div>
-    {d.communities.length === 0 ? <Welcome /> : <div className="grid">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published').length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}</div>}
+    <div className="page-head"><h1>Sponsors</h1><div className="row wrap"><Button tone="soft" small onClick={() => setJoin(true)}><Icon name="gift" size={16} fill={false} />Join</Button><a className="btn primary small" href="/app/organizer"><Icon name="plus" size={16} fill={false} />Start a campaign</a></div></div>
+    {d.communities.length === 0 ? <Welcome /> : <div className="experts">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published').length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}</div>}
     <JoinSheet open={join} onClose={() => setJoin(false)} />
   </div>;
   const all = d.programmes.filter(v => v.community.id === communityId);
@@ -193,7 +193,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
   if (external && !existing && !own) return <ExternalCheckout {...{view, offer, member, rememberPlanner}} />;
   return <div className="page">
-    <Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], [offer.title]]} />
+    <Crumbs items={[['Find help', '/app/explore'], [offer.title]]} />
     <div className="cockpit">
       <div className="col" style={{gap: 20}}>
         <div>
@@ -202,7 +202,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
           <p style={{marginTop: 10, fontSize: '1.05rem', color: 'var(--ink-2)', whiteSpace: 'pre-line'}}>{offer.brief}</p>
           <div className="row" style={{marginTop: 14}}><span className="avatar">{offer.host.slice(0, 1).toUpperCase()}</span><span><b>{offer.host}</b><br /><small className="faint">in {view.community.name}</small></span></div>
         </div>
-        <div className="grid" style={{gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))'}}>{HOW[offer.kind].map(([icon, text], i) => <div key={text} className="panel flat row"><span className="dot"><Icon name={icon} size={20} /></span><span><span className="tiny faint">Step {i + 1}</span><br /><b className="small">{text}</b></span></div>)}</div>
+        <ol className="hows">{HOW[offer.kind].map(([, text], i) => <li key={text}><span className="n">{i + 1}</span>{text}</li>)}</ol>
         {offer.kind === 'review' && <p className="notice"><Icon name="clock" size={20} /><span>The expert has <b>{offer.review_seconds >= 120 ? Math.round(offer.review_seconds / 60) + ' minutes' : offer.review_seconds + ' seconds'}</b> to deliver once you request it. {offer.outcome_authority === 'requester' ? 'You decide whether to accept the result.' : offer.outcome_authority === 'organizer' ? 'The organizer decides whether to accept it.' : 'The published checklist decides.'}</span></p>}
         {offer.requirements?.length > 0 && <div><h2 style={{fontSize: '1.1rem'}}>What you get</h2><ul style={{margin: '8px 0 0', paddingLeft: 20}}>{offer.requirements.map((l, i) => <li key={i}>{l}</li>)}</ul></div>}
       </div>

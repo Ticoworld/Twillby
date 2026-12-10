@@ -116,7 +116,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     return {tone: 'warn', icon: 'clock', title: 'The expert is working on it.', body: (unit.outcome_deadline && !terminal ? timeLeft(unit.outcome_deadline) + ' left to deliver. ' : '') + 'If it is not delivered in time you can cancel and release the funds.'};
   })();
   const statusTag = terminal ? (agreement.state === 'failed' ? <span className="tag rose">Not completed</span> : <span className="tag mint">Finished</span>)
-    : agreement.state === 'stopping' ? <span className="tag sun">Checking payments</span> : agreement.state === 'authorized' ? <span className="tag">Ready</span> : <span className="tag rose live"><i />Live</span>;
+    : agreement.state === 'stopping' ? <span className="tag sun">Checking payments</span> : agreement.state === 'authorized' ? <span className="tag">Ready</span> : (kind === 'session' ? <span className="tag rose live"><i />Live</span> : <span className="tag sun">In progress</span>);
 
   return <div className="page">{plannerChallenge ? <ExternalProgress agreement={agreement} error={plannerError} onRetry={() => void returnToPlanner()} onCheck={() => void load().catch(() => {})} /> : crumbs}
     <div className="row wrap between" style={{marginBottom: 18}}>
@@ -128,6 +128,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     <div className="cockpit">
       <div className="col" style={{gap: 18}}>
         {agreement.blocker && <BlockerCard issue={agreement.blocker.issue} ticket={agreement.blocker.ticket_reference} who={host ? 'Their problem' : undefined} />}
+        {(agreement.units ?? []).filter((u: any) => u.delivery?.markdown).map((u: any) => <div className="panel" key={'d' + u.id}><div className="row between wrap"><h2>{kind === 'resource' ? 'Your resource' : 'Your review'}</h2><a className="btn soft small" download={'twillby-' + u.id + '.md'} href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(u.delivery.markdown)}>Download</a></div><Suspense fallback={<Skeletons rows={1} h={60} />}><Doc body={u.delivery.markdown} /></Suspense></div>)}
         {terminal && agreement.state === 'finished' && agreement.blocker && isMember && <AgreementOutcome blockerId={agreement.blocker.id} programmeId={programmeId} />}
         {/* live session stage */}
         {kind === 'session' && !terminal && <div className="stage-live">
@@ -203,7 +204,6 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
             <div className="row between"><b>{kind === 'session' ? 'Block ' + u.sequence : kind === 'resource' ? 'Resource' : 'Review'}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span></div>
             {!['settled', 'failed', 'held'].includes(u.state) && <p className="small muted" style={{marginTop: 6}}>Payment pending. We keep checking; nothing is retried for you. <button className="link" onClick={() => void load().catch(() => {})}>Check now</button></p>}
             <div className="num" style={{fontSize: '1.2rem', marginTop: 4}}>{money(u.amount_shannons)}</div>
-            {u.delivery?.markdown && <div style={{marginTop: 12}}><Suspense fallback={<Skeletons rows={1} h={60} />}><Doc body={u.delivery.markdown} /></Suspense><a className="btn soft small" style={{marginTop: 10}} download={'twillby-' + u.id + '.md'} href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(u.delivery.markdown)}>Download</a></div>}
             <details style={{marginTop: 10}}><summary className="small link" style={{cursor: 'pointer'}}>Payment details</summary>
               <dl><dt>Routing fee</dt><dd>{u.actual_fee_shannons ? money(u.actual_fee_shannons) : 'Not finalized'}</dd><dt>Network</dt><dd>{agreement.network === 'isolated-devnet' ? 'Isolated devnet' : 'Pudge testnet'}</dd><dt>Provider receipt</dt><dd>{u.provider_receipt ? 'Retained' : 'Awaiting'}</dd></dl>{u.payment_hash && <code>{u.payment_hash}</code>}</details>
           </div>)}</div>}

@@ -897,3 +897,18 @@ h2{font-size:1.15rem}
 @media (max-width:560px){.expert .face{display:none}.expert{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"who rate"!important}.expert .who b{white-space:normal}}
 .hello{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:24px}@media (max-width:820px){.hello{grid-template-columns:1fr}}
 .page>.notice{margin-bottom:18px}
+
+/* Sheets are side drawers on wide screens: the page stays visible, nothing floats in the middle. */
+@media (min-width:821px){
+  dialog.sheet{margin:0 0 0 auto;width:min(520px,100%);height:100dvh;max-height:100dvh;border-radius:var(--r-xl) 0 0 var(--r-xl)}
+  dialog.sheet[open]{animation:drawer .35s var(--ease) both}
+  dialog.sheet::backdrop{backdrop-filter:none;background:rgba(10,6,30,.32)}
+  .sheet .inner{height:100%}
+  .sheet .sh-body{flex:1}
+}
+@keyframes drawer{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){dialog.sheet[open]{animation:none!important}}
+.hows{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--ink-2);font-size:.95rem}
+.hows li{display:flex;align-items:center;gap:8px}
+.hows .n{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--surface-2);font-size:.78rem;font-weight:700;color:var(--ink)}
+.page-head{flex-wrap:wrap}
