@@ -158,11 +158,12 @@ export function TaskHero() {
   const cur = t.phase === 'working' ? 'help' : t.phase;
   const at = STEPS.findIndex(([k]) => k === cur);
   const spent = spentOn(b), failed = b.assistance.filter(a => ENDED.includes(a.state)).length;
-  const next = t.phase === 'working' ? {label: t.active!.kind === 'session' ? 'Rejoin your session' : 'See progress', go: () => go(receiptPath(view, t.active!.id)), line: t.active!.title + ' is in progress.'}
+  const next = t.phase === 'working' && t.active!.has_delivery ? {label: 'Read and decide', go: () => go(receiptPath(view, t.active!.id)), line: 'Your ' + t.active!.title.toLowerCase() + ' is ready. Read it, then accept it to pay the expert or cancel.'}
+    : t.phase === 'working' ? {label: t.active!.kind === 'session' ? 'Rejoin your session' : 'See progress', go: () => go(receiptPath(view, t.active!.id)), line: t.active!.title + (t.active!.state === 'authorized' ? ' is ready to start.' : ' is in progress.')}
     : t.phase === 'check' ? {label: 'Did this solve it?', go: () => setAnswer(mine), line: (t.delivered!.has_delivery ? 'Your result is ready.' : 'Help finished.') + ' Tell your sponsor whether it worked.'}
     : t.phase === 'done' ? null
     : {label: failed ? 'Try other help' : 'Get help with this', go: () => { saveDraft({issue: b.issue, ticket: b.ticket_reference ?? '', blockerId: b.id, programmeId}); setHelp(true); }, line: failed ? 'The last attempt did not complete. You were not charged for it.' : 'Pick the help that fits. You can stop at any step.'};
-  const doneAssists = b.assistance.filter(a => !ENDED.includes(a.state) || spentOn({assistance: [a]}) > 0n);
+  const doneAssists = b.assistance.filter(a => (!ENDED.includes(a.state) || spentOn({assistance: [a]}) > 0n) && !(t.phase === 'done' && a.state === 'authorized'));
   return <section className="task" aria-label="Your task">
     <div className="task-top"><span className="eyebrow">Your task · supported by {view.community.name}</span>{t.phase === 'done' && <span className="tag mint">Resolved</span>}</div>
     <h2 className="task-title">{issueTitle(b.issue)}</h2>

@@ -338,3 +338,21 @@ Merged Codex's `b6aa334` (sponsored frontend integrated, backend qualified). Fro
 - **Invitation arrival** shows the three steps (describe, pick help, get unstuck), says accepting charges nothing, hides the Home/Find help dock while the visitor is deciding, and the "Invitation" tag is centred. "Ticket or reference (optional)" no longer wraps onto two lines.
 - **Dark mode** was reviewed on Home (task hero), expert onboarding, invitation arrival, expert desk, host case, organizer, sponsored and funds at mobile and desktop (`docs/evidence/screenshots/dark/`). No contrast or layout defects found beyond those fixed above; axe passes in both schemes.
 - **Real backend (port 18963)** with the review stack's seeded accounts: expert desk and customer Home render against real data with my build served from `dist` (`docs/evidence/screenshots/real-frontend/`). The seeded stack has only two finished guide purchases and no open problem, so the task hero, review delivery and live room were not exercised against it.
+
+## v11 — real-backend walkthrough
+
+Run against the isolated frontend review stack (port 18963, simulated payments) with this checkout's `dist` served through `apps/twillby/test/frontend-proxy.mjs` (port 18967, forwards `/api`), because the stack serves its own build. Scenarios are seeded by `apps/twillby/test/seed-frontend-scenarios.mjs <runtime.json>`: a founder, a customer with an open problem, a configuration review waiting for delivery, a live-session request and a guide.
+
+Walked end to end as real accounts: customer Home with the task hero; expert desk with the review; the expert delivering a review through the form; the customer reading it, accepting (15 CKB paid by the sponsor), reporting resolved; Home showing Resolved. Screenshots: `docs/evidence/screenshots/real-frontend/`.
+
+Defects found against real data and fixed:
+- A review in progress showed a Stop control and a floating "live session" capsule; the capsule is now for sessions only.
+- Home showed the same unfinished help three times (resume bar, task, capsule). The resume bar is hidden when a task exists.
+- A delivered review still read "in progress" on Home; it now says it is ready and offers "Read and decide".
+- The expert desk's "Waiting for your review" banner used the wrong state for reviews.
+- The host page repeated the customer's problem as the review input, and used session wording ("each block that runs") for reviews. Fixed.
+- A session that ended with nothing used said "All done" and asked "Did this get you unstuck?". It now says the session never started, nothing was charged, and offers other help.
+- If the video room cannot open, the session card kept saying "running, charging per block" with only a generic toast. It now explains nothing is charged until both are connected.
+- The payout drawer for an expert with no account offered "Withdraw or close an account" and kept the connect form collapsed. The connect form is now open and withdraw appears only once an account exists.
+
+Not exercised: LiveKit media (the stack returns 503 for the media token, so the room itself and a paid live session were not run), payout verification against a real Fiber account, and a sponsor handoff to `/app/sponsored` on the real backend.

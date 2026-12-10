@@ -72,8 +72,9 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
   const [receipt, setReceipt] = useState<any>(summary?.accounts.find(a => a.state === 'closed' && a.closure)?.closure ?? null);
   const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
   const [busy, act] = useAction(run);
+  const hasAccount = !!summary?.accounts?.some(a => a.state !== 'closed' || a.closure);
   return <>
-    <details className="more"><summary>Connect an external Fiber account</summary>
+    <details className="more" open={!hasAccount ? true : undefined}><summary>Connect an external Fiber account</summary>
       <form className="form" onSubmit={e => { const v = form(e); void act(async () => {
         sessionStorage.setItem(externalWalletTokenKey, v.authorization);
         const account = await externalWallet('/account');
@@ -95,7 +96,7 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
           <label className="field">Signed proof invoice<textarea name="invoice" required maxLength={10000} /></label><Button tone="soft" small>Verify control</Button></form>}
       </details>
     </details>
-    <details className="more"><summary>Withdraw or close an account</summary>
+    {hasAccount && <details className="more"><summary>Withdraw or close an account</summary>
       <p className="small muted">Cooperative closure returns channel funds to your own CKB funding key. Finish pending payments first; the account operator stays responsible for backup and recovery.</p>
       <Button tone="soft" small style={{marginTop: 10}} onClick={() => void act(async () => setChannels((await externalWallet('/channels')).channels))}>Review closure</Button>
       {channels.map(c => <div key={c.id} className="panel flat" style={{marginTop: 10}}><b>{c.state}</b><p className="small muted">{money(c.localShannons)} in channel · {c.pendingCount} unresolved payments</p>
@@ -103,7 +104,7 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
         {c.closeTransactionHash && <details><summary className="small">Close transaction</summary><code>{c.closeTransactionHash}</code></details>}</div>)}
       {channels.length > 0 && <Button tone="line" small style={{marginTop: 10}} onClick={() => void act(async () => { const r = await api<any>('/member/account/confirm-closure', 'POST', {}); setReceipt(r); await reload(); setChannels((await externalWallet('/channels')).channels); notify('Closure and returned outputs independently verified on CKB.'); })}>Verify returned funds on CKB</Button>}
       {receipt && <p className="notice good" style={{marginTop: 10}}><Icon name="check" size={20} />{money(receipt.returnedShannons)} returned in independently verified CKB outputs. Account closed.</p>}
-    </details>
+    </details>}
   </>;
 }
 
