@@ -1,0 +1,21 @@
+# Incentive cycle contract
+
+The first release supports one independently funded cycle per sponsor integration. Create another integration for a subsequent cycle. The integration supplies its published campaign, eligible offers, per-award cap and approved return URL. The organizer sets the qualifying activity, threshold, award count and dates. Each person can earn one benefit in the cycle.
+
+## Organizer
+
+`POST /api/commerce/programmes/:programmeId/activation/incentive-cycles` takes `{integrationId, activity, threshold, maxAwards, closesAt?, redeemBy}`. Use the existing organizer session. `activity` is a stable event type. `threshold` and `maxAwards` are positive integers. Dates are ISO timestamps. Omit `closesAt` to allow activity through `redeemBy`. `redeemBy` must be in the next 60 days. The integration must remain valid through that date. The campaign commits the full award capacity at publication. Unused slots release at the activity deadline and unused award permission releases at redemption expiry.
+
+The response contains `{id, integrationId, activity, threshold, maxAwards, closesAt, redeemBy, awardShannons}`. Amounts are decimal shannon strings.
+
+## Sponsor product
+
+Use the existing integration bearer token from the sponsor's server. The sponsor must authenticate the customer and independently verify qualifying activity against its own product records before submitting. Keep the same opaque subject for that customer. The browser must never receive the credential or supply unverified event IDs.
+
+- `POST /api/sponsor-integrations/incentives/events` accepts `{cycleId, subject, eventId, activity}`. A distinct event counts once. Repeated delivery for the same subject and activity returns current progress. Reusing an event ID with a different subject returns 409. The threshold event converts one reserved slot into a benefit within the same transaction.
+- `POST /api/sponsor-integrations/incentives/status` accepts `{cycleId, subject}`. Both status and event responses return `{cycleId, activity, progress, threshold, state, redeemBy, awardShannons}`. State is `earning`, `unlocked`, `capacity_exhausted` or `expired`. Awarded customers remain unlocked through redemption expiry even after the activity deadline.
+- `POST /api/sponsor-integrations/incentives/handoff` accepts `{cycleId, subject}`. An unlocked benefit returns `{caseId, url, expiresAt}` for the existing sponsored page. Reopening the case preserves the same customer, award, agreements and spend. A fresh link replaces the prior outstanding code.
+
+## Redemption
+
+Use the existing scoped sponsored session and checkout. The unlocked allowance covers the integration's eligible services under a common ceiling. The customer explicitly approves the service. Checkout reserves the cap and settlement uses the original commerce agreement and payment identity. Qualifying activity unlocks permission to spend and causes no payment by itself.
