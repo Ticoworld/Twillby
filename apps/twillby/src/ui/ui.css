@@ -930,3 +930,25 @@ h2{font-size:1.15rem}
 .task-help a{display:flex;align-items:center;gap:10px;padding:8px 0;color:var(--ink);text-decoration:none;border-top:1px solid var(--line-2)}
 .task-help small{color:var(--ink-3)}
 @media (max-width:560px){.task{padding:18px 16px}.task-next{flex-direction:column;align-items:stretch}}
+
+/* Case-scoped sponsored page: focused, no application navigation */
+.sp{min-height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
+.sp-top{display:flex;align-items:center;gap:12px;padding:14px clamp(16px,4vw,40px)}
+.sp-main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:8px clamp(16px,3vw,24px) 40px;display:flex;flex-direction:column;gap:16px}
+.sp-card{padding:22px 24px;border-radius:var(--r-xl);background:var(--surface);box-shadow:0 0 0 1px var(--line-2);display:flex;flex-direction:column;gap:12px}
+.sp-card.center{align-items:center;text-align:center;padding:40px 24px}
+.sp-card h1{font-size:clamp(1.4rem,3vw,1.9rem);line-height:1.2;margin:0}.sp-card h2{font-size:1.2rem;margin:0}.sp-card h3{font-size:1.05rem;margin:0}
+.sp-goal,.sp-pay,.sp-state,.sp-small{margin:0;color:var(--ink-2)}.sp-goal b{color:var(--ink);margin-right:6px}
+.sp-pay{padding:10px 14px;border-radius:var(--r-l);background:var(--surface-2)}.sp-pay b{color:var(--ink)}
+.sp-ok{display:flex;align-items:center;gap:8px;margin:0;font-weight:650;color:var(--ink)}
+.sp-more summary{cursor:pointer;color:var(--ink-2)}.sp-more p{white-space:pre-line;margin:8px 0 0}
+.sp-offers{display:flex;flex-direction:column}
+.sp-offer{display:flex;align-items:flex-start;gap:14px;padding:16px 0;border-top:1px solid var(--line-2)}
+.sp-offer:first-child{border-top:0}
+.sp-offer .grow{display:flex;flex-direction:column;gap:3px;min-width:0}.sp-offer small{color:var(--ink-3)}.sp-brief{color:var(--ink-2)}
+.sp-warn{color:var(--rose)!important;font-weight:600}
+.sp-stats{display:flex;gap:28px;flex-wrap:wrap}.sp-stats small{display:block;color:var(--ink-3)}
+.sp-doc{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--line-2)}
+.sp-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:4px}
+.sp-foot{padding:16px;text-align:center;color:var(--ink-3);font-size:.85rem}
+@media (max-width:560px){.sp-card{padding:18px 16px}.sp-offer{flex-wrap:wrap}.sp-offer .btn{width:100%}.sp-actions .btn{width:100%}}

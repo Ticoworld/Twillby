@@ -181,6 +181,43 @@ const flows = {
     await p.evaluate(() => window.dispatchEvent(new Event('online')));
     await p.getByText(/You are offline/).waitFor({state: 'detached'}); await s('back-online');
   },
+  async sponsored(p, s) {
+    // Arrival from the sponsor's product: no sign-up, no navigation to the rest of Twillby. Two interactions to a started request.
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored#handoff=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG`);
+    await p.getByRole('heading', {name: 'Sign-in loops after redirect'}).waitFor();
+    if (p.url().includes('handoff')) throw Error('handoff code left in the address bar');
+    if (await p.getByRole('navigation').count()) throw Error('application navigation shown to a case-scoped customer');
+    await p.getByText('You pay 0 CKB').waitFor(); await s('arrive');
+    await p.getByRole('button', {name: 'Request'}).click();
+    await p.getByLabel(/Paste the code/).fill('app.get("/callback",(req,res)=>{ res.cookie("sid",s); res.redirect("/login"); }) // returns to login');
+    await s('material');
+    await p.getByRole('button', {name: 'Send to the expert'}).click();
+    await p.getByText('The expert is working on it.').waitFor(); await s('waiting');
+  },
+  async 'sponsored-check'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=check`);
+    await p.getByRole('heading', {name: 'Your guide'}).waitFor();
+    await p.getByRole('heading', {name: 'Did this get you unstuck?'}).waitFor(); await s('delivered');
+    await p.getByLabel('What now works?').fill('The first request now returns 200');
+    await p.getByRole('button', {name: 'Save my answer'}).click();
+    await p.getByText('You said this is resolved').waitFor(); await s('answered');
+  },
+  async 'sponsored-ended'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=ended`);
+    await p.getByRole('heading', {name: 'Your help session has ended'}).waitFor(); await s('session-ended');
+  },
+  async 'sponsored-link'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=link#handoff=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG`);
+    await p.getByRole('heading', {name: 'This link has been used or has expired'}).waitFor(); await s('link-used');
+  },
+  async 'sponsored-funds'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=funds`);
+    await p.getByText(/Ask Builders Guild for more/).first().waitFor(); await s('underfunded');
+  },
+  async 'sponsored-none'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=none`);
+    await p.getByRole('heading', {name: 'No help is available right now'}).waitFor(); await s('none');
+  },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
     await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');

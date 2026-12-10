@@ -9,7 +9,8 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 const CKB = 100_000_000n;
 const shannons = (ckb: number) => String(BigInt(Math.round(ckb * 1e8)));
 
-export function installFixtures(scenario: string) {
+export function installFixtures(requested: string) {
+  const scenario = requested === 'sponsored' ? 'member' : requested, sponsoredPage = requested === 'sponsored';
   const me = {id: uuid(1), display_name: scenario === 'public' ? 'Public' : 'Ada Okafor'};
   let signedIn = scenario !== 'signedout';
   const roleFor = (c: string) => (scenario === 'organizer' && c === uuid(10) ? 'organizer' : 'member');
@@ -91,7 +92,7 @@ export function installFixtures(scenario: string) {
     mk(92, {title: 'Turn an idea into a workshop', offer_id: uuid(30), host_id: me.id, cap_shannons: '1200000', spent_shannons: '600000', outcome: 'resolved', blocker: brief('API key rejected in production', 'Key works locally and fails in prod.', 'API keys')});
     mk(93, {title: 'Turn an idea into a workshop', offer_id: uuid(30), host_id: me.id, cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', member_id: uuid(6), blocker: brief('Webhook signature mismatch', 'Intermittent signature failures.', 'Webhooks')});
   }
-  if (scenario === 'member') mk(94, {title: 'Turn an idea into a workshop', offer_id: uuid(30), member_id: me.id, cap_shannons: '600000', spent_shannons: '300000', outcome: null, blocker: brief('Sign-in loops after redirect', 'Callback returns to login.')});
+  if (scenario === 'member' && !sponsoredPage) mk(94, {title: 'Turn an idea into a workshop', offer_id: uuid(30), member_id: me.id, cap_shannons: '600000', spent_shannons: '300000', outcome: null, blocker: brief('Sign-in loops after redirect', 'Callback returns to login.')});
   if (scenario === 'member') { addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); addAllowance(me.id, uuid(21), 450000, {[uuid(35)]: '150000', [uuid(36)]: '300000'}); }
   if (scenario === 'organizer') { addAllowance(uuid(5), uuid(20), 3000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); addAllowance(uuid(6), uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
     invitations.push({id: uuid(950), programme_id: uuid(20), token: 'seed-1', expires_at: iso(3 * 86400e3), used_by: null, spending_limit: '1500000', allowance_expires_at: iso(14 * 86400e3), recipient_id: null, revoked_at: null, offers: [{offerId: uuid(30)}]}); }
@@ -117,10 +118,26 @@ export function installFixtures(scenario: string) {
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.origin);
     if (!url.pathname.startsWith('/api/')) return real(input, init);
-    const p = url.pathname.slice(4), method = (init?.method ?? 'GET').toUpperCase();
+    let p = url.pathname.slice(4); const method = (init?.method ?? 'GET').toUpperCase();
     const body: Json = init?.body ? JSON.parse(String(init.body)) : {};
     await new Promise(r => setTimeout(r, 140));
     let m: RegExpMatchArray | null;
+    if (p.startsWith('/sponsored/')) {
+      const state = new URLSearchParams(location.search).get('state') ?? sessionStorage.getItem('twillby:sponsored-state') ?? '';
+      if (new URLSearchParams(location.search).get('state')) sessionStorage.setItem('twillby:sponsored-state', state);
+      if (p === '/sponsored/exchange') return state === 'link' ? reply({error: 'Sponsored handoff unavailable'}, 404) : reply({caseId: uuid(310)});
+      if (p === '/sponsored/logout') { sessionStorage.setItem('twillby:sponsored-state', 'ended'); return reply({}, 200); }
+      if (state === 'ended') return reply({error: 'Sponsored session required'}, 401);
+      if (p === '/sponsored/case') {
+        const b: Json = blockers.find(x => x.member_id === me.id) ?? addBlocker(me.id, uuid(20), 'Sign-in loops after redirect' + String.fromCharCode(10) + 'After the OAuth callback the app returns to /login. Cookies are set but the session is not read.', undefined, 10);
+        const al = mineAllowance(uuid(20)) ?? addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
+        if (state === 'check' && agreements[uuid(50)]) link(agreements[uuid(50)], b);
+        if (state === 'funds') al.spending_limit = '100000';
+        const av = view(al), covered = (offers[uuid(20)] as Json[]).filter(o => !/test/i.test(o.title));
+        return reply({caseId: uuid(310), programmeId: uuid(20), sponsorName: 'Builders Guild', programmeName: 'Workshop Commons', returnUrl: state === 'noreturn' ? null : 'https://app.example-sponsor.test/tasks/42', expiresAt: iso(7 * 3600e3), blocker: blockerRow(b), allowance: av, offers: state === 'none' ? [] : covered, verifiedAt: b.verified_milestone?.observed_at ?? null, maxFeeShannons: '10000'});
+      }
+      p = p.slice('/sponsored'.length);
+    }
     if (p === '/me') return signedIn ? reply(me) : reply({error: 'Not signed in'}, 401);
     if (p.startsWith('/auth/sign-')) { signedIn = true; return reply({ok: true}); }
     if (p === '/auth/sign-out') { signedIn = false; return reply({ok: true}); }

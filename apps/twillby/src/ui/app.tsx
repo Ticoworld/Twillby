@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {Suspense, lazy, useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {invitationCode, programmePath} from '../consumer-routes.js';
 import {stopOwnerService} from '../owner-wallet-browser.js';
@@ -11,6 +11,7 @@ import {Landing} from './landing.js';
 import {Communities, ContributionPage, Explore, Home, ServicePage} from './member-pages.js';
 import {Money} from './money-page.js';
 import {ORG_NAV, Organizer, Provider, orgTab} from './workspaces.js';
+const Sponsored = lazy(() => import('./sponsored.js'));
 import './ui.css';
 import './tailwind.css';
 
@@ -20,7 +21,9 @@ export default function Twillby({fixture}: {fixture?: string}) {
   const [member, setMember] = useState<Member | null | undefined>();
   const [path] = useState(location.pathname.replace(/\/$/, '') || '/');
   useTheme();
-  useEffect(() => { api<Member>('/me').then(setMember).catch(() => setMember(null)); }, []);
+  const scoped = path === '/app/sponsored';
+  useEffect(() => { if (!scoped) api<Member>('/me').then(setMember).catch(() => setMember(null)); }, [scoped]);
+  if (scoped) return <Suspense fallback={<div className="boot" role="status" aria-label="Opening your help"><Mark size={54} animate /></div>}><Sponsored fixture={fixture} /></Suspense>;
   const bar = fixture ? <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div> : null;
   if (member === undefined) return <>{bar}<div className="boot" role="status" aria-label="Opening Twillby"><Mark size={54} animate /></div></>;
   if (!member) return <>{bar}<Landing path={path} onAuth={m => { setMember(m); if (location.pathname === '/') history.replaceState(null, '', '/app'); }} /></>;
