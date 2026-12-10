@@ -3,22 +3,38 @@ import {spawn, spawnSync} from 'node:child_process';
 import {mkdtempSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
 import pg from 'pg';
 import {seedProductReview} from './seed-product-review.mjs';
 
 const folder=mkdtempSync(join(tmpdir(),'twillby-product-review-'));
 const info=join(folder,'runtime.json');
 const postgres='/home/timot/.local/opt/twillby-postgres16-16.15-20261206/usr/lib/postgresql/16/bin';
-const started=spawnSync('wsl.exe',['-e','bash','-lc',
- `cd ~/.local/share/twillby-ui-qual && (${postgres}/pg_ctl -D data status >/dev/null 2>&1 || ${postgres}/pg_ctl -D data -l pg.log -w start)`],
+const started=spawnSync('wsl.exe',['-d','Ubuntu','-e','bash','-lc',
+ `install -d -m 700 /tmp/uiqual && cd ~/.local/share/twillby-ui-qual && (${postgres}/pg_ctl -D data status >/dev/null 2>&1 || ${postgres}/pg_ctl -D data -l pg.log -w start)`],
  {stdio:'inherit'});
 if(started.status!==0)throw Error('Start the disposable WSL qualification database first');
 const admin={...process.env,PGHOST:'127.0.0.1',PGPORT:'55440',PGUSER:'uiqual',PGPASSWORD:'uiqual-local-only',
- PGDATABASE:'twillby_product_review_test',TWILLBY_TEST_DATABASE:'1'};
+ PGDATABASE:'twillby_product_review_test',TWILLBY_TEST_DATABASE:'1',NODE_ENV:'test'};
 delete admin.DATABASE_URL;
-const cluster=new pg.Client({host:admin.PGHOST,port:Number(admin.PGPORT),user:admin.PGUSER,
- password:admin.PGPASSWORD,database:'postgres'});
-await cluster.connect();
+async function connectToQualificationCluster(){
+ const deadline=Date.now()+30000;
+ while(true){
+  const client=new pg.Client({host:admin.PGHOST,port:Number(admin.PGPORT),user:admin.PGUSER,
+   password:admin.PGPASSWORD,database:'postgres',connectionTimeoutMillis:2000});
+  try{
+   await client.connect();
+   return client;
+  }catch(error){
+   await client.end().catch(()=>{});
+   const transient=['ECONNREFUSED','ECONNRESET','ETIMEDOUT','57P03'].includes(error.code)||
+    error.message==='timeout expired'||error.message==='Connection terminated unexpectedly';
+   if(!transient||Date.now()>=deadline)throw Error('Windows could not connect to the WSL qualification database on 127.0.0.1:55440',{cause:error});
+   await delay(250);
+  }
+ }
+}
+const cluster=await connectToQualificationCluster();
 try{
  for(const [name,owner] of [[admin.PGDATABASE,'uiqual'],['twillby_product_review_provider_test','twillby_app']]){
   const result=await cluster.query('SELECT 1 FROM pg_database WHERE datname=$1',[name]);
@@ -27,7 +43,8 @@ try{
 }finally{await cluster.end();}
 
 const migration=spawnSync(process.execPath,['node_modules/tsx/dist/cli.mjs','src/migrate-test-database.ts'],{env:admin,stdio:'inherit'});
-if(migration.status!==0)throw Error('Local database migration failed');
+if(migration.error)throw Error('Could not start the local database migration',{cause:migration.error});
+if(migration.status!==0)throw Error('Local database migration failed (see migration output above)');
 const db=new pg.Client({host:admin.PGHOST,port:Number(admin.PGPORT),user:admin.PGUSER,password:admin.PGPASSWORD,database:admin.PGDATABASE});
 await db.connect();
 try{

@@ -16,7 +16,7 @@ export async function commerceFixture(kind='session',network='isolated-devnet',o
  const {providerPort=19999,capacity='1000',rate='100',reviewSeconds=90,existing}=options;
  const transport='http://127.0.0.1:'+providerPort;
  const pool=new pg.Pool(),providerDb=new pg.Pool({database:databases[database]}),registry=await pool.connect();
- await migrateCommerceProvider(providerDb);
+ await migrateCommerceProvider(providerDb,{allowLocalLineEndings:database==='twillby_product_review_test'});
  const names=['organizer','member','host','community','treasury','physical','programme','providerId','profile','account','offer','grant'];
  const f=Object.fromEntries(names.map(name=>[name,randomUUID()]));f.destination='02'+randomBytes(32).toString('hex');f.kind=kind;if(kind==='resource')f.resource=randomUUID();
  try{
