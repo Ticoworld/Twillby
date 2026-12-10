@@ -48,9 +48,12 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
  });
  router.get('/case',async(req:ScopedRequest,res)=>{
   const {userId,allowanceId,blockerId,...context}=req.sponsored!;
-  const [activation,blockers]=await Promise.all([
+  const [activation,blockers,incentive]=await Promise.all([
    activationAccess(pool,userId,context.programmeId),
    programmeBlockers(pool,userId,context.programmeId),
+   pool.query(`SELECT i.name,c.activity,p.progress,c.threshold,c.redeem_by AS "redeemBy"
+     FROM incentive_participants p JOIN incentive_cycles c ON c.id=p.cycle_id
+     JOIN sponsor_integrations i ON i.id=c.integration_id WHERE p.case_id=$1`,[context.caseId]),
   ]);
   const allowance=activation.allowances.find(a=>a.id===allowanceId);
   const blocker=blockers.find(b=>b.id===blockerId);
@@ -58,7 +61,7 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
   const eligible=new Set<string>(allowance.offers.filter((offer:{eligible:boolean})=>offer.eligible)
    .map((offer:{offer_id:string})=>offer.offer_id));
   return res.json({...context,blocker,allowance,offers:await offers(userId,context.programmeId,eligible),
-   verifiedAt:blocker.verified_milestone?.observed_at??null,maxFeeShannons});
+   verifiedAt:blocker.verified_milestone?.observed_at??null,maxFeeShannons,incentive:incentive.rows[0]??null});
  });
  router.use('/commerce',async(req:ScopedRequest,res,next)=>{
   const scope=req.sponsored!;

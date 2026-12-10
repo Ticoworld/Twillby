@@ -1,5 +1,5 @@
 import {enrollCommerceProvider,type ApprovedProviderTransport} from './provider-enrollment.js';
-import {createIncentiveCycle} from './incentive-cycles.js';
+import {createIncentiveCycle,listIncentiveCycles} from './incentive-cycles.js';
 import {Router,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
@@ -55,8 +55,12 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  const queue=()=>{const result=config.queue();if(!result)throw Error('Durable service recovery unavailable');return result;};
  const ownerEnabled=()=>Boolean(config.ownerEndpoints?.length&&config.decoder&&config.origin&&config.genesis);
  router.get('/programmes/:id/activation',route(async(req,res,user)=>res.json(await activationAccess(pool,user,String(req.params.id)))));
- router.post('/programmes/:id/activation/incentive-cycles',route(async(req,res,user)=>
-  res.status(201).json(await createIncentiveCycle(pool,user,String(req.params.id),req.body))));
+ router.get('/programmes/:id/activation/incentive-cycles',route(async(req,res,user)=>
+  res.json(await listIncentiveCycles(pool,user,String(req.params.id)))));
+ router.post('/programmes/:id/activation/incentive-cycles',route(async(req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  return res.status(201).json(await createIncentiveCycle(pool,user,String(req.params.id),req.body));
+ }));
  router.post('/programmes/:id/activation/milestone',route(async(req,res,user)=>res.status(201).json(await defineMilestone(pool,user,String(req.params.id),req.body?.definition))));
  router.post('/programmes/:id/activation/invitations',route(async(req,res,user)=>res.status(201).json(await issueActivationInvite(pool,user,String(req.params.id),req.body))));
  router.post('/programmes/:id/activation/integrations',route(async(req,res,user)=>{

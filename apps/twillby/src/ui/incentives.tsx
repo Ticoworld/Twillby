@@ -17,12 +17,10 @@ const KINDS = [
   ['custom', 'Something else', '', 'times'],
 ] as const;
 
-type Cycle = {id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; closesAt: string; redeemBy: string; awardShannons: string; name?: string; savedAt?: string};
-const STORE = (pid: string) => 'twillby:cycles:' + pid;
+type Cycle = {id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; awarded?: number; closesAt: string; redeemBy: string; awardShannons: string; name?: string; revokedAt?: string | null};
 const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const end = (d: string) => new Date(d + 'T23:59:59').toISOString();
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
-const saved = (pid: string): Cycle[] => { try { return JSON.parse(localStorage.getItem(STORE(pid)) || '[]'); } catch { return []; } };
 const CAP_DAYS = 29;
 
 const bodyOf = (cycleId: string, activity: string) => ({
@@ -85,10 +83,8 @@ export function Benefits({view}: {view: ProgrammeView}) {
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [lang, setLang] = useState<'curl' | 'node'>('curl');
-  const [pending, setPending] = useState<{integrationId: string; secret: string} | null>(null);
   const [made, setMade] = useState<{cycle: Cycle; secret: string} | null>(null);
   const server = useFetch(() => api<Cycle[]>('/commerce/programmes/' + pid + '/activation/incentive-cycles').catch(() => null), [pid]);
-  const [local, setLocal] = useState(() => saved(pid));
   const activity = (kind === 'custom' ? custom.trim() : preset[2]);
   const chosen = picked.length ? picked : offers.map(o => o.id);
   const n = Number(count), a = Number(awards);
@@ -100,21 +96,18 @@ export function Benefits({view}: {view: ProgrammeView}) {
   const valid = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(activity) && Number.isInteger(n) && n >= 1 && n <= 1000 && Number.isInteger(a) && a >= 1 && !!amount && chosen.length > 0 && closes < redeem && redeem <= day(CAP_DAYS) && closes > day(0);
   const noun = kind === 'custom' ? 'times' : preset[3];
   const origin = location.origin;
-  const list = server.value ?? local;
+  const list = server.value ?? [];
 
   const create = () => act(async () => {
     setError('');
     try {
-      let target = pending;
-      if (!target) {
-        const name = ('Benefit · ' + (kind === 'custom' ? activity : preset[1])).slice(0, 120);
-        const r = await activationApi.createIntegration(pid, {name, spendingLimit: amount, returnUrl: returnUrl.trim() || undefined, offers: chosen.map(offerId => ({offerId}))});
-        target = {integrationId: r.id, secret: r.secret}; setPending(target);
-      }
-      const cycle = await api<Cycle>('/commerce/programmes/' + pid + '/activation/incentive-cycles', 'POST', {integrationId: target.integrationId, activity, threshold: n, maxAwards: Math.floor(a), closesAt: end(closes), redeemBy: end(redeem)});
-      const row = {...cycle, name: preset[1], savedAt: new Date().toISOString()};
-      const next = [row, ...saved(pid).filter(x => x.id !== row.id)]; localStorage.setItem(STORE(pid), JSON.stringify(next)); setLocal(next);
-      setMade({cycle: row, secret: target.secret}); setPending(null); void server.reload();
+      const name = ('Benefit · ' + (kind === 'custom' ? activity : preset[1])).slice(0, 120);
+      const cycle = await api<Cycle & {secret: string}>('/commerce/programmes/' + pid + '/activation/incentive-cycles', 'POST', {
+        integration: {name, spendingLimit: amount, returnUrl: returnUrl.trim() || undefined, offers: chosen.map(offerId => ({offerId}))},
+        activity, threshold: n, maxAwards: Math.floor(a), closesAt: end(closes), redeemBy: end(redeem)});
+      const {secret, ...terms} = cycle;
+      const row = {...terms, name: preset[1], savedAt: new Date().toISOString()};
+      setMade({cycle: row, secret}); void server.reload();
     } catch (e) { setError(friendly((e as Error).message)); }
   });
   const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); toast(what + ' copied'); } catch { toast('Copy failed. Select the text instead.'); } };
@@ -164,16 +157,16 @@ export function Benefits({view}: {view: ProgrammeView}) {
           <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourapp.example/account" /></label>
           <p className="muted small" style={{margin: 0}}>Each benefit runs on its own key and lasts up to {CAP_DAYS} days. To run another, create it after this one ends.</p>
         </section>
-        {error && <p className="notice bad" role="alert"><Icon name="alert" size={18} /><span>{error}{pending ? ' Your key was created. Fix the terms and publish again.' : ''}</span></p>}
+        {error && <p className="notice bad" role="alert"><Icon name="alert" size={18} /><span>{error}</span></p>}
         <div><Button tone="primary" busy={busy} disabled={!valid || over}>Publish benefit</Button>{!valid && <small className="muted" style={{marginLeft: 10}}>{!activity ? 'Name the activity.' : closes >= redeem ? 'Redemption must end after earning ends.' : 'Check the numbers.'}</small>}</div>
       </form>
       <Preview company={view.community.name} activity={activity} count={n} kind={kind} noun={noun} limit={amount} until={redeem} />
     </div>}
 
     {list.length > 0 && !made && <section className="panel" aria-label="Your benefits"><h3 style={{margin: '0 0 6px'}}>Your benefits</h3>
-      <div className="list">{list.map(c => <div className="item" key={c.id}><span className="grow"><b>{c.name ?? c.activity}</b><small className="muted"> {c.threshold}× · {c.maxAwards} customers · {money(c.awardShannons)} each · earn until {when(c.closesAt)}, use until {when(c.redeemBy)}</small></span>
+      <div className="list">{list.map(c => <div className="item" key={c.id}><span className="grow"><b>{c.name ?? c.activity}</b>{c.revokedAt && <span className="tag rose" style={{marginLeft: 8}}>Key revoked</span>}<small className="muted"> {c.threshold}× · {c.awarded ?? 0} of {c.maxAwards} unlocked · {money(c.awardShannons)} each · earn until {when(c.closesAt)}, use until {when(c.redeemBy)}</small></span>
         <Button tone="line" small onClick={() => void copy(c.id, 'Cycle ID')}>Copy cycle ID</Button></div>)}</div>
-      {server.value === null && <p className="tiny faint" style={{margin: '10px 0 0'}}>Saved in this browser. Twillby does not list benefits yet, so keep the cycle ID with your key.</p>}</section>}
+</section>}
   </div>;
 }
 
