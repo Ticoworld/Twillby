@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {test} from 'node:test';
+import {commerceFixture} from './commerce-fixture.mjs';
+import {createIncentiveCycle,sponsorIncentive} from '../build/incentive-cycles.js';
+import {createSponsorIntegration,issueSponsoredSession,issueActivationInvite} from '../build/customer-activation.js';
+import {exchangeSponsoredCode,getSponsoredAccess} from '../build/sponsored-session-store.js';
+import {defineMilestone} from '../build/activation-outcomes.js';
+import {authorizeCommerce,consentCommerce,commitCommerceUnit} from '../build/commerce-engine.js';
+import {tickCommerce} from '../build/commerce-worker.js';
+
+const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||process.env.PGDATABASE!=='twillby_wo009_activation_test';
+const later=ms=>new Date(Date.now()+ms).toISOString();
+
+test('verified activity converts a reserved slot exactly once and settles through the original commerce ledger',{skip},async()=>{
+ const f=await commerceFixture('resource');
+ try{
+  await defineMilestone(f.pool,f.organizer,f.programme,'Complete qualifying product activity');
+  const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,{
+   name:'Product sponsor',spendingLimit:'200',offers:[{offerId:f.offer}],returnUrl:'https://sponsor.example/benefits',
+  });
+  const terms={integrationId:integration.id,activity:'invoice.reconciled',threshold:2,maxAwards:2,closesAt:later(180000),redeemBy:later(360000)};
+  const published=await createIncentiveCycle(f.pool,f.organizer,f.programme,terms);
+  assert.equal((await createIncentiveCycle(f.pool,f.organizer,f.programme,terms)).id,published.id);
+  const promised=async()=>(await f.pool.query('SELECT activation_unreserved_permissions($1)::text AS amount',[f.programme])).rows[0].amount;
+  assert.equal(await promised(),'400');
+  await assert.rejects(issueActivationInvite(f.pool,f.organizer,f.programme,{
+   spendingLimit:'601',expiresAt:later(20000),allowanceExpiresAt:later(60000),offers:[{offerId:f.offer}],
+  }),/allocation exceeded/);
+  const subject=randomUUID(),cycleId=published.id,payload={cycleId,subject};
+  const event=(eventId,customer=subject)=>sponsorIncentive(f.pool,integration.secret,{cycleId,subject:customer,activity:'invoice.reconciled',eventId},'events');
+  await assert.rejects(sponsorIncentive(f.pool,integration.secret,payload,'handoff'),/award required/);
+  await assert.rejects(issueSponsoredSession(f.pool,integration.secret,{subject,requestKey:randomUUID(),issue:'Skip earning'},false),/award required/);
+  const first=randomUUID(),last=randomUUID();
+  assert.equal((await event(first)).progress,1);
+  const results=await Promise.all([event(last),event(last),event(randomUUID())]);
+  assert.ok(results.every(row=>row.progress===2&&row.state==='unlocked'));
+  await assert.rejects(event(first,randomUUID()),/event conflict/);
+  assert.equal(await promised(),'400');
+  const handoff=await sponsorIncentive(f.pool,integration.secret,payload,'handoff');
+  const exchanged=await exchangeSponsoredCode(f.pool,handoff.code);
+  await assert.rejects(exchangeSponsoredCode(f.pool,handoff.code),/handoff unavailable/);
+  const access=await getSponsoredAccess(f.pool,exchanged.token);
+  const next=await sponsorIncentive(f.pool,integration.secret,payload,'handoff');
+  const resumed=await getSponsoredAccess(f.pool,(await exchangeSponsoredCode(f.pool,next.code)).token);
+  assert.equal(resumed.userId,access.userId);
+  assert.equal(resumed.allowanceId,access.allowanceId);
+  const agreement=await authorizeCommerce(f.pool,access.userId,{
+   offerId:f.offer,funding:'sponsored',cap:'105',maxFee:'5',key:randomUUID(),blockerId:access.blockerId,
+  },await f.treasury.capacity(),f.queue);
+  assert.equal(f.metrics().sends,0);
+  await consentCommerce(f.pool,access.userId,agreement.id);
+  await commitCommerceUnit(f.pool,agreement.id,f.proof(),{},f.queue);
+  await tickCommerce(f.pool,agreement.id,{treasury:f.treasury,provider:()=>f.provider},f.queue);
+  const {rows:[account]}=await f.pool.query('SELECT spent,reserved FROM customer_allowances WHERE id=$1',[access.allowanceId]);
+  assert.deepEqual(account,{spent:'102',reserved:'0'});
+  assert.equal(await promised(),'298');
+  await f.pool.query("UPDATE incentive_cycles SET closes_at=now()-interval '1 second' WHERE id=$1",[cycleId]);
+  assert.equal(await promised(),'98');
+  assert.equal((await sponsorIncentive(f.pool,integration.secret,payload,'status')).state,'unlocked');
+  assert.equal((await event(randomUUID(),randomUUID())).state,'expired');
+ }finally{await f.cleanup();}
+});

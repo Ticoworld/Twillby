@@ -1,0 +1,112 @@
+import {createHash,randomUUID} from 'node:crypto';
+import type {Pool} from 'pg';
+import {activationId,activationTransaction,authenticatedIntegration,issueInvite,issueSponsoredSession,organizer,sponsorRequestKey} from './customer-activation.js';
+
+const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
+const activityPattern=/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/;
+const validCount=(value:unknown,max:number):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=1&&value<=max;
+const date=(value:unknown)=>new Date(typeof value==='string'&&value.length<=40?value:'');
+const issueFor=(activity:string)=>'Redeem the sponsored benefit earned for '+activity+'.';
+
+export function createIncentiveCycle(pool:Pool,user:string,programme:string,input:any){
+ programme=activationId(programme);
+ const integrationId=activationId(input?.integrationId);
+ const {activity,threshold,maxAwards}=input;
+ const redeemBy=date(input.redeemBy),closesAt=input.closesAt==null?redeemBy:date(input.closesAt);
+ if(typeof activity!=='string'||!activityPattern.test(activity)||!validCount(threshold,1000)||
+    !validCount(maxAwards,100000)||!Number.isFinite(+redeemBy)||!Number.isFinite(+closesAt)||
+    +redeemBy<+closesAt||+redeemBy>Date.now()+60*86400000)throw Error('Invalid activation input');
+ return activationTransaction(pool,async client=>{
+  await organizer(client,user,programme);
+  const integration=(await client.query(`SELECT id,spending_limit,offer_terms,expires_at,organizer_id FROM sponsor_integrations
+    WHERE id=$1 AND programme_id=$2 AND revoked_at IS NULL FOR UPDATE`,[integrationId,programme])).rows[0];
+  if(!integration||+integration.expires_at<+redeemBy||+closesAt<=Date.now())throw Error('Incentive cycle unavailable');
+  await organizer(client,integration.organizer_id,programme);
+  const existing=(await client.query(`SELECT id,activity,threshold,max_awards,closes_at,redeem_by,award_shannons
+    FROM incentive_cycles WHERE integration_id=$1`,[integrationId])).rows[0];
+  if(existing){
+   if(existing.activity!==activity||existing.threshold!==threshold||existing.max_awards!==maxAwards||
+      +existing.closes_at!==+closesAt||+existing.redeem_by!==+redeemBy)throw Error('Incentive cycle conflict');
+   return {id:existing.id,integrationId,activity,threshold,maxAwards,closesAt,redeemBy,awardShannons:existing.award_shannons};
+  }
+  if((await client.query('SELECT 1 FROM activation_invitation_policies WHERE sponsor_integration_id=$1 LIMIT 1',[integrationId])).rowCount)
+   throw Error('Incentive cycle conflict');
+  const campaign=(await client.query(`SELECT p.status,p.activation_milestone_id,t.physical_account_id,
+    (p.allocation::numeric-p.reserved-p.task_reserved-p.spent)::text AS headroom
+    FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE p.id=$1 FOR UPDATE OF p`,[programme])).rows[0];
+  if(campaign?.status!=='published'||!campaign.physical_account_id||!campaign.activation_milestone_id)
+   throw Error('Activation campaign unavailable');
+  const eligible=await client.query(`SELECT o.id FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id
+    WHERE o.programme_id=$1 AND o.id=ANY($2::uuid[]) AND o.state='published' AND p.enabled`,
+   [programme,integration.offer_terms.map((term:{offerId:string})=>term.offerId)]);
+  if(eligible.rowCount!==integration.offer_terms.length)throw Error('Activation offers unavailable');
+  const {rows:[budget]}=await client.query('SELECT activation_unreserved_permissions($1)::text AS promised',[programme]);
+  if(BigInt(budget.promised)+BigInt(integration.spending_limit)*BigInt(maxAwards)>BigInt(campaign.headroom))
+   throw Error('Programme allocation exceeded');
+  const id=randomUUID();
+  await client.query(`INSERT INTO incentive_cycles(id,integration_id,programme_id,activity,threshold,max_awards,closes_at,redeem_by,award_shannons)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[id,integrationId,programme,activity,threshold,maxAwards,closesAt,redeemBy,integration.spending_limit]);
+  return {id,integrationId,activity,threshold,maxAwards,closesAt,redeemBy,awardShannons:integration.spending_limit};
+ });
+}
+
+export async function sponsorIncentive(pool:Pool,secret:string,input:any,action:'events'|'status'|'handoff'){
+ const cycleId=activationId(input?.cycleId);
+ const subject=sponsorRequestKey(input?.subject),subjectHash=digest(subject);
+ const eventHash=action==='events'?digest(sponsorRequestKey(input?.eventId)):null;
+ const result=await activationTransaction(pool,async client=>{
+  const integration=await authenticatedIntegration(client,secret);
+  const cycle=(await client.query(`SELECT * FROM incentive_cycles WHERE id=$1 AND integration_id=$2`,
+   [cycleId,integration.id])).rows[0];
+  if(!cycle)throw Error('Incentive cycle unavailable');
+  let participant=(await client.query(`SELECT progress,case_id,request_key FROM incentive_participants
+    WHERE cycle_id=$1 AND subject_hash=$2`,[cycleId,subjectHash])).rows[0];
+  if(eventHash){
+   if(input.activity!==cycle.activity)throw Error('Incentive event conflict');
+   const prior=(await client.query('SELECT subject_hash FROM incentive_events WHERE cycle_id=$1 AND event_hash=$2',[cycleId,eventHash])).rows[0];
+   if(prior&&prior.subject_hash!==subjectHash)throw Error('Incentive event conflict');
+   if(!prior&&+cycle.closes_at>Date.now()){
+    const campaign=(await client.query(`SELECT status,activation_milestone_id FROM programmes WHERE id=$1 FOR UPDATE`,
+     [cycle.programme_id])).rows[0];
+    if(campaign?.status!=='published')throw Error('Activation campaign unavailable');
+    if(+cycle.closes_at<=Date.now())throw Error('Incentive cycle unavailable');
+    await client.query(`INSERT INTO incentive_participants(cycle_id,subject_hash) VALUES($1,$2)
+      ON CONFLICT DO NOTHING`,[cycleId,subjectHash]);
+    await client.query('INSERT INTO incentive_events(cycle_id,event_hash,subject_hash) VALUES($1,$2,$3)',[cycleId,eventHash,subjectHash]);
+    if(!participant?.case_id&&cycle.awarded<cycle.max_awards){
+    participant=(await client.query(`UPDATE incentive_participants SET progress=progress+1
+      WHERE cycle_id=$1 AND subject_hash=$2 RETURNING progress,case_id,request_key`,[cycleId,subjectHash])).rows[0];
+    if(participant.progress===cycle.threshold){
+     await client.query('UPDATE incentive_cycles SET awarded=awarded+1 WHERE id=$1',[cycleId]);
+     const memberId=randomUUID(),caseId=randomUUID(),requestKey=randomUUID();
+     await client.query('INSERT INTO users(id,display_name,email) VALUES($1,$2,$3)',
+      [memberId,'Sponsored customer',memberId+'@sponsored.twillby.invalid']);
+     const expiry=cycle.redeem_by.toISOString();
+     const invite=await issueInvite(client,integration.organizer_id,cycle.programme_id,{
+      spendingLimit:cycle.award_shannons,offers:integration.offer_terms,recipientId:memberId,
+      expiresAt:expiry,allowanceExpiresAt:expiry,
+     },undefined,integration.id);
+     await client.query(`INSERT INTO sponsor_activation_cases(id,integration_id,request_hash,invitation_id,milestone_id,issue)
+       VALUES($1,$2,$3,$4,$5,$6)`,[caseId,integration.id,digest(requestKey),invite.invitationId,
+      campaign.activation_milestone_id,issueFor(cycle.activity)]);
+     await client.query('INSERT INTO sponsored_sessions(case_id,subject_hash,member_id) VALUES($1,$2,$3)',
+      [caseId,subjectHash,memberId]);
+     await client.query(`UPDATE incentive_participants SET case_id=$3,request_key=$4
+       WHERE cycle_id=$1 AND subject_hash=$2`,[cycleId,subjectHash,caseId,requestKey]);
+     participant.case_id=caseId;
+    }
+    }
+   }
+  }
+  const now=Date.now();
+  const state=participant?.case_id&&now<+cycle.redeem_by?'unlocked':
+   now>=+cycle.closes_at?'expired':cycle.awarded>=cycle.max_awards?'capacity_exhausted':'earning';
+  if(action==='handoff'){
+   if(state!=='unlocked')throw Error('Incentive award required');
+   return {handoff:{requestKey:participant.request_key,subject,issue:issueFor(cycle.activity)}};
+  }
+  return {progress:{cycleId,activity:cycle.activity,progress:participant?.progress??0,threshold:cycle.threshold,
+   state,redeemBy:cycle.redeem_by,awardShannons:cycle.award_shannons}};
+ });
+ return result.handoff?issueSponsoredSession(pool,secret,result.handoff,false):result.progress!;
+}

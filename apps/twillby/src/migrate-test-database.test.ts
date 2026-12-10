@@ -27,6 +27,7 @@ test('compact WSL review migrations accept the existing checksums across Windows
   ['003_fees.sql','1e0ecb6a82a7417602254bcc4e949f1090b3a66eb31d242bc6a812d8140acba6'],
   ['035_abandoned_browser_opening.sql','cb46c30e7856bd87f8fe385561716e89081fc05ca1dc9fe6511eb16dde93ac6f'],
   ['041_testnet_funding_grants.sql','2f5e7547e9a1b6a815f4f25c9532335c1caf632f4bb4706ecba516899aa07ad6'],
+  ['042_sponsored_sessions.sql','51866c50513619944e4cdcf63eac09686468d2b8315cbb99c5fabbf1e58ae8b5'],
   ['commerce_provider_002.sql','1d16554ca11d6360ad3bd4bcc0eafaa7d8d8f9c8d30ab152ea754fddf38cbc86'],
   ['commerce_provider_003.sql','baf70e3a3673decc1ecd2ffb49568d2ad607dfa18bd915facc200222df29322a'],
  ];
