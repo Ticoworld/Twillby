@@ -169,7 +169,7 @@ export function TaskHero() {
     {b.milestone_definition && <p className="task-goal"><b>Goal</b> {b.milestone_definition}</p>}
     <ol className="taskprog" aria-label="Progress">{STEPS.map(([k, label], i) => <li key={k} className={i < at || t.phase === 'done' ? 'done' : i === at ? 'now' : ''} aria-current={i === at && t.phase !== 'done' ? 'step' : undefined}><span className="n">{i < at || t.phase === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>{label}</li>)}</ol>
     {next && <div className="task-next"><p>{next.line}</p><Button tone="primary" onClick={next.go}>{next.label}</Button></div>}
-    {t.phase === 'done' && <p className="task-line">Nice work. <button className="link" onClick={() => setAnswer(mine)}>See the outcome</button></p>}
+    {t.phase === 'done' && <p className="task-line">Nice work. {resolution(b).sponsor === 'resolved' ? view.community.name + ' confirmed it is resolved.' : 'You reported it resolved · awaiting sponsor confirmation.'} <button className="link" onClick={() => setAnswer(mine)}>See the outcome</button></p>}
     {doneAssists.length > 0 && <div className="task-help"><span className="eyebrow">Help on this task</span>{doneAssists.map(a => <a key={a.id} href={receiptPath(view, a.id)}><Icon name={kindInfo[a.kind].icon} size={16} /><span className="grow">{a.title}</span><small>{statusText(a.state, a.kind)}{a.has_delivery ? ' · delivered' : ''}</small></a>)}{spent > 0n && <small className="muted">{view.community.name} has paid {money(String(spent))} so far. You pay nothing.</small>}</div>}
     {help && <HelpSheet open onClose={() => setHelp(false)} initial="expert" />}
     <ProblemSheet item={answer} answer onClose={() => setAnswer(null)} />
