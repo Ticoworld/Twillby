@@ -25,4 +25,4 @@ The scoped cookie authenticates only the sponsored API. Ordinary users continue 
 
 The session lasts at most eight hours and expires at the earlier allowance or integration expiry. To resume, the sponsor authenticates the customer again and uses the same subject and request key. Successful exchange replaces the previous session. `POST /api/sponsored/logout` revokes the current browser session. `POST /api/sponsor-integrations/session/revoke` with `{requestKey, subject}` permanently closes browser access for the case. This preserves agreements and payment reconciliation. Existing organizer allowance revocation controls financial authority. Integration or allowance revocation also removes scoped browser access.
 
-The existing server-side handoff status and milestone APIs use the same request key. Sponsor-confirmed resolution, host verification and settled spend retain their separate meanings.
+The existing server-side handoff status and milestone APIs use the same request key. Status responses for a scoped case include `sponsored_session: true`. Sponsor-confirmed resolution, host verification and settled spend retain their separate meanings.

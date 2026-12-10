@@ -1,5 +1,6 @@
 [Unit]
 Description=Back up the retained Twillby PostgreSQL ledger
+Requires=twillby-retained-postgres.service
 After=twillby-retained-postgres.service
 ConditionPathExists=/etc/twillby/live-enabled
 

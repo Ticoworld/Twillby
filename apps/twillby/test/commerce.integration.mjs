@@ -179,7 +179,7 @@ test('enrollment binds a fresh programme to the admitted treasury and rejects su
   const route={id:'fresh-route',physicalId:f.physical,genesis:physical.network_genesis,publicKey:physical.node_public_key,gateway:'http://127.0.0.1:'+server.address().port,observerFile:credential,payerFile:credential,enrollmentHash:createHash('sha256').update(code).digest('hex'),ownerEmail:f.organizer+'@test.invalid',custody:'Owner-run native account; no browser custody'};
   const treasuries=new CommunityTreasuries(f.pool,[route]);
   await assert.rejects(treasuries.enroll(f.organizer,f.community,route.id,'wrong'),/rejected/);
-  await assert.rejects(treasuries.enroll(f.member,f.community,route.id,code),/owner/);
+  await assert.rejects(treasuries.enroll(f.member,f.community,route.id,code),/Organizer access required/);
   enrolled=await treasuries.enroll(f.organizer,f.community,route.id,code);
   assert.equal((await treasuries.enroll(f.organizer,f.community,route.id,code)).id,enrolled.id);
   programme=await treasuries.createProgramme(f.organizer,f.community,enrolled.treasury_id,'New funded programme','100');

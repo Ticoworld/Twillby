@@ -300,7 +300,15 @@ test('HTTP routes expose effective grants and enforce member and organizer bound
   assert.equal((await call(root+'/milestone',f.organizer,{definition:'First authenticated call succeeds.'})).status,201);
   const issued=await call(root+'/invitations',f.organizer,terms([{offerId:f.offer}],'205'));
   assert.equal(issued.status,201);
-  await redeemActivationInvite(f.pool,f.member,issued.body.token);
+  const replacementPath='/activation/invitations/'+issued.body.invitationId+'/replace';
+  const replacementTerms={key:randomUUID(),expiresAt:time(60000)};
+  assert.equal((await call(replacementPath,f.member,replacementTerms)).status,403);
+  const replacement=await call(replacementPath,f.organizer,replacementTerms);
+  assert.equal(replacement.status,201);
+  assert.deepEqual(await call(replacementPath,f.organizer,replacementTerms),replacement);
+  assert.equal((await call(replacementPath,f.organizer,{...replacementTerms,key:randomUUID()})).status,409);
+  await assert.rejects(redeemActivationInvite(f.pool,f.member,issued.body.token),/invalid or used/);
+  await redeemActivationInvite(f.pool,f.member,replacement.body.token);
   assert.equal((await call(root,f.host)).body.allowances.length,0);
   const blocker=await call(root+'/blockers',f.member,{issue:'The first request fails.'});
   assert.equal(blocker.status,201);

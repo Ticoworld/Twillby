@@ -223,6 +223,18 @@ app.get('/api/communities/:id/treasuries/:treasuryId/funding',requireAuth,route(
   return res.status(503).json({error:error.message});
  }
 }));
+app.get('/api/communities/:id/campaign-eligibility',requireAuth,route(async(req,res)=>{
+ const community=String(req.params.id);
+ await organizer(req.userId!,community);
+ const treasuries=(await pool.query(`SELECT e.treasury_id,g.allocation::text AS max_allocation_shannons,
+    CASE WHEN NOT p.enabled THEN 'treasury_disabled'
+     WHEN g.treasury_id IS NOT NULL AND EXISTS (SELECT 1 FROM programmes WHERE treasury_id=e.treasury_id)
+      THEN 'grant_campaign_exists' END AS reason
+  FROM treasury_enrollments e JOIN physical_treasury_accounts p ON p.id=e.physical_account_id
+  LEFT JOIN testnet_funding_grants g ON g.treasury_id=e.treasury_id
+  WHERE e.community_id=$1 ORDER BY e.treasury_id`,[community])).rows;
+ return res.json({eligible:treasuries.some(row=>row.reason===null),treasuries});
+}));
 app.get('/api/communities/:id/treasuries',requireAuth,route(async(req,res)=>{await organizer(req.userId!,String(req.params.id));return res.json((await pool.query('SELECT e.treasury_id,e.custody_description,a.node_public_key,a.network_genesis FROM treasury_enrollments e JOIN physical_treasury_accounts a ON a.id=e.physical_account_id WHERE e.community_id=$1',[req.params.id])).rows);}));
 app.post('/api/communities/:id/programmes',requireAuth,route(async(req,res)=>{const community=String(req.params.id); await organizer(req.userId!,community); if(req.body.treasuryId)return res.status(201).json(await enrolledTreasuries.createProgramme(req.userId!,community,clean(req.body.treasuryId,36),clean(req.body.name),amount(req.body.allocation))); if(await isConfiguredTreasuryOwner(req.userId!))await live!.readiness(); const name=clean(req.body.name), allocation=amount(req.body.allocation), custody=clean(req.body.custody,500), tid=randomUUID(), id=randomUUID(), client=await pool.connect(); try {await client.query('BEGIN'); let treasuryId=tid; if(await isConfiguredTreasuryOwner(req.userId!)){const existing=await client.query('SELECT id,community_id FROM treasury_accounts WHERE adapter_reference=$1 FOR UPDATE',[live!.reference]);if(existing.rowCount){if(existing.rows[0].community_id!==community)throw new Error('Treasury already assigned');treasuryId=existing.rows[0].id;}else await client.query('INSERT INTO treasury_accounts VALUES($1,$2,$3,$4)',[tid,community,custody,live!.reference]);}else await client.query('INSERT INTO treasury_accounts VALUES($1,$2,$3,$4)',[tid,community,custody,'unconfigured']); await client.query("INSERT INTO programmes(id,community_id,treasury_id,name,status,allocation) VALUES($1,$2,$3,$4,'draft',$5)",[id,community,treasuryId,name,allocation]); await client.query('COMMIT');}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();} res.status(201).json({id,name,status:'draft',allocation,readiness:'unverified'});}));
 app.post('/api/programmes/:id/publish',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT community_id FROM programmes WHERE id=$1',[req.params.id]); if(!r.rowCount) return res.status(404).json({error:'Programme not found'}); await organizer(req.userId!,r.rows[0].community_id); await pool.query("UPDATE programmes SET status='published' WHERE id=$1 AND status='draft'",[req.params.id]); return res.json({status:'published',paymentReadiness:'unverified'});}));
