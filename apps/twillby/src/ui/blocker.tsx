@@ -27,7 +27,7 @@ export function BlockerForm({value, onChange}: {value: Draft; onChange: (b: Draf
       <textarea rows={5} value={value.issue} onChange={e => set({issue: e.target.value})} maxLength={ISSUE_MAX} autoFocus
         placeholder="What you tried to do, what you expected, and what happens instead" />
       <small>{value.issue.trim().length < 10 ? 'A sentence or two is enough.' : 'The expert sees exactly this.'}</small></label>
-    <label className="field">Ticket or reference <i className="faint" style={{fontStyle: 'normal'}}>(optional)</i>
+    <label className="field"><span>Ticket or reference <i className="faint" style={{fontStyle: 'normal'}}>(optional)</i></span>
       <input value={value.ticket} onChange={e => set({ticket: e.target.value})} maxLength={TICKET_MAX} placeholder="e.g. SUP-1042" /></label>
     <p className="secret-note"><Icon name="lock" size={16} fill={false} />Never paste keys, passwords or tokens. Describe the problem or share a minimal example.</p>
   </div>;
