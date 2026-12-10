@@ -21,6 +21,8 @@ The payment network is simulated and the displayed local deposit address is a pl
 
 ## Local runtime ownership
 
+For the separate frontend product review stack, build from `apps/twillby` and run `node test/try-local.mjs --frontend`. It serves `http://127.0.0.1:18963`, uses simulator ports 19995 and 19994, and creates `twillby_frontend_review_test` and `twillby_frontend_review_provider_test`. The existing backend review stack can run concurrently.
+
 The product review stack owns ports 18962, 19996 and 19997. The frontend qualification stack uses 18961 and 19998. Both use the WSL PostgreSQL cluster on 55440 with separate databases. Coordinate with the backend owner before stopping the review process or clearing its active runtime files. Keep the WSL qualification cluster available to both stacks.
 
 After an interruption, check the review ledger for pending commerce units. With terminal units only, set `REAL_API_INFO` to the original review run's `runtime.json` and `TWILLBY_RESUME_PRODUCT_REVIEW` to the matching simulator directory containing `routes.json` and `transport`. Run `node test/real-api-local.mjs` with the same disposable review database and fixture environment as the launcher. This reuses the existing accounts, campaigns and routes. Sign in again after recovery if your browser session expired.

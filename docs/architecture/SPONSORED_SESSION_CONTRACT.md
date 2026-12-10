@@ -14,8 +14,8 @@ Read the fragment in the browser, clear it with history replacement, then send s
 
 Use the following existing commerce request and response shapes under `/api/sponsored/commerce`.
 
-- `POST /agreements` takes the usual idempotency key and cap with `funding: "sponsored"` and the case's `blockerId`. Authorization reserves capacity. Continue through the existing explicit customer consent or start operation before spend.
-- `GET /agreements/:id` and `POST /agreements/:id/{start,consent,stop,media-token,notes,planner-return}` apply to the case's own agreements. `POST /units/:id/decision` applies to the case's review units.
+- `POST /agreements` takes the usual idempotency key and cap with `funding: "sponsored"`, `confirm: true` and the case's `blockerId`. Authorization reserves capacity. Continue through the existing explicit customer consent or start operation before spend.
+- `GET /agreements/:id` and `POST /agreements/:id/{start,consent,stop,media-token,planner-return}` apply to the case's own agreements. `POST /units/:id/decision` applies to the case's review units.
 - `POST /external-checkout/context` uses an eligible offer and the existing signed external request proof.
 - `POST /activation/blockers/:id/outcomes` accepts only the case's `customer_report` event.
 

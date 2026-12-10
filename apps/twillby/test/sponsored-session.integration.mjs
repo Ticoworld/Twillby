@@ -1,0 +1,78 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import express from 'express';
+import {commerceFixture} from './commerce-fixture.mjs';
+import {createSponsorIntegration,issueSponsoredSession,recordSponsorMilestone,sponsorHandoff} from '../build/customer-activation.js';
+import {defineMilestone} from '../build/activation-outcomes.js';
+import {commerceRoutes} from '../build/commerce-routes.js';
+import {sponsoredSessionRoutes} from '../build/sponsored-session-routes.js';
+
+const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||process.env.PGDATABASE!=='twillby_frontend_review_test';
+process.env.TWILLBY_HANDOFF_SIGNING_KEY ??= randomUUID();
+
+test('scoped handoff, concurrent reservations, consent, renewal and revocation', {skip}, async()=>{
+ const f=await commerceFixture('resource');
+ const app=express();
+ app.use(express.json());
+ const commerce=commerceRoutes(f.pool,{fee:'5',queue:()=>f.queue,capacity:()=>f.treasury.capacity(),provider:()=>f.provider});
+ app.use('/api/sponsored',sponsoredSessionRoutes(f.pool,commerce,commerce.programmeOffers));
+ const listener=app.listen(0,'127.0.0.1');
+ await new Promise(resolve=>listener.once('listening',resolve));
+ const origin='http://127.0.0.1:'+listener.address().port;
+ const call=(path,body,cookie)=>fetch(origin+'/api/sponsored'+path,{
+  method:body===undefined?'GET':'POST',
+  headers:{'content-type':'application/json',...(cookie?{cookie}:{})},
+  body:JSON.stringify(body),
+ });
+ const cookieFrom=result=>result.headers.getSetCookie()[0].split(';')[0];
+ try{
+  await defineMilestone(f.pool,f.organizer,f.programme,'Check stable inventory totals');
+  const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,{
+   name:'Relay',spendingLimit:'105',offers:[{offerId:f.offer}],returnUrl:'https://relay.example/resume',
+  });
+  const terms={requestKey:randomUUID(),subject:randomUUID(),issue:'Duplicate delivery changed stock'};
+  const old=await issueSponsoredSession(f.pool,integration.secret,terms,false);
+  await defineMilestone(f.pool,f.organizer,f.programme,'Updated success definition');
+  await assert.rejects(issueSponsoredSession(f.pool,integration.secret,{...terms,subject:randomUUID()},false),/key unavailable/);
+  const next=await issueSponsoredSession(f.pool,integration.secret,terms,false);
+  assert.equal(next.caseId,old.caseId);
+  assert.equal((await call('/exchange',{code:old.code})).status,404);
+  const responses=await Promise.all([call('/exchange',{code:next.code}),call('/exchange',{code:next.code})]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,404]);
+  const cookie=cookieFrom(responses.find(r=>r.ok));
+  const view=await (await call('/case',undefined,cookie)).json();
+  assert.equal(view.returnUrl,'https://relay.example/resume');
+  assert.equal(view.blocker.milestone_definition,'Check stable inventory totals');
+  assert.equal(view.allowance.remaining,'105');
+  assert.deepEqual(view.offers.map(o=>o.id),[f.offer]);
+  assert.equal((await call('/commerce/owner-connections',undefined,cookie)).status,404);
+  const request={offerId:f.offer,cap:'105',confirm:true,funding:'sponsored',blockerId:view.blocker.id};
+  const order=data=>call('/commerce/agreements',{...request,key:randomUUID(),...data},cookie);
+  assert.equal((await order({funding:'personal'})).status,404);
+  assert.equal((await order({blockerId:randomUUID()})).status,404);
+  const orders=await Promise.all([order(),order()]);
+  assert.deepEqual(orders.map(r=>r.status).sort(),[201,409]);
+  const agreement=await orders.find(r=>r.ok).json();
+  assert.equal(f.metrics().sends,0);
+  const milestone=await recordSponsorMilestone(f.pool,integration.secret,{
+   ...terms,caseId:old.caseId,eventId:randomUUID(),evidence:'Inventory replay passed',
+  });
+  const status=await sponsorHandoff(f.pool,integration.secret,terms.requestKey,true);
+  assert.equal(status.sponsored_session,true);
+  assert.equal(status.verified_at.toISOString(),milestone.observed_at.toISOString());
+  assert.equal(status.spent_shannons,'0');
+  const restore=await issueSponsoredSession(f.pool,integration.secret,terms,false);
+  const recovered=await call('/exchange',{code:restore.code});
+  assert.equal(recovered.status,200);
+  assert.equal((await call('/case',undefined,cookie)).status,401);
+  const restoredCookie=cookieFrom(recovered);
+  assert.equal((await call('/commerce/agreements/'+agreement.id,undefined,restoredCookie)).status,200);
+  await issueSponsoredSession(f.pool,integration.secret,terms,true);
+  assert.equal((await call('/case',undefined,restoredCookie)).status,401);
+  await assert.rejects(issueSponsoredSession(f.pool,integration.secret,terms,false),/handoff unavailable/);
+ }finally{
+  await new Promise(resolve=>listener.close(resolve));
+  await f.cleanup();
+ }
+});

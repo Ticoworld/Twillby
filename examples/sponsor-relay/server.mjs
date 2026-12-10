@@ -60,7 +60,8 @@ export function referenceApp(config, readiness) {
   const allowed = new Set(cases.values());
   const equal = (left,right) => left.length===right.length && timingSafeEqual(Buffer.from(left),Buffer.from(right));
   async function sponsor(path,body,credential=config.sponsorSecret) {
-    const response = await fetch(twillby+'/api/sponsor-integrations/handoff'+path,{
+    const endpoint=path==='/session'?'session':'handoff'+path;
+    const response = await fetch(twillby+'/api/sponsor-integrations/'+endpoint,{
       method:'POST', redirect:'error', signal:AbortSignal.timeout(9000),
       headers:{authorization:'Bearer '+credential,'content-type':'application/json'},
       body:JSON.stringify(body),
@@ -115,10 +116,14 @@ export function referenceApp(config, readiness) {
             res.writeHead(410);
             return res.end('Judge access has ended');
           }
-          const handoff=await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
-            ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
+          const scoped=prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
+          const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:ISSUE},credential)
+            :await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
+              ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
           const target=new URL(handoff.url);
-          if(target.origin!==twillby || !/^\/app\/join\/[A-Za-z0-9_-]{43}$/.test(target.pathname))throw Error('Unexpected handoff URL');
+          const valid=scoped?target.pathname==='/app/sponsored'&&/^#handoff=[A-Za-z0-9_-]{43}$/.test(target.hash)
+            :/^\/app\/join\/[A-Za-z0-9_-]{43}$/.test(target.pathname);
+          if(target.origin!==twillby||!valid)throw Error('Unexpected handoff URL');
           res.writeHead(303,{Location:target.href});
           return res.end();
         }else if(path==='/verify'){
