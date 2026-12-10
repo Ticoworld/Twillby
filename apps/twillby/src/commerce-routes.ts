@@ -7,7 +7,7 @@ import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
 import {isPlannerChallenge,plannerReturn,verifyPlannerRequest,type PlannerConfig} from './planner-return.js';
-import {activationAccess,activationId,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration} from './customer-activation.js';
+import {activationAccess,activationId,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,replaceActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration} from './customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from './activation-outcomes.js';
 type UserRequest=Request&{userId?:string};
 type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>ReturnType<TreasuryAdapter['capacity']>;programmeCapacity?:(programmeId:string)=>ReturnType<TreasuryAdapter['capacity']>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
@@ -20,8 +20,8 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   catch(error){
    const message=error instanceof Error?error.message:'';
    if(message==='Invalid activation input')return res.status(400).json({error:message});
-   if(message==='Allowance adjustment key reused'||message==='Customer allowance cannot be adjusted')return res.status(409).json({error:message});
-   if(message==='Activation outcome authority required')return res.status(403).json({error:message});
+   if(message==='Allowance adjustment key reused'||message==='Invitation replacement conflict'||message==='Customer allowance cannot be adjusted')return res.status(409).json({error:message});
+   if(message==='Organizer access required'||message==='Activation outcome authority required')return res.status(403).json({error:message});
    if(['Activation campaign unavailable','Activation invitation unavailable','Customer allowance unavailable','Activation blocker unavailable','Activation agreement link unavailable'].includes(message))return res.status(404).json({error:message});
    if(['Activation offers unavailable','Customer allowance unavailable or exhausted','Revoke the redeemed customer allowance','Treasury capacity exceeded'].includes(message))return res.status(409).json({error:message});
    const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
@@ -68,6 +68,10 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   res.set('Cache-Control','no-store');
   const rotated=await rotateSponsorIntegration(pool,user,String(req.params.id),String(req.params.integration));
   return rotated?res.json(rotated):res.status(404).json({error:'Sponsor integration unavailable'});
+ }));
+ router.post('/activation/invitations/:id/replace',route(async(req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  return res.status(201).json(await replaceActivationInvite(pool,user,String(req.params.id),req.body));
  }));
  router.post('/activation/invitations/:id/revoke',route(async(req,res,user)=>res.json(await revokeActivationInvite(pool,user,String(req.params.id)))));
  router.post('/activation/allowances/:id/revoke',route(async(req,res,user)=>res.json(await revokeCustomerAllowance(pool,user,String(req.params.id),queue()))));
@@ -121,6 +125,17 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   const profile=(await pool.query('SELECT p.* FROM commerce_provider_profiles p JOIN commerce_provider_enrollments e ON e.profile_id=p.id WHERE p.id=$1 AND e.owner_id=$2 AND p.enabled',[req.body.profileId,user])).rows[0];if(!profile)throw Error('Responsible provider required');
   return res.status(201).json(await config.provider(profile).request('/resources',{host:user,title:text(req.body.title,120),markdown:text(req.body.markdown,48000)}));
  }));
+ router.get('/provider-earnings',route(async(_req,res,user)=>res.json((await pool.query(`
+  SELECT sponsor.id AS sponsor_id,sponsor.name AS sponsor_name,profile.network,
+    COUNT(DISTINCT a.id)::int AS paid_agreements,COUNT(*)::int AS settled_units,
+    SUM(u.amount_shannons)::text AS provider_principal_shannons,
+    SUM(u.actual_fee_shannons)::text AS network_fee_shannons,
+    SUM(u.amount_shannons+u.actual_fee_shannons)::text AS sponsor_debit_shannons
+  FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id
+  JOIN programmes p ON p.id=a.programme_id JOIN communities sponsor ON sponsor.id=p.community_id
+  JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles profile ON profile.id=o.profile_id
+  WHERE o.host_id=$1 AND a.funding='sponsored' AND u.state='settled'
+  GROUP BY sponsor.id,sponsor.name,profile.network ORDER BY sponsor.name,sponsor.id,profile.network`,[user])).rows)));
  router.get('/profiles',route(async(_req,res,user)=>{
   const profiles=(await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows;
   return res.json(await Promise.all(profiles.map(async profile=>({...profile,...await providerAvailability(profile.id)}))));

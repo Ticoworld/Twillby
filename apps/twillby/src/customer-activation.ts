@@ -215,7 +215,7 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
   const token=createHmac('sha256',signingKey).update('twillby-sponsor-handoff:v2:'+row.id+':'+requestKey).digest('base64url');
   const existing=(await client.query(`SELECT i.id AS "invitationId",i.expires_at AS "expiresAt",s.expires_at AS "allowanceExpiresAt",
    i.used_by IS NOT NULL AS accepted,s.revoked_at IS NOT NULL AS revoked,c.id AS "caseId",c.issue,c.reused_allowance_id,
-   i.token_hash=$3 AS legacy, scoped.case_id IS NOT NULL AS scoped
+   i.token_hash=$3 AS legacy, scoped.case_id IS NOT NULL AS scoped, scoped.revoked_at IS NOT NULL AS scoped_revoked
    FROM invitations i JOIN activation_invitation_policies s ON s.invitation_id=i.id
    LEFT JOIN sponsor_activation_cases c ON c.invitation_id=i.id
    LEFT JOIN sponsored_sessions scoped ON scoped.case_id=c.id
@@ -237,7 +237,7 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
      LEFT JOIN activation_blocker_agreements l ON l.blocker_id=c.blocker_id
      LEFT JOIN commerce_agreements a ON a.id=l.agreement_id
      WHERE c.id=$1 GROUP BY c.id,o.observed_at`,[existing.caseId])).rows[0];
-    return {accepted:existing.accepted,closed:existing.revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,
+    return {accepted:existing.accepted,closed:existing.revoked||existing.scoped_revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,
      cost_per_verified_milestone_shannons:progress.verified_at?progress.spent_shannons:null,
      ...(existing.scoped?{sponsored_session:true}:{})};
    }
@@ -444,6 +444,39 @@ export async function redeemActivationInviteForMember(client:PoolClient,user:str
    [user,invite.id,blockerId,invite.programme_id]);
   await client.query('UPDATE invitations SET used_by=$1 WHERE id=$2',[user,invite.id]);
   return {communityId:invite.community_id,programmeId:invite.programme_id,...(allowanceId?{allowanceId}:{}),...(blockerId?{blockerId,issue:activation.issue}:{})};
+}
+
+export function replaceActivationInvite(pool:Pool,user:string,id:string,input:any){
+ id=activationId(id);
+ const requestKey=sponsorRequestKey(input?.key);
+ const expiresAt=new Date(description(input?.expiresAt,40));
+ if(!Number.isFinite(+expiresAt))throw Error('Invalid activation input');
+ const signingKey=process.env.TWILLBY_HANDOFF_SIGNING_KEY??process.env.BETTER_AUTH_SECRET;
+ if(!signingKey)throw Error('Activation invitation unavailable');
+ const token=createHmac('sha256',signingKey).update('twillby-replace-invite:v1:'+id+':'+requestKey).digest('base64url');
+ return activationTransaction(pool,async client=>{
+  const original=(await client.query(`SELECT i.programme_id,i.used_by,s.spending_limit,s.expires_at,s.recipient_id,s.revoked_at
+   FROM invitations i JOIN programmes p ON p.id=i.programme_id
+   JOIN activation_invitation_policies s ON s.invitation_id=i.id
+   WHERE i.id=$1 AND s.sponsor_integration_id IS NULL FOR UPDATE OF p,i,s`,[id])).rows[0];
+  if(!original)throw Error('Activation invitation unavailable');
+  await organizer(client,user,original.programme_id);
+  const retry=(await client.query(`SELECT i.id AS "invitationId",i.expires_at AS "expiresAt",s.expires_at AS "allowanceExpiresAt"
+   FROM invitations i JOIN activation_invitation_policies s ON s.invitation_id=i.id
+   WHERE i.token_hash=$1 AND i.programme_id=$2`,[digest(token),original.programme_id])).rows[0];
+  if(retry){
+   if(+retry.expiresAt!==+expiresAt)throw Error('Invitation replacement conflict');
+   return {...retry,token};
+  }
+  if(original.used_by||original.revoked_at)throw Error('Invitation replacement conflict');
+  const offers=(await client.query(`SELECT offer_id AS "offerId",spending_limit AS "spendingLimit"
+    FROM activation_invitation_offers WHERE invitation_id=$1`,[id])).rows;
+  await client.query('UPDATE activation_invitation_policies SET revoked_at=clock_timestamp() WHERE invitation_id=$1',[id]);
+  return issueInvite(client,user,original.programme_id,{
+   offers,spendingLimit:original.spending_limit,recipientId:original.recipient_id,
+   expiresAt:expiresAt.toISOString(),allowanceExpiresAt:original.expires_at.toISOString(),
+  },token);
+ });
 }
 
 export async function revokeActivationInvite(pool:Pool,user:string,id:string){

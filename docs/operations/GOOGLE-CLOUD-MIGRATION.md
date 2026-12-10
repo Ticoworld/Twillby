@@ -20,3 +20,13 @@ The Twillby project alerts at 25%, 50%, 75% and 100% of a $5 gross spend budget.
 Before parking the VM, stop the public tunnel. Check for unfinished agreements, commerce units, orders, reward attempts and dispatch claims. Keep the workers up if a live commitment needs reconciliation. Take a fresh ledger backup before stopping the instance. Run public health checks after bringing the VM back up. Pause scheduled public probes during intentional downtime and re-enable them when continuous operation starts.
 
 Install the retained systemd units and deployment scripts under `scripts/`. Keep private service definitions and credentials under `~/twillby-private` and signer stores under `~/twillby-native`. The ledger backup service uses the protected `ledger-backup.pgpass`. Enable the Linux workers only after fencing the source and creating the host's activation marker at `/etc/twillby/live-enabled`.
+
+## December 10 recovery qualification
+
+The retained app, Relay and Planner responded with HTTP 200 after the VM boot. The served app entry was `index-COaF858O.js` with SHA-256 `30e3d6820af90261af3063b19828310884922484a97b19c656589c9a44375613`. The protected bundle under `twillby-backups/qualification-20261210.v5ZxL7Fb` contains the served app and backend, app and integration configuration, the current PostgreSQL archive, and a fresh snapshot of the stopped native stores. Off-host copies of all three archives match their recorded SHA-256 digests.
+
+The PostgreSQL archive restored with a private Unix socket and no TCP listener. The canonical database restored all 41 applied migrations, 45 agreements and 36 dispatch claims. Before the tunnel closed for parking, the live ledger showed no open commerce agreements or nonterminal dispatch claims. The backup service raced PostgreSQL readiness at boot. The deployed backup script now waits for PostgreSQL and the backup unit depends on that service. The backup service returned success after the change.
+
+Existing independent-sponsor payments ending `00526e4d` and `c63753a5` each still returned sender Success and provider Paid. This was a read-only check of historical settlements. The historical `49ca` reference was absent from the cloud payment tables searched. The source ledger or full original payment hash and signer identity remain necessary to query that transfer directly. Its status remains unresolved.
+
+Rollback uses the preserved binaries and runtime configuration against the current ledger and original signers. A database or native archive restore belongs in disaster recovery and requires reconciliation of writes after the snapshot before payment services resume.
