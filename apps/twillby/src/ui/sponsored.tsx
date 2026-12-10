@@ -107,8 +107,8 @@ function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload
   const charge = BigInt(offer.rate_shannons) + fee;
   return <section className="sp-card" aria-label="Approve purchase"><span className="eyebrow">{app ? app.name + ' is asking' : 'Another app is asking'}</span>
     <h2>{offer.title}</h2>
-    <p className="muted">{app === undefined ? 'Checking the request…' : app ? 'Verified request from ' + hostOf(app.origin) + '.' : 'We could not verify which app sent this. Only continue if you started it.'} You pay 0 CKB. {c.sponsorName} pays at most {money(String(charge))}.</p>
-    <div><Button tone="primary" busy={busy} disabled={app === undefined} onClick={() => { setBusy(true); void run(async () => {
+    <p className="muted">{app === undefined ? 'Checking the request…' : app ? 'Verified request from ' + hostOf(app.origin) + '.' : 'This checkout could not be verified. Reopen checkout from the external service to try again.'} You pay 0 CKB. {c.sponsorName} pays at most {money(String(charge))}.</p>
+    <div><Button tone="primary" busy={busy} disabled={!app || busy} onClick={() => { setBusy(true); void run(async () => {
       const a = await api<{id: string}>(S + '/commerce/agreements', 'POST', {offerId, key: crypto.randomUUID(), cap: String(charge), funding: 'sponsored', confirm: true, blockerId: c.blocker.id});
       sessionStorage.setItem('twillby:planner:' + a.id, challenge);
       if (offer.kind === 'resource') await api(S + '/commerce/agreements/' + a.id + '/start', 'POST', {});
