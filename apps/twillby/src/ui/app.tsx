@@ -39,7 +39,8 @@ function Shell({member}: {member: Member}) {
   const seg = path.split('/');
   const section = seg[2] ?? 'home';
   const payout = section === 'wallet' && new URLSearchParams(search).get('for') === 'payout';
-  const mode = section === 'organizer' ? 'campaigns' : section === 'provider' || payout ? 'expert' : 'customer';
+  const hosting = section === 'communities' && seg[6] === 'activity' && !!data?.programmes.some(v => v.activity.some(x => x.id === seg[7] && x.host_id === member.id));
+  const mode = section === 'organizer' ? 'campaigns' : section === 'provider' || payout || hosting ? 'expert' : 'customer';
   const isFounder = !!data?.communities.some(c => c.role === 'organizer');
   // A founder signs in to run a campaign, not to buy help: open the campaign workspace unless they chose the customer view or already use help themselves.
   useEffect(() => {
@@ -73,7 +74,7 @@ function Shell({member}: {member: Member}) {
       <ErrorBoundary key={path}><main>{!data ? (error ? <div className="page"><ErrorPanel message={error} retry={() => void refresh()} /></div> : <PageSkeleton />) : <Route member={member} seg={seg} />}</main></ErrorBoundary>
     </div>
     <Capsule />
-    <div className="dock">{nav('nav')}</div>
+    {section !== 'join' && <div className="dock">{nav('nav')}</div>}
   </div>;
 }
 

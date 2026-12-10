@@ -328,3 +328,13 @@ Measured on fixtures (not the real backend): from the sponsor handoff, a guide i
 
 ### Not yet validated
 - The real-backend sponsored journey and genuine LiveKit/Pudge runs. The frontend review database `twillby_frontend_review_test` holds migration `042_sponsored_sessions.sql` with a checksum that does not match the committed file (applied before the commit), so `try-local --frontend` stops at migration. Needs Codex to reconcile or recreate that database.
+
+## v10 — expert desk, host room, invitation arrival
+
+Merged Codex's `b6aa334` (sponsored frontend integrated, backend qualified). Frontend only.
+
+- **Expert desk leads with what needs the expert**: "Waiting for your review", "Customer is in the room", or a calm "Nothing needs you right now" / "N requests are waiting for customers to start", before any totals.
+- **Host view of a session or case** is no longer shown as the customer's: breadcrumb is Expert desk, the workspace rail stays on Expert, and the wording speaks to the expert (Earned, Most you can earn, Earning per block, "{sponsor} pays you for each block that runs while you are both connected").
+- **Invitation arrival** shows the three steps (describe, pick help, get unstuck), says accepting charges nothing, hides the Home/Find help dock while the visitor is deciding, and the "Invitation" tag is centred. "Ticket or reference (optional)" no longer wraps onto two lines.
+- **Dark mode** was reviewed on Home (task hero), expert onboarding, invitation arrival, expert desk, host case, organizer, sponsored and funds at mobile and desktop (`docs/evidence/screenshots/dark/`). No contrast or layout defects found beyond those fixed above; axe passes in both schemes.
+- **Real backend (port 18963)** with the review stack's seeded accounts: expert desk and customer Home render against real data with my build served from `dist` (`docs/evidence/screenshots/real-frontend/`). The seeded stack has only two finished guide purchases and no open problem, so the task hero, review delivery and live room were not exercised against it.

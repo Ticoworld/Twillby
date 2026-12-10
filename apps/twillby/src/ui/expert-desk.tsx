@@ -23,6 +23,7 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
   const bySponsor = useMemo(() => { const m = new Map<string, {n: number; sum: bigint}>(); for (const c of cases) if (c.item.state === 'finished') { const k = c.view.community.name, e = m.get(k) ?? {n: 0, sum: 0n}; m.set(k, {n: e.n + 1, sum: e.sum + BigInt(c.item.spent_shannons)}); } return [...m.entries()].sort((a, b) => (b[1].sum > a[1].sum ? 1 : -1)); }, [cases]);
 
   return <section className="desk-wrap" aria-label="Cases">
+    <UpNext cases={cases} />
     <div className="earn-line"><div><Amount value={String(settled)} className="" /><small>settled to you</small></div>
       <div><b className="num">{open}</b><small>{open === 1 ? 'case open' : 'cases open'}</small></div>
       <div><b className="num">{done}</b><small>{done === 1 ? 'case finished' : 'cases finished'}</small></div></div>
@@ -37,6 +38,18 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
         {narrow && <Sheet open={!!current} onClose={() => setSel('')} title={current?.item.title || 'Case'}>{current && <CaseDetail c={current} bare />}</Sheet>}
       </div>}
   </section>;
+}
+
+/** What needs the expert now, before any totals. */
+function UpNext({cases}: {cases: Case[]}) {
+  const kindOf = (c: Case) => c.view.offers.find(o => o.id === c.item.offer_id)?.kind;
+  const deliver = cases.find(c => kindOf(c) === 'review' && c.item.state === 'stopping');
+  const live = cases.find(c => kindOf(c) === 'session' && c.item.state === 'active');
+  const waiting = cases.filter(c => c.item.state === 'authorized');
+  if (!deliver && !live && !waiting.length) return cases.length ? <p className="upnext quiet" role="status"><Icon name="check" size={18} />Nothing needs you right now. New requests appear here.</p> : null;
+  const c = deliver ?? live;
+  if (c) return <a className="upnext now" href={receiptPath(c.view, c.item.id)}><span className="grow"><small>{deliver ? 'Waiting for your review' : 'Customer is in the room'}</small><b>{c.item.title}</b><small>Paid by {c.view.community.name}</small></span><span className="btn primary small">{deliver ? 'Open and deliver' : 'Join the room'}</span></a>;
+  return <p className="upnext quiet" role="status"><Icon name="clock" size={18} />{waiting.length === 1 ? '1 request is waiting for the customer to start.' : waiting.length + ' requests are waiting for customers to start.'} You will be told here when you are needed.</p>;
 }
 
 function CaseDetail({c, bare}: {c: Case; bare?: boolean}) {

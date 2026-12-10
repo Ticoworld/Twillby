@@ -63,7 +63,9 @@ export function Invite({token}: {token: string}) {
     <h1>{pv ? pv.sponsor_name + ' will pay an expert to help you.' : 'You have been invited to get expert help.'}</h1>
     {pv?.milestone_definition && <p className="muted">The goal: <b>{pv.milestone_definition}</b></p>}
     <p>You pay nothing{pv ? <>. {money(pv.spending_limit)} is set aside for you and stays available for {Math.max(1, Math.round((Date.parse(pv.allowance_expires_at) - Date.now()) / 86400000))} days after you accept</> : ''}.</p>
+    <ol className="hows" style={{justifyContent: 'center', marginBottom: 4}}><li><span className="n">1</span>Describe what is stuck</li><li><span className="n">2</span>Pick the help that fits</li><li><span className="n">3</span>Get unstuck</li></ol>
     <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept and describe my problem'}</Button>
+    {pv && <small className="faint">Accepting does not charge you anything. {pv.sponsor_name} decides what it covers.</small>}
   </div></div>;
 }
 
