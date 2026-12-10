@@ -24,8 +24,8 @@ const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month
 const CAP_DAYS = 29;
 
 const bodyOf = (cycleId: string, activity: string) => ({
-  events: `{"cycleId":"${cycleId}","subject":"customer-8421","eventId":"order-77120","activity":"${activity}"}`,
-  status: `{"cycleId":"${cycleId}","subject":"customer-8421"}`,
+  events: `{"cycleId":"${cycleId}","subject":"customer-8421-a1b2c3","eventId":"order-77120-paid-01","activity":"${activity}"}`,
+  status: `{"cycleId":"${cycleId}","subject":"customer-8421-a1b2c3"}`,
 });
 const code = (origin: string, cycleId: string, activity: string, lang: 'curl' | 'node') => {
   const b = bodyOf(cycleId, activity), root = origin + '/api/sponsor-integrations/incentives/';
@@ -65,7 +65,8 @@ curl -X POST ${root}handoff \\
 
 /** Organizer: fund a benefit that customers unlock by doing something that matters to the business, redeemed through the services already approved on the campaign. */
 export function Benefits({view}: {view: ProgrammeView}) {
-  const {run, toast} = useApp();
+  const {run, toast, data} = useApp();
+  const fee = BigInt(data?.status.maxFeeShannons ?? '0');
   const [busy, act] = useAction(run);
   const pid = view.programme.id;
   const offers = view.offers.filter(o => o.state === 'published');
@@ -93,6 +94,8 @@ export function Benefits({view}: {view: ProgrammeView}) {
   const b = budget.value;
   const room = b ? BigInt(b.allocation) - BigInt(b.spent) - BigInt(b.reserved) - BigInt(b.task_reserved) : null;
   const over = room !== null && total > room;
+  const cheapest = offers.filter(o => chosen.includes(o.id)).reduce<bigint | null>((m, o) => { const r = BigInt(o.rate_shannons) + fee; return m === null || r < m ? r : m; }, null);
+  const tooSmall = !!amount && cheapest !== null && BigInt(amount) < cheapest;
   const valid = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(activity) && Number.isInteger(n) && n >= 1 && n <= 1000 && Number.isInteger(a) && a >= 1 && !!amount && chosen.length > 0 && closes < redeem && redeem <= day(CAP_DAYS) && closes > day(0);
   const noun = kind === 'custom' ? 'times' : preset[3];
   const origin = location.origin;
@@ -128,7 +131,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
       <Connect cycle={made.cycle} origin={origin} lang={lang} setLang={setLang} copy={copy} />
       <div><Button tone="soft" onClick={() => setMade(null)}>Done</Button></div>
     </section> : <div className="integ-grid">
-      <form className="col" style={{gap: 20}} onSubmit={e => { e.preventDefault(); if (valid && !over) void create(); }}>
+      <form className="col" style={{gap: 20}} onSubmit={e => { e.preventDefault(); if (valid && !over && !tooSmall) void create(); }}>
         <section className="panel col" style={{gap: 12}} aria-labelledby="b1"><h3 id="b1" style={{margin: 0}}>1. What should customers do?</h3>
           <div className="chips" role="group" aria-label="Qualifying activity">{KINDS.map(([k, label]) => <button type="button" key={k} className={'chip' + (kind === k ? ' on' : '')} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}</div>
           <div className="row wrap" style={{gap: 12}}>
@@ -141,11 +144,12 @@ export function Benefits({view}: {view: ProgrammeView}) {
 
         <section className="panel col" style={{gap: 12}} aria-labelledby="b2"><h3 id="b2" style={{margin: 0}}>2. What do they unlock?</h3>
           <div className="row wrap" style={{gap: 12}}>
-            <label className="field" style={{flex: '1 1 160px'}}>Most each customer can use (CKB)<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /></label>
+            <label className="field" style={{flex: '1 1 160px'}}>Most each customer can use (CKB)<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="e.g. 20" required /><small>{cheapest !== null ? 'The cheapest selected service needs ' + money(String(cheapest)) + ' set aside.' : ''}</small></label>
             <label className="field" style={{flex: '1 1 140px'}}>Customers who can unlock<input inputMode="numeric" value={awards} onChange={e => setAwards(e.target.value)} required /></label>
           </div>
           {offers.length > 1 ? <fieldset className="pick"><legend>Services they can use</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>
             : <p className="muted small" style={{margin: 0}}>Customers can use <b>{offers[0].title}</b>.</p>}
+          {tooSmall && <p className="notice bad" role="alert"><Icon name="alert" size={20} /><span>This is less than the cheapest service you selected ({money(String(cheapest))}), so customers could not use their benefit. Raise the amount or choose cheaper services.</span></p>}
           <p className={'notice ' + (over ? 'bad' : '')} role={over ? 'alert' : 'note'}><Icon name={over ? 'alert' : 'lock'} size={20} /><span>{total > 0n ? <>This sets aside <b>{money(String(total))}</b> from your campaign budget as soon as you publish{room !== null ? <>, and you have about {money(String(room > 0n ? room : 0n))} free</> : null}. {over ? 'That is more than is free. Lower the amount or the number of customers.' : 'Slots nobody unlocks are released when activity ends. Unlocked benefits that go unused are released when they expire.'}</> : 'Enter an amount and a number of customers to see what this sets aside.'}</span></p>
         </section>
 
@@ -158,7 +162,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
           <p className="muted small" style={{margin: 0}}>Each benefit runs on its own key and lasts up to {CAP_DAYS} days. To run another, create it after this one ends.</p>
         </section>
         {error && <p className="notice bad" role="alert"><Icon name="alert" size={18} /><span>{error}</span></p>}
-        <div><Button tone="primary" busy={busy} disabled={!valid || over}>Publish benefit</Button>{!valid && <small className="muted" style={{marginLeft: 10}}>{!activity ? 'Name the activity.' : closes >= redeem ? 'Redemption must end after earning ends.' : 'Check the numbers.'}</small>}</div>
+        <div><Button tone="primary" busy={busy} disabled={!valid || over || tooSmall}>Publish benefit</Button>{!valid && <small className="muted" style={{marginLeft: 10}}>{!activity ? 'Name the activity.' : closes >= redeem ? 'Redemption must end after earning ends.' : 'Check the numbers.'}</small>}</div>
       </form>
       <Preview company={view.community.name} activity={activity} count={n} kind={kind} noun={noun} limit={amount} until={redeem} />
     </div>}
@@ -185,7 +189,7 @@ function Connect({cycle, origin, lang, setLang, copy}: {cycle: Cycle; origin: st
     <p className="muted small" style={{margin: 0}}>Three calls from your server. Never from a browser: the key must stay private, and the activity must come from your own records.</p>
     <Segmented label="Language" value={lang} onChange={setLang} options={[['curl', 'curl'], ['node', 'Node']]} />
     <div className="code"><pre tabIndex={0}>{text}</pre><button type="button" className="link small" onClick={() => void copy(text, 'Code')}>Copy</button></div>
-    <ul className="rules"><li>The customer is identified by an opaque <code>subject</code> that you keep the same every time.</li><li>Reusing an <code>eventId</code> for a different customer returns <b>409</b>.</li><li>Unlocking uses up one slot. Twillby never pays anything until the customer approves a service.</li></ul></div>;
+    <ul className="rules"><li>The customer is identified by an opaque <code>subject</code> that you keep the same every time. <code>subject</code> and <code>eventId</code> are 16 to 128 characters: letters, digits, <code>_</code> or <code>-</code>.</li><li>Reusing an <code>eventId</code> for a different customer returns <b>409</b>.</li><li>Unlocking uses up one slot. Twillby never pays anything until the customer approves a service.</li></ul></div>;
 }
 
 /** The customer's path with this business's own activity and terms, from their product to the service they pick. Nothing here moves money. */

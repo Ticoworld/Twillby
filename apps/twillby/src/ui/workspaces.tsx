@@ -22,7 +22,7 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['benefits', 'Benefits', 'refresh'], ['rewards', 'Rewards', 'gift']] as const;
+export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['benefits', 'Benefits', 'refresh'], ['rewards', 'Contributions', 'gift']] as const;
 export type OrgTab = (typeof ORG_NAV)[number][0];
 export const orgTab = (search: string): OrgTab => { const t = new URLSearchParams(search).get('tab'); return ORG_NAV.some(([k]) => k === t) ? t as OrgTab : 'overview'; };
 
@@ -174,7 +174,7 @@ function Rewards({view}: {view: ProgrammeView}) {
   const ready = view.programme.status === 'published';
   return <div className="cockpit">
     <div className="col" style={{gap: 14}}>
-      <div className="row between"><h2>Rewards for contributions</h2><Button tone="primary" small onClick={() => setOpen(true)}><Icon name="plus" size={16} fill={false} />New task</Button></div>
+      <div className="row between"><h2>Paid contributions</h2><Button tone="primary" small onClick={() => setOpen(true)}><Icon name="plus" size={16} fill={false} />New task</Button></div>
       {!view.tasks.length ? <Empty spot="earnings" title="No tasks yet"><p>Create a task with a reward. Publishing reserves its maximum budget from the programme.</p></Empty> : view.tasks.map(t => <div className="panel" key={t.id}>
         <div className="row wrap between"><div><span className={'tag ' + (t.state === 'published' ? 'mint' : '')}>{t.state}</span> <span className="small faint">{t.approved_awards}/{t.max_awards} awards · {t.submission_count} submissions</span><h3 style={{marginTop: 6}}>{t.title}</h3></div><span className="num" style={{fontSize: '1.2rem'}}>{money(t.reward_each)}</span></div>
         <p className="muted small" style={{margin: '6px 0 12px'}}>{t.description}</p>
@@ -228,10 +228,10 @@ export function Provider({member}: {member: Member}) {
 /** First run for an independent expert: what happens, in order, and what to do now. */
 function ExpertStart() {
   return <section className="panel" aria-label="Get set up">
-    <h2 style={{margin: '0 0 4px'}}>Get paid to unblock customers</h2>
-    <p className="muted" style={{margin: '0 0 18px'}}>Sponsors fund your help for their stuck customers. You are paid to your own payout account for delivered work.</p>
+    <h2 style={{margin: '0 0 4px'}}>Get paid to help customers succeed</h2>
+    <p className="muted" style={{margin: '0 0 18px'}}>Organizations fund your help for their customers, from a first success to getting unstuck. You are paid to your own payout account for delivered work.</p>
     <ol className="setup">
-      <li><div className="setup-n">1</div><div className="setup-b"><h3>Add where you get paid</h3><p className="small muted">Link the Fiber account that receives your earnings. To prove it is yours you sign a small test invoice in Funds. You never pay it.</p><a className="btn primary small" href="/app/wallet?for=payout">Add payout account</a></div></li>
+      <li><div className="setup-n">1</div><div className="setup-b"><h3>Add where you get paid</h3><p className="small muted">Link the Fiber account that receives your earnings. To prove it is yours you sign a small test invoice in Payouts. You never pay it.</p><a className="btn primary small" href="/app/wallet?for=payout">Add payout account</a></div></li>
       <li><div className="setup-n">2</div><div className="setup-b"><h3>Describe what you offer</h3><p className="small muted">A live session, a written review or a guide. Say what the customer receives and set your price. Available once your payout account is verified.</p></div></li>
       <li><div className="setup-n">3</div><div className="setup-b"><h3>A sponsor approves it</h3><p className="small muted">Approved services are offered to the sponsor&apos;s customers, and their problems arrive here. If a sponsor invited you, open their invitation link first.</p></div></li>
     </ol>
