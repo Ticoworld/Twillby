@@ -125,14 +125,15 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   const profiles=(await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows;
   return res.json(await Promise.all(profiles.map(async profile=>({...profile,...await providerAvailability(profile.id)}))));
  }));
- router.get('/programmes/:id/offers',route(async(req,res,user)=>{
-  const offers=await listCommerceOffers(pool,user,String(req.params.id));
-  return res.json(await Promise.all(offers.map(async offer=>{
+ const programmeOffers=async(user:string,programme:string,allowed?:ReadonlySet<string>)=>{
+  const offers=await listCommerceOffers(pool,user,programme);
+  return Promise.all(offers.filter(offer=>!allowed||allowed.has(offer.id)).map(async offer=>{
    const provider_availability=await providerAvailability(offer.profile_id);
    const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
    return {...offer,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
-  })));
- }));
+  }));
+ };
+ router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await programmeOffers(user,String(req.params.id)))));
  router.post('/offers',route(async(req,res,user)=>res.status(201).json(await createCommerceOffer(pool,user,{programmeId:text(req.body.programmeId,36),profileId:text(req.body.profileId,36),hostAccountId:text(req.body.hostAccountId,36),kind:req.body.kind,resourceId:req.body.resourceId,title:text(req.body.title,120),brief:text(req.body.brief,12000),rate:money(req.body.rate),unitSeconds:req.body.unitSeconds,maxUnits:req.body.maxUnits,reviewSeconds:req.body.reviewSeconds,authority:req.body.authority,requirements:req.body.requirements}))));
  router.post('/offers/:id/publish',route(async(req,res,user)=>res.json(await publishCommerceOffer(pool,user,String(req.params.id)))));
  router.post('/offers/:id/sponsorships',route(async(req,res,user)=>{
@@ -235,5 +236,5 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   const unit=(await pool.query('SELECT u.* FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id WHERE u.id=$1 AND a.member_id=$2 AND a.funding=$3',[req.params.id,user,'personal'])).rows[0];
   if(!unit||!['bound','ambiguous','held'].includes(unit.state))throw Error('Invalid commercial input');return res.json({id:unit.id,invoice:unit.invoice,paymentHash:unit.payment_hash,amount:unit.amount_shannons,maxFee:unit.max_fee_shannons});
  }));
- return router;
+ return Object.assign(router,{programmeOffers});
 }

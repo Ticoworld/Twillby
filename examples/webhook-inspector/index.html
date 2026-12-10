@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webhook Delivery Inspector</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+  <h1>Webhook Delivery Inspector</h1>
+  <p>Inspect a sanitized delivery trace for retries, changed payloads under the same event ID, and stale inventory revisions.</p>
+  <p><a href="/checkout?mode=sponsored">Open with Twillby sponsorship</a></p>
+  <p id="receipt-status" role="status"></p>
+  <section id="inspector" hidden>
+    <h2>Inspect your trace</h2>
+    <form>
+      <label>JSON array of deliveries
+        <textarea name="deliveries" rows="9" maxlength="120000" required></textarea>
+      </label>
+      <button type="submit">Analyze deliveries</button>
+      <button type="button" id="sample">Load sample</button>
+    </form>
+    <p>Use records with id, sku, type, revision and quantity. Analysis runs in this browser.</p>
+    <p id="error" role="status"></p>
+    <ol id="findings" aria-live="polite"></ol>
+    <h2 id="resource-title"></h2>
+    <pre id="resource"></pre>
+  </section>
+</main>
+<script type="module" src="/planner.js"></script>
+</html>

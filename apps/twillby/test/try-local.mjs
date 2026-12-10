@@ -7,6 +7,9 @@ import {setTimeout as delay} from 'node:timers/promises';
 import pg from 'pg';
 import {seedProductReview} from './seed-product-review.mjs';
 
+const frontend=process.argv.includes('--frontend');
+const database=frontend?'twillby_frontend_review_test':'twillby_product_review_test';
+const providerDatabase=frontend?'twillby_frontend_review_provider_test':'twillby_product_review_provider_test';
 const folder=mkdtempSync(join(tmpdir(),'twillby-product-review-'));
 const info=join(folder,'runtime.json');
 const postgres='/home/timot/.local/opt/twillby-postgres16-16.15-20261206/usr/lib/postgresql/16/bin';
@@ -15,7 +18,7 @@ const started=spawnSync('wsl.exe',['-d','Ubuntu','-e','bash','-lc',
  {stdio:'inherit'});
 if(started.status!==0)throw Error('Start the disposable WSL qualification database first');
 const admin={...process.env,PGHOST:'127.0.0.1',PGPORT:'55440',PGUSER:'uiqual',PGPASSWORD:'uiqual-local-only',
- PGDATABASE:'twillby_product_review_test',TWILLBY_TEST_DATABASE:'1',NODE_ENV:'test'};
+ PGDATABASE:database,TWILLBY_TEST_DATABASE:'1',NODE_ENV:'test'};
 delete admin.DATABASE_URL;
 async function connectToQualificationCluster(){
  const deadline=Date.now()+30000;
@@ -36,7 +39,7 @@ async function connectToQualificationCluster(){
 }
 const cluster=await connectToQualificationCluster();
 try{
- for(const [name,owner] of [[admin.PGDATABASE,'uiqual'],['twillby_product_review_provider_test','twillby_app']]){
+ for(const [name,owner] of [[admin.PGDATABASE,'uiqual'],[providerDatabase,'twillby_app']]){
   const result=await cluster.query('SELECT 1 FROM pg_database WHERE datname=$1',[name]);
   if(!result.rowCount)await cluster.query('CREATE DATABASE '+name+' OWNER '+owner);
  }
@@ -48,13 +51,13 @@ if(migration.status!==0)throw Error('Local database migration failed (see migrat
 const db=new pg.Client({host:admin.PGHOST,port:Number(admin.PGPORT),user:admin.PGUSER,password:admin.PGPASSWORD,database:admin.PGDATABASE});
 await db.connect();
 try{
- await db.query('GRANT CREATE ON DATABASE twillby_product_review_test TO twillby_app');
+ await db.query('GRANT CREATE ON DATABASE '+database+' TO twillby_app');
  await db.query('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO twillby_app');
  await db.query('GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO twillby_app');
 }finally{await db.end();}
 
 const env={...admin,PGUSER:'twillby_app',PGPASSWORD:'uiqual-app-local',TWILLBY_TEST_DISABLE_AUTH_RATE_LIMIT:'1',
- TWILLBY_LOCAL_PRODUCT_FIXTURE:'1',NODE_ENV:'test',REAL_API_INFO:info};
+ TWILLBY_LOCAL_PRODUCT_FIXTURE:'1',TWILLBY_FRONTEND_REVIEW:frontend?'1':'0',NODE_ENV:'test',REAL_API_INFO:info};
 const child=spawn(process.execPath,['test/real-api-local.mjs'],{env,stdio:['ignore','ignore','inherit']});
 const stopped=new Promise(resolve=>child.once('exit',resolve));
 const shutdown=()=>child.kill();

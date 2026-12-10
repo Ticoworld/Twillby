@@ -13,6 +13,8 @@ const historicalLineEndings=new Set([
   '029_browser_wallet_enrollment.sql','030_browser_product_admission.sql',
   '031_browser_wallet_provisioning.sql','032_browser_opening_reconciliation.sql',
   '033_browser_opening_response_recovery.sql','034_browser_wallet_generations.sql',
+  '035_abandoned_browser_opening.sql',
+  'commerce_provider_002.sql','commerce_provider_003.sql',
 ]);
 const sha256=(source:string)=>createHash('sha256').update(source).digest('hex');
 
@@ -20,10 +22,15 @@ export function matchesAppliedMigration(name:string,source:string,stored:string)
   if(sha256(source)===stored)return true;
   const lf=source.replace(/\r\n/g,'\n');
   if(historicalLineEndings.has(name))return [lf,lf.replace(/\n/g,'\r\n')].some(bytes=>sha256(bytes)===stored);
-  // The retained fee migration has LF between statements and CRLF at EOF.
-  return name==='003_fees.sql'
-    && stored==='06cbb93b10d1bd67e92f4eed7d1adc561117af22a9a4ca373b4a33b9fb0d527c'
-    && sha256(lf.replace(/\n$/,'\r\n'))===stored;
+  // These two files were applied with LF statements and a CRLF at EOF.
+  const mixed=sha256(lf.replace(/\n$/,'\r\n'));
+  if(name==='003_fees.sql')return [
+    '06cbb93b10d1bd67e92f4eed7d1adc561117af22a9a4ca373b4a33b9fb0d527c',
+    '1e0ecb6a82a7417602254bcc4e949f1090b3a66eb31d242bc6a812d8140acba6',
+  ].includes(stored)&&[mixed,sha256(lf.replace(/\n/g,'\r\n'))].includes(stored);
+  return name==='041_testnet_funding_grants.sql'
+    && stored==='2f5e7547e9a1b6a815f4f25c9532335c1caf632f4bb4706ecba516899aa07ad6'
+    && mixed===stored;
 }
 
 export function unwrapMigrationTransaction(sql:string):string {
@@ -112,7 +119,8 @@ async function main(){
     const result=await applyTestMigrations(pool,databaseName,directory);
     console.log(JSON.stringify({database:databaseName,applied:result.applied,alreadyApplied:result.alreadyApplied}));
   } catch(error) {
-    console.error(error instanceof Error&&error.message.startsWith('Migration failed and was rolled back:')?error.message:'Migration stopped; database connection details are suppressed.');
+    console.error(error instanceof Error&&/^(Migration failed and was rolled back|Applied migration checksum changed):/.test(error.message)
+      ?error.message:'Migration stopped; database connection details are suppressed.');
     process.exitCode=1;
   } finally {
     await pool.end().catch(()=>undefined);

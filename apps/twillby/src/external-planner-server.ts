@@ -8,7 +8,7 @@ import { plannerConfig } from './planner-return.js';
 const configPath = process.env.TWILLBY_EXTERNAL_PLANNER_CONFIG;
 if (!configPath) throw Error('Explicit external planner configuration required');
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
-const planner = plannerConfig({ origin: config.origin, offerId: config.offerId, resourceId: config.resourceId,
+const planner = plannerConfig({ origin: config.origin, offerId: config.offerId, resourceId: config.resourceId, diagnostics: config.diagnostics,
   key: Buffer.from(readFileSync(config.keyFile, 'utf8').trim(), 'base64') });
 const checkout = new URL(config.checkout);
 if (checkout.origin !== 'https://twillby.getmatterkeep.com' || !checkout.pathname.endsWith('/services/' + planner.offerId) ||

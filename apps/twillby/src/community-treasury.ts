@@ -30,7 +30,7 @@ export class CommunityTreasuries{
   if(!/^(02|03)[a-f0-9]{64}$/.test(provider)||
     !this.routes.some(r=>r.id===routeId&&!r.rewardOnly))throw Error('Invalid testnet funding configuration');
   const simulated=process.env.NODE_ENV==='test'&&process.env.TWILLBY_TEST_DATABASE==='1'&&
-   process.env.PGDATABASE==='twillby_product_review_test'&&process.env.PGHOST==='127.0.0.1'&&
+   ['twillby_product_review_test','twillby_frontend_review_test'].includes(process.env.PGDATABASE??'')&&process.env.PGHOST==='127.0.0.1'&&
    process.env.PGPORT==='55440'&&process.env.TWILLBY_LOCAL_PRODUCT_FIXTURE==='1';
   if(simulated)return {routeId,provider,perFounder:100_000_000_000n,total:2_000_000_000_000n,
    custody:'Shared simulated test funds for one local campaign.'};

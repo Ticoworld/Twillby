@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
 import {createHmac,timingSafeEqual} from 'node:crypto';
+import {isIP} from 'node:net';
 import {readFileSync} from 'node:fs';
 
 const escape = value => String(value).replace(/[&<>"']/g, character =>
@@ -60,7 +61,8 @@ export function referenceApp(config, readiness) {
   const allowed = new Set(cases.values());
   const equal = (left,right) => left.length===right.length && timingSafeEqual(Buffer.from(left),Buffer.from(right));
   async function sponsor(path,body,credential=config.sponsorSecret) {
-    const response = await fetch(twillby+'/api/sponsor-integrations/handoff'+path,{
+    const endpoint=path==='/session'?'session':'handoff'+path;
+    const response = await fetch(twillby+'/api/sponsor-integrations/'+endpoint,{
       method:'POST', redirect:'error', signal:AbortSignal.timeout(9000),
       headers:{authorization:'Bearer '+credential,'content-type':'application/json'},
       body:JSON.stringify(body),
@@ -81,6 +83,20 @@ export function referenceApp(config, readiness) {
     return {progress:legacy,credential:legacy?config.legacySponsorSecret:config.sponsorSecret};
   }
 
+  const attempts=new Map();
+  const allowedAttempt=(address,limit)=>{
+    const window=Math.floor(Date.now()/60000);
+    for(const [key,entry] of attempts)if(entry.window!==window)attempts.delete(key);
+    const existing=attempts.get(address);
+    if(existing){
+      if(existing.count>=limit)return false;
+      existing.count++;
+      return true;
+    }
+    if(attempts.size>=4096)return false;
+    attempts.set(address,{window,count:1});
+    return true;
+  };
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','same-origin');
@@ -98,6 +114,12 @@ export function referenceApp(config, readiness) {
     try {
       if (req.method === 'POST') {
         if (req.headers.origin !== origin) {res.writeHead(403);return res.end();}
+        const remote=req.socket.remoteAddress??'';
+        const forwarded=req.headers['cf-connecting-ip'];
+        const client=remote==='127.0.0.1'&&typeof forwarded==='string'&&isIP(forwarded)?forwarded:remote;
+        const limited=path==='/access'?!allowedAttempt('access:'+client,10)
+          :path==='/help'&&key?!allowedAttempt('help:'+key,8):false;
+        if(limited){res.writeHead(429,{'Retry-After':'60'});return res.end('Wait a minute before trying again.');}
         let body='';
         for await (const chunk of req) {
           body+=chunk;
@@ -115,10 +137,14 @@ export function referenceApp(config, readiness) {
             res.writeHead(410);
             return res.end('Judge access has ended');
           }
-          const handoff=await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
-            ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
+          const scoped=prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
+          const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:ISSUE},credential)
+            :await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
+              ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
           const target=new URL(handoff.url);
-          if(target.origin!==twillby || !/^\/app\/join\/[A-Za-z0-9_-]{43}$/.test(target.pathname))throw Error('Unexpected handoff URL');
+          const valid=scoped?target.pathname==='/app/sponsored'&&/^#handoff=[A-Za-z0-9_-]{43}$/.test(target.hash)
+            :/^\/app\/join\/[A-Za-z0-9_-]{43}$/.test(target.pathname);
+          if(target.origin!==twillby||!valid)throw Error('Unexpected handoff URL');
           res.writeHead(303,{Location:target.href});
           return res.end();
         }else if(path==='/verify'){

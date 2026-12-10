@@ -5,13 +5,14 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const hash = /^0x[0-9a-f]{64}$/;
 export const plannerChallenge = () => randomBytes(32).toString('base64url');
 export const isPlannerChallenge = (value: unknown): value is string => typeof value === 'string' && opaque.test(value);
-export type PlannerConfig = { origin: string; offerId: string; resourceId: string; key: Buffer };
+export type PlannerConfig = { origin: string; offerId: string; resourceId: string; key: Buffer; diagnostics?: boolean };
 export type PlannerPurchase = { challenge: string; unitId: string; paymentHash: string; resourceId: string; offerId: string };
 
-export function plannerConfig(input: { origin: string; offerId: string; resourceId: string; key: Buffer }): PlannerConfig {
+export function plannerConfig(input: PlannerConfig): PlannerConfig {
   const origin = new URL(input.origin);
   if (origin.protocol !== 'https:' || origin.origin !== input.origin || !uuid.test(input.offerId) ||
-      !uuid.test(input.resourceId) || input.key.length !== 32) throw Error('Invalid planner return configuration');
+      !uuid.test(input.resourceId) || input.key.length !== 32 ||
+      (input.diagnostics!==undefined && typeof input.diagnostics!=='boolean')) throw Error('Invalid planner return configuration');
   return input;
 }
 
@@ -30,7 +31,7 @@ export function plannerRequest(config: PlannerConfig, challenge: string, now = D
 export function verifyPlannerRequest(config: PlannerConfig, token: unknown, challenge: unknown, now = Date.now()) {
   const value = verifiedContext(config, token, challenge, 'request', now, 15 * 60_000);
   if (!value) return undefined;
-  return { external_app: { name: 'Workshop Planner', origin: config.origin }, expires_at: new Date(value.expires).toISOString() };
+  return { external_app: { name: config.diagnostics ? 'Webhook Delivery Inspector' : 'Workshop Planner', origin: config.origin }, expires_at: new Date(value.expires).toISOString() };
 }
 
 export function plannerReturn(config: PlannerConfig, purchase: PlannerPurchase, now = Date.now()) {

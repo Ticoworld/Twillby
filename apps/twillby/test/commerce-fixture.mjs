@@ -8,7 +8,7 @@ import {CommercialProviderService} from '../build/commercial-provider-service.js
 import {PreimageVault} from '../build/preimage-vault.js';
 
 export async function commerceFixture(kind='session',network='isolated-devnet',options={}){
- const databases={twillby_integration_test:'twillby_integration_provider_test',twillby_activation_test:'twillby_activation_provider_test',twillby_product_review_test:'twillby_product_review_provider_test',twillby_wo009_activation_test:'twillby_wo009_provider_test'};
+ const databases={twillby_frontend_review_test:'twillby_frontend_review_provider_test',twillby_integration_test:'twillby_integration_provider_test',twillby_activation_test:'twillby_activation_provider_test',twillby_product_review_test:'twillby_product_review_provider_test',twillby_wo009_activation_test:'twillby_wo009_provider_test'};
  const database=process.env.PGDATABASE;
  if(!Object.hasOwn(databases,database)||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable commerce fixture required');
  if(!['isolated-devnet','pudge-testnet'].includes(network))throw Error('Invalid simulated network');
@@ -16,7 +16,7 @@ export async function commerceFixture(kind='session',network='isolated-devnet',o
  const {providerPort=19999,capacity='1000',rate='100',reviewSeconds=90,existing}=options;
  const transport='http://127.0.0.1:'+providerPort;
  const pool=new pg.Pool(),providerDb=new pg.Pool({database:databases[database]}),registry=await pool.connect();
- await migrateCommerceProvider(providerDb);
+ await migrateCommerceProvider(providerDb,{allowLocalLineEndings:database==='twillby_product_review_test'});
  const names=['organizer','member','host','community','treasury','physical','programme','providerId','profile','account','offer','grant'];
  const f=Object.fromEntries(names.map(name=>[name,randomUUID()]));f.destination='02'+randomBytes(32).toString('hex');f.kind=kind;if(kind==='resource')f.resource=randomUUID();
  try{
@@ -75,6 +75,8 @@ export async function commerceFixture(kind='session',network='isolated-devnet',o
   await pool.query('DELETE FROM commerce_units WHERE agreement_id=ANY($1::uuid[])',[ids]);await pool.query('DELETE FROM commerce_agreements WHERE programme_id=$1',[f.programme]);
   await pool.query('DELETE FROM commerce_sponsorships WHERE offer_id IN (SELECT id FROM commerce_offers WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM sponsor_milestone_observations WHERE integration_id IN (SELECT id FROM sponsor_integrations WHERE programme_id=$1)',[f.programme]);
+  const scoped=await pool.query(`DELETE FROM sponsored_sessions s USING sponsor_activation_cases c,sponsor_integrations i
+    WHERE s.case_id=c.id AND c.integration_id=i.id AND i.programme_id=$1 RETURNING s.member_id`,[f.programme]);
   await pool.query('DELETE FROM sponsor_activation_cases WHERE integration_id IN (SELECT id FROM sponsor_integrations WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM customer_allowance_adjustments WHERE allowance_id IN (SELECT id FROM customer_allowances WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM customer_allowances WHERE programme_id=$1',[f.programme]);
@@ -87,7 +89,7 @@ export async function commerceFixture(kind='session',network='isolated-devnet',o
   await pool.query('DELETE FROM activation_milestones WHERE programme_id=$1',[f.programme]);
   await pool.query('DELETE FROM sponsor_integrations WHERE programme_id=$1',[f.programme]);
   if(f.resource)await providerDb.query('DELETE FROM provider_digital_resources WHERE id=$1',[f.resource]);await pool.query('DELETE FROM commerce_offers WHERE programme_id=$1',[f.programme]);await pool.query('DELETE FROM commerce_provider_profiles WHERE id=$1',[f.profile]);await pool.query('DELETE FROM member_payment_accounts WHERE id=$1',[f.account]);await pool.query('DELETE FROM providers WHERE id=$1',[f.providerId]);
-  await pool.query('DELETE FROM programmes WHERE id=$1',[f.programme]);await pool.query('DELETE FROM treasury_accounts WHERE id=$1',[f.treasury]);await pool.query('DELETE FROM physical_treasury_accounts WHERE id=$1',[f.physical]);await pool.query('DELETE FROM memberships WHERE community_id=$1',[f.community]);await pool.query('DELETE FROM communities WHERE id=$1',[f.community]);await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[f.organizer,f.member,f.host]]);
+  await pool.query('DELETE FROM programmes WHERE id=$1',[f.programme]);await pool.query('DELETE FROM treasury_accounts WHERE id=$1',[f.treasury]);await pool.query('DELETE FROM physical_treasury_accounts WHERE id=$1',[f.physical]);await pool.query('DELETE FROM memberships WHERE community_id=$1',[f.community]);await pool.query('DELETE FROM communities WHERE id=$1',[f.community]);await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[f.organizer,f.member,f.host,...scoped.rows.map(row=>row.member_id)]]);
   registry.release();await pool.end();await providerDb.end();
  };
  return {...f,pool,registry,providerDb,treasury,adapter,identity,local,provider,service,native,media,queue,proof,cleanup,metrics:()=>({sends,settlements,cancellations})};
