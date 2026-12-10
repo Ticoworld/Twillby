@@ -218,6 +218,20 @@ const flows = {
     await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=none`);
     await p.getByRole('heading', {name: 'No help is available right now'}).waitFor(); await s('none');
   },
+  async 'benefit-redeem'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=reward`);
+    await p.getByRole('heading', {name: /You unlocked help paid for by Builders Guild/}).waitFor();
+    await p.getByText('order completed').first().waitFor(); await s('benefit');
+    await p.getByRole('button', {name: 'Use'}).first().waitFor();
+  },
+  async 'benefit-founder'(p, s) {
+    await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer`);
+    await p.getByRole('heading', {name: 'Reward customers who keep succeeding with you'}).waitFor();
+    await p.getByRole('button', {name: 'Complete a purchase'}).click();
+    await p.getByLabel('Most each customer can use (CKB)').fill('0.00002');
+    await p.getByRole('button', {name: 'Publish benefit'}).click();
+    await p.getByRole('heading', {name: 'Your benefit is live'}).waitFor(); await s('benefit-live');
+  },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
     await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');
