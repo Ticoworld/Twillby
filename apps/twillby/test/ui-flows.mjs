@@ -131,12 +131,12 @@ const flows = {
   },
   async resolution(p, s) {
     await p.goto(`${origin}/app?fixture=member`);
-    await p.getByText('Did the expert get you unstuck?').waitFor(); await s('nudge');
-    await p.getByRole('button', {name: 'Answer'}).click();
+    await p.getByRole('heading', {name: 'Sign-in loops after redirect'}).waitFor(); await s('task');
+    await p.getByRole('button', {name: 'Did this solve it?'}).click();
     await p.getByLabel('What now works?').fill('The first request now returns 200.');
     await s('report-form');
     await p.getByRole('button', {name: 'Save my answer'}).click();
-    await p.getByText('Did the expert get you unstuck?').waitFor({state: 'detached', timeout: 6000});
+    await p.getByRole('button', {name: 'Did this solve it?'}).waitFor({state: 'detached', timeout: 6000});
     await p.getByText(/awaiting sponsor/).first().waitFor(); await s('answered');
   },
   async report(p, s) {

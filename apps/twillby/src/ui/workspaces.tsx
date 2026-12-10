@@ -71,12 +71,12 @@ function Headline({pid, published, onGo}: {pid: string; published: boolean; onGo
   const free = v && v.uncommitted_allocation != null ? (() => { const un = BigInt(v.uncommitted_allocation), pr = BigInt(v.unreserved_permissions ?? '0'); return un > pr ? un - pr : 0n; })() : null;
   const customers = act?.allowances.length ?? 0, waiting = (act?.invitations ?? []).filter(i => !i.used_by && !i.revoked_at && Date.parse(i.expires_at) > Date.now()).length;
   const verified = m?.verified_milestones != null;
-  return <section className="kpis" aria-label="Campaign at a glance">
+  return <><p className="goal-line"><b>Goal</b> {act?.milestone?.definition ?? 'Not set yet. Define what a successful customer looks like.'}{act?.milestone && m ? <span className="muted"> · {verified ? m.verified_milestones : m.blockers_with_achieved_milestone} of {customers} {customers === 1 ? 'customer has' : 'customers have'} reached it</span> : null}</p><section className="kpis" aria-label="Campaign at a glance">
     <Kpi tone="key" label={verified ? 'Customers activated' : 'Goals reached'} value={m ? (verified ? m.verified_milestones : m.blockers_with_achieved_milestone) : '—'} na={!m} sub={<>{verified ? 'Verified by your product' : 'Confirmed by you'} · <button className="link" onClick={() => onGo('outcomes')}>See outcomes</button></>} />
     <Kpi label="Open for new customers" value={free != null ? money(String(free)) : v ? money(v.allocation) : '—'} na={!v} sub={v ? 'not yet promised to a customer · budget ' + money(v.allocation) : undefined} />
     <Kpi label="Customers" value={act ? customers : '—'} na={!act} sub={act ? (waiting ? waiting + (waiting === 1 ? ' invitation' : ' invitations') + ' waiting' : customers ? 'with an active allowance' : 'None invited yet') : undefined} />
     <Kpi label="Spent on help" value={m ? money(m.programme_spent_shannons) : v ? money(v.spent) : '—'} na={!m && !v} sub={v && BigInt(v.reserved) > 0n ? money(v.reserved) + ' reserved for ongoing work' : 'Paid to experts so far'} />
-  </section>;
+  </section></>;
 }
 
 function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}) {

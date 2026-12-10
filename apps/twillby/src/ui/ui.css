@@ -946,9 +946,11 @@ h2{font-size:1.15rem}
 .sp-offer{display:flex;align-items:flex-start;gap:14px;padding:16px 0;border-top:1px solid var(--line-2)}
 .sp-offer:first-child{border-top:0}
 .sp-offer .grow{display:flex;flex-direction:column;gap:3px;min-width:0}.sp-offer small{color:var(--ink-3)}.sp-brief{color:var(--ink-2)}
-.sp-warn{color:var(--rose)!important;font-weight:600}
+.sp-warn{color:var(--ink)!important;font-weight:650;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--rose) 16%,transparent)}
+.sp-offer small,.sp-stats small{font-size:.92rem}
 .sp-stats{display:flex;gap:28px;flex-wrap:wrap}.sp-stats small{display:block;color:var(--ink-3)}
 .sp-doc{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--line-2)}
 .sp-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:4px}
 .sp-foot{padding:16px;text-align:center;color:var(--ink-3);font-size:.85rem}
 @media (max-width:560px){.sp-card{padding:18px 16px}.sp-offer{flex-wrap:wrap}.sp-offer .btn{width:100%}.sp-actions .btn{width:100%}}
+.goal-line{margin:0 0 14px;color:var(--ink-2);font-size:1.02rem}.goal-line b{color:var(--ink);margin-right:8px}

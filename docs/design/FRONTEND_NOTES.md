@@ -313,3 +313,18 @@ Integrated Codex `45ee9c7`. Frontend only. Findings that need Codex are at the e
 2. **Invitation resend/replace.** There is no endpoint to reissue an unused invitation. Founders must revoke and create a new one. A `reissue` that revokes and returns a fresh token atomically would let the UI offer "Send a new link".
 3. **Provider availability and response time.** The API does not expose typical response time or availability for non-session services, so the expert picker cannot show them. No credentials, reviews or ratings are invented in the UI.
 4. **Verified amounts.** Receipts mix price and maximum network fee. A `paid_to_expert` and `fee` split on the agreement receipt would remove the need to infer which is which.
+
+## v9 — task-first experience and sponsored case page
+
+Merged Codex's `codex/reward-payer` (sponsored sessions backend and contract). Frontend only, except one additive field: `GET /api/sponsored/case` now also returns `maxFeeShannons` (the page needs it to set a spending cap that covers price plus fee).
+
+- **Customer Home leads with the task.** The newest open problem is the hero: what the customer is doing, who covers it, the sponsor's goal, a four-step progress line (Described, Get help, Check the result, Resolved), the one next action, and the help already on that task. With no task it asks "What do you need to get done?". Other services are labelled "Other help available". Older problems become "Earlier tasks".
+- **Case page** names the task in its breadcrumb, explains waiting, delivered, accepted, cancelled, past-deadline and failed states in plain words, and ends with "Back to your task" (or "Choose other help" after a failure).
+- **Sponsored page** `/app/sponsored` (`src/ui/sponsored.tsx`): a separate, navigation-free shell for a customer who arrived from a sponsor product. Reads the handoff fragment, clears it from the address bar, exchanges it, then loads the case. No sign-up, password or wallet. Shows the task, goal, progress, "You pay 0 CKB" and what the sponsor still covers; one tap starts a covered service (session, review or guide); review material is one field; delivery, accept or cancel, past-deadline, and the customer's own answer are inline. Per-service exhaustion, withdrawn or expired allowance, no available services, an expired session (401) and a used or expired link (404) each have their own explanation. The tool's external purchase handoff (`offerId`, `planner`, `planner_request`) is verified before the app's name is shown, and returns through `planner-return` after settlement.
+- **Founder overview** states the campaign goal and how many customers have reached it above the numbers.
+- **Accessibility:** axe finds no serious issue in light or dark at desktop and mobile across Home, Find help, Funds, invite, founder tabs, expert desk, a service page and the four sponsored states. Keyboard: Tab order reaches Start, Request, Back and End session; Enter on Request opens the form with focus in the field.
+
+Measured on fixtures (not the real backend): from the sponsor handoff, a guide is one click; a live session is two (Start, Join); a review is three interactions and one typed field (Request, paste material, Send).
+
+### Not yet validated
+- The real-backend sponsored journey and genuine LiveKit/Pudge runs. The frontend review database `twillby_frontend_review_test` holds migration `042_sponsored_sessions.sql` with a checksum that does not match the committed file (applied before the commit), so `try-local --frontend` stops at migration. Needs Codex to reconcile or recreate that database.

@@ -11,6 +11,8 @@ const pages = [
   ['organizer-customers', '/app/organizer?fixture=organizer', 'Customers'], ['organizer-outcomes', '/app/organizer?fixture=organizer', 'Outcomes'],
   ['organizer-product', '/app/organizer?fixture=organizer', 'Product'], ['organizer-experts', '/app/organizer?fixture=organizer', 'Experts'],
   ['expert', '/app/provider?fixture=provider'],
+  ['sponsored', '/app/sponsored?fixture=sponsored'], ['sponsored-check', '/app/sponsored?fixture=sponsored&state=check'], ['sponsored-funds', '/app/sponsored?fixture=sponsored&state=funds'], ['sponsored-ended', '/app/sponsored?fixture=sponsored&state=ended'],
+  ['service', `/app/communities/${C}10/programmes/${C}20/services/${C}31?fixture=member`],
   ['landing', '/?fixture=signedout'], ['landing-expert', '/app/provider?fixture=signedout'],
 ];
 const browser = await chromium.launch({executablePath: exe});
