@@ -356,3 +356,11 @@ Defects found against real data and fixed:
 - The payout drawer for an expert with no account offered "Withdraw or close an account" and kept the connect form collapsed. The connect form is now open and withdraw appears only once an account exists.
 
 Not exercised: LiveKit media (the stack returns 503 for the media token, so the room itself and a paid live session were not run), payout verification against a real Fiber account, and a sponsor handoff to `/app/sponsored` on the real backend.
+
+## v12 — one product for attract, activate, retain
+
+- Positioning: landing page, hero, meta and FAQ now say Twillby helps organizations fund what customers need to succeed. A new "One budget for the whole customer journey" section names the three moments (attract with a funded start, activate when a customer stalls, retain with benefits). The FAQ states that it started with software teams and that benefits work for any activity the business can verify. The payment claims are unchanged: customers pay nothing, providers are paid for delivered work, results are reported by the product.
+- Founder navigation: Benefits (retention) sits beside Product (connect); the old "Rewards" tab, which pays members for contributions, is now "Contributions" so the two are not confused.
+- One Benefits implementation. Codex's parallel `Incentives` screen was folded into `incentives.tsx` on the one-call create (key returned once), cycle listing with unlock counts and the `incentive` metadata on the sponsored case.
+- Real backend, 18963 via `test/frontend-proxy.mjs`: published a benefit from the founder form; reported two verified events, the second unlocked it; handoff opened the sponsored page on a phone viewport; redeemed a guide; the founder list shows 1 of 5 unlocked. Found and fixed: copy-paste examples used subject and event IDs shorter than the 16 character minimum (400 on first use), and the form allowed an amount below the cheapest selected service, which would leave a customer with a benefit they could not spend.
+- Not validated: live room (the stack still returns 503 for the media token), payout verification for a new expert (needs a Fiber account), the review of a benefit by a returning customer after expiry.

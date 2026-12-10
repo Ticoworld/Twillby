@@ -48,7 +48,7 @@ const flows = {
     await p.getByRole('link', {name: 'Product'}).click();
     await p.getByRole('heading', {name: 'Offer sponsored help where customers get stuck'}).waitFor();
     await s('setup');
-    await p.getByLabel(/Per request/).fill('0.00002');
+    await p.getByLabel(/Per request/).fill('20');
     await p.getByRole('button', {name: 'Create key'}).click();
     await p.getByText('Copy your key now. It is shown once.').waitFor();
     await p.getByRole('button', {name: 'I have stored it'}).click();
@@ -228,7 +228,7 @@ const flows = {
     await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer`);
     await p.getByRole('heading', {name: 'Reward customers who keep succeeding with you'}).waitFor();
     await p.getByRole('button', {name: 'Complete a purchase'}).click();
-    await p.getByLabel('Most each customer can use (CKB)').fill('0.00002');
+    await p.getByLabel('Most each customer can use (CKB)').fill('20');
     await p.getByRole('button', {name: 'Publish benefit'}).click();
     await p.getByRole('heading', {name: 'Your benefit is live'}).waitFor(); await s('benefit-live');
   },

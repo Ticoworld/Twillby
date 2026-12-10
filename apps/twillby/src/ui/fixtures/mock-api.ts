@@ -43,6 +43,7 @@ export function installFixtures(requested: string) {
       {id: uuid(41), title: 'Translate the kit into your language', description: 'Translate and sanity-check the planning kit for your community.', reward_each: '8000000', max_awards: 3, approved_awards: 0, state: 'published', closes_at: null, submission_count: '0', my_submission_state: 'submitted', my_reward_state: null, my_reward_amount: null}],
     [uuid(22)]: [], [uuid(21)]: [],
   };
+  const cycles: Json[] = [];
   const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
   const agreements: Json = {};
   const activity: Json = {[uuid(20)]: [] as Json[], [uuid(21)]: [], [uuid(22)]: []};
@@ -135,8 +136,9 @@ export function installFixtures(requested: string) {
         if (state === 'check' && agreements[uuid(50)]) link(agreements[uuid(50)], b);
         if (state === 'funds') al.spending_limit = '100000';
         if (state === 'reward-gone') al.expires_at = iso(-3600e3);
+        const incentive = reward ? {name: 'Benefit', activity: 'order.completed', progress: 3, threshold: 3, redeemBy: al.expires_at} : null;
         const av = view(al), covered = (offers[uuid(20)] as Json[]).filter(o => !/test/i.test(o.title));
-        return reply({caseId: uuid(310), programmeId: uuid(20), sponsorName: 'Builders Guild', programmeName: 'Workshop Commons', returnUrl: state === 'noreturn' ? null : 'https://app.example-sponsor.test/tasks/42', expiresAt: iso(7 * 3600e3), blocker: blockerRow(b), allowance: av, offers: state === 'none' ? [] : covered, verifiedAt: b.verified_milestone?.observed_at ?? null, maxFeeShannons: '10000'});
+        return reply({caseId: uuid(310), programmeId: uuid(20), sponsorName: 'Builders Guild', programmeName: 'Workshop Commons', returnUrl: state === 'noreturn' ? null : 'https://app.example-sponsor.test/tasks/42', expiresAt: iso(7 * 3600e3), blocker: blockerRow(b), allowance: av, offers: state === 'none' ? [] : covered, verifiedAt: b.verified_milestone?.observed_at ?? null, maxFeeShannons: '10000', incentive});
       }
       p = p.slice('/sponsored'.length);
     }
@@ -255,10 +257,10 @@ export function installFixtures(requested: string) {
       return reply({sponsor_name: 'Builders Guild', programme_name: 'Workshop Commons', spending_limit: inv?.spending_limit ?? '1200000', milestone_definition: milestones[pid]?.definition ?? null, expires_at: inv?.expires_at ?? iso(3 * 86400e3), allowance_expires_at: inv?.allowance_expires_at ?? iso(14 * 86400e3)});
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles$/))) {
-      if (method === 'GET') return reply([]);
-      const i = integrations.find(x => x.id === body.integrationId);
-      if (!i) return reply({error: 'Incentive cycle unavailable'}, 404);
-      return reply({id: uuid(900), integrationId: i.id, activity: body.activity, threshold: body.threshold, maxAwards: body.maxAwards, closesAt: body.closesAt, redeemBy: body.redeemBy, awardShannons: '2000'}, 201);
+      if (method === 'GET') return reply(cycles);
+      const cycle = {id: uuid(900 + cycles.length), integrationId: uuid(950 + cycles.length), name: body.integration.name, activity: body.activity, threshold: body.threshold, maxAwards: body.maxAwards, awarded: 0, closesAt: body.closesAt, redeemBy: body.redeemBy, awardShannons: body.integration.spendingLimit, revokedAt: null};
+      cycles.unshift(cycle);
+      return reply({...cycle, secret: btoa(crypto.randomUUID() + crypto.randomUUID()).replace(/[=+/]/g, 'x').slice(0, 43)}, 201);
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/integrations$/))) {
       const pr = Object.values(programmes).flat().find((x: any) => x.id === m![1]) as Json | undefined;

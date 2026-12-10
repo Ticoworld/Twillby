@@ -24,8 +24,8 @@ const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month
 const CAP_DAYS = 29;
 
 const bodyOf = (cycleId: string, activity: string) => ({
-  events: `{"cycleId":"${cycleId}","subject":"customer-8421","eventId":"order-77120","activity":"${activity}"}`,
-  status: `{"cycleId":"${cycleId}","subject":"customer-8421"}`,
+  events: `{"cycleId":"${cycleId}","subject":"customer-8421-a1b2c3","eventId":"order-77120-paid-01","activity":"${activity}"}`,
+  status: `{"cycleId":"${cycleId}","subject":"customer-8421-a1b2c3"}`,
 });
 const code = (origin: string, cycleId: string, activity: string, lang: 'curl' | 'node') => {
   const b = bodyOf(cycleId, activity), root = origin + '/api/sponsor-integrations/incentives/';
@@ -65,7 +65,8 @@ curl -X POST ${root}handoff \\
 
 /** Organizer: fund a benefit that customers unlock by doing something that matters to the business, redeemed through the services already approved on the campaign. */
 export function Benefits({view}: {view: ProgrammeView}) {
-  const {run, toast} = useApp();
+  const {run, toast, data} = useApp();
+  const fee = BigInt(data?.status.maxFeeShannons ?? '0');
   const [busy, act] = useAction(run);
   const pid = view.programme.id;
   const offers = view.offers.filter(o => o.state === 'published');
@@ -95,6 +96,11 @@ export function Benefits({view}: {view: ProgrammeView}) {
   const b = budget.value;
   const room = b ? BigInt(b.allocation) - BigInt(b.spent) - BigInt(b.reserved) - BigInt(b.task_reserved) - BigInt(b.unreserved_permissions ?? '0') : null;
   const over = room !== null && total > room;
+  const cheapest = offers.filter(offer => chosen.includes(offer.id)).reduce<bigint | null>((minimum, offer) => {
+    const cost = BigInt(offer.rate_shannons) + fee;
+    return minimum === null || cost < minimum ? cost : minimum;
+  }, null);
+  const tooSmall = !repeat && !!amount && cheapest !== null && BigInt(amount) < cheapest;
   const valid = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(activity) && Number.isInteger(n) && n >= 1 && n <= 1000 && Number.isInteger(a) && a >= 1 && a <= 100000 && !!amount && chosen.length > 0 && closes < redeem && redeem <= day(CAP_DAYS) && closes > day(0);
   const noun = kind === 'custom' ? 'times' : preset[3];
   const origin = location.origin;
@@ -132,7 +138,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
       <Connect cycle={made.cycle} origin={origin} lang={lang} setLang={setLang} copy={copy} />
       <div><Button tone="soft" onClick={() => setMade(null)}>Done</Button></div>
     </section> : <div className="integ-grid">
-      <form className="col" style={{gap: 20}} onSubmit={e => { e.preventDefault(); if (valid && !over) void create(); }}>
+      <form className="col" style={{gap: 20}} onSubmit={e => { e.preventDefault(); if (valid && !over && !tooSmall) void create(); }}>
         {repeat && <p>Repeating {repeat.label ?? repeat.activity} with its existing funding per customer, covered services and return URL. <button type="button" className="link" onClick={() => setRepeat(null)}>Cancel repeat</button></p>}
         <section className="panel col" style={{gap: 12}} aria-labelledby="b1"><h3 id="b1" style={{margin: 0}}>1. What should customers do?</h3>
           <div className="chips" role="group" aria-label="Qualifying activity">{KINDS.map(([k, label]) => <button type="button" key={k} className={'chip' + (kind === k ? ' on' : '')} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}</div>
@@ -163,15 +169,16 @@ export function Benefits({view}: {view: ProgrammeView}) {
           <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourapp.example/account" /></label>
           <p className="muted small" style={{margin: 0}}>Each cycle uses a cycle ID. After activity closes you can start another cycle with the same server key.</p>
         </section>
+        {tooSmall && <p className="notice bad" role="alert">The cheapest selected service needs {money(String(cheapest))}. Raise the benefit amount or choose another service.</p>}
         {error && <p className="notice bad" role="alert"><Icon name="alert" size={18} /><span>{error}</span></p>}
-        <div><Button tone="primary" busy={busy} disabled={!valid || over}>Publish benefit</Button>{!valid && <small className="muted" style={{marginLeft: 10}}>{!activity ? 'Name the activity.' : closes >= redeem ? 'Redemption must end after earning ends.' : 'Check the numbers.'}</small>}</div>
+        <div><Button tone="primary" busy={busy} disabled={!valid || over || tooSmall}>Publish benefit</Button>{!valid && <small className="muted" style={{marginLeft: 10}}>{!activity ? 'Name the activity.' : closes >= redeem ? 'Redemption must end after earning ends.' : 'Check the numbers.'}</small>}</div>
       </form>
       <Preview company={view.community.name} activity={activity} count={n} kind={kind} noun={noun} limit={amount} until={redeem} />
     </div>}
 
     {server.error && <p role="alert">Benefits could not be loaded. <button className="link" onClick={() => void server.reload()}>Retry</button></p>}
     {list.length > 0 && !made && <section className="panel" aria-label="Your benefits"><h3 style={{margin: '0 0 6px'}}>Your benefits</h3>
-      <div className="list">{list.map(c => <div className="item" key={c.id}><span className="grow"><b>{c.name ?? c.activity}</b><small className="muted"> {c.threshold}× · {c.maxAwards} customers · {money(c.awardShannons)} each · earn until {when(c.closesAt)}, use until {when(c.redeemBy)}</small></span>
+      <div className="list">{list.map(c => <div className="item" key={c.id}><span className="grow"><b>{c.name ?? c.activity}</b>{c.revokedAt && <span className="tag rose" style={{marginLeft: 8}}>Key revoked</span>}<small className="muted"> {c.threshold}× · {c.maxAwards} customers · {money(c.awardShannons)} each · earn until {when(c.closesAt)}, use until {when(c.redeemBy)}</small></span>
         <small>{c.unlocked ?? 0} unlocked · {c.redeemed ?? 0} redeemed · {money(c.reserved ?? '0')} reserved · {money(c.spent ?? '0')} spent</small>
         <Button tone="line" small onClick={() => void copy(c.id, 'Cycle ID')}>Copy cycle ID</Button>
         {!c.revokedAt && (c.closedAt || Date.parse(c.closesAt) <= Date.now() ?
@@ -196,7 +203,7 @@ function Connect({cycle, origin, lang, setLang, copy}: {cycle: Cycle; origin: st
     <p className="muted small" style={{margin: 0}}>Three calls from your server. Never from a browser: the key must stay private, and the activity must come from your own records.</p>
     <Segmented label="Language" value={lang} onChange={setLang} options={[['curl', 'curl'], ['node', 'Node']]} />
     <div className="code"><pre tabIndex={0}>{text}</pre><button type="button" className="link small" onClick={() => void copy(text, 'Code')}>Copy</button></div>
-    <ul className="rules"><li>The customer is identified by an opaque <code>subject</code> that you keep the same every time.</li><li>Reusing an <code>eventId</code> for a different customer returns <b>409</b>.</li><li>Unlocking uses up one slot. Twillby never pays anything until the customer approves a service.</li></ul></div>;
+    <ul className="rules"><li>The customer is identified by an opaque <code>subject</code> that you keep the same every time. Use 16 to 128 letters, digits, underscores or hyphens for subject and event IDs.</li><li>Reusing an <code>eventId</code> for a different customer returns <b>409</b>.</li><li>Unlocking uses up one slot. Twillby never pays anything until the customer approves a service.</li></ul></div>;
 }
 
 /** The customer's path with this business's own activity and terms, from their product to the service they pick. Nothing here moves money. */
