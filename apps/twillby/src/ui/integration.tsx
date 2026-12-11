@@ -1,9 +1,10 @@
 import React, {useMemo, useState} from 'react';
-import {ckbToShannons} from '../money.js';
+import {parseUnits} from '../asset.js';
+import {useAssetMoney} from './assets.js';
 import type {Activation, ProgrammeView, SponsorIntegration} from '../consumer-data.js';
 import {Icon, Mark} from './art.js';
 import {activationApi, explain} from './activation.js';
-import {Button, Empty, Segmented, money, useApp, useAction, useFetch} from './core.js';
+import {Button, Empty, Segmented, useApp, useAction, useFetch} from './core.js';
 import {api} from '../api.js';
 
 const short = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
@@ -52,6 +53,7 @@ export function Integration({view}: {view: ProgrammeView}) {
   const {run, toast} = useApp();
   const [busy, act] = useAction(run);
   const pid = view.programme.id;
+  const money = useAssetMoney(view.programme.settlementAssetId), asset = money.asset;
   const act1 = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 60000);
   const offers = view.offers.filter(o => o.state === 'published');
   const [name, setName] = useState('My product');
@@ -67,13 +69,13 @@ export function Integration({view}: {view: ProgrammeView}) {
   const milestone = act1.value?.milestone?.definition ?? null;
   const ready = view.programme.status === 'published' && !!milestone && offers.length > 0;
   const chosen = picked.length ? picked : offers.map(o => o.id);
-  const amount = useMemo(() => { try { return ckbToShannons(limit.trim()); } catch { return ''; } }, [limit]);
+  const amount = useMemo(() => { try { return asset ? parseUnits(limit.trim(), asset) : ''; } catch { return ''; } }, [limit, asset?.id]);
 
   const copy = async (what: string, text: string) => { try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 1800); } catch { toast('Copy failed. Select the text instead.'); } };
   const create = () => act(async () => {
     setError('');
     try {
-      const r = await activationApi.createIntegration(pid, {name: name.trim(), spendingLimit: ckbToShannons(limit.trim()), returnUrl: returnUrl.trim() || undefined, offers: chosen.map(offerId => ({offerId}))});
+      const r = await activationApi.createIntegration(pid, {name: name.trim(), spendingLimit: parseUnits(limit.trim(), asset!), returnUrl: returnUrl.trim() || undefined, offers: chosen.map(offerId => ({offerId}))});
       setSecret(r.secret);
       await act1.reload();
     } catch (e) { setError(explain((e as Error).message) || (e as Error).message); }
@@ -88,6 +90,7 @@ export function Integration({view}: {view: ProgrammeView}) {
     catch (e) { toast(explain((e as Error).message)); }
   });
 
+  if (!asset) return <Empty spot="community" title="This campaign's asset is not recognised"><p>Amounts are hidden rather than guessed. Reload, or ask the Twillby team.</p></Empty>;
   if (view.programme.status !== 'published') return <Empty spot="community" title="Activate the campaign first"><p>Integrations create sponsored invitations, so the campaign has to be active with a goal and approved experts.</p></Empty>;
 
   return <div className="integ">
@@ -107,7 +110,7 @@ export function Integration({view}: {view: ProgrammeView}) {
               : <form className="form" onSubmit={e => { e.preventDefault(); if (ready && amount && name.trim()) void create(); }}>
                   <div className="row wrap" style={{gap: 12}}>
                     <label className="field" style={{flex: '1 1 180px'}}>Name<input value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></label>
-                    <label className="field" style={{flex: '1 1 140px'}}>Per request (CKB)<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /><small>Each customer request gets this much.</small></label></div>
+                    <label className="field" style={{flex: '1 1 140px'}}>Per request ({asset!.symbol})<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /><small>Each customer request gets this much.</small></label></div>
                   <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourproduct.com/resume" pattern="https://[^?#]*" /><small>After help is delivered, Twillby shows a "Return to your product" button. HTTPS only, no query string.</small></label>
                   {offers.length > 1 && <fieldset className="pick"><legend>Experts a customer can use</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>}
                   {error && <p className="notice bad" role="alert">{error}</p>}
@@ -132,14 +135,14 @@ export function Integration({view}: {view: ProgrammeView}) {
           <p className="tiny faint" style={{margin: '10px 0 0'}}>Revoking stops new requests. Invitations and allowances already issued keep their terms.</p></section>
       </div>
 
-      <Demo company={view.community.name} milestone={milestone} limit={amount || '2000'} />
+      <Demo company={view.community.name} milestone={milestone} limit={amount} fmt={money} />
     </div>
   </div>;
 }
 
 const FLOW = ['Customer is stuck', 'Your server asks', 'Customer accepts', 'Help is delivered'] as const;
 /** A walk-through of the customer's path using this campaign's real name, goal and terms. Nothing here moves money. */
-function Demo({company, milestone, limit}: {company: string; milestone: string | null; limit: string}) {
+function Demo({company, milestone, limit, fmt}: {company: string; milestone: string | null; limit: string; fmt: (v: unknown) => string}) {
   const [i, setI] = useState(0);
   return <aside className="demo" aria-label="How it looks to your customer">
     <div className="demo-h"><span className="eyebrow">Preview</span><span className="tag faint">No money moves</span></div>
@@ -150,7 +153,7 @@ function Demo({company, milestone, limit}: {company: string; milestone: string |
           <button type="button" className="btn primary small" onClick={() => setI(1)}><Icon name="gift" size={16} fill={false} />Get expert help, paid by {company}</button></div></div>}
       {i === 1 && <div className="trace"><code>POST /api/sponsor-integrations/handoff</code><code>Authorization: Bearer ••••  {'{'} "requestKey": "ticket-…", "issue": "Stock webhook retries overwrite inventory" {'}'}</code><code className="ok">200 {'{'} "url": "…/app/join/Qjdf…" {'}'}</code><p className="muted small">Your server sends a request key and a short description of the blocker. The link expires in 30 minutes and works once.</p><button type="button" className="btn primary small" onClick={() => setI(2)}>Redirect the customer</button></div>}
       {i === 2 && <div className="tw-win"><span className="mark"><Mark size={26} /></span><h3>{company} will pay an expert to get you unstuck.</h3>
-        <p className="num">{money(limit)}</p><p className="muted small">set aside for you{milestone ? <>. The goal: <b>{milestone}</b></> : ''}. You never pay.</p>
+        <p className="num">{limit ? fmt(limit) : '…'}</p><p className="muted small">set aside for you{milestone ? <>. The goal: <b>{milestone}</b></> : ''}. You never pay.</p>
         <button type="button" className="btn primary small" onClick={() => setI(3)}>Accept and describe my problem</button></div>}
       {i === 3 && <div className="tw-win"><span className="tick"><Icon name="check" size={20} /></span><h3>Back to building</h3>
         <p className="muted small">The customer described the blocker, picked an expert and got help. Your product then verifies the task works and reports it. That shows on the Outcomes tab as verified, apart from what the customer and you say.</p>

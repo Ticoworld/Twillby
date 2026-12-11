@@ -6,7 +6,8 @@ import {explain} from './explain.js';
 import {invitePreview, type InvitePreview} from './activation.js';
 import {BlockerForm, draftReady, emptyDraft, loadDraft, saveDraft, type Draft} from './blocker.js';
 import {authorize} from './member-pages.js';
-import {Amount, Button, allowanceFor, base, kindInfo, listings, money, servicePath, useApp, useAction} from './core.js';
+import {useAssets} from './assets.js';
+import {Amount, Button, allowanceFor, base, kindInfo, listings, servicePath, useApp, useAction} from './core.js';
 import {ExpertRow} from './widgets.js';
 
 const STEPS = [['', 'Describe the problem'], ['', 'Pick an expert'], ['', 'Get unstuck']] as const;
@@ -20,6 +21,7 @@ export function Invite({token}: {token: string}) {
   const valid = invitationCode.test(token ?? '');
   const asExpert = new URLSearchParams(location.search).get('as') === 'expert';
   const [pv, setPv] = useState<InvitePreview | null>();
+  const {fmt} = useAssets();
   useEffect(() => { if (valid) void invitePreview(token).then(setPv); }, [token, valid]);
 
   const view = joined && views.find(v => v.community.id === joined.communityId && v.programme.id === joined.programmeId);
@@ -62,7 +64,7 @@ export function Invite({token}: {token: string}) {
     <span className="tag sun">Invitation</span>
     <h1>{pv ? pv.sponsor_name + ' will pay an expert to help you.' : 'You have been invited to get expert help.'}</h1>
     {pv?.milestone_definition && <p className="muted">The goal: <b>{pv.milestone_definition}</b></p>}
-    <p>You pay nothing{pv ? <>. {money(pv.spending_limit)} is set aside for you and stays available for {Math.max(1, Math.round((Date.parse(pv.allowance_expires_at) - Date.now()) / 86400000))} days after you accept</> : ''}.</p>
+    <p>You pay nothing{pv ? <>. {fmt(pv.settlementAssetId)(pv.spending_limit)} is set aside for you and stays available for {Math.max(1, Math.round((Date.parse(pv.allowance_expires_at) - Date.now()) / 86400000))} days after you accept</> : ''}.</p>
     <ol className="hows" style={{justifyContent: 'center', marginBottom: 4}}><li><span className="n">1</span>Describe what is stuck</li><li><span className="n">2</span>Pick the help that fits</li><li><span className="n">3</span>Get unstuck</li></ol>
     <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept and describe my problem'}</Button>
     {pv && <small className="faint">Accepting does not charge you anything. {pv.sponsor_name} decides what it covers.</small>}
@@ -72,6 +74,7 @@ export function Invite({token}: {token: string}) {
 /** One screen from "accepted" to "help requested": say what is stuck, pick the service, confirm. The sponsor's payment is a single line, not a page. */
 function Arrival({view, joined, scoped, left, goal, shared, go}: {view?: ReturnType<typeof useApp>['views'][number]; joined: {programmeId: string; blockerId?: string; issue?: string}; scoped: ReturnType<typeof listings>; left: bigint; goal?: string; shared?: {return_url?: string | null; expires_at: string}; go: (p: string) => void}) {
   const {data, member, run, refresh} = useApp();
+  const {fmt} = useAssets();
   const d = data!;
   const [busy, act] = useAction(run);
   const [b, setB] = useState<Draft>(() => joined.issue ? {issue: joined.issue, ticket: '', blockerId: joined.blockerId, programmeId: joined.programmeId} : loadDraft() ?? emptyDraft());
@@ -105,7 +108,7 @@ function Arrival({view, joined, scoped, left, goal, shared, go}: {view?: ReturnT
       {scoped.length === 1 && <p className="small muted"><b>{offer.title}</b> · {kindInfo[offer.kind].label} from {offer.host}</p>}
       {error && <p className="notice bad" role="alert">{error}</p>}
       <Button tone="primary" block busy={busy} disabled={!draftReady(b) && !b.blockerId} onClick={() => void send()}>{isSession ? 'Choose session length' : offer.kind === 'resource' ? 'Get the guide' : 'Request help'}</Button>
-      <p className="tiny faint" style={{textAlign: 'center', margin: 0}}>You pay nothing. {sponsor} covers up to {money(String(left))}{shared ? ' until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}. {offer.kind === 'review' ? 'You decide whether to accept the result.' : ''}</p>
+      <p className="tiny faint" style={{textAlign: 'center', margin: 0}}>You pay nothing. {sponsor} covers up to {fmt(view?.programme.settlementAssetId)(String(left))}{shared ? ' until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}. {offer.kind === 'review' ? 'You decide whether to accept the result.' : ''}</p>
     </div>
     {shared?.return_url && <p className="small"><a className="link" href={shared.return_url} rel="noreferrer">Back to {new URL(shared.return_url).hostname}</a></p>}
     <p className="small"><a className="link" href={base(view)}>See everything {sponsor} offers</a></p>

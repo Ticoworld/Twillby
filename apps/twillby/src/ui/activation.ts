@@ -47,7 +47,7 @@ export const activationApi = {
 };
 
 /** Read-only preview of an invitation before accepting it (signed out is fine for an unbound link). Null when unavailable. */
-export type InvitePreview = {sponsor_name: string; programme_name: string; spending_limit: string; milestone_definition: string | null; expires_at: string; allowance_expires_at: string};
+export type InvitePreview = {settlementAssetId?: string; sponsor_name: string; programme_name: string; spending_limit: string; milestone_definition: string | null; expires_at: string; allowance_expires_at: string};
 export const invitePreview = (token: string) => api<InvitePreview>('/invitations/' + token).catch(() => null);
 
 /** Programme budget. Use the named fields; funded_liquidity is null unless freshly observed and the caller is the organizer. */

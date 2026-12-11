@@ -35,7 +35,7 @@ const digest=(token:string)=>createHash('sha256').update(token).digest('hex');
 export async function activationInvitePreview(pool:Pool,token:string,viewerId?:string){
  if(!/^[A-Za-z0-9_-]{43}$/.test(token))return undefined;
  return (await pool.query(`
-  SELECT c.name AS sponsor_name,p.name AS programme_name,s.spending_limit,i.expires_at,
+  SELECT c.name AS sponsor_name,p.name AS programme_name,p.settlement_asset_id AS "settlementAssetId",s.spending_limit,i.expires_at,
     s.expires_at AS allowance_expires_at,ms.definition AS milestone_definition
   FROM invitations i
   JOIN activation_invitation_policies s ON s.invitation_id=i.id
@@ -573,7 +573,7 @@ export function adjustCustomerAllowance(pool:Pool,user:string,id:string,input:an
 }
 
 export async function activationAccess(pool:Pool,user:string,programme:string){
- const p=(await pool.query(`SELECT p.status,m.role,ms.id AS milestone_id,ms.definition AS milestone_definition
+ const p=(await pool.query(`SELECT p.status,p.settlement_asset_id,m.role,ms.id AS milestone_id,ms.definition AS milestone_definition
    FROM programmes p JOIN memberships m ON m.community_id=p.community_id
    LEFT JOIN activation_milestones ms ON ms.id=p.activation_milestone_id
    WHERE p.id=$1 AND m.user_id=$2`,[activationId(programme),user])).rows[0];
@@ -599,5 +599,5 @@ export async function activationAccess(pool:Pool,user:string,programme:string){
    WHERE i.programme_id=$1 ORDER BY i.expires_at DESC`,[programme])).rows:undefined;
  const integrations=p.role==='organizer'?(await pool.query(`SELECT id,name,expires_at,revoked_at,return_url
   FROM sponsor_integrations WHERE programme_id=$1 ORDER BY expires_at DESC,id`,[programme])).rows:undefined;
- return {milestone:p.milestone_id?{id:p.milestone_id,definition:p.milestone_definition}:null,allowances,...(invitations?{invitations,integrations}:{})};
+ return {settlementAssetId:p.settlement_asset_id,milestone:p.milestone_id?{id:p.milestone_id,definition:p.milestone_definition}:null,allowances,...(invitations?{invitations,integrations}:{})};
 }

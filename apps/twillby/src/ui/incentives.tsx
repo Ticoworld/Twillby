@@ -1,10 +1,10 @@
 import React, {useMemo, useState} from 'react';
-import {formatUnitsExact, parseUnits} from '../asset.js';
-import {AssetNote, useAssets} from './assets.js';
+import {CKB_ID, formatUnitsExact, parseUnits, units} from '../asset.js';
+import {AssetNote, UNAVAILABLE, useAssetMoney} from './assets.js';
 import type {ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
 import {explain} from './activation.js';
-import {Button, Empty, Segmented, money as moneyIn, useApp, useAction, useFetch} from './core.js';
+import {Button, Empty, Segmented, useApp, useAction, useFetch} from './core.js';
 import {api} from '../api.js';
 import {ConfirmPanel, CycleCard, PassList, PassPreview, SharePanel, phaseOf, type Cycle} from './merchant.js';
 
@@ -50,7 +50,7 @@ const {url} = await call('handoff', {});   // redirect the customer to url`;
 curl -X POST ${root}events \\
   ${head} \\
   -d '${b.events}'
-# 200 {"progress":2,"threshold":3,"state":"earning","redeemBy":"…","awardShannons":"…"}
+# 200 {"progress":2,"threshold":3,"state":"earning","redeemBy":"…","awardUnits":"…"}
 
 # 2. Read progress to show it in your product
 curl -X POST ${root}status \\
@@ -67,10 +67,9 @@ curl -X POST ${root}handoff \\
 /** Organizer: a benefit programme customers earn by doing something that matters to the business. The business confirms activity itself by default, or connects its own product to confirm automatically. */
 export function Benefits({view}: {view: ProgrammeView}) {
   const {run, toast, data, search} = useApp();
-  const assets = useAssets(), asset = assets.get((view.programme as {settlementAssetId?: string}).settlementAssetId);
-  const money = (v: string) => moneyIn(v, asset);
+  const money = useAssetMoney(view.programme.settlementAssetId), asset = money.asset;
   // Token routes carry no routing fee in the first release; the CKB network fee applies only to CKB programmes.
-  const fee = asset.kind === 'native' ? BigInt(data?.status.maxFeeShannons ?? '0') : 0n;
+  const fee = asset?.id === CKB_ID ? BigInt(data?.status.maxFeeShannons ?? '0') : 0n;
   const [busy, act] = useAction(run);
   const pid = view.programme.id, business = view.community.name;
   const offers = view.offers.filter(o => o.state === 'published');
@@ -86,6 +85,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
   const reloadAll = () => { void server.reload(); void budget.reload(); };
   const room = budget.value ? BigInt(budget.value.allocation) - BigInt(budget.value.spent) - BigInt(budget.value.reserved) - BigInt(budget.value.task_reserved) - BigInt(budget.value.unreserved_permissions ?? '0') : null;
 
+  if (!asset) return money.loaded ? <Empty spot="community" title="This campaign's asset is not recognised"><p>The campaign is funded in an asset this version of Twillby does not know, so amounts and benefits are hidden rather than guessed. Reload, or ask the Twillby team.</p></Empty> : <div className="skel" style={{height: 240}} />;
   if (!published) return <Empty spot="community" title="Activate the campaign first"><p>A benefit is paid from the campaign budget, so the campaign has to be active with experts approved.</p></Empty>;
   if (!offers.length) return <Empty spot="community" title="Approve a service first"><p>Customers redeem a benefit through the services you approved. Approve at least one expert on the Experts tab, then come back.</p></Empty>;
 
@@ -102,7 +102,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
       onMade={(cycle) => { reloadAll(); setPanel(cycle.confirmationMode === 'merchant' ? {k: 'share', cycle} : {k: 'code', cycle, secret: cycle.secret}); }} copy={copy} />}
     {panel.k === 'confirm' && <ConfirmPanel cycles={openMerchant} start={panel} onClose={back} />}
     {panel.k === 'passes' && <PassList programmeId={pid} cycle={panel.cycle} onClose={back} onConfirm={passId => setPanel({k: 'confirm', cycle: panel.cycle.id, pass: passId})} />}
-    {panel.k === 'share' && <><p className="confirm-ok" role="status"><Icon name="check" size={22} /><span><b>Your benefit is live.</b> {money(String(BigInt((panel.cycle.awardUnits ?? panel.cycle.awardShannons)) * BigInt(panel.cycle.maxAwards)))} is set aside from your campaign budget. Invite customers below, then confirm their visits as they happen.</span></p>
+    {panel.k === 'share' && <><p className="confirm-ok" role="status"><Icon name="check" size={22} /><span><b>Your benefit is live.</b> {(() => { try { return money(String(units(panel.cycle.awardUnits ?? panel.cycle.awardShannons) * BigInt(panel.cycle.maxAwards))); } catch { return UNAVAILABLE; } })()} is set aside from your campaign budget. Invite customers below, then confirm their visits as they happen.</span></p>
       <SharePanel cycle={panel.cycle} business={business} onClose={back} /></>}
     {panel.k === 'code' && <ConnectPanel cycle={panel.cycle} secret={panel.secret} copy={copy} onClose={back} />}
 
@@ -138,8 +138,8 @@ function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, 
   const preset = KINDS.find(k => k[0] === kind)!;
   const [custom, setCustom] = useState('');
   const [count, setCount] = useState(repeat ? String(repeat.threshold) : '3');
-  const money = (v: string) => moneyIn(v, asset);
-  const [limit, setLimit] = useState(repeat ? formatUnitsExact((repeat.awardUnits ?? repeat.awardShannons), asset).replace(' ' + asset.symbol, '') : '');
+  const money = useAssetMoney(asset.id);
+  const [limit, setLimit] = useState(repeat ? formatUnitsExact(repeat.awardUnits ?? repeat.awardShannons, asset).replace(' ' + asset.symbol, '').replace(/,/g, '') : '');
   const [awards, setAwards] = useState(repeat ? String(repeat.maxAwards) : '20');
   const [closes, setCloses] = useState(day(14));
   const [redeem, setRedeem] = useState(day(CAP_DAYS));
@@ -248,7 +248,7 @@ function Connect({cycle, origin, lang, setLang, copy}: {cycle: Cycle; origin: st
 
 /** The customer's path with this business's own activity and terms, from their product to the service they pick. Nothing here moves money. */
 function Preview({company, activity, count, kind, noun, limit, until, assetId}: {assetId?: string; company: string; activity: string; count: number; kind: string; noun: string; limit: string; until: string}) {
-  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(assetId));
+  const money = useAssetMoney(assetId);
   const [i, setI] = useState(0);
   const words = (activity || 'the activity').replace(/[._:-]+/g, ' ');
   const total = Number.isInteger(count) && count > 0 ? count : 3, at = Math.max(0, total - 1);

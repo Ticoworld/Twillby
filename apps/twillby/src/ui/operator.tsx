@@ -9,11 +9,11 @@ import {useAssets} from './assets.js';
 export type Health = {key: string; label: string; state: 'ok' | 'degraded' | 'down' | 'unknown'; checkedAt?: string; detail?: string};
 export type Overview = {
   generatedAt: string; network: string; build: {commit: string; migrations: number}; health: Health[];
-  totals: {byAsset?: {settlementAssetId: string; programmes: number; committed: string; reserved: string; spent: string; unallocated: string}[]; businesses: number; programmes: number; customers: number; providers: number; committed: string; reserved: string; spent: string; unallocated: string};
-  businesses: {assetId?: string; id: string; name: string; programmes: number; state: 'draft' | 'live' | 'paused' | 'ended'; allocated: string; reserved: string; spent: string; customers: number; incentiveCommitted: string; lastActivityAt: string | null}[];
-  providers: {byAsset?: {assetId: string; settled: string; pending: string}[]; id: string; name: string; receiving: 'none' | 'provisioning' | 'control_verified' | 'ready' | 'blocked'; liveReady: boolean | null; services: number; settled: string; pending: string; lastSettledAt: string | null}[];
+  totals: {byAsset?: {settlementAssetId: string; programmes: number; committed: string; reserved: string; spent: string; unallocated: string}[]; settled?: {settlementAssetId: string; principal: string; routingFee: string}[]; businesses: number; programmes: number; customers: number; providers: number; committed: string; reserved: string; spent: string; unallocated: string};
+  businesses: {byAsset?: {settlementAssetId: string; allocated: string; reserved: string; spent: string; incentiveCommitted: string}[]; id: string; name: string; programmes: number; state: 'draft' | 'live' | 'paused' | 'ended'; allocated: string; reserved: string; spent: string; customers: number; incentiveCommitted: string; lastActivityAt: string | null}[];
+  providers: {byAsset?: {settlementAssetId: string; settled: string; pending: string; routingFee?: string}[]; id: string; name: string; receiving: 'none' | 'provisioning' | 'control_verified' | 'ready' | 'blocked'; liveReady: boolean | null; services: number; settled: string; pending: string; lastSettledAt: string | null}[];
   incentives: {settlementAssetId?: string; cycleId: string; business: string; label: string; mode: 'merchant' | 'integration'; awarded: number; maxAwards: number; committed: string; reserved: string; spent: string; redeemBy: string; phase: 'earning' | 'redeeming' | 'ended' | 'stopped'}[];
-  reconciliation: {settled: number; failed: number; inflight: number; ambiguous: number; openAgreements: number; lastBackupAt: string | null; attention: {agreement: string; state: string; amount: string; business: string; provider: string; updatedAt: string; note: string}[]};
+  reconciliation: {settled: number; failed: number; inflight: number; ambiguous: number; openAgreements: number; lastBackupAt: string | null; attention: {settlementAssetId?: string; agreement: string; state: string; amount: string; business: string; provider: string; updatedAt: string; note: string}[]};
   trial: {state?: string; places: number; claimed: number; remaining: number; claimsEndAt: string | null; perCaseCap: string; combinedCap: string; spent: string};
 };
 
@@ -58,7 +58,7 @@ const Bar = ({spent, reserved, whole, label}: {spent: string; reserved: string; 
 
 export function Operator({tab}: {tab: OpTab}) {
   const q = useFetch(() => api<Overview>('/operator/overview'), [], 30000);
-  const assets = useAssets(), m = (v: string, id?: string) => money(v, assets.get(id));
+  const assets = useAssets(), m = (v: string, id?: string) => assets.fmt(id)(v), sym = (id?: string) => assets.get(id)?.symbol ?? 'an unknown asset';
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 15000); return () => clearInterval(t); }, []);
   const forbidden = /operator access/i.test(q.error ?? '');
@@ -82,11 +82,12 @@ export function Operator({tab}: {tab: OpTab}) {
         <Stat n={o.totals.businesses} label="businesses" sub={o.totals.programmes + ' programmes'} />
         <Stat n={o.totals.customers} label="customers" />
         <Stat n={o.totals.providers} label="providers" sub={o.providers.filter(p => p.receiving === 'ready').length + ' can be paid'} />
-        {o.totals.byAsset?.length ? o.totals.byAsset.map(t => { const a = assets.get(t.settlementAssetId); return <React.Fragment key={t.settlementAssetId}>
-          <Stat n={m(t.committed, t.settlementAssetId)} label={'committed in ' + a.symbol} sub={m(t.unallocated, t.settlementAssetId) + ' unused · ' + t.programmes + (t.programmes === 1 ? ' programme' : ' programmes')} />
-          <Stat n={m(t.spent, t.settlementAssetId)} label={'spent in ' + a.symbol} sub={m(t.reserved, t.settlementAssetId) + ' reserved'} /></React.Fragment>; }) : <>
+        {o.totals.byAsset?.length ? o.totals.byAsset.map(t => <React.Fragment key={t.settlementAssetId}>
+          <Stat n={m(t.committed, t.settlementAssetId)} label={'committed in ' + sym(t.settlementAssetId)} sub={m(t.unallocated, t.settlementAssetId) + ' unused · ' + t.programmes + (t.programmes === 1 ? ' programme' : ' programmes')} />
+          <Stat n={m(t.spent, t.settlementAssetId)} label={'spent in ' + sym(t.settlementAssetId)} sub={m(t.reserved, t.settlementAssetId) + ' reserved'} /></React.Fragment>) : <>
         <Stat n={money(o.totals.committed)} label="committed by businesses" sub={money(o.totals.unallocated) + ' unused programme budget'} />
         <Stat n={money(o.totals.spent)} label="spent" sub={money(o.totals.reserved) + ' reserved'} /></>}
+        {o.totals.settled?.map(t => <Stat key={'s' + t.settlementAssetId} n={m(t.principal, t.settlementAssetId)} label={'settled to providers in ' + sym(t.settlementAssetId)} sub={m(t.routingFee, t.settlementAssetId) + ' routing fees'} />)}
       </section>
       <div className="osplit">
         <section className="panel col" style={{gap: 10}} aria-label="Health summary"><h2 style={{margin: 0}}>Health</h2>
@@ -108,8 +109,8 @@ export function Operator({tab}: {tab: OpTab}) {
             <span role="cell" data-label="Business"><b>{b.name}</b><small>{b.programmes} {b.programmes === 1 ? 'programme' : 'programmes'}</small></span>
             <span role="cell" data-label="Status"><Tag tone={b.state === 'live' ? 'mint' : b.state === 'paused' ? 'sun' : ''}>{b.state[0].toUpperCase() + b.state.slice(1)}</Tag></span>
             <span role="cell" data-label="Customers">{b.customers}</span>
-            <span role="cell" data-label="Budget used"><Bar spent={b.spent} reserved={b.reserved} whole={b.allocated} label={m(b.spent, b.assetId) + ' spent of ' + m(b.allocated, b.assetId)} /><small>{m(b.spent, b.assetId)} spent · {m(b.reserved, b.assetId)} reserved of {m(b.allocated, b.assetId)}</small></span>
-            <span role="cell" data-label="Benefits committed">{m(b.incentiveCommitted, b.assetId)}</span>
+            <span role="cell" data-label="Budget used">{(b.byAsset?.length ? b.byAsset : [{settlementAssetId: undefined, allocated: b.allocated, reserved: b.reserved, spent: b.spent, incentiveCommitted: b.incentiveCommitted}]).map(x => <div key={x.settlementAssetId ?? 'ckb'}><Bar spent={x.spent} reserved={x.reserved} whole={x.allocated} label={m(x.spent, x.settlementAssetId) + ' spent of ' + m(x.allocated, x.settlementAssetId)} /><small>{m(x.spent, x.settlementAssetId)} spent · {m(x.reserved, x.settlementAssetId)} reserved of {m(x.allocated, x.settlementAssetId)}{b.byAsset && b.byAsset.length > 1 ? ' in ' + sym(x.settlementAssetId) : ''}</small></div>)}</span>
+            <span role="cell" data-label="Benefits committed">{(b.byAsset?.length ? b.byAsset : [{settlementAssetId: undefined, incentiveCommitted: b.incentiveCommitted}]).map(x => <div key={x.settlementAssetId ?? 'ckb'}>{m(x.incentiveCommitted, x.settlementAssetId)}</div>)}</span>
             <span role="cell" data-label="Last activity">{ago(b.lastActivityAt)}</span></div>)}
         </div>}
     </>}
@@ -124,8 +125,8 @@ export function Operator({tab}: {tab: OpTab}) {
             <span role="cell" data-label="Payout readiness"><Tag tone={RECEIVING[p.receiving][1]}>{RECEIVING[p.receiving][0]}</Tag></span>
             <span role="cell" data-label="Live sessions">{p.liveReady === null ? 'Not measured' : p.liveReady ? 'Ready' : 'Not ready'}</span>
             <span role="cell" data-label="Services">{p.services}</span>
-            <span role="cell" data-label="Settled">{p.byAsset?.length ? p.byAsset.map(x => <div key={x.assetId}>{m(x.settled, x.assetId)}</div>) : money(p.settled)}</span>
-            <span role="cell" data-label="Pending">{p.byAsset?.length ? p.byAsset.map(x => <div key={x.assetId}>{m(x.pending, x.assetId)}</div>) : money(p.pending)}</span></div>)}
+            <span role="cell" data-label="Settled">{p.byAsset?.length ? p.byAsset.map(x => <div key={x.settlementAssetId}>{m(x.settled, x.settlementAssetId)}{p.byAsset!.length > 1 ? ' ' + sym(x.settlementAssetId) : ''}</div>) : money(p.settled)}</span>
+            <span role="cell" data-label="Pending">{p.byAsset?.length ? p.byAsset.map(x => <div key={x.settlementAssetId}>{m(x.pending, x.settlementAssetId)}{p.byAsset!.length > 1 ? ' ' + sym(x.settlementAssetId) : ''}</div>) : money(p.pending)}</span></div>)}
         </div>}
     </>}
 
@@ -135,7 +136,7 @@ export function Operator({tab}: {tab: OpTab}) {
       </section>
       <section className="panel col" style={{gap: 10}} aria-label="Payments to review"><h2 style={{margin: 0}}>Payments to review</h2>
         {o.reconciliation.attention.length === 0 ? <p className="muted" style={{margin: 0}}>None. Every payment is settled or cleanly failed.</p> :
-          <ul className="olist">{o.reconciliation.attention.map(a => <li key={a.agreement} className="top"><span className="dot rose" aria-hidden="true" /><span className="grow"><b>…{a.agreement}</b> · {a.state} · {money(a.amount)}<small className="muted" style={{display: 'block'}}>{a.business} → {a.provider} · {ago(a.updatedAt)}. {a.note}</small></span></li>)}</ul>}</section>
+          <ul className="olist">{o.reconciliation.attention.map(a => <li key={a.agreement} className="top"><span className="dot rose" aria-hidden="true" /><span className="grow"><b>…{a.agreement}</b> · {a.state} · {m(a.amount, a.settlementAssetId)}<small className="muted" style={{display: 'block'}}>{a.business} → {a.provider} · {ago(a.updatedAt)}. {a.note}</small></span></li>)}</ul>}</section>
       <section className="panel col" style={{gap: 10}} aria-label="Benefit programmes"><h2 style={{margin: 0}}>Benefit programmes</h2>
         {o.incentives.length === 0 ? <p className="muted" style={{margin: 0}}>No benefit programmes yet.</p> :
           <div className="otable" role="table" aria-label="Benefit programmes"><div className="orow ohead" role="row"><span role="columnheader">Programme</span><span role="columnheader">Confirmed by</span><span role="columnheader">Unlocked</span><span role="columnheader">Committed</span><span role="columnheader">Spent</span><span role="columnheader">Status</span></div>

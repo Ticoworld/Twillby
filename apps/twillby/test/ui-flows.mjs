@@ -345,20 +345,61 @@ const flows = {
   async 'asset-aware'(p, s) {
     // Business: a SUSD campaign. The amount field, commitments and notes use the programme asset; CKB is not mentioned.
     await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer&asset=susd`);
-    await p.getByText('Paid in').waitFor(); await p.getByText('SUSD is a test asset on a test network').first().waitFor();
+    await p.getByText('Paid in').first().waitFor(); await p.getByText('SUSD is a test asset on a test network').last().waitFor();
     await p.getByRole('button', {name: /New benefit|Create the first benefit/}).first().click();
     await p.getByLabel('Most each customer can use (SUSD)').fill('2.5'); await p.getByText('SUSD', {exact: false}).first().waitFor();
-    if (await p.getByText(/CKB/).count()) throw new Error('a SUSD campaign must not show CKB amounts or labels'); await s('business');
+    if (await p.getByText(/CKB/).count()) throw new Error('a SUSD campaign must not show CKB amounts or labels'); await s('business');
     // Customer: pass shows the denomination, not a crypto explanation.
     await p.goto(`${origin}/app/benefit/00000000-0000-4000-8000-000000000801?fixture=member&asset=susd`);
     await p.getByText(/You pay 0 SUSD/).waitFor(); await p.getByText('test currency with no real-world value').waitFor(); await s('customer');
     // Operator: assets are reported separately, never summed.
     await p.goto(`${origin}/app/operator?fixture=operator&asset=susd`);
-    await p.getByText('committed in SUSD').waitFor(); await p.getByText('committed in CKB').waitFor(); await s('operator');
+    await p.getByText('committed in SUSD').waitFor(); await p.getByText('committed in CKB').waitFor(); await p.getByText('settled to providers in SUSD').waitFor(); await s('operator');
+    await p.goto(`${origin}/app/operator?fixture=operator&asset=susd&tab=providers`);
+    await p.getByText('SUSD').first().waitFor(); await s('operator-providers');
     // Return to the CKB experience unchanged.
     await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer&asset=ckb`);
     await p.getByText('Paid in').first().waitFor(); if (await p.getByText(/SUSD/).count()) throw new Error('CKB experience must not mention SUSD');
   },
+  async 'asset-funding'(p, s) {
+    // Funds: a token treasury reads in its own asset; collateral is a separate CKB figure and an unobserved one is never zero.
+    await p.goto(`${origin}/app/organizer?fixture=organizer&asset=susd&funding=dedicated`);
+    await p.getByText('Paid in SUSD').first().waitFor(); await p.getByText('7.65 SUSD').waitFor(); await p.getByText('Channel collateral').waitFor();
+    await p.getByText('Not observed yet').first().waitFor(); await p.getByText('Who can be paid in SUSD').waitFor();
+    await p.getByText(/Northlight Studio can receive it/).waitFor(); await p.getByText(/Not enabled yet: Grain & Line/).waitFor(); await s('funds-susd');
+    // Mixed: a CKB campaign and a token campaign side by side keep their own denominations.
+    await p.goto(`${origin}/app/organizer?fixture=organizer&asset=mixed&funding=dedicated`);
+    await p.getByText('Funding').first().waitFor(); await s('funds-mixed');
+    // CKB only: no asset chatter at all.
+    await p.goto(`${origin}/app/organizer?fixture=organizer&asset=ckb&funding=dedicated`);
+    await p.getByText('Available now').waitFor(); if (await p.getByText(/SUSD|Who can be paid/).count()) throw new Error('CKB funding must not mention another asset');
+  },
+  async 'asset-provider'(p, s) {
+    // A provider approved for both assets sees each earning line in its own denomination, with the routing fee separate.
+    await p.goto(`${origin}/app/provider?fixture=provider&asset=susd`);
+    await p.getByText('Settled earnings').waitFor(); await p.getByText('1.2 SUSD').first().waitFor(); await p.getByText(/0.0045 CKB/).first().waitFor();
+    await p.getByText(/routing fee, paid by the sponsor/).first().waitFor(); await s('earnings');
+    await p.getByLabel('Receiving by asset').getByText('Ready to receive').first().waitFor();
+    // Mixed: approved for CKB only, so the token asset is shown as not enabled and cannot be published into.
+    await p.goto(`${origin}/app/provider?fixture=provider&asset=mixed`);
+    await p.getByLabel('Receiving by asset').getByText('Not enabled').waitFor(); await s('not-enabled');
+    // Approved but the route is down: said plainly, not hidden.
+    await p.goto(`${origin}/app/provider?fixture=provider&asset=down`);
+    await p.getByText('Approved, not reachable now').waitFor();
+  },
+  async 'asset-wizard'(p, s) {
+    await p.goto(`${origin}/app/organizer?fixture=campaign&asset=susd`);
+    await p.getByRole('button', {name: /Create a campaign/}).click();
+    await p.getByLabel('Your company or project').fill('Harbour Barbers'); await p.getByLabel('Campaign name').fill('First visit');
+    await p.getByRole('button', {name: 'First project deployed and live'}).click(); await p.getByRole('button', {name: 'Continue'}).click();
+    await p.getByText(/A spending limit, in SUSD/).last().waitFor(); await p.getByText('SUSD is a test asset on a test network').last().waitFor();
+    await p.getByLabel('Total budget').fill('0.5'); await p.getByLabel('Allowance per customer').fill('0.05');
+    await p.getByText(/10 customers can be fully covered/).waitFor(); await s('budget-susd');
+    await p.getByRole('button', {name: 'Continue'}).click();
+    await p.getByText('0.5 SUSD').first().waitFor(); await p.getByText('0.05 SUSD').first().waitFor(); await s('review-susd');
+    if (await p.getByText(/CKB/).count()) throw new Error('a SUSD campaign review must not show CKB');
+  },
+
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
     await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');

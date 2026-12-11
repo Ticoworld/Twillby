@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {api} from '../api.js';
-import {ckbToShannons} from '../money.js';
+import {CKB_ID, formatUnits, parseUnits} from '../asset.js';
+import {AssetNote, useAssets, useTreasuryAssetId} from './assets.js';
 import {Icon, Mark} from './art.js';
 import {MILESTONE_MAX, activationApi, explain} from './activation.js';
 import {Button, ErrorPanel, kindInfo, money, useApp, useAction, useFetch} from './core.js';
@@ -13,7 +14,6 @@ const STEPS = ['Goal', 'Budget', 'Review'] as const;
 type F = {sponsor: string; name: string; milestone: string; budget: string; terms: Terms};
 type Phase = {id: 'programme' | 'publish' | 'goal'; label: string; state: 'todo' | 'doing' | 'done' | 'failed'; error?: string};
 const PHASES: Phase[] = [{id: 'programme', label: 'Reserve the budget', state: 'todo'}, {id: 'publish', label: 'Open the campaign', state: 'todo'}, {id: 'goal', label: 'Save the activation goal', state: 'todo'}];
-const num = (v: string) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 
 /** Full-screen campaign journey. Left: the steps. Right: the pass a recipient will actually receive, updating as you type. */
 export function CampaignWizard({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -50,18 +50,24 @@ function Journey({onClose}: {onClose: () => void}) {
     const claimed = await api<{treasury_id:string}>('/communities/' + communityId + '/funding-grants', 'POST',
       {optionId:grant.id,allocation:attempt.allocation,key:attempt.key});
     setTreasuryId(claimed.treasury_id);
-    set({budget:money(attempt.allocation).replace(/ CKB$/, '')});
+    set({budget:money(attempt.allocation).replace(/ CKB$/, '').replace(/,/g, '')});
     await treasuries.reload();
   });
   const [treasuryId, setTreasuryId] = useState('');
   const tre = treasuries.value ?? [];
   useEffect(() => { if (!treasuryId && tre[0]) setTreasuryId(tre[0].treasury_id); }, [tre.length]);
 
+  const {get} = useAssets(), treasuryAsset = useTreasuryAssetId();
+  const treasury = tre.find(x => x.treasury_id === treasuryId) ?? tre[0];
+  // The campaign's asset is its treasury's, fixed for good. A treasury whose asset the registry does not know blocks the step instead of defaulting to CKB.
+  const assetId: string = treasuryAsset(treasury), asset = get(assetId);
+  const exact = (v: string) => { try { return asset ? BigInt(parseUnits(v.trim(), asset)) : 0n; } catch { return 0n; } };
+  const show = (v: string) => { try { return asset ? formatUnits(parseUnits(v.trim(), asset), asset) : 'Unavailable'; } catch { return '—'; } };
   const usedGrant = !!funding.value?.options.some(o => o.kind === 'testnet_grant' && o.already_used) && tre.length === 1 && d.programmes.some(v => v.community.id === communityId);
-  const budget = num(f.budget), per = num(f.terms.limit), fits = per > 0 ? Math.floor(budget / per) : 0;
+  const budget = exact(f.budget), per = exact(f.terms.limit), fits = per > 0n ? Number(budget / per) : 0;
   const stepOk = [
     (communityId || f.sponsor.trim().length > 1) && f.name.trim().length > 2 && f.milestone.trim().length >= 5,
-    budget > 0 && per > 0 && per <= budget && tre.length > 0 && !usedGrant,
+    !!asset && budget > 0n && per > 0n && per <= budget && tre.length > 0 && !usedGrant,
     true,
   ];
 
@@ -79,7 +85,7 @@ function Journey({onClose}: {onClose: () => void}) {
       try {
         if (id === 'programme' && !made.current.programme) {
           const cid = made.current.community ?? communityId;
-          const created = await api<{id?: string}>('/communities/' + cid + '/programmes', 'POST', {treasuryId, name: f.name.trim(), allocation: ckbToShannons(f.budget)});
+          const created = await api<{id?: string}>('/communities/' + cid + '/programmes', 'POST', {treasuryId, name: f.name.trim(), allocation: parseUnits(f.budget.trim(), asset!), assetId});
           await refresh();
           made.current.programme = created?.id ?? (await api<any[]>('/communities/' + cid + '/programmes')).find(p => p.name === f.name.trim())?.id;
           if (!made.current.programme) throw Error('The campaign was created but could not be found. Refresh and check Campaigns.');
@@ -122,22 +128,24 @@ function Journey({onClose}: {onClose: () => void}) {
               <TreasuryPanel compact communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div></div> : <>
             {usedGrant && <div className="panel col fund-choice"><b>Your shared testnet funding already backs a campaign</b><small className="muted">It supports one campaign. To open another, connect your own funded account.</small>
               <TreasuryPanel compact communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div>}
-            <label className="field">Total budget<span className="unit"><input value={f.budget} onChange={e => set({budget: e.target.value})} inputMode="decimal" placeholder="e.g. 500" autoFocus /><i>CKB</i></span><small>A spending limit. Each payment also checks real treasury capacity.</small></label>
-            <label className="field">Allowance per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder="e.g. 20" /><i>CKB</i></span><small>What one customer can spend across every approved service. A review is typically 5 to 15 CKB.</small></label>
+            <label className="field">Total budget<span className="unit"><input value={f.budget} onChange={e => set({budget: e.target.value})} inputMode="decimal" placeholder="e.g. 500" autoFocus /><i>{asset?.symbol ?? '?'}</i></span><small>A spending limit, in {asset?.symbol ?? 'the treasury asset'}. The campaign is paid in this asset for good. Each payment also checks real treasury capacity.</small></label>
+            <label className="field">Allowance per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder="e.g. 20" /><i>{asset?.symbol ?? '?'}</i></span><small>What one customer can spend across every approved service.{assetId === CKB_ID ? ' A review is typically 5 to 15 CKB.' : ''}</small></label>
             <div className="two">
               <label className="field">Link works for<select value={f.terms.inviteDays} onChange={e => { const n = Number(e.target.value); setT({inviteDays: n, allowDays: Math.max(f.terms.allowDays, n)}); }}>{INVITE_DAYS.map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}</select></label>
               <label className="field">Allowance lasts<select value={f.terms.allowDays} onChange={e => setT({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= f.terms.inviteDays).map(n => <option key={n} value={n}>{n} days</option>)}</select></label></div>
-            {per > budget && budget > 0 && <p className="notice bad" role="alert">One customer's allowance is more than the whole budget.</p>}
-            {per > 0 && budget >= per && <p className="fits"><b>{fits}</b> {fits === 1 ? 'customer' : 'customers'} can be fully covered.</p>}
-            {tre.length > 1 && <label className="field">Funding treasury<select value={treasuryId} onChange={e => setTreasuryId(e.target.value)}>{tre.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description}</option>)}</select></label>}
+            {asset && assetId !== CKB_ID && <AssetNote asset={asset} />}
+            {!asset && <AssetNote asset={undefined} />}
+            {per > budget && budget > 0n && <p className="notice bad" role="alert">One customer's allowance is more than the whole budget.</p>}
+            {per > 0n && budget >= per && <p className="fits"><b>{fits}</b> {fits === 1 ? 'customer' : 'customers'} can be fully covered.</p>}
+            {tre.length > 1 && <label className="field">Funding treasury<select value={treasuryId} onChange={e => setTreasuryId(e.target.value)}>{tre.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description} · {get(treasuryAsset(x))?.symbol ?? 'unknown asset'}</option>)}</select></label>}
           </>}
         </section>}
 
         {step === 2 && <section key="s2" className="wz-pane"><h1>{finished ? 'Your campaign is open' : 'Review and open'}</h1>
           {!started && <dl className="sum">
             <div><dt>Campaign</dt><dd>{f.name || '—'}</dd></div><div><dt>Goal</dt><dd>{f.milestone || '—'}</dd></div>
-            <div><dt>Budget</dt><dd className="num">{money(ckbToShannons(f.budget || '0'))}</dd></div>
-            <div><dt>Per customer</dt><dd className="num">{money(ckbToShannons(f.terms.limit || '0'))} · {fits} {fits === 1 ? 'customer' : 'customers'}</dd></div>
+            <div><dt>Budget</dt><dd className="num">{show(f.budget || '0')}</dd></div>
+            <div><dt>Per customer</dt><dd className="num">{show(f.terms.limit || '0')} · {fits} {fits === 1 ? 'customer' : 'customers'}</dd></div>
             <div><dt>Invitation defaults</dt><dd>Link {f.terms.inviteDays} {f.terms.inviteDays === 1 ? 'day' : 'days'} · allowance {f.terms.allowDays} days</dd></div></dl>}
           {started && <ol className="phases">{phases.map(p => <li key={p.id} className={p.state}><span className="ico">{p.state === 'done' ? <Icon name="check" size={16} /> : p.state === 'failed' ? <Icon name="alert" size={16} /> : p.state === 'doing' ? <i className="spin" /> : null}</span><span>{p.label}{p.error && <small role="alert">{p.error}</small>}</span></li>)}</ol>}
           {finished && <ol className="next"><li><b>Invite an expert</b><small>On the Experts tab, create a private link. They publish a service and you approve it.</small></li><li><b>Add it to your product</b><small>On the Product tab, create a key so your app can offer sponsored help the moment a customer is stuck.</small></li><li><b>Or invite customers directly</b><small>Under Recipients, create a funded invitation. Your defaults are ready.</small></li><li><b>Watch the outcomes</b><small>See what each problem cost and whether it was resolved, on the Outcomes tab.</small></li></ol>}
@@ -157,7 +165,7 @@ function Journey({onClose}: {onClose: () => void}) {
       <aside className="wz-pass" aria-label="Customer preview"><span className="eyebrow">What your users see</span>
         <div className="pass"><span className="mark"><Mark size={30} /></span>
           <span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored by {community?.name || f.sponsor || 'you'}</span>
-          <span className="display" style={{fontSize: '2.2rem'}}>{per ? money(ckbToShannons(f.terms.limit)) : 'Your allowance'}</span>
+          <span className="display" style={{fontSize: '2.2rem'}}>{per > 0n ? show(f.terms.limit) : 'Your allowance'}</span>
           <p>{f.milestone || 'to get unstuck'}</p>
           <small style={{opacity: .75}}>Allowance lasts {f.terms.allowDays} days</small></div>
         <ul className="pv-list"></ul>

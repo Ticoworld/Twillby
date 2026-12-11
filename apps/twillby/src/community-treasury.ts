@@ -124,7 +124,7 @@ export class CommunityTreasuries{
   const email=member.email.toLowerCase();
   return this.routes.filter(route=>!route.rewardOnly&&
    (route.ownerUserId?route.ownerUserId===user:[route.ownerEmail,...(route.sharedWithEmails??[])].some(owner=>owner.toLowerCase()===email)))
-   .map(route=>({id:route.id,custodyDescription:route.custody,enrollmentCodeRequired:!route.ownerUserId,
+   .map(route=>({id:route.id,custodyDescription:route.custody,settlementAssetId:route.assetId??'CKB',enrollmentCodeRequired:!route.ownerUserId,
     ...(route.pudgeDepositAddress&&{pudgeDepositAddress:route.pudgeDepositAddress})}));
  }
  async dedicatedFunding(user:string,community:string,treasuryId:string){

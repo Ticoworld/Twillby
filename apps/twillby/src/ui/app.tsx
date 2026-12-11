@@ -101,7 +101,7 @@ function Route({member, seg}: {member: Member; seg: string[]}) {
   if (page === 'join') return <Invite token={communityId} />;
   if (page === 'communities') {
     const view = d.programmes.find(v => v.community.id === communityId && v.programme.id === programmeId);
-    const scope = (node: React.ReactElement) => <AssetScope assetId={(view?.programme as {settlementAssetId?: string} | undefined)?.settlementAssetId}>{node}</AssetScope>;
+    const scope = (node: React.ReactElement) => <AssetScope assetId={view?.programme.settlementAssetId}>{node}</AssetScope>;
     if (view && detail === 'services') { const offer = view.offers.find(o => o.id === detailId && o.state === 'published'); if (offer) return scope(<ServicePage key={offer.id} {...{view, offer, member}} />); }
     if (view && detail === 'opportunities') { const task = view.tasks.find(t => t.id === detailId && t.state !== 'draft'); if (task) return scope(<ContributionPage key={task.id} {...{task, view, member}} />); }
     if (view && detail === 'activity') return scope(<ActivityPage key={detailId} id={detailId} view={view} member={member} stopOnLeave />);

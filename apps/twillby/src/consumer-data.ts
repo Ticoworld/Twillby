@@ -7,10 +7,10 @@ export type CommunityTask = {
 export type MemberReward = {id:string; title:string; amount_shannons:string; state:string; payout_attempt_id?:string; payout_attempt_state?:string};
 
 export type Community = {id:string; name:string; role:string};
-export type Programme = {id:string; name:string; status:string};
+export type Programme = {id:string; name:string; status:string; settlementAssetId?:string};
 export type Offer = {
   id:string; title:string; brief:string; host:string; host_id:string;
-  kind:'session'|'review'|'resource'; rateUnits?:string; settlementAssetId?:string; rate_shannons:string; unit_seconds:number;
+  kind:'session'|'review'|'resource'; rate_shannons:string; rateUnits?:string; settlementAssetId?:string; unit_seconds:number;
   max_units:number; review_seconds:number; outcome_authority:string; state:string;
   requirements:string[]; available?:boolean; availabilityReason?:string; provider_availability?:{availability:'reachable'|'unavailable'|'disabled'; public_media_ready:boolean|null; checked_at:string|null};
 };
@@ -24,7 +24,7 @@ export type ActivationOffer = {offer_id:string; spending_limit:string; reserved:
 export type ActivationAllowance = {id:string; member_id:string; member_display_name?:string|null; spending_limit:string; reserved:string; spent:string; expires_at:string; revoked_at:string|null; remaining:string; offers:ActivationOffer[]; return_url?:string|null};
 export type ActivationInvitation = {id:string; expires_at:string; used_by:string|null; spending_limit:string; allowance_expires_at:string; recipient_id:string|null; revoked_at:string|null};
 export type SponsorIntegration = {id:string; name:string; expires_at:string; revoked_at:string|null; return_url:string|null};
-export type Activation = {milestone:{id:string; definition:string}|null; allowances:ActivationAllowance[]; invitations?:ActivationInvitation[]; integrations?:SponsorIntegration[]};
+export type Activation = {settlementAssetId?:string; milestone:{id:string; definition:string}|null; allowances:ActivationAllowance[]; invitations?:ActivationInvitation[]; integrations?:SponsorIntegration[]};
 export type ProgrammeView = {
   programme:Programme; community:Community; offers:Offer[]; tasks:CommunityTask[]; activity:Activity[]; degraded?:boolean;
 };

@@ -2,7 +2,8 @@ import React, {useEffect, useState} from 'react';
 import {api} from '../api.js';
 import type {Offer, ProgrammeView} from '../consumer-data.js';
 import {Icon, Mark} from './art.js';
-import {Button, allowanceFor, kindInfo, money, useApp, useAction, type Member} from './core.js';
+import {Button, allowanceFor, kindInfo, useApp, useAction, type Member} from './core.js';
+import {useAssetMoney} from './assets.js';
 import {authorize} from './member-pages.js';
 
 /** Another application asked to buy a service with the same sponsored access. This page shows exactly what will be charged,
@@ -11,11 +12,12 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
   const {data, run, go, refresh} = useApp();
   const d = data!;
   const [busy, act] = useAction(run);
-  const fee = BigInt(d.status.maxFeeShannons);
-  const charge = BigInt(offer.rate_shannons) + fee;
+  const money = useAssetMoney(view.programme.settlementAssetId), token = (view.programme.settlementAssetId ?? 'CKB') !== 'CKB';
+  const fee = token ? 0n : BigInt(d.status.maxFeeShannons);
+  const charge = BigInt(offer.rateUnits ?? offer.rate_shannons) + fee;
   const allow = allowanceFor(d, offer);
   const funding: 'sponsored' | 'personal' = allow.covers ? 'sponsored' : 'personal';
-  const blocked = funding === 'personal' && !d.personalReady;
+  const blocked = funding === 'personal' && (!d.personalReady || token);
   // The app's name is shown only when the server verifies the signed request. A referrer is never trusted as identity.
   const [app, setApp] = useState<{name: string; origin: string} | null | undefined>();
   useEffect(() => {

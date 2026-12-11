@@ -2,12 +2,12 @@ import React, {useEffect, useMemo, useState} from 'react';
 import qrcode from 'qrcode-generator';
 import {api} from '../api.js';
 import {Icon} from './art.js';
-import {Button, Empty, money as moneyIn, useApp, useAction} from './core.js';
-import {AssetNote, useAssets} from './assets.js';
+import {Button, Empty, useApp, useAction} from './core.js';
+import {AssetNote, useAssetMoney} from './assets.js';
 
 /** A merchant pass: the customer's own account keeps it, the business confirms activity against it, and a funded benefit unlocks at the threshold. */
 export type Pass = {passId: string; cycleId: string; label: string; activity?: string; threshold: number; redeemBy: string; name: string; businessName: string; settlementAssetId?: string; progress: number; unlocked?: boolean};
-export type PassStatus = {cycleId: string; passId: string; label: string; progress: number; threshold: number; state: 'earning' | 'unlocked' | 'capacity_exhausted' | 'expired'; redeemBy: string; awardShannons: string; awardUnits?: string; settlementAssetId?: string; confirmationMode?: string};
+export type PassStatus = {cycleId: string; passId: string; label: string; progress: number; threshold: number; state: 'earning' | 'unlocked' | 'capacity_exhausted' | 'expired'; redeemBy: string; awardUnits?: string; awardShannons?: string; settlementAssetId?: string; confirmationMode?: string};
 
 export const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
 
@@ -60,7 +60,7 @@ const rank = (s?: PassStatus) => s?.state === 'unlocked' ? 0 : s?.state === 'ear
 
 /** One pass as a card: what it is, how far along, and the one thing to do next. */
 export function PassCard({pass, status, open}: {pass: Pass; status?: PassStatus; open: () => void}) {
-  const s = status ?? {progress: pass.progress, threshold: pass.threshold, state: 'earning' as const, redeemBy: pass.redeemBy, awardShannons: '0', passId: pass.passId, cycleId: pass.cycleId, label: pass.label};
+  const s = status ?? {progress: pass.progress, threshold: pass.threshold, state: 'earning' as const, redeemBy: pass.redeemBy, awardUnits: undefined, passId: pass.passId, cycleId: pass.cycleId, label: pass.label};
   return <button type="button" className={'mpass ' + s.state} onClick={open}>
     <Ring done={s.progress} total={s.threshold} state={s.state} />
     <span className="grow"><small className="eyebrow">{pass.businessName || 'Benefit'}</small><b>{pass.label}</b>
@@ -90,9 +90,9 @@ export function PassesPage() {
 
 /** A single pass: join if new, see progress, show the code to the business, and use the benefit once it unlocks. */
 export function PassPage({cycleId}: {cycleId: string}) {
-  const assets = useAssets();
   const {go, toast} = useApp();
   const [status, setStatus] = useState<PassStatus | null>(null);
+  const money = useAssetMoney(status?.settlementAssetId), asset = money.asset;
   const [name, setName] = useState('');
   const [gone, setGone] = useState(false);
   const [busy, act] = useAction(async fn => { try { await fn(); } catch (e) { toast(((e as Error).message === 'Incentive award required' ? 'Your benefit is not unlocked yet.' : 'That did not work. Try again.'), 'bad'); } });
@@ -111,7 +111,6 @@ export function PassPage({cycleId}: {cycleId: string}) {
   if (!status) return <div className="page narrow"><div className="skel" style={{height: 280}} /></div>;
   const s = status, who = name || 'the business', unlocked = s.state === 'unlocked';
   const use = () => act(async () => { const r = await api<{path: string}>('/commerce/merchant-benefits/' + cycleId + '/handoff', 'POST', {}); location.assign(r.path); });
-  const asset = assets.get(s.settlementAssetId), money = (v: string) => moneyIn(v, asset);
   return <div className="page narrow passpage">
     <a className="link small" href="/app/benefits">All passes</a>
     <section className={'pass-hero ' + s.state} aria-label="Your pass">
@@ -120,7 +119,7 @@ export function PassPage({cycleId}: {cycleId: string}) {
       <Ring done={s.progress} total={s.threshold} state={s.state} />
       <p className={'pass-line' + (seen === s.progress && s.progress > 0 ? ' fresh' : '')} role="status" aria-live="polite">{stateLine(s, s.label)}</p>
       {unlocked && <>
-        <p className="pass-gift"><b className="num">{money((s.awardUnits ?? s.awardShannons))}</b> of help, paid for by {who}. You pay <b>0 {asset.symbol}</b>.</p>
+        <p className="pass-gift"><b className="num">{money(s.awardUnits ?? s.awardShannons)}</b> of help, paid for by {who}. You pay <b>0 {asset?.symbol ?? ''}</b>.</p>
         <AssetNote asset={asset} who="customer" />
         <Button tone="primary" block busy={busy} onClick={() => void use()}><Icon name="gift" size={18} fill={false} />Choose a service</Button>
         <p className="tiny muted">Nothing is charged until you approve a service. Available until {dateOf(s.redeemBy)}.</p></>}

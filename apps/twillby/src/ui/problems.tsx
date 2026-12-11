@@ -2,7 +2,8 @@ import React, {useState} from 'react';
 import {Icon} from './art.js';
 import {EVIDENCE_MAX, activationApi, heldOn, issueTitle, resolution, spentOn, type Blocker, type OutcomeEvent, useMyBlockers, type MyBlocker} from './activation.js';
 import {BlockerCard, HelpSheet, isOpen, saveDraft} from './blocker.js';
-import {Button, Sheet, kindInfo, money, receiptPath, statusText, useAction, useApp, useFetch} from './core.js';
+import {useAssetMoney, useAssets} from './assets.js';
+import {Button, Sheet, kindInfo, receiptPath, statusText, useAction, useApp, useFetch} from './core.js';
 
 const when = (iso?: string) => iso ? new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : '';
 
@@ -52,6 +53,7 @@ export function ProblemSheet({item, onClose, answer}: {item: MyBlocker | null; o
   const {data} = useApp();
   const b = item?.blocker;
   const view = item && data?.programmes.find(v => v.programme.id === item.programmeId);
+  const money = useAssetMoney(view?.programme.settlementAssetId);
   const [writing, setWriting] = useState(!!answer);
   const r = b && resolution(b);
   return <Sheet open={!!b} onClose={() => { setWriting(false); onClose(); }} title="Your problem">
@@ -75,6 +77,7 @@ export function ProblemSheet({item, onClose, answer}: {item: MyBlocker | null; o
 /** "Your problems" on Home: the customer's own cases with real status read back from the API. */
 export function MyProblems() {
   const {items, loading, error, enabled} = useMyBlockers();
+  const {data} = useApp(), {fmt} = useAssets();
   const [open, setOpen] = useState<MyBlocker | null>(null);
   const live = open ? items.find(x => x.blocker.id === open.blocker.id) ?? open : null;
   if (!enabled) return null;
@@ -86,7 +89,7 @@ export function MyProblems() {
     <div className="panel list" style={{padding: '4px 16px'}}>{others.slice(0, 4).map(it => { const r = resolution(it.blocker); const spent = spentOn(it.blocker);
       return <button key={it.blocker.id} type="button" className="item rowbtn" onClick={() => setOpen(it)}>
         <span className={'dot ' + (r.sponsor === 'resolved' ? 'mint' : '')}><Icon name={r.sponsor === 'resolved' ? 'check' : 'bolt'} size={20} /></span>
-        <span className="grow"><b>{issueTitle(it.blocker.issue)}</b><small>{r.sponsor === 'resolved' ? 'Sponsor confirmed it is resolved' : r.customer === 'resolved' ? 'You reported it resolved · awaiting sponsor' : it.blocker.assistance.length ? it.blocker.assistance.length + (it.blocker.assistance.length === 1 ? ' help' : ' helps') + (spent > 0n ? ' · ' + money(String(spent)) : '') : 'No expert yet'}</small></span>
+        <span className="grow"><b>{issueTitle(it.blocker.issue)}</b><small>{r.sponsor === 'resolved' ? 'Sponsor confirmed it is resolved' : r.customer === 'resolved' ? 'You reported it resolved · awaiting sponsor' : it.blocker.assistance.length ? it.blocker.assistance.length + (it.blocker.assistance.length === 1 ? ' help' : ' helps') + (spent > 0n ? ' · ' + fmt(data?.programmes.find(v => v.programme.id === it.programmeId)?.programme.settlementAssetId)(String(spent)) : '') : 'No expert yet'}</small></span>
         <Icon name="chevron" size={18} fill={false} /></button>; })}</div>
     <ProblemSheet item={live} onClose={() => setOpen(null)} />
   </section>;
@@ -139,6 +142,7 @@ const STEPS: [Phase, string][] = [['describe', 'Described'], ['help', 'Get help'
 export function TaskHero() {
   const {items, enabled, loading} = useMyBlockers();
   const {data, go} = useApp();
+  const {fmt} = useAssets();
   const [help, setHelp] = useState(false), [answer, setAnswer] = useState<MyBlocker | null>(null);
   if (!enabled || !data) return null;
   const mine = heroOf(items);
@@ -171,7 +175,7 @@ export function TaskHero() {
     <ol className="taskprog" aria-label="Progress">{STEPS.map(([k, label], i) => <li key={k} className={i < at || t.phase === 'done' ? 'done' : i === at ? 'now' : ''} aria-current={i === at && t.phase !== 'done' ? 'step' : undefined}><span className="n">{i < at || t.phase === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>{label}</li>)}</ol>
     {next && <div className="task-next"><p>{next.line}</p><Button tone="primary" onClick={next.go}>{next.label}</Button></div>}
     {t.phase === 'done' && <p className="task-line">Nice work. {resolution(b).sponsor === 'resolved' ? view.community.name + ' confirmed it is resolved.' : 'You reported it resolved · awaiting sponsor confirmation.'} <button className="link" onClick={() => setAnswer(mine)}>See the outcome</button></p>}
-    {doneAssists.length > 0 && <div className="task-help"><span className="eyebrow">Help on this task</span>{doneAssists.map(a => <a key={a.id} href={receiptPath(view, a.id)}><Icon name={kindInfo[a.kind].icon} size={16} /><span className="grow">{a.title}</span><small>{statusText(a.state, a.kind)}{a.has_delivery ? ' · delivered' : ''}</small></a>)}{spent > 0n && <small className="muted">{view.community.name} has paid {money(String(spent))} so far. You pay nothing.</small>}</div>}
+    {doneAssists.length > 0 && <div className="task-help"><span className="eyebrow">Help on this task</span>{doneAssists.map(a => <a key={a.id} href={receiptPath(view, a.id)}><Icon name={kindInfo[a.kind].icon} size={16} /><span className="grow">{a.title}</span><small>{statusText(a.state, a.kind)}{a.has_delivery ? ' · delivered' : ''}</small></a>)}{spent > 0n && <small className="muted">{view.community.name} has paid {fmt(view.programme.settlementAssetId)(String(spent))} so far. You pay nothing.</small>}</div>}
     {help && <HelpSheet open onClose={() => setHelp(false)} initial="expert" />}
     <ProblemSheet item={answer} answer onClose={() => setAnswer(null)} />
   </section>;
