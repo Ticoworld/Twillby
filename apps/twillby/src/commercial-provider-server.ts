@@ -1,3 +1,4 @@
+import {udtSettlementAsset, encodeFiberTypeScript} from './settlement-assets.js';
 import {testNetwork,allowTestDeployment} from './test-network.js';
 import express from 'express';
 import pg from 'pg';
@@ -17,7 +18,11 @@ const pool=new pg.Pool();
 const media=new LiveSessionMedia(pool,required('LIVEKIT_URL'),required('LIVEKIT_API_KEY'),readFileSync(required('LIVEKIT_API_SECRET_FILE'),'utf8').trim());
 const vault=new PreimageVault(Buffer.from(readFileSync(required('TWILLBY_REVIEW_VAULT_KEY_FILE'),'utf8').trim(),'base64'));
 const node=await observer('node_info',[]);if(node.chain_hash!==network.genesis)throw Error('Wrong commercial provider network');
-const service=new CommercialProviderService(pool,(method,params)=>['new_invoice','settle_invoice','cancel_invoice'].includes(method)?invoices(method,params):observer(method,params),vault,media,String(node.pubkey).replace(/^0x/,''),network.currency);
+const assetFile=process.env.TWILLBY_COMMERCE_PROVIDER_ASSET_FILE;
+const asset=assetFile?udtSettlementAsset(network.genesis,JSON.parse(readFileSync(assetFile,'utf8'))):undefined;
+if(asset&&!node.udt_cfg_infos?.some((entry:any)=>encodeFiberTypeScript(entry.script)===asset.encodedScript))
+ throw Error('Provider asset missing from native whitelist');
+const service=new CommercialProviderService(pool,(method,params)=>['new_invoice','settle_invoice','cancel_invoice'].includes(method)?invoices(method,params):observer(method,params),vault,media,String(node.pubkey).replace(/^0x/,''),network.currency,asset);
 const app=express();app.disable('x-powered-by');
 app.post('/webhooks/livekit',express.text({type:['application/webhook+json','application/json'],limit:'128kb'}),async(req,res)=>{
  try{if(typeof req.body!=='string')return res.sendStatus(400);return res.json(await media.webhook(req.body,req.get('authorization')));}catch{return res.status(403).json({error:'Media event rejected'});}
@@ -25,7 +30,7 @@ app.post('/webhooks/livekit',express.text({type:['application/webhook+json','app
 app.use((req,res,next)=>{const provided=Buffer.from(req.get('authorization')?.replace(/^Bearer /,'')??''),expected=Buffer.from(credential);if(provided.length!==expected.length||!timingSafeEqual(provided,expected))return res.status(401).json({error:'Provider authorization required'});res.set('Cache-Control','no-store');next();});
 app.use(express.json({limit:'48kb'}));
 const route=(run:(req:express.Request)=>Promise<unknown>)=>async(req:express.Request,res:express.Response)=>{try{return res.json(await run(req));}catch{return res.status(503).json({error:'Provider operation unavailable; reconcile the original request'});}};
-app.get('/profile',route(async()=>({destination:String(node.pubkey).replace(/^0x/,''),network:network.code,publicMediaReady:await media.publicReady(),service:'Twillby Sessions and Reviews',custody:'Independent team-operated provider; human outcome decisions are not cryptographic proof of quality'})));
+app.get('/profile',route(async()=>({destination:String(node.pubkey).replace(/^0x/,''),network:network.code,settlementAssetId:asset?.id??'CKB',publicMediaReady:await media.publicReady(),service:'Twillby Sessions and Reviews',custody:'Independent team-operated provider; human outcome decisions are not cryptographic proof of quality'})));
 app.post('/enrollment-proof',route(async req=>{
  const description=String(req.body.description);if(!/^Twillby provider enrollment [0-9a-f-]{36} [0-9a-f-]{36}$/.test(description))throw Error('Invalid enrollment challenge');
  const invoice=await invoices('new_invoice',[{amount:'0x1',description,currency:network.currency,expiry:'0x258',hash_algorithm:'sha256',allow_mpp:false}]);return {invoice:invoice.invoice_address};

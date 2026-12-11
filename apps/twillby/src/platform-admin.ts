@@ -13,15 +13,15 @@ const overview=`SELECT
  (SELECT count(*)::int FROM commerce_provider_profiles WHERE enabled) AS "enabledProviderProfiles",
  (SELECT count(*)::int FROM programmes WHERE status='published') AS "publishedProgrammes",
  (SELECT json_build_object('allocated',coalesce(sum(allocation),0)::text,'checkoutReserved',coalesce(sum(reserved),0)::text,
-  'benefitAndRewardReserved',coalesce(sum(task_reserved),0)::text,'spent',coalesce(sum(spent),0)::text) FROM programmes) AS "programmeLedger",
+  'benefitAndRewardReserved',coalesce(sum(task_reserved),0)::text,'spent',coalesce(sum(spent),0)::text) FROM programmes WHERE settlement_asset_id='CKB') AS "programmeLedger",
  (SELECT json_build_object('units',count(*)::int,'principal',coalesce(sum(amount_shannons),0)::text,
-  'fees',coalesce(sum(actual_fee_shannons),0)::text) FROM commerce_units WHERE state='settled') AS "settledCommerce",
+  'fees',coalesce(sum(actual_fee_shannons),0)::text) FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id WHERE u.state='settled' AND a.settlement_asset_id='CKB') AS "settledCommerce",
  (SELECT count(*)::int FROM treasury_dispatch_claims WHERE state IN ('prepared','claimed')) AS "openDispatchClaims"`;
 const businesses=`SELECT b.id,b.name,p.programmes,p.allocated,p.reserved,p.spent
  FROM communities b CROSS JOIN LATERAL
- (SELECT count(*)::int AS programmes,coalesce(sum(allocation),0)::text AS allocated,
-  coalesce(sum(reserved::numeric+task_reserved::numeric),0)::text AS reserved,
-  coalesce(sum(spent),0)::text AS spent FROM programmes WHERE community_id=b.id) p
+ (SELECT count(*)::int AS programmes,coalesce(sum(allocation) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS allocated,
+  coalesce(sum(reserved::numeric+task_reserved::numeric) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS reserved,
+  coalesce(sum(spent) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS spent FROM programmes WHERE community_id=b.id) p
  WHERE ($1::uuid IS NULL OR b.id>$1) ORDER BY b.id LIMIT 51`;
 const exceptions=`SELECT id,source_kind AS "sourceKind",state,amount::text AS "amountShannons",
  max_fee::text AS "maxFeeShannons",right(payment_hash,12) AS "paymentSuffix",

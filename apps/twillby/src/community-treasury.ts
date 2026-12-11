@@ -4,7 +4,7 @@ import type {Pool} from 'pg';
 import {RemoteTreasury} from './remote-treasury.js';
 import {activationTransaction} from './customer-activation.js';
 import type {TreasuryAdapter} from './treasury.js';
-export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;ownerUserId?:string;custody:string;sharedWithEmails?:string[];rewardOnly?:boolean;pudgeDepositAddress?:string};
+export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;ownerUserId?:string;custody:string;sharedWithEmails?:string[];rewardOnly?:boolean;assetId?:string;pudgeDepositAddress?:string};
 const grantOption = 'twillby-pudge-commerce';
 const grantCustody = 'Shared operator-held Pudge test CKB. This grant authorizes sponsored commerce for one campaign.';
 type GrantPolicy = {routeId:string;provider:string;perFounder:bigint;total:bigint;custody:string};
@@ -30,7 +30,7 @@ export class CommunityTreasuries{
   if(!routeId||process.env.TWILLBY_ENABLE_COMMERCIAL_SERVICES!=='explicit-pudge-only')return undefined;
   const provider=process.env.TWILLBY_TESTNET_GRANT_PROVIDER??'';
   if(!/^(02|03)[a-f0-9]{64}$/.test(provider)||
-    !this.routes.some(r=>r.id===routeId&&!r.rewardOnly))throw Error('Invalid testnet funding configuration');
+    !this.routes.some(r=>r.id===routeId&&!r.rewardOnly&&(r.assetId??'CKB')==='CKB'))throw Error('Invalid testnet funding configuration');
   const simulated=process.env.NODE_ENV==='test'&&process.env.TWILLBY_TEST_DATABASE==='1'&&
    ['twillby_product_review_test','twillby_frontend_review_test'].includes(process.env.PGDATABASE??'')&&process.env.PGHOST==='127.0.0.1'&&
    process.env.PGPORT==='55440'&&process.env.TWILLBY_LOCAL_PRODUCT_FIXTURE==='1';
@@ -84,7 +84,7 @@ export class CommunityTreasuries{
 
   const capacity=await this.adapters.get(route.id)!.capacity(policy.provider) as any;
   if(capacity.physicalId!==route.physicalId||capacity.identity?.genesis!==route.genesis||
-     capacity.identity?.publicKey!==route.publicKey||capacity.identity?.asset!=='CKB')
+     capacity.identity?.publicKey!==route.publicKey||capacity.identity?.asset!==(route.assetId??'CKB'))
     throw Error('Testnet funding unavailable');
   return activationTransaction(this.pool,async client=>{
    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['treasury-enrollment:'+route.physicalId]);
@@ -138,7 +138,7 @@ export class CommunityTreasuries{
   });
   const age=Date.now()-Date.parse(view.observedAt);
   if(view.physicalId!==route.physicalId||view.identity?.genesis!==route.genesis||
-    view.identity?.publicKey!==route.publicKey||view.identity?.asset!=='CKB'||
+    view.identity?.publicKey!==route.publicKey||view.identity?.asset!==(route.assetId??'CKB')||
     !Number.isFinite(age)||age>15000||age< -2000||
     !/^\d+$/.test(view.available)||!/^\d+$/.test(view.reserved))
    throw new DedicatedFundingUnavailable('Dedicated treasury capacity unavailable');
@@ -151,6 +151,9 @@ export class CommunityTreasuries{
    FROM programmes p JOIN memberships m ON m.community_id=p.community_id
    WHERE p.treasury_id=$1 AND p.community_id=$2 AND m.user_id=$3 AND m.role='organizer'`,
    [treasuryId,community,user])).rows[0];
+  if((route.assetId??'CKB')!=='CKB')return {network:'pudge',settlementAssetId:route.assetId,
+   depositAddress:route.pudgeDepositAddress,custodyDescription:route.custody,available:view.available,
+   reserved:view.reserved,chainCapacity:null,observedAt:view.observedAt,programmeLedger:ledger};
   return {network:'pudge',asset:'CKB',pudgeDepositAddress:route.pudgeDepositAddress,
    custodyDescription:route.custody,availableShannons:view.available,reservedShannons:view.reserved,
    observedAt:view.observedAt,programmeLedger:ledger};
@@ -171,13 +174,13 @@ export class CommunityTreasuries{
   }
   // Authenticated gateway capacity verifies native identity and canonical admission.
   const capacity=await this.adapters.get(route.id)!.capacity() as any;
-  if(capacity.physicalId!==route.physicalId||capacity.identity?.genesis!==route.genesis||capacity.identity?.publicKey!==route.publicKey||capacity.identity?.asset!=='CKB')throw Error('Gateway physical identity mismatch');
+  if(capacity.physicalId!==route.physicalId||capacity.identity?.genesis!==route.genesis||capacity.identity?.publicKey!==route.publicKey||capacity.identity?.asset!==(route.assetId??'CKB'))throw Error('Gateway physical identity mismatch');
   const client=await this.pool.connect();try{
    await client.query('BEGIN');
    authorize((await client.query(membershipQuery+' FOR SHARE OF m,u',[user,community])).rows[0]);
    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['treasury-enrollment:'+route.physicalId]);
    const physical=(await client.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[route.physicalId])).rows[0];
-   if(!physical?.enabled||physical.network_genesis!==route.genesis||physical.node_public_key!==route.publicKey||physical.asset!=='CKB')throw Error('Admitted treasury identity mismatch');
+   if(!physical?.enabled||physical.network_genesis!==route.genesis||physical.node_public_key!==route.publicKey||physical.asset!==(route.assetId??'CKB'))throw Error('Admitted treasury identity mismatch');
    const existing=(await client.query('SELECT * FROM treasury_enrollments WHERE physical_account_id=$1 AND community_id=$2',[route.physicalId,community])).rows[0];
    if(existing){await client.query('COMMIT');return existing;}
    const other=await client.query('SELECT 1 FROM treasury_accounts WHERE physical_account_id=$1 AND community_id<>$2',[route.physicalId,community]);
@@ -193,12 +196,12 @@ export class CommunityTreasuries{
   const row=(await this.pool.query('SELECT e.*,g.treasury_id IS NOT NULL AS testnet_grant,t.physical_account_id AS bound_physical,a.network_genesis,a.node_public_key,a.asset FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id JOIN treasury_enrollments e ON e.treasury_id=t.id JOIN physical_treasury_accounts a ON a.id=t.physical_account_id LEFT JOIN testnet_funding_grants g ON g.treasury_id=t.id WHERE p.id=$1',[programmeId])).rows[0];
   if(!row)return null;
   const route=this.routes.find(r=>r.id===row.route_id);
-  if(!route||route.physicalId!==row.physical_account_id||row.bound_physical!==route.physicalId||row.network_genesis!==route.genesis||row.node_public_key!==route.publicKey||row.asset!=='CKB')throw Error('Treasury enrollment binding mismatch');
-  if(row.testnet_grant&&(kind==='reward'||kind==='task'))throw Error('Testnet grants support sponsored commerce');
+  if(!route||route.physicalId!==row.physical_account_id||row.bound_physical!==route.physicalId||row.network_genesis!==route.genesis||row.node_public_key!==route.publicKey||row.asset!==(route.assetId??'CKB'))throw Error('Treasury enrollment binding mismatch');
+  if((row.testnet_grant||row.asset!=='CKB')&&(kind==='reward'||kind==='task'))throw Error('Testnet grants support sponsored commerce');
   const useRewardRoute=kind==='reward'||((kind==='task'||kind==='budget')&&route.rewardOnly===true);
   return (useRewardRoute?this.rewards:this.adapters).get(route.id)!;
  }
- async createProgramme(user:string,community:string,treasury:string,name:string,allocation:string){
+ async createProgramme(user:string,community:string,treasury:string,name:string,allocation:string,assetId?:string){
   const enrollment=(await this.pool.query(
    "SELECT e.route_id FROM treasury_enrollments e JOIN memberships m ON m.community_id=e.community_id WHERE e.treasury_id=$1 AND e.community_id=$2 AND m.user_id=$3 AND m.role='organizer'",
    [treasury,community,user],
@@ -207,9 +210,9 @@ export class CommunityTreasuries{
   if(!adapter)throw Error('Enrolled treasury required');
   await adapter.capacity();
   const client=await this.pool.connect();try{await client.query('BEGIN');
-   const binding=(await client.query("SELECT t.id FROM treasury_accounts t JOIN treasury_enrollments e ON e.treasury_id=t.id JOIN memberships m ON m.community_id=t.community_id WHERE t.id=$1 AND t.community_id=$2 AND m.user_id=$3 AND m.role='organizer' FOR UPDATE OF t",[treasury,community,user])).rows[0];
-   if(!binding)throw Error('Enrolled treasury required');
-   const id=randomUUID();await client.query("INSERT INTO programmes(id,community_id,treasury_id,name,status,allocation) VALUES($1,$2,$3,$4,'draft',$5)",[id,community,treasury,name,allocation]);await client.query('COMMIT');return {id,name,status:'draft',allocation};
+   const binding=(await client.query("SELECT t.id,t.settlement_asset_id FROM treasury_accounts t JOIN treasury_enrollments e ON e.treasury_id=t.id JOIN memberships m ON m.community_id=t.community_id WHERE t.id=$1 AND t.community_id=$2 AND m.user_id=$3 AND m.role='organizer' FOR UPDATE OF t",[treasury,community,user])).rows[0];
+   if(!binding||(assetId!==undefined&&assetId!==binding.settlement_asset_id))throw Error('Enrolled treasury required');
+   const id=randomUUID();await client.query("INSERT INTO programmes(id,community_id,treasury_id,name,status,allocation,settlement_asset_id) VALUES($1,$2,$3,$4,'draft',$5,$6)",[id,community,treasury,name,allocation,binding.settlement_asset_id]);await client.query('COMMIT');return {id,name,status:'draft',allocation,settlementAssetId:binding.settlement_asset_id};
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
 }

@@ -1,15 +1,16 @@
 import type {TreasuryAdapter,InvoiceDetails,AuthorizedPayment,PaymentResult} from './treasury.js';
+import {encodeFiberTypeScript, settlementUnits, maxSettlementUnits, type FiberTypeScript, type UdtSettlementAsset} from './settlement-assets.js';
 import {isUnresolvedFiberTlc} from './fiber-tlc-state.js';
 
 type Rpc=(method:string,params:unknown[])=>Promise<any>;
-type Channel={channel_id:string;channel_outpoint:string;pubkey:string;state?:{state_name?:string};enabled?:boolean;local_balance:string;pending_tlcs?:Array<{payment_hash?:string;status?:unknown}>};
+type Channel={channel_id:string;channel_outpoint:string;pubkey:string;state?:{state_name?:string};enabled?:boolean;local_balance:string;funding_udt_type_script?:FiberTypeScript|null;pending_tlcs?:Array<{payment_hash?:string;status?:unknown}>};
 
 const decimal=(value:unknown)=>{if(typeof value!=='string'||!/^(?:0|[1-9]\d*)$/.test(value))throw new Error('Invalid shannon amount');return BigInt(value);};
 const hex=(n:bigint)=>'0x'+n.toString(16);
 const normalizeKey=(x:string)=>x.toLowerCase().replace(/^0x/,'');
 const normalizeHash=(x:string)=>x.toLowerCase();
 
-async function decodeFiberInvoice(rpc:Rpc,encoded:string,network:'Fibt'|'Fibd'):Promise<InvoiceDetails>{
+async function decodeFiberInvoice(rpc:Rpc,encoded:string,network:'Fibt'|'Fibd', asset?:UdtSettlementAsset):Promise<InvoiceDetails>{
  if(!encoded||encoded.length>10000)throw new Error('Invalid invoice');
  const invoice=(await rpc('parse_invoice',[{invoice:encoded}]))?.invoice;
  const attrs=invoice?.data?.attrs;
@@ -17,15 +18,18 @@ async function decodeFiberInvoice(rpc:Rpc,encoded:string,network:'Fibt'|'Fibd'):
  const find=(k:string)=>attrs.filter((a:any)=>a&&typeof a==='object'&&Object.hasOwn(a,k));
  const payee=find('payee_public_key'),expiry=find('expiry_time'),description=find('description');
  if(description.length>1)throw new Error('Invoice contains duplicate descriptions');
- if(payee.length!==1||expiry.length!==1||find('udt_script').length)throw new Error('Invoice needs one CKB destination and expiry');
+ const scripts=find('udt_script');
+ if(payee.length!==1||expiry.length!==1)throw Error('Invoice needs one destination and expiry');
+ if(asset ? scripts.length!==1||scripts[0].udt_script!==asset.encodedScript : scripts.length!==0)
+  throw Error('Invoice settlement asset mismatch');
  const destination=String(payee[0].payee_public_key);
  const hash=String(invoice.data.payment_hash);
  if(!/^(02|03)[0-9a-f]{64}$/i.test(normalizeKey(destination))||!/^0x[0-9a-f]{64}$/i.test(hash))throw new Error('Invalid invoice identity');
  const amount=BigInt(invoice.amount);
  const expires=BigInt(invoice.data.timestamp)+BigInt(expiry[0].expiry_time)*1000n;
- if(amount<=0n||expires>BigInt(Number.MAX_SAFE_INTEGER)||expires<=BigInt(Date.now()))throw new Error('Expired or invalid invoice');
+ if(amount<=0n||amount>maxSettlementUnits||expires>BigInt(Number.MAX_SAFE_INTEGER)||expires<=BigInt(Date.now()))throw new Error('Expired or invalid invoice');
  const finalExpiry=find('final_htlc_minimum_expiry_delta');if(finalExpiry.length>1)throw Error('Duplicate final expiry');
- return {paymentHash:normalizeHash(hash),destination:normalizeKey(destination),asset:'CKB',amount:amount.toString(),expiresAt:new Date(Number(expires)).toISOString(),createdAt:new Date(Number(BigInt(invoice.data.timestamp))).toISOString(),description:description[0]?.description,finalTlcExpiryDeltaMs:finalExpiry.length?BigInt(finalExpiry[0].final_htlc_minimum_expiry_delta).toString():undefined};
+ return {paymentHash:normalizeHash(hash),destination:normalizeKey(destination),asset:asset?.id??'CKB',amount:amount.toString(),expiresAt:new Date(Number(expires)).toISOString(),createdAt:new Date(Number(BigInt(invoice.data.timestamp))).toISOString(),description:description[0]?.description,finalTlcExpiryDeltaMs:finalExpiry.length?BigInt(finalExpiry[0].final_htlc_minimum_expiry_delta).toString():undefined};
 }
 
 /** Isolated node transport: credentials stay server-side and only loopback is accepted. */
@@ -51,7 +55,7 @@ export function fiberRpc(url:string,token:string,timeoutMilliseconds=15000):Rpc 
  * payment hash, on any channel, still keeps reconciliation pending.
  */
 export class NativeFiberTreasury implements TreasuryAdapter {
- constructor(private rpc:Rpc,private channelId:string,private providerKey:string,private reserved:()=>Promise<string>,private network:'Fibt'|'Fibd'){}
+ constructor(private rpc:Rpc,private channelId:string,private providerKey:string,private reserved:()=>Promise<string>,private network:'Fibt'|'Fibd',private asset?:UdtSettlementAsset){}
 
  private async channels():Promise<Channel[]> {
   const result=await this.rpc('list_channels',[{only_pending:false}]);
@@ -64,6 +68,8 @@ export class NativeFiberTreasury implements TreasuryAdapter {
   if(!c||c.state?.state_name!=='ChannelReady'||!c.enabled)throw new Error('Treasury channel is not ready');
   if(normalizeKey(String(c.pubkey||''))!==normalizeKey(this.providerKey))throw new Error('Treasury channel is not connected to the approved provider');
   if(!/^0x[0-9a-f]{64}00000000$/i.test(c.channel_outpoint))throw new Error('Treasury channel outpoint is invalid');
+  if(this.asset ? !c.funding_udt_type_script||encodeFiberTypeScript(c.funding_udt_type_script)!==this.asset.encodedScript : c.funding_udt_type_script!=null)
+   throw Error('Treasury channel settlement asset mismatch');
   if((c.pending_tlcs||[]).some(isUnresolvedFiberTlc))throw new Error('Treasury route has an unresolved TLC');
   return c;
  }
@@ -72,25 +78,26 @@ export class NativeFiberTreasury implements TreasuryAdapter {
   if(destination&&normalizeKey(destination)!==normalizeKey(this.providerKey))throw Error('Unverified treasury destination');
   const c=await this.readyChannel();
   const balance=BigInt(c.local_balance);
-  const held=decimal(await this.reserved());
+  const held=settlementUnits(await this.reserved());
   return {available:(balance>held?balance-held:0n).toString(),reserved:held.toString(),observedAt:new Date().toISOString()};
  }
 
  async decodeInvoice(encoded:string):Promise<InvoiceDetails>{
-  return decodeFiberInvoice(this.rpc,encoded,this.network);
+  return decodeFiberInvoice(this.rpc,encoded,this.network,this.asset);
  }
 
  async payAuthorized(input:AuthorizedPayment):Promise<PaymentResult>{
   let invoice:InvoiceDetails,channel:Channel,router:any[];
   try {
    invoice=await this.decodeInvoice(input.invoice);
-   const fee=decimal(input.maxFee),amount=decimal(input.amount),authorizationExpiry=new Date(input.expiresAt).getTime();
+   const fee=settlementUnits(input.maxFee),amount=settlementUnits(input.amount),authorizationExpiry=new Date(input.expiresAt).getTime();
    if(!Number.isFinite(authorizationExpiry)||!input.reference||input.reference.length>128||invoice.paymentHash!==normalizeHash(input.paymentHash)||normalizeKey(invoice.destination)!==normalizeKey(input.destination)||normalizeKey(invoice.destination)!==normalizeKey(this.providerKey)||invoice.asset!==input.asset||BigInt(invoice.amount)!==amount||authorizationExpiry<=Date.now()||new Date(invoice.expiresAt).getTime()>authorizationExpiry)throw new Error('Invoice violates authorization');
+   if(this.asset&&fee!==0n)throw Error('Only zero-fee direct UDT payment is supported');
    channel=await this.readyChannel();
    // The invoice gives a minimum, not a safe exact arrival delta. Allow a
    // minute for route construction, network transit and receiver validation.
    const finalDelta=invoice.finalTlcExpiryDeltaMs?BigInt(invoice.finalTlcExpiryDeltaMs)+60_000n:null;
-   const route=await this.rpc('build_router',[{amount:hex(amount),hops_info:[{pubkey:this.providerKey,channel_outpoint:channel.channel_outpoint}],udt_type_script:null,final_tlc_expiry_delta:finalDelta?hex(finalDelta):null}]);
+   const route=await this.rpc('build_router',[{amount:hex(amount),hops_info:[{pubkey:this.providerKey,channel_outpoint:channel.channel_outpoint}],udt_type_script:this.asset?.script??null,final_tlc_expiry_delta:finalDelta?hex(finalDelta):null}]);
    router=route?.router_hops;
    if(!Array.isArray(router)||router.length!==1)throw new Error('Fiber did not build the authorized direct route');
    const hop=router[0],routedAmount=BigInt(hop.amount_received);
@@ -117,7 +124,8 @@ export class NativeFiberTreasury implements TreasuryAdapter {
    if(normalizeHash(String(r?.payment_hash||''))!==normalizeHash(paymentHash))return {state:'ambiguous'};
    const channels=await this.channels();
    if(channels.some(c=>(c.pending_tlcs||[]).some(t=>isUnresolvedFiberTlc(t)&&normalizeHash(String(t.payment_hash||''))===normalizeHash(paymentHash))))return {state:'pending',evidence:{paymentHash}};
-   return this.result(r);
+   const result=this.result(r);
+   return this.asset&&result.state==='settled'&&result.fee!=='0'?{state:'ambiguous',evidence:{paymentHash,feeRequiresReconciliation:true}}:result;
   } catch {return {state:'ambiguous'};}
  }
 

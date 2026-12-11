@@ -1,0 +1,18 @@
+# Asset-aware commerce qualification
+
+The isolated Twillby product ledger settled a merchant-funded 0.1 SUSD benefit through an independent receiving signer on Pudge. SUSD is a test asset with zero mainnet monetary value. The canonical public release and ledger were outside this qualification.
+
+Programme 3d13dc6f-0815-4c00-9e79-f881aca284e3 published a fixed-price training resource and a two-activity merchant benefit. An exact concurrent confirmation produced one counted activity and one duplicate. The customer exchanged the scoped handoff once, and concurrent checkout requests using the same key returned one agreement b276cead-9755-4aca-b621-e7a0ea0b2c97. The harness deliberately interrupted acknowledgement and exposed Inflight to the first worker instance. A reconstructed treasury adapter reconciled the original dispatch claim for unit 46a48d96-962b-41f0-b575-7258879359c8. No second send was issued.
+
+| Evidence | Result |
+| --- | --- |
+| Asset ID | udt:e4dde18b9750f39605ec090305755de1ed087bec62c746c1277f573a83e545c0 |
+| Native payment hash | 0x91d30bc97b8deb2c04f769ef18fba552ae1816fff144e0a72a31925a034de720 |
+| Native sender and independent invoice | Success / Paid |
+| Merchant channel units | 765,000,000 to 755,000,000 |
+| Provider channel units | 235,000,000 to 245,000,000 |
+| Programme and allowance | 10,000,000 units spent, zero reserved |
+| Award and redemption | One unlocked, one redeemed |
+| Operator settlement | The exact asset group included the receipt principal and zero routing fee |
+
+This automated test called the product service functions against separate application and provider PostgreSQL databases. It seeded operator-admitted treasury and verified provider fixtures, used scoped product authorization and durable claims, and used real RPC for invoice, channel, payment and receipt verification. It reconstructed the payment adapter within the harness. Full process restart, deployed gateway and browser qualification are separate checks. [Reproduction harness](../../apps/twillby/test/qualify-asset-benefit-pudge.mjs)

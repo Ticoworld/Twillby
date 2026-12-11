@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import type {Pool} from 'pg';
 
-export type PhysicalTreasuryIdentity={genesis:string;publicKey:string;asset:'CKB'};
+export type PhysicalTreasuryIdentity={genesis:string;publicKey:string;asset:string};
 export async function ledgerIdentity(ledger:Pick<Pool,'query'>){
  const result=await ledger.query(`SELECT i.ledger_id,current_database() AS database,
    COALESCE(inet_server_addr()::text,'local') AS address,inet_server_port() AS port

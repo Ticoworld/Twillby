@@ -1,3 +1,4 @@
+import {udtSettlementAsset, encodeFiberTypeScript} from './settlement-assets.js';
 import {testNetwork,allowTestDeployment} from './test-network.js';
 import {readFileSync} from 'node:fs';
 import pg from 'pg';
@@ -12,7 +13,9 @@ import {HostedRewardTreasury} from './hosted-reward-treasury.js';
 const network=testNetwork(process.env.TWILLBY_GATEWAY_NETWORK);allowTestDeployment(network,process.env);
 const required=(name:string)=>{const value=process.env[name];if(!value)throw Error('Incomplete treasury gateway configuration');return value;};
 const ledger=new pg.Pool(),registry=new pg.Pool({database:required('TWILLBY_AUTHORITY_DATABASE'),user:required('TWILLBY_AUTHORITY_READER'),password:readFileSync(required('TWILLBY_AUTHORITY_PASSWORD_FILE'),'utf8').trim()});
-const identity={genesis:network.genesis,publicKey:required('TWILLBY_GATEWAY_NODE_KEY'),asset:'CKB' as const};
+const assetFile=process.env.TWILLBY_GATEWAY_ASSET_FILE;
+const asset=assetFile?udtSettlementAsset(network.genesis,JSON.parse(readFileSync(assetFile,'utf8'))):undefined;
+const identity={genesis:network.genesis,publicKey:required('TWILLBY_GATEWAY_NODE_KEY'),asset:asset?.id??'CKB'};
 const physicalId=required('TWILLBY_PHYSICAL_TREASURY_ID');
 const observation=fiberRpc(required('TWILLBY_GATEWAY_NATIVE_RPC'),readFileSync(required('TWILLBY_GATEWAY_NATIVE_OBSERVER_TOKEN_FILE'),'utf8').trim());
 const payment=fiberRpc(required('TWILLBY_GATEWAY_NATIVE_RPC'),readFileSync(required('TWILLBY_GATEWAY_NATIVE_PAYER_TOKEN_FILE'),'utf8').trim());
@@ -24,7 +27,10 @@ const dedicatedChannel=process.env.TWILLBY_GATEWAY_DEDICATED_REWARD_CHANNEL;
 if(dedicatedChannel&&(!hostedConfig||process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL||process.env.TWILLBY_GATEWAY_COMMERCE_CHANNELS||
  process.env.TWILLBY_GATEWAY_REWARD_CHANNEL||process.env.TWILLBY_GATEWAY_REWARD_PEER))
  throw Error('Dedicated hosted rewards require exclusive gateway configuration');
-const legacySponsor=new NativeFiberTreasury(rpc,dedicatedChannel||required('TWILLBY_GATEWAY_SPONSOR_CHANNEL'),dedicatedChannel?hostedConfig.lspKey:required('TWILLBY_GATEWAY_PROVIDER_KEY'),reserved,network.currency);
+if(asset&&(hostedConfig||dedicatedChannel||process.env.TWILLBY_GATEWAY_REWARD_CHANNEL||
+ process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL||process.env.TWILLBY_GATEWAY_COMMERCE_CHANNELS))
+ throw Error('UDT treasury requires one pinned sponsored route');
+const legacySponsor=new NativeFiberTreasury(rpc,dedicatedChannel||required('TWILLBY_GATEWAY_SPONSOR_CHANNEL'),dedicatedChannel?hostedConfig.lspKey:required('TWILLBY_GATEWAY_PROVIDER_KEY'),asset?async()=>'0':reserved,network.currency,asset);
 const firstCommerceChannel=process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL;
 const additionalCommerceChannels=process.env.TWILLBY_GATEWAY_COMMERCE_CHANNELS;
 if(additionalCommerceChannels&&!firstCommerceChannel)throw Error('Additional commerce channels require a primary commerce channel');
@@ -88,6 +94,14 @@ const reward:TreasuryAdapter={
  }
 };
 const observe=async()=>{
+ if(asset){
+  const node=await observation('node_info',[]);
+  if(node?.chain_hash!==identity.genesis||String(node.pubkey).replace(/^0x/,'')!==identity.publicKey||
+     !node.udt_cfg_infos?.some((entry:any)=>encodeFiberTypeScript(entry.script)===asset.encodedScript))
+   throw Error('Wrong physical UDT treasury');
+  const view=await legacySponsor.capacity();
+  return {availableShannons:view.available,observedAt:view.observedAt,channels:[]};
+ }
  if(dedicated){const view=await dedicated.capacity();return {availableShannons:view.available,observedAt:view.observedAt,channels:[]};}
  const node=await observation('node_info',[]);
  if(node?.chain_hash!==identity.genesis||String(node.pubkey).toLowerCase().replace(/^0x/,'')!==identity.publicKey)throw Error('Wrong physical treasury');
@@ -100,6 +114,6 @@ const observe=async()=>{
 };
 const port=Number(required('TWILLBY_GATEWAY_PORT'));
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid gateway port');
-const server=treasuryGateway({ledger,registry,identity,physicalId,publicKey:required('TWILLBY_GATEWAY_BISCUIT_PUBLIC_KEY'),sponsored,reward,observe}).listen(port,'127.0.0.1',()=>console.log('Private treasury authority gateway listening'));
+const server=treasuryGateway({ledger,registry,identity,physicalId,publicKey:required('TWILLBY_GATEWAY_BISCUIT_PUBLIC_KEY'),sponsored:asset?legacySponsor:sponsored,reward:asset?undefined:reward,observe}).listen(port,'127.0.0.1',()=>console.log('Private treasury authority gateway listening'));
 const close=()=>server.close(()=>{void Promise.all([ledger.end(),registry.end()]).then(()=>process.exit(0));});
 process.once('SIGTERM',close);process.once('SIGINT',close);
