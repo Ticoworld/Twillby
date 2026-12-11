@@ -4,6 +4,8 @@ import {randomUUID,randomBytes} from 'node:crypto';
 import pg from 'pg';
 import {LiveSessionMedia} from '../build/live-session-media.js';
 import {createServer} from 'node:http';
+import {fork} from 'node:child_process';
+import {once} from 'node:events';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {udtSettlementAsset} from '../build/settlement-assets.js';
@@ -130,7 +132,8 @@ try{
   return agreement;
  };
  const proof=()=>({id:randomUUID(),observedAt:later(0),activeMilliseconds:0,connected:true,evidence:{}});
- const reviewCases=manualMedia||process.argv.includes('--metered-only')?[]:['accept','cancel','deadline'];
+ const reviewOnly=process.argv.includes('--provider-restart-only');
+ const reviewCases=reviewOnly?['accept']:manualMedia||process.argv.includes('--metered-only')?[]:['accept','cancel','deadline'];
  for(const mode of reviewCases){
   const agreement=await authorize(mode==='deadline'?expiryReview:review);
   const before=await programme();
@@ -144,10 +147,24 @@ try{
     strengths:'Participants can reproduce the initial setup.',actions:'Record the time spent and repeat the exercise with a fresh dataset.',criteria:[]});
    await tickCommerce(pool,agreement.id,dependencies,queue);
    await decideReview(pool,id.customer,unit.id,'settle',queue);
-   interruption='before';
-   await assert.rejects(tickCommerce(pool,agreement.id,dependencies,queue),/Process stopped/);
-   assert.equal((await receiver('get_invoice',[{payment_hash:held.payment_hash}])).status,'Received');
-   service=createProvider();
+   if(reviewOnly){
+    const settleInChild=async interrupt=>{
+     const child=fork(new URL('./asset-mode-provider-settlement-child.mjs',import.meta.url),[],{stdio:['ignore','inherit','inherit','ipc']});
+     const exited=once(child,'exit');
+     child.send({unitId:held.id,authority:'requester:'+id.customer,asset,destination:provider.pubkey,vaultKey:vaultKey.toString('base64'),interrupt});
+     return (await exited)[0];
+    };
+    assert.equal(await settleInChild(true),23);
+    const persisted=await one(providerDb,'SELECT decision,payment_hash FROM provider_commerce_units WHERE id=$1',[held.id]);
+    assert.deepEqual(persisted,{decision:'settle',payment_hash:held.payment_hash});
+    assert.equal((await receiver('get_invoice',[{payment_hash:held.payment_hash}])).status,'Received');
+    assert.equal(await settleInChild(false),0);
+   }else{
+    interruption='before';
+    await assert.rejects(tickCommerce(pool,agreement.id,dependencies,queue),/Process stopped/);
+    assert.equal((await receiver('get_invoice',[{payment_hash:held.payment_hash}])).status,'Received');
+    service=createProvider();
+   }
   }else if(mode==='cancel'){
    await decideReview(pool,id.customer,unit.id,'cancel',queue);
   }else{
@@ -169,6 +186,7 @@ try{
   assert.equal(BigInt(after.spent)-BigInt(before.spent),mode==='accept'?1000000n:0n);
   console.log(JSON.stringify({mode,hash:held.payment_hash,invoice:invoice.status,sender:sender.status,programme:after}));
  }
+ if(!reviewOnly){
  const metered=await authorize(session);
  peers=[{identity:id.host,sid:'host-fixture',state:2,tracks:[{muted:false,type:0}]},{identity:id.customer,sid:'customer-fixture',state:2,tracks:[]}];
  if(realMedia){
@@ -241,6 +259,7 @@ try{
  assert.equal((await programme()).reserved,'0');
  assert.deepEqual(await balances(),[initial[0]-expectedSpend,initial[1]+expectedSpend]);
  console.log(JSON.stringify({mode:'metered',media:realMedia?'two independent Chromium contexts with LiveKit audio':'simulated participant observations',hash:paid.payment_hash,programme:await programme()}));
+ }
 }finally{
  await browser?.close();
  if(browserServer)await new Promise(resolve=>browserServer.close(resolve));
