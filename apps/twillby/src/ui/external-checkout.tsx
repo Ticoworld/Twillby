@@ -31,7 +31,7 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
   return <div className="page narrow"><div className="xco">
     <div className="xco-link" aria-hidden="true"><span className="app">{from ? from.slice(0, 1).toUpperCase() : '↗'}</span><i /><span className="app tw"><Mark size={28} /></span></div>
     <h1>{app === undefined ? 'Checking the request…' : from ? from + ' is asking to buy this' : 'Another app is asking to buy this'}</h1>
-    {app ? <p className="small muted" style={{margin: 0}}>Verified · {new URL(app.origin).host}</p> : app === null ? <p className="small muted" style={{margin: 0}}>We could not verify which app sent this. Only continue if you started it.</p> : null}
+    {app ? <p className="small muted" style={{margin: 0}}>Verified · {new URL(app.origin).host}</p> : app === null ? <div className="notice warn" role="alert"><Icon name="alert" size={20} /><span><b>We could not verify this request.</b> Nothing has been charged. Go back to the app you came from and start checkout again.</span></div> : null}
     <dl className="xco-rows">
       <div><dt>Service</dt><dd>{offer.title}<small>{kindInfo[offer.kind].label} · {offer.host}</small></dd></div>
       <div><dt>Charge</dt><dd className="num">{money(String(charge))}<small>{fee > 0n ? 'includes up to ' + money(String(fee)) + ' network fee' : 'exact, one time'}</small></dd></div>
@@ -39,7 +39,7 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
       {after !== null && <div><dt>Left after</dt><dd className="num">{money(String(after > 0n ? after : 0n))}</dd></div>}
     </dl>
     {blocked ? <div className="notice warn" role="status"><Icon name="alert" size={20} /><span>{allow.reason ? allow.reason + '. ' : 'This is not covered by your sponsored access. '}You have no personal account to pay with instead.</span></div> : null}
-    <Button tone="primary" block busy={busy} disabled={blocked || app === undefined} onClick={() => void act(async () => authorize({view, offer, member, funding, cap: String(charge), rememberPlanner, go, refresh}))}>{busy ? 'Approving…' : 'Approve purchase'}</Button>
+    <Button tone="primary" block busy={busy} disabled={blocked || !app} onClick={() => void act(async () => authorize({view, offer, member, funding, cap: String(charge), rememberPlanner, go, refresh}))}>{busy ? 'Approving…' : 'Approve purchase'}</Button>
     <p className="tiny faint" style={{textAlign: 'center'}}>Access is granted by the app only after payment is confirmed.</p>
     <a className="link small" href="/app" style={{textAlign: 'center'}}>Cancel</a>
   </div></div>;

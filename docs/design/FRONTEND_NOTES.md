@@ -372,3 +372,11 @@ Not exercised: LiveKit media (the stack returns 503 for the media token, so the 
 - Ended benefit: the page no longer lists disabled services. It says the benefit ended, when, what it was earned for, and keeps what was used. A fully used benefit says so. The ordinary page also collapses to one card when the sponsor stops covering help, instead of repeating a warning on every service.
 - Social preview image, manifest and app wording now follow the attract, activate and retain positioning. "Stuck" remains only where it describes the activation moment.
 - Still waiting on Codex: LiveKit media for the live room, payout verification for a brand-new expert, and an expired benefit on the real stack (needs a cycle whose redemption date has passed).
+
+## v14 — expired benefit on the real backend, new-expert walk, fail-closed checkout
+
+- **Expired benefit, real backend** (`test/ui-real-expired.mjs`): the founder API accepts a benefit whose redemption window is seconds long. After it passes, the sponsor status call returns `expired`, the customer's session is gone, and the customer page now reads "This benefit has ended" (it remembers in the tab that the case was a benefit) instead of the generic eight-hour wording. A new handoff is refused with 409 "Incentive award required", which is the sponsor product's to explain.
+- **External checkout fails closed.** An unverified request (no or invalid `planner_request`) now shows "We could not verify this request" and the Approve button stays disabled. Flows: `external-unverified`; `external` and `external-failure` now carry a signed request.
+- **New expert, real backend** (`test/ui-real-expert.mjs`, desktop and `SIZE=mobile`): sponsor creates the link, a new person joins, lands on the expert desk with payout as step 1, opens the payout drawer. The connect button is now a visible primary button, and an unreachable connector shows an inline explanation instead of a bare "Failed to fetch". Payout verification itself needs a running Fiber connector and was not completed.
+- The expert join page heading now says "help customers succeed" (it still said "get unstuck").
+- **Not verified:** the LiveKit room. The launcher's "Open customer room" button returns 503 because its call to the public Pudge session endpoint is refused (403 from this machine), so no room was opened.

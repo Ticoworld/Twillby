@@ -155,16 +155,21 @@ const flows = {
   },
   async external(p, s) {
     const ch = 'b'.repeat(43);
-    await p.goto(`${origin}${prog}/services/${C}32?fixture=member&planner=${ch}`);
+    await p.goto(`${origin}${prog}/services/${C}32?fixture=member&planner=${ch}&planner_request=signed`);
     await p.getByRole('heading', {name: /is asking to buy this/}).waitFor();
     await p.getByText(/Sponsored access/).waitFor(); await s('approve');
     await p.getByRole('button', {name: 'Approve purchase'}).click();
     await p.waitForURL(/returned=1/, {timeout: 15000});
     await s('returned');
   },
+  async 'external-unverified'(p, s) {
+    await p.goto(`${origin}${prog}/services/${C}32?fixture=member&planner=${'d'.repeat(43)}&planner_request=bad`);
+    await p.getByText('We could not verify this request.').waitFor({timeout: 10000}); await s('unverified');
+    if (!await p.getByRole('button', {name: 'Approve purchase'}).isDisabled()) throw Error('an unverified request must not be approvable');
+  },
   async 'external-failure'(p, s) {
     const ch = 'c'.repeat(43);
-    await p.goto(`${origin}${prog}/services/${C}32?fixture=member&failpay=1&planner=${ch}`);
+    await p.goto(`${origin}${prog}/services/${C}32?fixture=member&failpay=1&planner=${ch}&planner_request=signed`);
     await p.getByRole('button', {name: 'Approve purchase'}).click();
     await p.getByText('The payment did not go through.').waitFor({timeout: 10000}); await s('failed');
     if (p.url().includes('returned=1')) throw Error('must not return to the app after a failed payment');
