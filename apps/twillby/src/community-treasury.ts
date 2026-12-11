@@ -227,7 +227,7 @@ export class CommunityTreasuries{
    if(other.rowCount&&!route.sharedWithEmails?.length)throw Error('Shared treasury requires explicit authorization');
    const treasury=randomUUID(),id=randomUUID();
    // Alias references differ, while the physical aggregate remains authoritative.
-   await client.query('INSERT INTO treasury_accounts(id,community_id,custody_description,adapter_reference,physical_account_id) VALUES($1,$2,$3,$4,$5)',[treasury,community,route.custody,'enrolled:'+id,route.physicalId]);
+   await client.query('INSERT INTO treasury_accounts(id,community_id,custody_description,adapter_reference,physical_account_id,settlement_asset_id) VALUES($1,$2,$3,$4,$5,$6)',[treasury,community,route.custody,'enrolled:'+id,route.physicalId,route.assetId??'CKB']);
    const row=(await client.query('INSERT INTO treasury_enrollments(id,physical_account_id,owner_id,community_id,treasury_id,route_id,custody_description) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[id,route.physicalId,user,community,treasury,route.id,route.custody])).rows[0];
    await client.query('COMMIT');return row;
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}

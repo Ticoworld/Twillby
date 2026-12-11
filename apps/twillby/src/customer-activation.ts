@@ -239,7 +239,7 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
      floor(extract(epoch FROM (o.observed_at-c.created_at)))::int AS time_to_milestone_seconds
      FROM sponsor_activation_cases c LEFT JOIN sponsor_milestone_observations o ON o.case_id=c.id
      LEFT JOIN activation_blocker_agreements l ON l.blocker_id=c.blocker_id
-     LEFT JOIN commerce_agreements a ON a.id=l.agreement_id
+     LEFT JOIN commerce_agreements a ON a.id=l.agreement_id AND a.funding='sponsored'
      WHERE c.id=$1 GROUP BY c.id,o.observed_at`,[existing.caseId])).rows[0];
     return {accepted:existing.accepted,closed:existing.revoked||existing.scoped_revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,
      cost_per_verified_milestone_shannons:progress.verified_at?progress.spent_shannons:null,

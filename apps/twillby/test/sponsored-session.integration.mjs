@@ -87,6 +87,17 @@ test('scoped handoff, concurrent reservations, consent, renewal and revocation',
   await issueSponsoredSession(f.pool,integration.secret,terms,true);
   assert.equal((await call('/case',undefined,restoredCookie)).status,401);
   await assert.rejects(issueSponsoredSession(f.pool,integration.secret,terms,false),/handoff unavailable/);
+  const returning=await issueSponsoredSession(f.pool,integration.secret,{
+   requestKey:randomUUID(),subject:randomUUID(),issue:'A second customer needs help with stock delivery',
+  },false);
+  assert.notEqual(returning.caseId,old.caseId);
+  const second=await call('/exchange',{code:returning.code});
+  assert.equal(second.status,200);
+  const newCookie=cookieFrom(second);
+  const nextView=await (await call('/case',undefined,newCookie)).json();
+  assert.notEqual(nextView.allowance.id,view.allowance.id);
+  assert.equal(nextView.activeAgreement,null);
+  assert.equal((await call('/commerce/agreements/'+agreement.id,undefined,newCookie)).status,404);
  }finally{
   await new Promise(resolve=>listener.close(resolve));
   await f.cleanup();

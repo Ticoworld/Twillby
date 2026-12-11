@@ -113,7 +113,7 @@ export async function activationMetrics(pool:Pool,user:string,programme:string){
    JOIN sponsor_milestone_observations o ON o.case_id=sc.id
    CROSS JOIN LATERAL (
     SELECT sum(a.spent_shannons) AS total FROM activation_blocker_agreements l
-    JOIN commerce_agreements a ON a.id=l.agreement_id WHERE l.blocker_id=b.id
+    JOIN commerce_agreements a ON a.id=l.agreement_id WHERE l.blocker_id=b.id AND a.funding='sponsored'
    ) spend
   ), expenditure AS (
    SELECT COALESCE(sum(a.spent_shannons),0) AS sponsored,

@@ -12,13 +12,13 @@ test('enrollment binds the exact token proof to the authenticated provider trans
  const asset=udtSettlementAsset(network.genesis,{code_hash:'0x'+'01'.repeat(32),hash_type:'type',args:'0x01'}).id;
  let description='';
  let decodedAsset='CKB';
- let writes=0;
+ const inserts:string[]=[];
  const db={
   connect:async()=>({
    query:async(sql:string)=>{
     if(sql.includes('SELECT id FROM member_payment_accounts'))return {rows:[{id:'verified-account'}]};
     if(sql.includes('SELECT p.*'))return {rows:[{id:'profile',destination,network:network.code}]};
-    if(sql.startsWith('INSERT'))writes++;
+    if(sql.startsWith('INSERT'))inserts.push(sql);
     return {rows:[]};
    },
    release:()=>{},
@@ -39,9 +39,11 @@ test('enrollment binds the exact token proof to the authenticated provider trans
  }};
  const legacyDecoder={} as TreasuryAdapter;
  await assert.rejects(enrollCommerceProvider(db,'user',transport,'verified-account','Provider',legacyDecoder),/proof rejected/);
- assert.equal(writes,0);
+ assert.equal(inserts.length,0);
  decodedAsset=asset;
  const result=await enrollCommerceProvider(db,'user',transport,'verified-account','Provider',legacyDecoder);
  assert.equal(result.id,'profile');
- assert.equal(writes,1);
+ assert.equal(inserts.length,2);
+ assert.match(inserts[1],/commerce_provider_settlement_assets\(profile_id,asset_id\)/);
+ assert.doesNotMatch(inserts[1],/review_enabled|session_enabled/);
 });
