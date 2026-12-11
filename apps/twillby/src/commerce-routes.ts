@@ -1,5 +1,5 @@
 import {enrollCommerceProvider,type ApprovedProviderTransport} from './provider-enrollment.js';
-import {closeIncentiveCycle,createIncentiveCycle,listIncentiveCycles,listMerchantPasses,merchantIncentive} from './incentive-cycles.js';
+import {closeIncentiveCycle,createIncentiveCycle,listIncentiveCycles,listMerchantPasses,listMerchantProgrammePasses,merchantIncentive} from './incentive-cycles.js';
 import {Router,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
@@ -72,6 +72,10 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   }
   return res.json(result);
  }));
+ router.get('/programmes/:id/activation/incentive-cycles/:cycle/passes',route(async(req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  return res.json(await listMerchantProgrammePasses(pool,user,String(req.params.id),String(req.params.cycle),req.query.after===undefined?undefined:String(req.query.after)));
+ }));
  router.post('/programmes/:id/activation/incentive-cycles/:cycle/close',route(async(req,res,user)=>
   res.json(await closeIncentiveCycle(pool,user,String(req.params.id),String(req.params.cycle)))));
  router.get('/programmes/:id/activation/incentive-cycles',route(async(req,res,user)=>
@@ -142,10 +146,24 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.post('/owner-connect',route(async(req,res,user)=>{if(!ownerEnabled()||config.publicPreview)throw Error('Personal service payments are not qualified');return res.status(201).json(await connectOwnerWallet(pool,config.decoder!,user,text(req.body.challengeId,36),text(req.body.invoice,10000),config.browserOwnerEndpoint));}));
  router.post('/agreements/:id/owner-grant',route(async(req,res,user)=>{if(!ownerEnabled())throw Error('Personal service payments are not qualified');return res.json(await attachOwnerGrant(pool,user,String(req.params.id),req.body,config.origin!,config.genesis!));}));
  router.get('/provider-accounts',route(async(_req,res,user)=>res.json((await pool.query("SELECT id,fiber_public_key,network FROM member_payment_accounts WHERE member_id=$1 AND control_verified_at IS NOT NULL AND state<>'closed' AND superseded_at IS NULL",[user])).rows)));
- router.get('/provider-transports',route(async(_req,res)=>res.json((config.transports??[]).map(t=>({id:t.id,destination:t.destination,network:t.network})))));
+ router.get('/provider-transports',route(async(_req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  const {rows}=await pool.query(`SELECT id,fiber_public_key,network FROM member_payment_accounts
+   WHERE member_id=$1 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state<>'closed'`,[user]);
+  const transports=(config.transports??[]).flatMap(t=>rows.filter(
+   account=>account.fiber_public_key===t.destination&&account.network===t.network
+  ).map(account=>({id:t.id,destination:t.destination,network:t.network,accountId:account.id})));
+  return res.json(transports);
+ }));
  router.post('/provider-enrollments',route(async(req,res,user)=>{
-  const transport=config.transports?.find(t=>t.id===req.body.transportId);if(!transport||!config.decoder)throw Error('Verified provider membership required');
-  return res.status(201).json(await enrollCommerceProvider(pool,user,transport,text(req.body.accountId,36),text(req.body.name,120),config.decoder));
+  const accountId=text(req.body.accountId,36);
+  const account=(await pool.query(`SELECT fiber_public_key,network FROM member_payment_accounts
+   WHERE id=$1 AND member_id=$2 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state<>'closed'`,[accountId,user])).rows[0];
+  if(!account||!config.decoder)throw Error('Verified provider membership required');
+  const matches=(config.transports??[]).filter(t=>t.destination===account.fiber_public_key&&t.network===account.network);
+  const transport=req.body.transportId===undefined&&matches.length===1?matches[0]:matches.find(t=>t.id===req.body.transportId);
+  if(!transport)throw Error('Verified provider membership required');
+  return res.status(201).json(await enrollCommerceProvider(pool,user,transport,accountId,text(req.body.name,120),config.decoder));
  }));
  router.post('/resources',route(async(req,res,user)=>{
   const profile=(await pool.query('SELECT p.* FROM commerce_provider_profiles p JOIN commerce_provider_enrollments e ON e.profile_id=p.id WHERE p.id=$1 AND e.owner_id=$2 AND p.enabled',[req.body.profileId,user])).rows[0];if(!profile)throw Error('Responsible provider required');

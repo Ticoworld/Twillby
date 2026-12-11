@@ -107,6 +107,7 @@ if(demo){
   'Simulated dedicated sponsor funds. This address is for display only.');
  // Deliberately invalid checksum. This fixture must never accept a real deposit.
  direct.pudgeDepositAddress='ckt1'+'q'.repeat(70);
+ if(savedRoute?.ownerUserId)direct.ownerUserId=savedRoute.ownerUserId;
  Object.assign(process.env,{TWILLBY_TESTNET_GRANT_ROUTE:'local-shared',TWILLBY_TESTNET_GRANT_PROVIDER:f.destination,
   TWILLBY_ENROLLED_TREASURIES_FILE:write('routes.json',JSON.stringify([
    route('local-shared',f.physical,f.identity,transport,'shared@twillby.test','Simulated shared test funds'),direct

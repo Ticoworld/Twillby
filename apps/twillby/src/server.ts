@@ -1,3 +1,4 @@
+import {platformAdmin} from './platform-admin.js';
 import {consumerPath} from './consumer-routes.js';
 import {testNetwork} from './test-network.js';
 import {ExternalFiberAccountObserver} from './member-account-observer.js';
@@ -155,6 +156,14 @@ app.get('/api/public-readiness',async(_req,res)=>{
  }
  return res.json({publicAccess:runtimeVerified,runtimeVerified,origin:process.env.TWILLBY_ORIGIN,network:live?.networkCode,genesis:live?.genesis,remoteOwnerApproval:false});
 });
+if(process.env.TWILLBY_PLATFORM_ADMIN_ALLOWLIST_FILE){
+ app.use('/api/platform-admin',platformAdmin(pool,{
+  allowlistFile:process.env.TWILLBY_PLATFORM_ADMIN_ALLOWLIST_FILE,
+  authenticate:async req=>(await auth.api.getSession({headers:fromNodeHeaders(req.headers),query:{disableCookieCache:true,disableRefresh:true}}))?.user.id,
+  health:()=>({network:live?.networkCode??null,commerceWorker:Boolean(commercialQueue),paymentWorker:Boolean(reconciliationQueue)}),
+  trialConfigFile:process.env.TWILLBY_PLATFORM_ADMIN_TRIAL_CONFIG_FILE,
+ }));
+}
 app.get('/api/commerce-status',requireAuth,(_req,res)=>res.json({network:live?.networkCode,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',enabled:Boolean(commercialEnabled),recoveryReady:Boolean(commercialQueue),personalFundingReady:Boolean(ownerEndpoints.length),personalFundingReason:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only'?(browserWalletConfig?.ownerEndpoint?'Approve personal services in your independent browser wallet. Keep it open and unlocked during a service.':'Personal approval requires an independently controlled reachable owner authority. Your browser localhost is not the operator account.'):undefined,maxFeeShannons:live?.fee??'0'}));
 let ensureCommercialWorker:()=>Promise<void>=async()=>{};
 if(commercialEnabled){
@@ -209,7 +218,7 @@ app.get('/api/communities',requireAuth,route(async(req,res)=>{const r=await pool
 app.post('/api/communities',requireAuth,route(async(req,res)=>{const name=clean(req.body.name), id=randomUUID(), client=await pool.connect(); try{await client.query('BEGIN'); await client.query('INSERT INTO communities VALUES($1,$2,$3)',[id,name,req.userId]); await client.query("INSERT INTO memberships VALUES($1,$2,'organizer')",[id,req.userId]); await client.query('COMMIT');}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();} res.status(201).json({id,name});}));
 async function organizer(user:string,community:string){const r=await pool.query("SELECT 1 FROM memberships WHERE user_id=$1 AND community_id=$2 AND role='organizer'",[user,community]); if(!r.rowCount) throw new Error('Organizer access required');}
 app.get('/api/communities/:id/programmes',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT p.id,p.name,p.status,p.allocation,p.reserved,p.spent,p.task_reserved,t.custody_description FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id JOIN memberships m ON m.community_id=p.community_id WHERE p.community_id=$1 AND m.user_id=$2 ORDER BY p.name',[req.params.id,req.userId]); res.json(r.rows);}));
-app.post('/api/communities/:id/treasury-enrollments',requireAuth,route(async(req,res)=>res.status(201).json(await enrolledTreasuries.enroll(req.userId!,String(req.params.id),clean(req.body.routeId,80),clean(req.body.code,256)))));
+app.post('/api/communities/:id/treasury-enrollments',requireAuth,route(async(req,res)=>res.status(201).json(await enrolledTreasuries.enroll(req.userId!,String(req.params.id),clean(req.body.routeId,80),req.body.code===undefined?undefined:clean(req.body.code,256)))));
 app.get('/api/communities/:id/funding-options',requireAuth,route(async(req,res)=>{
  res.set('Cache-Control','no-store');
  return res.json(await enrolledTreasuries.fundingOptions(req.userId!,String(req.params.id)));
