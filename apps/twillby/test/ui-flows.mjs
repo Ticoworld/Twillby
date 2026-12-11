@@ -145,7 +145,7 @@ const flows = {
     await p.getByRole('link', {name: 'Outcomes'}).click();
     await p.getByText('Verified outcomes').first().waitFor();
     await p.getByText('Sponsor confirmed').first().waitFor();
-    await p.getByText('Time to activation').waitFor(); await p.getByText('Time to activation').waitFor(); await s('report');
+    await p.getByText('Time to activation').waitFor(); await p.getByRole('region', {name: 'Where your budget went'}).waitFor(); await p.getByText('paid to experts').waitFor(); await s('report');
     await p.getByRole('button', {name: 'To review', exact: true}).click();
     await p.getByRole('button', {name: /API key rejected in production/}).click();
     await p.getByText('Has not reported yet').or(p.getByText('Says it is resolved')).first().waitFor();

@@ -67,7 +67,19 @@ export const spentOn = (b: Pick<Blocker, 'assistance'>) => b.assistance.reduce((
 export const heldOn = (b: Pick<Blocker, 'assistance'>) => b.assistance.reduce((s, a) => s + BigInt(a.reserved_shannons), 0n);
 
 /** Short single-line title for a case, from the issue text. */
+/** Benefit redemptions are filed with a machine sentence ("... earned for visit.completed."). Say it the way a person would. */
+const ACTIVITY_WORDS: Record<string, string> = {'visit.completed': 'a confirmed visit', 'purchase.completed': 'a confirmed purchase', 'order.completed': 'a confirmed order', 'renewal.completed': 'a renewal', 'referral.completed': 'a referral'};
+/** The earned-benefit sentence the server files for a redemption, in the words of whoever is reading it; null for an ordinary written problem. */
+export function benefitIssue(issue: string, theirs: boolean): {label: string; text: string} | null {
+  const m = /^Redeem the sponsored benefit earned for ([\w-]+(?:\.[\w-]+)*)\.?$/.exec(issue.trim());
+  if (!m) return null;
+  const how = ACTIVITY_WORDS[m[1]] ?? m[1].replace(/[._-]+/g, ' ');
+  return theirs ? {label: 'Their request', text: 'This customer earned a benefit through ' + how + ' and is using it with you. There is no written problem; deliver the service as described.'}
+    : {label: 'Your benefit', text: 'You earned this benefit through ' + how + '. The business pays for the service you choose.'};
+}
 export function issueTitle(issue: string) {
+  const benefit = /^Redeem the sponsored benefit earned for ([\w-]+(?:\.[\w-]+)*)\.?$/.exec(issue.trim());
+  if (benefit) return 'Benefit used · earned by ' + (ACTIVITY_WORDS[benefit[1]] ?? benefit[1].replace(/[._-]+/g, ' '));
   const line = issue.trim().split(/\n/)[0] ?? '';
   return line.length > 72 ? line.slice(0, 70).trimEnd() + '…' : line;
 }

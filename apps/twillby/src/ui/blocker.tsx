@@ -1,6 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {Icon} from './art.js';
-import {activationApi, ISSUE_MAX, TICKET_MAX, resolution, issueTitle, type Blocker} from './activation.js';
+import {activationApi, ISSUE_MAX, TICKET_MAX, benefitIssue, resolution, issueTitle, type Blocker} from './activation.js';
 import {Button, Empty, Sheet, listings, sponsoredFor, servicePath, useApp} from './core.js';
 import {ExpertRow} from './widgets.js';
 
@@ -35,8 +35,9 @@ export function BlockerForm({value, onChange}: {value: Draft; onChange: (b: Draf
 
 /** The problem as the expert and the customer both read it. */
 export function BlockerCard({issue, ticket, who}: {issue: string; ticket?: string | null; who?: string}) {
-  return <div className="panel brief"><div className="row between wrap"><span className="eyebrow">{who ?? 'Your problem'}</span>{ticket && <span className="tag">{ticket}</span>}</div>
-    <p style={{whiteSpace: 'pre-line', margin: 0}}>{issue}</p></div>;
+  const benefit = benefitIssue(issue, !!who);
+  return <div className="panel brief"><div className="row between wrap"><span className="eyebrow">{benefit?.label ?? who ?? 'Your problem'}</span>{ticket && <span className="tag">{ticket}</span>}</div>
+    <p style={{whiteSpace: 'pre-line', margin: 0}}>{benefit?.text ?? issue}</p></div>;
 }
 
 /** Open = the customer has not reported it resolved and the sponsor has not confirmed it. */

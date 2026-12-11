@@ -422,3 +422,12 @@ Walked on the real CKB and SUSD review stack (founder, returning customer, SUSD 
 - A running session with an unconfirmed block says "plus a block being confirmed" instead of implying nothing is owed.
 - Paired SUSD live session verified with synthetic media on the local stack: both sides see each other, block 1 shows "Payment pending" until Pudge confirms it.
 Not done by the frontend: the public CKB recovery receipt walkthrough (needs the protected public expert login) and the public-site LiveKit handoff (uses the protected public host account).
+
+## v21: TW-WO-010B product experience
+- **Where the budget went.** Outcomes now opens with a spend ledger built only from the programme's own payment records: each service, who delivered it, how many times it ran and what it cost, in the campaign's asset. Benefit redemptions read "Benefit used · earned by a confirmed visit" instead of the raw activity code, and providers see "This customer earned a benefit through … and is using it with you".
+- **First run says what you can sponsor.** A new business sees the three workflows (funded start, help when stuck, repeat-customer benefit), what experts are paid for, and what they will see afterwards, with the create button above the explainers on mobile.
+- **Readiness is not claimed falsely.** The overview no longer treats a campaign as ready when no published service can be used; it says why. Once money has been spent it points to Outcomes.
+- **Resume.** An unlocked pass with `activeAgreement` offers "Resume session" and says what is open (Codex's contract).
+- **Treasury setup in plain words.** Ownership, route, funding and receiving readiness are four steps; a route claimed by a verified account asks for no code.
+- **Relay trial.** Explains the three steps and who pays, shows places left, says test CKB has no monetary value, tucks private tester passes into a disclosure, and replaces plain-text 409/410 dead ends with a page that says what happened and links back.
+- **Accessibility.** The scan waits for settled state, retries across reloads, and also scans loading placeholders; the loading skeleton now has a role and a heading.

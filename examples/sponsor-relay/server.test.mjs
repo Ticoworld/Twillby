@@ -63,7 +63,14 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
     const shared = await request('/trial', '192.0.2.1');
     assert.equal(shared.status, 303);
     assert.notEqual(cookie(first), cookie(shared));
-    assert.equal((await request('/trial', '192.0.2.1')).status, 409);
+    const refused = await request('/trial', '192.0.2.1');
+    assert.equal(refused.status, 409);
+    assert.match(await refused.text(), /No trial place available[\s\S]*Back to the Relay sandbox/);
+    const entry = await fetchLocal('http://127.0.0.1:' + server.address().port + '/', {headers: {'cf-connecting-ip': '192.0.2.9'}});
+    const html = await entry.text();
+    assert.match(html, /places left/); assert.match(html, /no monetary value/); assert.match(html, /<details class="pass"><summary>I have a private tester pass/);
+    assert.equal(refused.status, 409);
+
     assert.equal((await request('/trial', '192.0.2.1')).status, 429);
     const second = await request('/trial', '192.0.2.2');
     assert.equal(second.status, 303);
