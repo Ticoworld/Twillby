@@ -11,6 +11,7 @@ import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker,
 import {issueTitle, useMyBlockers} from './activation.js';
 import {MyProblems, TaskHero} from './problems.js';
 import {ExternalCheckout} from './external-checkout.js';
+import {MyPasses} from './passes.js';
 
 /* ───────── shared: join / create ───────── */
 export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -71,6 +72,7 @@ export function Home({member}: {member: Member}) {
   const sponsors = [...new Set(d.programmes.filter(v => v.offers.some(o => allowanceFor(d, o).left > 0n)).map(v => v.community.name))];
   return <div className="page">
     <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
+    <MyPasses compact />
     {d.communities.length === 0 ? <Welcome /> : <>
       {inflight && <a className="resume" href={receiptPath(inflight.view, inflight.item.id)}>
         <span className="pulse" aria-hidden="true" />

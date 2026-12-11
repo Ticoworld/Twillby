@@ -44,6 +44,13 @@ export function installFixtures(requested: string) {
     [uuid(22)]: [], [uuid(21)]: [],
   };
   const cycles: Json[] = [];
+  const day = (n: number) => new Date(Date.now() + n * 86400e3).toISOString();
+  /** Passes this customer holds across businesses, in the states a returning customer meets: earning, unlocked, ended. */
+  const passes: Json[] = scenario === 'member' ? [
+    {passId: uuid(700), cycleId: uuid(800), label: 'Get a haircut', name: 'Harbour Barbers · Get a haircut', threshold: 5, progress: 2, redeemBy: day(21), award: '2000000', refs: [], ended: false},
+    {passId: uuid(701), cycleId: uuid(801), label: 'Renew your plan', name: 'Builders Guild · Renew your plan', threshold: 3, progress: 3, redeemBy: day(9), award: '1500000', refs: [], ended: false},
+    {passId: uuid(702), cycleId: uuid(802), label: 'Leave a review', name: 'Northlight Studio · Leave a review', threshold: 2, progress: 1, redeemBy: day(-2), award: '800000', refs: [], ended: true},
+  ] : [];
   const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
   const agreements: Json = {};
   const activity: Json = {[uuid(20)]: [] as Json[], [uuid(21)]: [], [uuid(22)]: []};
@@ -258,9 +265,26 @@ export function installFixtures(requested: string) {
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles$/))) {
       if (method === 'GET') return reply(cycles);
-      const cycle = {id: uuid(900 + cycles.length), integrationId: uuid(950 + cycles.length), name: body.integration.name, activity: body.activity, threshold: body.threshold, maxAwards: body.maxAwards, awarded: 0, closesAt: body.closesAt, redeemBy: body.redeemBy, awardShannons: body.integration.spendingLimit, revokedAt: null};
+      const merchant = body.confirmationMode === 'merchant';
+      const cycle = {id: uuid(900 + cycles.length), integrationId: uuid(950 + cycles.length), name: body.integration?.name ?? 'Benefit', label: body.label ?? null, activity: body.activity, threshold: body.threshold, maxAwards: body.maxAwards, awarded: 0, unlocked: 0, participants: 0, redeemed: 0, reserved: '0', spent: '0', closesAt: body.closesAt, redeemBy: body.redeemBy, closedAt: null, awardShannons: body.integration?.spendingLimit ?? '1000', confirmationMode: merchant ? 'merchant' : 'integration', revokedAt: null};
       cycles.unshift(cycle);
-      return reply({...cycle, secret: btoa(crypto.randomUUID() + crypto.randomUUID()).replace(/[=+/]/g, 'x').slice(0, 43)}, 201);
+      return reply({...cycle, ...(merchant ? {} : {secret: btoa(crypto.randomUUID() + crypto.randomUUID()).replace(/[=+/]/g, 'x').slice(0, 43)})}, 201);
+    }
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles\/([^/]+)\/close$/)) && method === 'POST') {
+      const c = cycles.find((x: any) => x.id === m![2]); if (!c) return reply({error: 'Incentive cycle unavailable'}, 409); c.closedAt = iso(0); return reply({id: c.id, closedAt: c.closedAt});
+    }
+    if (p === '/commerce/merchant-benefits' && method === 'GET') return reply(passes.map(x => ({passId: x.passId, cycleId: x.cycleId, label: x.label, activity: 'purchase.completed', threshold: x.threshold, redeemBy: x.redeemBy, name: x.name, progress: x.progress, unlocked: x.progress >= x.threshold})));
+    if ((m = p.match(/^\/commerce\/merchant-benefits\/([^/]+)(?:\/(join|confirm|handoff))?$/))) {
+      const cid = m[1], action = m[2] ?? 'status';
+      let pass = action === 'confirm' ? passes.find(x => x.passId === body.passId) : passes.find(x => x.cycleId === cid);
+      const cyc = cycles.find((x: any) => x.id === cid);
+      if (!pass && action === 'join' && cyc) { pass = {passId: crypto.randomUUID(), cycleId: cid, label: cyc.label ?? cyc.activity, threshold: cyc.threshold, redeemBy: cyc.redeemBy, name: cyc.name, progress: 0, award: cyc.awardShannons, refs: [], ended: false}; passes.push(pass); cyc.participants++; }
+      if (!pass && action === 'confirm' && cyc) { pass = {passId: body.passId, cycleId: cid, label: cyc.label ?? cyc.activity, threshold: cyc.threshold, redeemBy: cyc.redeemBy, name: cyc.name, progress: 0, award: cyc.awardShannons, refs: [], ended: false}; passes.push(pass); cyc.participants++; }
+      if (!pass) return reply({error: 'Incentive cycle unavailable'}, 409);
+      if (action === 'confirm') { const ref = String(body.reference ?? '').trim().toLowerCase(); if (!ref) return reply({error: 'Invalid activation input'}, 400); if (!pass.refs.includes(ref) && pass.progress < pass.threshold) { pass.refs.push(ref); pass.progress++; if (cyc && pass.progress === pass.threshold) cyc.unlocked++; } }
+      const state = pass.ended ? 'expired' : pass.progress >= pass.threshold ? 'unlocked' : 'earning';
+      if (action === 'handoff') { if (state !== 'unlocked') return reply({error: 'Incentive award required'}, 409); return reply({caseId: uuid(500), path: '/app/sponsored?fixture=sponsored&state=reward#handoff=fixture', expiresAt: iso(300e3), passId: pass.passId}); }
+      return reply({cycleId: pass.cycleId, passId: pass.passId, confirmationMode: 'merchant', activity: 'purchase.completed', label: pass.label, progress: pass.progress, threshold: pass.threshold, state, redeemBy: pass.redeemBy, awardShannons: pass.award ?? '1500000'});
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/integrations$/))) {
       const pr = Object.values(programmes).flat().find((x: any) => x.id === m![1]) as Json | undefined;

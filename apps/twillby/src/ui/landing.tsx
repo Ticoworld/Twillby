@@ -12,6 +12,7 @@ type Preview = {name: string; offers: {title: string; brief: string; kind: keyof
 export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => void}) {
   const invited = path.includes('/join/');
   const expert = invited && location.search.includes('as=expert');
+  const pass = path.startsWith('/app/benefit/');
   const desk = !invited && path.startsWith('/app/provider');
   const founderDesk = !invited && path.startsWith('/app/organizer');
   const [open, setOpen] = useState(false);
@@ -21,7 +22,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
   const token = invited ? path.split('/join/')[1]?.split('/')[0] ?? '' : '';
   useEffect(() => { if (token) void invitePreview(token).then(setOffer); }, [token]);
   useEffect(() => { void api<Preview>('/preview').then(setPreview).catch(() => {}); }, []);
-  const site = !invited && !desk;
+  const site = !invited && !desk && !pass;
   const start = (mode: boolean) => { if (token && offer) { try { sessionStorage.setItem('twillby:invite-consent', token); } catch { /* private mode */ } } setSignIn(mode); setOpen(true); };
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => { const on = () => setScrolled(window.scrollY > 12); on(); window.addEventListener('scroll', on, {passive: true}); return () => window.removeEventListener('scroll', on); }, []);
@@ -33,7 +34,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
       {site ? <SiteHero founder={founderDesk} start={start} /> : <section className="hero">
         <div>
           {invited && !expert && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />{offer ? offer.sponsor_name + ' invited you' : 'A sponsor has invited you to get help'}</p>}
-          {desk ? <><h1>Get paid to help customers succeed.</h1><p className="lede">Create an expert account, publish a service, and a sponsor approves it. You are paid directly for delivered work, and you see who paid and what was verified.</p></> : founderDesk ? <><h1>Fund what your customers need to succeed.</h1><p className="lede">Create an account, fund a campaign, and connect your product with one server call. Your budget caps every payment, and your product confirms whether the customer reached the goal.</p></> : expert ? <><h1>You are invited to help customers succeed.</h1><p className="lede">Create an account to accept. You publish a service, the sponsor approves it, and you are paid directly for delivered work.</p></> : offer ? <>
+          {desk ? <><h1>Get paid to help customers succeed.</h1><p className="lede">Create an expert account, publish a service, and a sponsor approves it. You are paid directly for delivered work, and you see who paid and what was verified.</p></> : pass ? <><h1>Join and keep your progress.</h1><p className="lede">Create a free account. Your pass stays with it, so you can come back any time to see how far you are and use what you unlock. You never need a wallet.</p></> : founderDesk ? <><h1>Fund what your customers need to succeed.</h1><p className="lede">Create an account, fund a campaign, and connect your product with one server call. Your budget caps every payment, and your product confirms whether the customer reached the goal.</p></> : expert ? <><h1>You are invited to help customers succeed.</h1><p className="lede">Create an account to accept. You publish a service, the sponsor approves it, and you are paid directly for delivered work.</p></> : offer ? <>
             <h1>{offer.sponsor_name} will pay an expert to get you unstuck.</h1>
             <p className="lede">{money(offer.spending_limit)} is set aside for you{offer.milestone_definition ? <>. The goal: <b>{offer.milestone_definition}</b></> : ''}. You never pay, and there is nothing to fund.</p>
             <p className="small muted">Available until {new Date(offer.expires_at).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})}. Once you join, the allowance lasts until {new Date(offer.allowance_expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}.</p></>
@@ -44,19 +45,20 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
           <h1>Fund what your customers need to <em>succeed.</em></h1>
           <p className="lede">Pay for the help, guides and benefits that welcome customers, get them to their first result and bring them back. They pay nothing, and your own product reports the result.</p></>}
           <div className="row wrap">
-            <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : invited ? 'Accept and describe my problem' : desk ? 'Create an expert account' : founderDesk ? 'Create an account to start' : 'Start a campaign'}</Button>
-            {invited ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try the Relay demo</a>}
+            <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : pass ? 'Create my account' : invited ? 'Accept and describe my problem' : desk ? 'Create an expert account' : founderDesk ? 'Create an account to start' : 'Start a campaign'}</Button>
+            {invited || pass ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try the Relay demo</a>}
           </div>
-          {!invited && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Customers never need a wallet.</p>}
+          {!invited && !pass && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Customers never need a wallet.</p>}
                   </div>
         {expert ? <Steps label="What happens next" items={[['Create your account', 'No wallet is needed to start.'], ['Publish a service', 'A session, a review or a resource, with your price.'], ['The sponsor approves it', 'Their customers can then pick you, and you are paid directly for delivered work.']]} />
           : invited ? <Steps label="What happens next" items={[['Create your account', 'It takes a minute. You do not need a wallet.'], ['Describe what is stuck', offer ? `Say what blocks you. ${offer.sponsor_name} pays an approved expert to help.` : 'Say what blocks you. The sponsor pays an approved expert to help.'], ['Choose how you get help', 'A live session, a written review or a resource. Your allowance covers it and you never pay.']]} />
+          : pass ? <Steps label="What happens next" items={[['Create your account', 'It takes a minute and needs no wallet.'], ['Your pass is saved', 'The business confirms each visit or purchase against it.'], ['Unlock and use your benefit', 'When you reach the goal, the business pays for help you choose.']]} />
           : <Showcase />}
       </section>}
 
-      {site ? <Marketing start={start} /> : invited ? null : <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}><ol className="loop" aria-label="How it works">{['A customer gets stuck', 'You fund an expert', 'Expert is paid on delivery', 'Your product verifies it worked'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}</ol></section>}
+      {site ? <Marketing start={start} /> : invited || pass ? null : <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}><ol className="loop" aria-label="How it works">{['A customer gets stuck', 'You fund an expert', 'Expert is paid on delivery', 'Your product verifies it worked'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}</ol></section>}
 
-      {!site && preview && preview.offers.length > 0 && <section id="preview" style={{maxWidth: 1520, margin: '0 auto', padding: '26px clamp(16px,4vw,48px) 80px'}}>
+      {!site && !pass && preview && preview.offers.length > 0 && <section id="preview" style={{maxWidth: 1520, margin: '0 auto', padding: '26px clamp(16px,4vw,48px) 80px'}}>
         <div className="eyebrow">A sample campaign</div><h2 style={{margin: '4px 0 14px'}}>{preview.name}</h2>
         <div className="grid">{preview.offers.map(o => (
           <button key={o.kind + o.title} className="card" style={{textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', padding: 0}} onClick={() => start(false)}>
