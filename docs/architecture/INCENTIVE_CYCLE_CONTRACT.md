@@ -1,6 +1,6 @@
 # Incentive cycle contract
 
-The first release supports one independently funded cycle per sponsor integration. Create another integration for a subsequent cycle. Use a fresh integration. Its published campaign, eligible offers, per-award cap and approved return URL become the cycle’s terms. The organizer sets the qualifying activity, threshold, award count and dates. Each person can earn one benefit in the cycle.
+An integration can run one activity period at a time. After an activity period closes, publish a new cycle with the same integration ID and new dates. Customers can still redeem awards from earlier cycles until their original deadline. Its published campaign, eligible offers, per-award cap and approved return URL become the cycle’s terms. The organizer sets the qualifying activity, threshold, award count and dates. Each person can earn one benefit in the cycle.
 
 ## Organizer
 
@@ -8,7 +8,7 @@ The first release supports one independently funded cycle per sponsor integratio
 
 The same endpoint also accepts `integration: {name, spendingLimit, offers, returnUrl?}` in place of `integrationId`. This creates the integration and publishes the cycle in one transaction. That response also includes the server key in `secret`.
 
-`GET /api/commerce/programmes/:programmeId/activation/incentive-cycles` lists the organizer’s published cycles with their terms and award counts.
+`GET /api/commerce/programmes/:programmeId/activation/incentive-cycles` lists the organizer’s persistent cycles with their terms and metrics. `label` is a human-readable optional creation field. `unlocked` counts completed awards. `redeemed` counts awards with settled spend. `reserved` and `spent` are checkout reservation and settlement totals in shannons. `unallocatedShannons` is the active capacity for future unlocks. `POST` to that path followed by `/:cycleId/close` ends new activity and releases unallocated capacity. Existing awards retain their redemption deadlines. Event IDs cannot be reused across cycles of the same integration.
 
 The response contains `{id, integrationId, activity, threshold, maxAwards, closesAt, redeemBy, awardShannons}`. Amounts are decimal shannon strings.
 

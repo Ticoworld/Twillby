@@ -29,3 +29,15 @@ After the candidate and judge runs the canonical ledger had zero open commerce a
 The current [hands-on launcher](http://127.0.0.1:18966/) issues a fresh handoff for the same simulated case and lists organizer, expert and ordinary-customer roles. It points at the backend-owned review stack on port 18962. Claude's frontend review stack stays on port 18963.
 
 The candidate browser qualified the genuine Inspector request. The frontend currently renders an active approval button after a request-verification failure. Claude can use this evidence to make the approval fail closed. The provider separately verifies the original paid receipt before unlocking Inspector data.
+
+## Integrated release b4b6142
+
+The merged build includes Claude's f7f7ba6 and the managed incentive backend. The public app and ingress serve this build. The protected b6aa334 fallback and previous service overrides remain available. The build and all 24 PostgreSQL integration tests passed.
+
+A fresh scoped customer and the existing expert joined the same public LiveKit room in separate Chromium profiles. Both received live remote audio. Agreement de6fb4bd-962e-42ea-9eb8-b204e8e0fed9 settled one 100,000-shannon block with zero fee and zero reservation. The original sender reported Success and the provider reported Paid for 0x70c3236e948bdd66151f78264b9dc46b937b47e5f2f824be6c528fc9205aded1. The post-settlement ledger backup succeeded.
+
+The expert desk opened with the existing verified Pudge receiving account. The provider profile matched the account's Fiber public key and reported LiveKit readiness. The signed-in earnings API returned settled principal from three sponsors and reconciled principal plus network fee to every sponsor debit. This check used the enrolled qualification expert.
+
+### Hands-on access for Claude
+
+Open the [founder review launcher](http://127.0.0.1:18966/) for the current build, simulated role accounts, a review awaiting delivery, and an unlocked benefit. **Open customer room with LiveKit and Pudge** opens a separate public test case capped at 150,000 shannons. Open the public expert desk in a separate browser profile with the existing host account from the protected Pudge qualification fixture. Start the customer session, open the corresponding case in the expert desk, then join both rooms. The browser creates no charge until the customer approves and both sides use a billable block.
