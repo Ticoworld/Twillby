@@ -60,3 +60,11 @@ Public build 8bf30cd serves the bounded SUSD practice programme from the canonic
 | Metered LiveKit | 0x20cbf024eab908d6f09f95d7d5b6338aed4e0b2db3b31b3b532009052907fc9a |
 
 Each sender reported Success, each independent provider invoice reported Paid, and the canonical programme recorded 3,000,000 base units spent with zero reserved. The persistent signer, gateway and provider services restarted successfully. The post-qualification ledger backup and stopped signer archive were verified. The isolated review stack uses different payment nodes.
+
+## TW-WO-010A commercial checkpoint
+
+The independent-admission candidate carries the approved asset into a newly connected business treasury. Successful provider enrollment can now approve resources in the transport's configured proof asset. Review and session approval still use their existing explicit controls. Product-verified cost includes linked sponsored spend. The disposable PostgreSQL rehearsal exchanged a second customer handoff from the same sponsor integration, returned a distinct allowance and denied access to the original agreement.
+
+A read-only check of the three previously qualified public SUSD payment hashes returned Success with zero routing fee. Fiber sender session duration was 164 ms for the resource, 5,021 ms for the accepted review and 252 ms for the metered service payment. The review duration includes time spent in the hold. These are native payment-session timings.
+
+Two fresh isolated Pudge signers are running for this work order. The SUSD faucet returned HTTP 429 on the merchant claim and reported a 11,220-second retry interval. The official CKB faucet rejected the cloud requests with HTTP 403. The fresh-pair route has no observed liquidity. Full fresh commercial settlement, natural TLC expiry and fee-bearing routed settlement remain unqualified. The public and review routes continue to serve their existing workloads.
