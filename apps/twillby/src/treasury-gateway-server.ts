@@ -21,23 +21,31 @@ const hostedConfig=process.env.TWILLBY_GATEWAY_BROWSER_WALLET_CONFIG_FILE?JSON.p
 if(hostedConfig&&(!/^(02|03)[0-9a-f]{64}$/.test(hostedConfig.lspKey)||!hostedConfig.walletOrigin?.startsWith('https://')))throw Error('Enrolled wallet route configuration required');
 const reserved=async()=>String((await ledger.query('SELECT COALESCE(SUM(p.reserved::numeric+p.task_reserved::numeric),0)::text AS total FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE t.physical_account_id=$1',[physicalId])).rows[0].total);
 const dedicatedChannel=process.env.TWILLBY_GATEWAY_DEDICATED_REWARD_CHANNEL;
-if(dedicatedChannel&&(!hostedConfig||process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL||
+if(dedicatedChannel&&(!hostedConfig||process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL||process.env.TWILLBY_GATEWAY_COMMERCE_CHANNELS||
  process.env.TWILLBY_GATEWAY_REWARD_CHANNEL||process.env.TWILLBY_GATEWAY_REWARD_PEER))
  throw Error('Dedicated hosted rewards require exclusive gateway configuration');
 const legacySponsor=new NativeFiberTreasury(rpc,dedicatedChannel||required('TWILLBY_GATEWAY_SPONSOR_CHANNEL'),dedicatedChannel?hostedConfig.lspKey:required('TWILLBY_GATEWAY_PROVIDER_KEY'),reserved,network.currency);
-const commerceChannel=process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL;
-if(commerceChannel&&!/^0x[0-9a-f]{64}$/.test(commerceChannel))throw Error('Invalid dedicated commerce channel');
+const firstCommerceChannel=process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL;
+const additionalCommerceChannels=process.env.TWILLBY_GATEWAY_COMMERCE_CHANNELS;
+if(additionalCommerceChannels&&!firstCommerceChannel)throw Error('Additional commerce channels require a primary commerce channel');
+const configuredCommerceChannels=[...(firstCommerceChannel?[firstCommerceChannel]:[]),
+ ...(additionalCommerceChannels?additionalCommerceChannels.split(','):[])];
+const commerceChannels=new Set(configuredCommerceChannels);
+if(commerceChannels.size!==configuredCommerceChannels.length||
+ configuredCommerceChannels.some(channel=>!/^0x[0-9a-f]{64}$/.test(channel)))throw Error('Invalid dedicated commerce channels');
 const dedicated=dedicatedChannel?new DedicatedHostedRewardTreasury(
  legacySponsor,rpc,dedicatedChannel,hostedConfig.lspKey,network.genesis,identity.publicKey,reserved
 ):undefined;
 const commerceRoutes=(channels:Parameters<typeof verifiedSponsorRoutes>[0],destination?:string)=>
- verifiedSponsorRoutes(channels,destination).filter(channel=>!commerceChannel||channel.channel_id===commerceChannel);
+ verifiedSponsorRoutes(channels,destination).filter(channel=>!commerceChannels.size||commerceChannels.has(channel.channel_id));
 // The exact ledger claim supplies the provider; a caller cannot submit a router.
 const sponsored:TreasuryAdapter={
  capacity:async destination=>{
   if(dedicated)return {...await dedicated.capacity(),available:'0'};
   const snapshot=await observe();
-  const available=destination||commerceChannel?(commerceRoutes(snapshot.channels,destination)[0]?.local_balance??'0'):snapshot.availableShannons;
+  const routes=commerceRoutes(snapshot.channels,destination);
+  const available=destination?routes[0]?.local_balance??'0':commerceChannels.size
+   ?routes.reduce((total,channel)=>total+BigInt(channel.local_balance),0n):snapshot.availableShannons;
   return {available:BigInt(available).toString(),reserved:await reserved(),observedAt:snapshot.observedAt};
  },
  decodeInvoice:invoice=>legacySponsor.decodeInvoice(invoice),
@@ -57,7 +65,7 @@ const reward:TreasuryAdapter={
  capacity:async()=>{
   if(dedicated)return dedicated.capacity();
   const snapshot=await observe();
-  const available=verifiedSponsorRoutes(snapshot.channels).filter(channel=>channel.channel_id!==commerceChannel)
+  const available=verifiedSponsorRoutes(snapshot.channels).filter(channel=>!commerceChannels.has(channel.channel_id))
    .reduce((total,channel)=>total+BigInt(channel.local_balance),0n);
   return {available:available.toString(),reserved:await reserved(),observedAt:snapshot.observedAt};
  },decodeInvoice:sponsored.decodeInvoice,reconcile:sponsored.reconcile,
@@ -65,11 +73,11 @@ const reward:TreasuryAdapter={
   if(hostedConfig){const browser=(await ledger.query(`SELECT 1 FROM reward_payout_attempts p JOIN member_rewards r ON r.id=p.reward_id JOIN member_payment_accounts a ON a.id=r.member_account_id JOIN browser_member_connections b ON b.account_id=a.id WHERE p.reference=$1 AND p.payment_hash=$2 AND p.destination=$3 AND a.member_id=r.member_id AND a.account_kind='hosted_browser' AND b.member_id=r.member_id AND b.lsp_key=$4 AND b.wallet_origin=$5 AND b.network_genesis=$6`,[input.reference,input.paymentHash,input.destination,hostedConfig.lspKey,hostedConfig.walletOrigin,network.genesis])).rowCount;
    // RC2 does not expose an exact first-hop selector for this trampoline dispatch.
    if(dedicated)return browser?dedicated.payAuthorized(input):{state:'failed',evidence:{notDispatched:true,routeUnavailable:true}};
-   if(browser&&commerceChannel)return {state:'failed',evidence:{notDispatched:true,routeUnavailable:true}};
+   if(browser&&commerceChannels.size)return {state:'failed',evidence:{notDispatched:true,routeUnavailable:true}};
    if(browser)return new HostedRewardTreasury(sponsored,rpc,hostedConfig.lspKey).payAuthorized(input);
   }
   const response=await observation('list_channels',[{only_pending:false}]);
-  const routes=verifiedSponsorRoutes(response.channels).filter(c=>c.channel_id!==commerceChannel).sort((a,b)=>{
+  const routes=verifiedSponsorRoutes(response.channels).filter(c=>!commerceChannels.has(c.channel_id)).sort((a,b)=>{
    const directA=String(a.pubkey).replace(/^0x/,'')===input.destination,directB=String(b.pubkey).replace(/^0x/,'')===input.destination;
    return Number(directB)-Number(directA);
   });
