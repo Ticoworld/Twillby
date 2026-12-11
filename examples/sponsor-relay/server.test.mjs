@@ -15,7 +15,8 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
   const config = {
     origin, twillby, sponsorSecret: 's'.repeat(43), cookieKey: 'k'.repeat(43),
     accessCodes: [privateCode], publicTrial: {
-      secret: trialSecret, directory, slots: 2, endsAt: new Date(Date.now() + 60_000).toISOString(),
+      secret: trialSecret, directory, slots: 4, slotsPerAddress: 2,
+      caseCapShannons: '110000', aggregateCapShannons: '440000', endsAt: new Date(Date.now() + 60_000).toISOString(),
     },
   };
   const cases = new Map();
@@ -52,15 +53,22 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
   const cookie = response => response.headers.get('set-cookie')?.split(';')[0];
 
   try {
+    assert.throws(() => referenceApp({...config, publicTrial: {...config.publicTrial, aggregateCapShannons: '439999'}}),
+      /Invalid public trial configuration/);
     await start();
     assert.equal((await request('/trial', '192.0.2.1', null, twillby)).status, 403);
     const first = await request('/trial', '192.0.2.1');
     assert.equal(first.status, 303);
     assert.ok(cookie(first));
+    const shared = await request('/trial', '192.0.2.1');
+    assert.equal(shared.status, 303);
+    assert.notEqual(cookie(first), cookie(shared));
     assert.equal((await request('/trial', '192.0.2.1')).status, 409);
+    assert.equal((await request('/trial', '192.0.2.1')).status, 429);
     const second = await request('/trial', '192.0.2.2');
     assert.equal(second.status, 303);
     assert.notEqual(cookie(first), cookie(second));
+    assert.equal((await request('/trial', '192.0.2.4')).status, 303);
     assert.equal((await request('/trial', '192.0.2.3')).status, 409);
     const handoff = await request('/help', '192.0.2.1', cookie(first));
     assert.equal(handoff.status, 303);

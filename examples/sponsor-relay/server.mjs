@@ -71,8 +71,14 @@ export function referenceApp(config, readiness) {
   if (benefitKey) cases.set(mac('access:' + benefit.code), benefitKey);
   const allowed = new Set(cases.values());
   const trial = config.publicTrial;
+  const slotsPerAddress = trial?.slotsPerAddress ?? 1;
+  const shannons = /^[1-9][0-9]{0,18}$/;
   if (trial && (!/^[A-Za-z0-9_-]{43}$/.test(trial.secret) || !isAbsolute(trial.directory) ||
       !Number.isInteger(trial.slots) || trial.slots < 1 || trial.slots > 100 ||
+      !Number.isInteger(slotsPerAddress) || slotsPerAddress < 1 || slotsPerAddress > 3 ||
+      typeof trial.caseCapShannons !== 'string' || !shannons.test(trial.caseCapShannons) ||
+      typeof trial.aggregateCapShannons !== 'string' || !shannons.test(trial.aggregateCapShannons) ||
+      BigInt(trial.slots) * BigInt(trial.caseCapShannons) > BigInt(trial.aggregateCapShannons) ||
       !Number.isFinite(Date.parse(trial.endsAt)))) throw Error('Invalid public trial configuration');
   const trialClaims = () => {
     const rows = [];
@@ -90,7 +96,7 @@ export function referenceApp(config, readiness) {
   const isTrial = key => trialClaims().some(claim => claim?.key === key);
   const claimTrial = client => {
     const address = mac('trial-ip:' + client);
-    if (trialClaims().some(claim => claim?.address === address)) return;
+    if (trialClaims().filter(claim => claim?.address === address).length >= slotsPerAddress) return;
     for (let slot = 0; slot < trial.slots; slot++) {
       let fd;
       try { fd = openSync(join(trial.directory, String(slot)), 'wx', 0o600); }
@@ -184,7 +190,7 @@ export function referenceApp(config, readiness) {
           if(Date.now()>=Date.parse(trial.endsAt)){res.writeHead(410);return res.end('Public trial access has ended.');}
           if(!key){
             key=claimTrial(client);
-            if(!key){res.writeHead(409);return res.end('A trial is already claimed from this connection or all slots have been taken.');}
+            if(!key){res.writeHead(409);return res.end('This connection has reached its trial limit or all public places have been claimed. Use a private tester pass if you have one.');}
             res.setHeader('Set-Cookie','__Host-relay='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
           }
           res.writeHead(303,{Location:'/resume'});
