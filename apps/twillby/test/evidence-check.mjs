@@ -7,7 +7,7 @@ for(const [vn,vp] of [['desktop',{width:1280,height:900}],['mobile',{width:390,h
  await p.goto(o+'/?evidence');await p.waitForSelector('h1');await p.waitForTimeout(1200);const t=await p.locator('body').innerText();
  ok(api.length===0,vn+': no API request, no registration');
  ok(!(await p.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth+1)),vn+': no horizontal overflow');
- for(const need of ['PUBLIC TRANSACTION','ISOLATED QUALIFICATION','OPERATOR-ASSISTED NATIVE','SAMPLE DATA','HUMAN VALIDATION','not production commerce','No independent human validation is recorded','Records as of December 11, 2026','not live statistics','Two dispatch claims failed'])ok(t.includes(need)||t.toLowerCase().includes(need.toLowerCase()),vn+': says "'+need+'"');
+ for(const need of ['PUBLIC TRANSACTION','ISOLATED QUALIFICATION','OPERATOR-ASSISTED NATIVE','SAMPLE DATA','HUMAN VALIDATION','not production commerce','No independent human validation is recorded','Records as of December 12, 2026','not live statistics','Two dispatch claims failed'])ok(t.includes(need)||t.toLowerCase().includes(need.toLowerCase()),vn+': says "'+need+'"');
  ok(!/Ada Okafor|Builders Guild|Northlight/.test(t),vn+': no sample-tour data on the evidence page');
  ok(!/[\w.+-]+@[\w-]+\.[\w.]+/.test(t),vn+': no email address');
  await p.getByRole('button',{name:'Native experiment'}).click();const n=await p.locator('#settlements .ev-list>li').count();ok(n===0,vn+': filtering to native experiment lists no ordinary settlements ('+n+')');

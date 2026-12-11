@@ -20,7 +20,7 @@ export type Payment = {
 
 export const EXPLORER = 'https://pudge.explorer.nervos.org/transaction/';
 
-export const AS_OF = 'December 11, 2026';
+export const AS_OF = 'December 12, 2026';
 
 const CS: Source = {doc: 'docs/operations/RELEASE_HISTORY_THROUGH_WO010B.md', section: 'Public SUSD admission'};
 const WO010C: Source = {doc: 'docs/operations/CURRENT_STATE.md', section: 'WO-010C release qualification'};
@@ -87,6 +87,8 @@ export const RECONCILIATIONS: Reconciliation[] = [
 export type Outcome = {cls: EvidenceClass; date: string; product: string; claim: string; lines: string[]; src: Source};
 
 export const OUTCOMES: Outcome[] = [
+  {cls: 'public', date: '2026-12-12', product: 'Relay (public trial)', claim: 'The Relay receipt matched verified inventory and settled sponsor spend', src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'WO-012A independent trial'},
+    lines: ['The returned customer reproduced the failure and then passed all six inventory replay checks.', 'The receipt reported one paid service, 100,000 shannons in sponsor expenditure and 100,000 shannons per verified outcome. The canonical ledger recorded zero reserved.']},
   {cls: 'public', date: '2026-12-10', product: 'Relay (inventory sync sandbox)', claim: 'Relay’s own replay verified the inventory result', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Actual Pudge and LiveKit'},
     lines: ['Recorded at 13:02:48 WAT, with 450,000 shannons settled across the case.', 'Both human resolution fields were unset: the customer and the sponsor did not report a resolution.']},
   {cls: 'public', date: '2026-12-10', product: 'Relay (inventory sync sandbox)', claim: 'A judge pass opened one guide, then Relay verified the result', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Judge pass'},
