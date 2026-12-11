@@ -21,7 +21,7 @@ const positive=(value:string)=>{if(!/^[1-9]\d{0,18}$/.test(value)||BigInt(value)
 async function organizer(client:Pick<Pool,'query'>,user:string,programme:string){const row=await client.query("SELECT 1 FROM programmes p JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND m.role='organizer'",[programme,user]);if(!row.rowCount)throw Error('Organizer access required');}
 
 export async function listCommerceOffers(pool:Pool,user:string,programme:string){
- return (await pool.query(`SELECT o.*,u.display_name AS host,pr.destination,pr.network,p.settlement_asset_id FROM commerce_offers o JOIN users u ON u.id=o.host_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN programmes p ON p.id=o.programme_id JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND (o.state='published' OR o.host_id=$2 OR m.role='organizer') ORDER BY o.created_at DESC`,[programme,user])).rows;
+ return (await pool.query(`SELECT o.*,u.display_name AS host,pr.destination,pr.network,p.settlement_asset_id,pa.review_enabled,pa.session_enabled FROM commerce_offers o JOIN users u ON u.id=o.host_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN programmes p ON p.id=o.programme_id LEFT JOIN commerce_provider_settlement_assets pa ON pa.profile_id=pr.id AND pa.asset_id=p.settlement_asset_id JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND (o.state='published' OR o.host_id=$2 OR m.role='organizer') ORDER BY o.created_at DESC`,[programme,user])).rows;
 }
 export async function publishCommerceOffer(pool:Pool,user:string,id:string){
  return transaction(pool,async client=>{
@@ -29,8 +29,8 @@ export async function publishCommerceOffer(pool:Pool,user:string,id:string){
   const proof=await client.query(`SELECT 1 FROM commerce_provider_profiles p JOIN member_payment_accounts a ON a.fiber_public_key=p.destination AND a.network=p.network WHERE p.id=$1 AND p.enabled AND a.id=$2 AND a.member_id=$3 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[row.profile_id,row.host_account_id,row.host_id]);
   if(!proof.rowCount)throw Error('Provider control is not verified');
   const eligible=await client.query(
-   "SELECT 1 FROM programmes p JOIN settlement_assets a ON a.id=p.settlement_asset_id AND a.enabled JOIN commerce_provider_profiles pr ON pr.id=$2 WHERE p.id=$1 AND (a.id='CKB' OR (pr.network='pudge-testnet' AND EXISTS(SELECT 1 FROM commerce_provider_settlement_assets WHERE profile_id=pr.id AND asset_id=a.id)))",
-   [row.programme_id,row.profile_id]);
+   "SELECT 1 FROM programmes p JOIN settlement_assets a ON a.id=p.settlement_asset_id AND a.enabled JOIN commerce_provider_profiles pr ON pr.id=$2 WHERE p.id=$1 AND (a.id='CKB' OR (pr.network='pudge-testnet' AND EXISTS(SELECT 1 FROM commerce_provider_settlement_assets WHERE profile_id=pr.id AND asset_id=a.id AND ($3='resource' OR ($3='review' AND review_enabled) OR ($3='session' AND session_enabled)))))",
+   [row.programme_id,row.profile_id,row.kind]);
   if(!eligible.rowCount)throw Error('Commercial settlement asset unavailable');
   return (await client.query("UPDATE commerce_offers SET state='published' WHERE id=$1 RETURNING *",[id])).rows[0];
  });
@@ -59,10 +59,9 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
   const row=(await client.query(`SELECT o.*,p.settlement_asset_id,p.status,p.allocation,p.reserved,p.spent,p.task_reserved,t.physical_account_id,pr.network FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id JOIN treasury_accounts t ON t.id=p.treasury_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN memberships m ON m.community_id=p.community_id WHERE o.id=$1 AND m.user_id=$2 AND o.state='published' AND pr.enabled FOR UPDATE OF p,t,o`,[input.offerId,user])).rows[0];
   if(!row||row.status!=='published')throw Error('Commercial offer unavailable');
   if(row.settlement_asset_id!=='CKB'){
-   if(row.kind!=='resource')throw Error('This settlement asset supports fixed-price resources only');
    if(input.funding!=='sponsored'||fee!==0n||
-      !(await client.query('SELECT 1 FROM commerce_provider_settlement_assets WHERE profile_id=$1 AND asset_id=$2',
-        [row.profile_id,row.settlement_asset_id])).rowCount)throw Error('Commercial settlement asset unavailable');
+      !(await client.query("SELECT 1 FROM commerce_provider_settlement_assets WHERE profile_id=$1 AND asset_id=$2 AND ($3='resource' OR ($3='review' AND review_enabled) OR ($3='session' AND session_enabled))",
+        [row.profile_id,row.settlement_asset_id,row.kind])).rowCount)throw Error('Commercial settlement asset unavailable');
   }
   if(row.host_id===user)throw Error('Choose a service hosted by another member');
   const budget=BigInt(row.rate_shannons)+fee,maxUnits=Number(cap/budget<BigInt(row.max_units)?cap/budget:BigInt(row.max_units));if(maxUnits<1)throw Error('Spending cap is below one service unit');

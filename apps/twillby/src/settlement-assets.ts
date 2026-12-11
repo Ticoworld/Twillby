@@ -20,6 +20,13 @@ export function settlementUnits(value: unknown): bigint {
   return units;
 }
 
+export function settlementAmountInput(units: unknown, legacy: unknown): string {
+  if (units !== undefined && legacy !== undefined && units !== legacy) throw Error('Conflicting settlement amounts');
+  const amount = settlementUnits(units ?? legacy);
+  if (amount === 0n) throw Error('Invalid settlement base units');
+  return amount.toString();
+}
+
 export function encodeFiberTypeScript(script: FiberTypeScript): string {
   if (!script || !hash256.test(script.code_hash) || !Object.hasOwn(hashTypes, script.hash_type) ||
       !hexBytes.test(script.args) || script.args.length > 8194) {

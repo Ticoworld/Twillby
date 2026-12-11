@@ -124,12 +124,16 @@ export class CommercialProviderService {
    // Cancellation releases no secret and is safe to repeat for this exact hash.
    // A lost cancellation acknowledgement must not strand a Received payment.
    if(decision==='cancel'&&['Open','Received'].includes(receipt.state))await this.rpc('cancel_invoice',[{payment_hash:unit.payment_hash}]);
-   return;
+   if(decision!=='settle'||receipt.state!=='Received')return;
+   return this.releaseReviewPreimage(unit);
   }
   if(decision==='settle'&&(receipt.state!=='Received'||!unit.delivery||!authority.startsWith(unit.authority+':')||Date.now()>=new Date(unit.outcome_deadline).getTime()))throw Error('Outcome authority or delivery unavailable');
   const claimed=await this.pool.query('UPDATE provider_commerce_units SET decision=$2,decision_claimed_at=now() WHERE id=$1 AND decision IS NULL RETURNING *',[id,decision]);if(!claimed.rowCount)return;
   if(decision==='cancel'){await this.rpc('cancel_invoice',[{payment_hash:unit.payment_hash}]);return;}
-  const preimage=this.vault.open(unit.encrypted_preimage,id+unit.payment_hash);
+  return this.releaseReviewPreimage(claimed.rows[0]);
+ }
+ private async releaseReviewPreimage(unit:{id:string;payment_hash:string;encrypted_preimage:string}){
+  const preimage=this.vault.open(unit.encrypted_preimage,unit.id+unit.payment_hash);
   try{await this.rpc('settle_invoice',[{payment_hash:unit.payment_hash,payment_preimage:'0x'+preimage.toString('hex')}]);}finally{preimage.fill(0);}
  }
  async stop(id:string){

@@ -50,7 +50,8 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
    await pool.query("UPDATE commerce_units SET state='held',received_at=COALESCE(received_at,$2),outcome_deadline=COALESCE(outcome_deadline,$3),delivery=COALESCE($4::jsonb,delivery),provider_receipt=$5 WHERE id=$1 AND state NOT IN ('settled','failed')",[unit.id,receipt.evidence.receivedAt,receipt.evidence.outcomeDeadline,JSON.stringify(receipt.delivery??null),JSON.stringify(receipt)]);
    unit=(await pool.query('SELECT * FROM commerce_units WHERE id=$1',[unit.id])).rows[0];
    if(!unit.decision&&(agreement.state==='stopping'||Date.now()>=new Date(unit.outcome_deadline).getTime())){
-    await pool.query("UPDATE commerce_units SET decision='cancel',decision_at=now() WHERE id=$1 AND decision IS NULL",[unit.id]);unit.decision='cancel';
+    await pool.query("UPDATE commerce_units SET decision='cancel',decision_at=now() WHERE id=$1 AND decision IS NULL",[unit.id]);
+    unit=(await pool.query('SELECT * FROM commerce_units WHERE id=$1',[unit.id])).rows[0];
    }
    if(unit.decision)await provider.decide(unit.id,unit.decision,agreement.outcome_authority+':'+(unit.decision_by??'deadline'));
   }
