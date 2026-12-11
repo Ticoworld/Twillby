@@ -6,7 +6,7 @@ import {AssetNote, useAssets} from './assets.js';
 import {Qr, Ring, confirmLink, joinLink} from './passes.js';
 
 /** One benefit programme as the business sees it. `confirmationMode` says who confirms activity: the business itself, or its own product. */
-export type Cycle = {assetId?: string; id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; closesAt: string; redeemBy: string; awardShannons: string; name?: string; label?: string; closedAt?: string | null; revokedAt?: string | null; unlocked?: number; participants?: number; redeemed?: number; reserved?: string; spent?: string; confirmationMode?: 'merchant' | 'integration'; secret?: string};
+export type Cycle = {settlementAssetId?: string; awardUnits?: string; id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; closesAt: string; redeemBy: string; awardShannons: string; name?: string; label?: string; closedAt?: string | null; revokedAt?: string | null; unlocked?: number; participants?: number; redeemed?: number; reserved?: string; spent?: string; confirmationMode?: 'merchant' | 'integration'; secret?: string};
 
 export const cap = (t: string) => t.replace(/[._:-]+/g, ' ').replace(/^./, m => m.toUpperCase());
 export const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
@@ -134,7 +134,7 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
 
 /** The link and QR customers use to join. They create a free account, which keeps their pass. */
 export function SharePanel({cycle, business, onClose}: {cycle: Cycle; business: string; onClose: () => void}) {
-  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(cycle.assetId));
+  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(cycle.settlementAssetId));
   const {toast} = useApp();
   const link = joinLink(cycle.id);
   const label = cycle.label ?? cycle.activity.replace(/[._:-]+/g, ' ');
@@ -150,12 +150,12 @@ export function SharePanel({cycle, business, onClose}: {cycle: Cycle; business: 
 
 /** How a programme is doing, in numbers a business owner reads at a glance. */
 export function CycleCard({c, business, onConfirm, onShare, onClose, onRepeat, onCode, onPasses, busy}: {c: Cycle; business: string; onConfirm: () => void; onShare: () => void; onClose: () => void; onRepeat: () => void; onCode: () => void; onPasses: () => void; busy?: boolean}) {
-  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(c.assetId));
+  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(c.settlementAssetId));
   const phase = phaseOf(c), [tag, tone] = PHASE[phase], merchant = c.confirmationMode === 'merchant';
   const used = c.unlocked ?? 0, pct = Math.round(used / Math.max(1, c.maxAwards) * 100);
   return <article className="mcard" aria-label={c.label ?? c.activity}>
     <div className="mcard-h"><div className="grow"><h3>{cap(c.label ?? c.activity)}</h3>
-      <p className="muted small" style={{margin: 0}}>{c.threshold === 1 ? 'Once' : c.threshold + ' times'} unlocks up to {money(c.awardShannons)} · {merchant ? 'You confirm' : 'Your product confirms'} · earn until {when(c.closesAt)} · use until {when(c.redeemBy)}</p></div>
+      <p className="muted small" style={{margin: 0}}>{c.threshold === 1 ? 'Once' : c.threshold + ' times'} unlocks up to {money((c.awardUnits ?? c.awardShannons))} · {merchant ? 'You confirm' : 'Your product confirms'} · earn until {when(c.closesAt)} · use until {when(c.redeemBy)}</p></div>
       <span className={'tag ' + tone}>{tag}</span></div>
     <div className="mstats">
       <div><b>{c.participants ?? 0}</b><small>customers started</small></div>

@@ -6,14 +6,14 @@ export type Asset = {
   name: string;
   decimals: number;
   /** `native` is CKB itself; `token` is anything issued on top of it. */
-  kind: 'native' | 'token';
+  kind: 'native' | 'udt';
   /** True for test assets that carry no real-world value. The interface says so wherever the asset appears. */
   testnet?: boolean;
   /** Plain-language limits a person should know about before relying on it. */
   limits?: string[];
 };
 
-export const CKB: Asset = {id: 'ckb', symbol: 'CKB', name: 'CKB', decimals: 8, kind: 'native'};
+export const CKB: Asset = {id: 'CKB', symbol: 'CKB', name: 'CKB', decimals: 8, kind: 'native'};
 
 const group = (n: bigint) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
@@ -40,6 +40,7 @@ export function parseUnits(text: string, asset: Asset = CKB): string {
   if (!pattern.test(text.trim())) throw Error('Enter a ' + asset.symbol + ' amount with up to ' + asset.decimals + ' decimal places');
   const [whole, fraction = ''] = text.trim().split('.');
   const amount = BigInt(whole) * 10n ** BigInt(asset.decimals) + BigInt(fraction.padEnd(asset.decimals, '0'));
+  if (amount > 9223372036854775807n) throw Error('Amount exceeds the supported limit');
   if (amount <= 0n) throw Error('Enter an amount above zero');
   return amount.toString();
 }

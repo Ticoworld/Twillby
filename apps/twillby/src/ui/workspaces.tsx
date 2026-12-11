@@ -47,7 +47,7 @@ export function Organizer() {
     <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;
   const label = ORG_NAV.find(([k]) => k === tab)![1];
-  return <AssetScope assetId={(view?.programme as {assetId?: string} | undefined)?.assetId}><div className="page">
+  return <AssetScope assetId={(view?.programme as {settlementAssetId?: string} | undefined)?.settlementAssetId}><div className="page">
     <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {view.programme.name}</p>}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       {views.length > 1 && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}
@@ -220,7 +220,7 @@ export function Provider({member}: {member: Member}) {
     <div className="bench" style={{marginTop: 28}}>
       {!firstRun && <section><h2 style={{marginBottom: 10}}>Your services</h2>
         {profiles.loading ? <Skeletons rows={2} h={64} /> : !mineOffers.length ? <div className="stub-empty"><Icon name="plus" size={22} fill={false} /><b>{enrolled ? 'Publish your first service' : 'No services yet'}</b>{enrolled ? <Button tone="primary" small onClick={() => setSheet(true)}>New service</Button> : <small>Add a payout account to start</small>}</div> :
-          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons, assets.get((v.programme as {assetId?: string}).assetId))}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>}
+          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons, assets.get((v.programme as {settlementAssetId?: string}).settlementAssetId))}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>}
       <section><div className="panel"><div className="row between"><b>Payout account</b><span className={'status ' + (enrolled ? 'on' : 'wait')}>{enrolled ? 'Verified' : 'Not added'}</span></div>
         {enrolled && <p className="small muted" style={{margin: '6px 0 0'}}>{(profiles.value ?? []).map(p => p.name).join(', ')}</p>}
         {enrolled && <Readiness profiles={profiles.value ?? []} />}
@@ -259,7 +259,7 @@ function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose:
   const [kind, setKind] = useState<'session' | 'review' | 'resource'>('session');
   const [resource, setResource] = useState<any>(null);
   const assets = useAssets(), [pid, setPid] = useState('');
-  const chosen = views.find(v => v.programme.id === pid) ?? views[0], asset = assets.get((chosen?.programme as {assetId?: string} | undefined)?.assetId);
+  const chosen = views.find(v => v.programme.id === pid) ?? views[0], asset = assets.get((chosen?.programme as {settlementAssetId?: string} | undefined)?.settlementAssetId);
   return <Sheet open={open} onClose={onClose} title="Publish a service">
     <Segmented label="Kind" value={kind} onChange={setKind} options={[['session', 'Live session'], ['review', 'Review'], ['resource', 'Resource']] as const} />
     {kind === 'resource' && !resource && <form className="form" onSubmit={e => { const v = form(e); void act(async () => setResource(await api('/commerce/resources', 'POST', v))); }}>

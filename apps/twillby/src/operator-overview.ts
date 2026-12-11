@@ -59,7 +59,8 @@ export async function operatorOverview(client:PoolClient,trialSecretHash:string|
  )
  SELECT row_to_json(ledger) AS ledger,
   ARRAY(SELECT json_build_object('settlementAssetId',settlement_asset_id,
-   'committed',sum(allocation)::text,'reserved',sum(reserved::numeric+task_reserved)::text,'spent',sum(spent)::text)
+   'programmes',count(*)::int,'committed',sum(allocation)::text,'reserved',sum(reserved::numeric+task_reserved)::text,'spent',sum(spent)::text,
+   'unallocated',sum(greatest(allocation::numeric-reserved-task_reserved-spent,0))::text)
    FROM programmes GROUP BY settlement_asset_id ORDER BY settlement_asset_id) AS "ledgerByAsset",
   ARRAY(SELECT json_build_object('settlementAssetId',a.settlement_asset_id,
    'principal',sum(u.amount_shannons)::text,'routingFee',sum(u.actual_fee_shannons)::text)

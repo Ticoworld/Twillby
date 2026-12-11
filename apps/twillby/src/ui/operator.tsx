@@ -9,10 +9,10 @@ import {useAssets} from './assets.js';
 export type Health = {key: string; label: string; state: 'ok' | 'degraded' | 'down' | 'unknown'; checkedAt?: string; detail?: string};
 export type Overview = {
   generatedAt: string; network: string; build: {commit: string; migrations: number}; health: Health[];
-  totals: {byAsset?: {assetId: string; programmes: number; committed: string; reserved: string; spent: string; unallocated: string}[]; businesses: number; programmes: number; customers: number; providers: number; committed: string; reserved: string; spent: string; unallocated: string};
+  totals: {byAsset?: {settlementAssetId: string; programmes: number; committed: string; reserved: string; spent: string; unallocated: string}[]; businesses: number; programmes: number; customers: number; providers: number; committed: string; reserved: string; spent: string; unallocated: string};
   businesses: {assetId?: string; id: string; name: string; programmes: number; state: 'draft' | 'live' | 'paused' | 'ended'; allocated: string; reserved: string; spent: string; customers: number; incentiveCommitted: string; lastActivityAt: string | null}[];
   providers: {byAsset?: {assetId: string; settled: string; pending: string}[]; id: string; name: string; receiving: 'none' | 'provisioning' | 'control_verified' | 'ready' | 'blocked'; liveReady: boolean | null; services: number; settled: string; pending: string; lastSettledAt: string | null}[];
-  incentives: {assetId?: string; cycleId: string; business: string; label: string; mode: 'merchant' | 'integration'; awarded: number; maxAwards: number; committed: string; reserved: string; spent: string; redeemBy: string; phase: 'earning' | 'redeeming' | 'ended' | 'stopped'}[];
+  incentives: {settlementAssetId?: string; cycleId: string; business: string; label: string; mode: 'merchant' | 'integration'; awarded: number; maxAwards: number; committed: string; reserved: string; spent: string; redeemBy: string; phase: 'earning' | 'redeeming' | 'ended' | 'stopped'}[];
   reconciliation: {settled: number; failed: number; inflight: number; ambiguous: number; openAgreements: number; lastBackupAt: string | null; attention: {agreement: string; state: string; amount: string; business: string; provider: string; updatedAt: string; note: string}[]};
   trial: {state?: string; places: number; claimed: number; remaining: number; claimsEndAt: string | null; perCaseCap: string; combinedCap: string; spent: string};
 };
@@ -82,9 +82,9 @@ export function Operator({tab}: {tab: OpTab}) {
         <Stat n={o.totals.businesses} label="businesses" sub={o.totals.programmes + ' programmes'} />
         <Stat n={o.totals.customers} label="customers" />
         <Stat n={o.totals.providers} label="providers" sub={o.providers.filter(p => p.receiving === 'ready').length + ' can be paid'} />
-        {o.totals.byAsset?.length ? o.totals.byAsset.map(t => { const a = assets.get(t.assetId); return <React.Fragment key={t.assetId}>
-          <Stat n={m(t.committed, t.assetId)} label={'committed in ' + a.symbol} sub={m(t.unallocated, t.assetId) + ' unused · ' + t.programmes + (t.programmes === 1 ? ' programme' : ' programmes')} />
-          <Stat n={m(t.spent, t.assetId)} label={'spent in ' + a.symbol} sub={m(t.reserved, t.assetId) + ' reserved'} /></React.Fragment>; }) : <>
+        {o.totals.byAsset?.length ? o.totals.byAsset.map(t => { const a = assets.get(t.settlementAssetId); return <React.Fragment key={t.settlementAssetId}>
+          <Stat n={m(t.committed, t.settlementAssetId)} label={'committed in ' + a.symbol} sub={m(t.unallocated, t.settlementAssetId) + ' unused · ' + t.programmes + (t.programmes === 1 ? ' programme' : ' programmes')} />
+          <Stat n={m(t.spent, t.settlementAssetId)} label={'spent in ' + a.symbol} sub={m(t.reserved, t.settlementAssetId) + ' reserved'} /></React.Fragment>; }) : <>
         <Stat n={money(o.totals.committed)} label="committed by businesses" sub={money(o.totals.unallocated) + ' unused programme budget'} />
         <Stat n={money(o.totals.spent)} label="spent" sub={money(o.totals.reserved) + ' reserved'} /></>}
       </section>
@@ -143,8 +143,8 @@ export function Operator({tab}: {tab: OpTab}) {
               <span role="cell" data-label="Programme"><b>{i.label}</b><small>{i.business}</small></span>
               <span role="cell" data-label="Confirmed by">{i.mode === 'merchant' ? 'The business' : 'Its product'}</span>
               <span role="cell" data-label="Unlocked">{i.awarded} of {i.maxAwards}</span>
-              <span role="cell" data-label="Committed">{m(i.committed, i.assetId)}<small>{m(i.reserved, i.assetId)} reserved</small></span>
-              <span role="cell" data-label="Spent">{m(i.spent, i.assetId)}</span>
+              <span role="cell" data-label="Committed">{m(i.committed, i.settlementAssetId)}<small>{m(i.reserved, i.settlementAssetId)} reserved</small></span>
+              <span role="cell" data-label="Spent">{m(i.spent, i.settlementAssetId)}</span>
               <span role="cell" data-label="Status"><Tag tone={i.phase === 'earning' ? 'mint' : i.phase === 'redeeming' ? 'sun' : ''}>{({earning: 'Open', redeeming: 'Redeeming', ended: 'Ended', stopped: 'Stopped'})[i.phase]}</Tag></span></div>)}</div>}</section>
     </>}
 

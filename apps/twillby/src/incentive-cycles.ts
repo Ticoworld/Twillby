@@ -25,8 +25,8 @@ export function createIncentiveCycle(pool:Pool,user:string,programme:string,inpu
   await organizer(client,user,programme);
   const created=existingIntegrationId?null:await createSponsorIntegrationInTransaction(client,user,programme,input.integration);
   const integrationId=existingIntegrationId??created.id;
-  const integration=(await client.query(`SELECT id,spending_limit,offer_terms,expires_at,organizer_id FROM sponsor_integrations
-    WHERE id=$1 AND programme_id=$2 AND revoked_at IS NULL FOR UPDATE`,[integrationId,programme])).rows[0];
+  const integration=(await client.query(`SELECT i.id,i.spending_limit,i.offer_terms,i.expires_at,i.organizer_id,p.settlement_asset_id FROM sponsor_integrations i JOIN programmes p ON p.id=i.programme_id
+    WHERE i.id=$1 AND i.programme_id=$2 AND i.revoked_at IS NULL FOR UPDATE OF i`,[integrationId,programme])).rows[0];
   if(!integration||+integration.expires_at<+redeemBy||+closesAt<=Date.now())throw Error('Incentive cycle unavailable');
   await organizer(client,integration.organizer_id,programme);
   const existing=(await client.query(`SELECT id,activity,threshold,max_awards,closes_at,redeem_by,award_shannons
@@ -35,7 +35,7 @@ export function createIncentiveCycle(pool:Pool,user:string,programme:string,inpu
    [integrationId,activity,threshold,maxAwards,closesAt,redeemBy,label,mode])).rows[0];
   if(existing){
 
-   return {id:existing.id,integrationId,activity,threshold,maxAwards,closesAt,redeemBy,awardShannons:existing.award_shannons};
+   return {id:existing.id,integrationId,activity,threshold,maxAwards,closesAt,redeemBy,settlementAssetId:integration.settlement_asset_id,awardUnits:existing.award_shannons,...(integration.settlement_asset_id==='CKB'?{awardShannons:existing.award_shannons}:{})};
   }
   if((await client.query(`SELECT 1 FROM incentive_cycles WHERE integration_id=$1 AND closed_at IS NULL AND closes_at>clock_timestamp()
    UNION ALL
@@ -57,7 +57,7 @@ export function createIncentiveCycle(pool:Pool,user:string,programme:string,inpu
   const id=randomUUID();
   await client.query(`INSERT INTO incentive_cycles(id,integration_id,programme_id,activity,threshold,max_awards,closes_at,redeem_by,award_shannons,label,confirmation_mode)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,[id,integrationId,programme,activity,threshold,maxAwards,closesAt,redeemBy,integration.spending_limit,label,mode]);
-  return {id,integrationId,activity,label,threshold,maxAwards,closesAt,redeemBy,awardShannons:integration.spending_limit,confirmationMode:mode,...(created&&mode==='integration'?{secret:created.secret}:{})};
+  return {id,integrationId,activity,label,threshold,maxAwards,closesAt,redeemBy,settlementAssetId:integration.settlement_asset_id,awardUnits:integration.spending_limit,...(integration.settlement_asset_id==='CKB'?{awardShannons:integration.spending_limit}:{}),confirmationMode:mode,...(created&&mode==='integration'?{secret:created.secret}:{})};
  });
 }
 
@@ -65,13 +65,13 @@ export async function listIncentiveCycles(pool:Pool,user:string,programme:string
  programme=activationId(programme);
  await organizer(pool,user,programme);
  return (await pool.query(`SELECT c.id,c.integration_id AS "integrationId",i.name,c.activity,c.threshold,
-  c.max_awards AS "maxAwards",c.awarded,c.award_shannons AS "awardShannons",c.closes_at AS "closesAt",
+  c.max_awards AS "maxAwards",c.awarded,program.settlement_asset_id AS "settlementAssetId",c.award_shannons AS "awardUnits",CASE WHEN program.settlement_asset_id='CKB' THEN c.award_shannons END AS "awardShannons",c.closes_at AS "closesAt",
   c.redeem_by AS "redeemBy",c.closed_at AS "closedAt",i.revoked_at AS "revokedAt",i.offer_terms AS offers,
   COALESCE(c.label,regexp_replace(c.activity,'[._:-]+',' ','g')) AS label,
   c.confirmation_mode AS "confirmationMode",c.awarded AS unlocked,m.participants,m.redeemed,m.reserved,m.spent,
   CASE WHEN c.closed_at IS NULL AND c.closes_at>clock_timestamp() AND i.expires_at>clock_timestamp() AND i.revoked_at IS NULL
     THEN ((c.max_awards-c.awarded)::numeric*c.award_shannons)::text ELSE '0' END AS "unallocatedShannons"
-  FROM incentive_cycles c JOIN sponsor_integrations i ON i.id=c.integration_id
+  FROM incentive_cycles c JOIN sponsor_integrations i ON i.id=c.integration_id JOIN programmes program ON program.id=c.programme_id
   CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE p.progress>0)::int AS participants,
     count(*) FILTER (WHERE a.spent>0)::int AS redeemed,
     COALESCE(sum(a.reserved),0)::text AS reserved,COALESCE(sum(a.spent),0)::text AS spent
@@ -95,7 +95,7 @@ export function closeIncentiveCycle(pool:Pool,user:string,programme:string,id:st
 
 export async function listMerchantPasses(pool:Pool,customer:string){
  return (await pool.query(`SELECT pass.id AS "passId",c.id AS "cycleId",c.activity,c.label,c.threshold,c.redeem_by AS "redeemBy",
-   i.name,b.name AS "businessName",COALESCE(p.progress,0) AS progress,p.case_id IS NOT NULL AS unlocked
+   i.name,programme.settlement_asset_id AS "settlementAssetId",b.name AS "businessName",COALESCE(p.progress,0) AS progress,p.case_id IS NOT NULL AS unlocked
    FROM merchant_incentive_passes pass JOIN incentive_cycles c ON c.id=pass.cycle_id
    JOIN sponsor_integrations i ON i.id=c.integration_id
    JOIN programmes programme ON programme.id=c.programme_id JOIN communities b ON b.id=programme.community_id
@@ -127,7 +127,7 @@ export function merchantIncentive(pool:Pool,actor:string,rawCycle:unknown,action
  if(action==='confirm'&&(typeof reference!=='string'||!reference.trim()||reference.length>128))
   throw Error('Invalid activation input');
  return activationTransaction(pool,async client=>{
-  const {rows:[integration]}=await client.query(`SELECT i.* FROM sponsor_integrations i
+  const {rows:[integration]}=await client.query(`SELECT i.*,p.settlement_asset_id FROM sponsor_integrations i
     JOIN incentive_cycles c ON c.integration_id=i.id JOIN programmes p ON p.id=c.programme_id
     WHERE c.id=$1 AND c.confirmation_mode='merchant' AND i.revoked_at IS NULL
       AND i.expires_at>clock_timestamp() AND p.status='published' FOR UPDATE OF i`,[cycleId]);
@@ -218,5 +218,5 @@ async function applyIncentiveActivity(client:PoolClient,integration:any,cycle:an
    return issueSponsoredSessionForIntegration(client,integration,digest(participant.request_key),subjectHash,issueFor(cycle.activity));
   }
   return {cycleId,confirmationMode:cycle.confirmation_mode,activity:cycle.activity,label:cycle.label??cycle.activity.replace(/[._:-]+/g,' '),progress:participant?.progress??0,threshold:cycle.threshold,
-   state,redeemBy:cycle.redeem_by,awardShannons:cycle.award_shannons,...(confirmedBy&&eventStatus?{eventStatus,alreadyCounted:eventStatus==='duplicate'}:{})};
+   state,redeemBy:cycle.redeem_by,settlementAssetId:integration.settlement_asset_id??'CKB',awardUnits:cycle.award_shannons,...((integration.settlement_asset_id??'CKB')==='CKB'?{awardShannons:cycle.award_shannons}:{}),...(confirmedBy&&eventStatus?{eventStatus,alreadyCounted:eventStatus==='duplicate'}:{})};
 }

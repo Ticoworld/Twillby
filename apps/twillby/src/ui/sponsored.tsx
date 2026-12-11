@@ -13,7 +13,7 @@ const Doc = lazy(() => import('./doc.js'));
 const S = '/sponsored';
 
 type Allowance = {offers?: {offer_id: string; spending_limit: string; spent: string; reserved: string}[]; id: string; remaining: string; expires_at: string; spending_limit: string; spent: string; reserved: string; revoked_at: string | null};
-type Case = {caseId: string; programmeId: string; sponsorName: string; programmeName: string; returnUrl: string | null; expiresAt: string; blocker: Blocker; allowance: Allowance; offers: Offer[]; verifiedAt: string | null; maxFeeShannons?: string; incentive?: {name: string; activity: string; label?: string; progress: number; threshold: number; redeemBy: string} | null};
+type Case = {caseId: string; programmeId: string; sponsorName: string; programmeName: string; returnUrl: string | null; expiresAt: string; blocker: Blocker; allowance: Allowance; offers: Offer[]; verifiedAt: string | null; maxFeeShannons?: string; maxFeeUnits?: string; settlementAssetId?: string; incentive?: {name: string; activity: string; label?: string; progress: number; threshold: number; redeemBy: string} | null};
 type Gate = 'loading' | 'ready' | 'ended' | 'link';
 
 /** A benefit case is a sponsored case opened after a customer completed the sponsor's qualifying activity. The server names it in `incentive`; until it does, the fixed wording of the issue identifies it. */
@@ -65,13 +65,13 @@ type Run = (fn: () => Promise<unknown>) => Promise<void>;
 const STEPS = [['describe', 'Described'], ['help', 'Get help'], ['check', 'Check the result'], ['done', 'Resolved']] as const;
 
 function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => Promise<Case>; run: Run; notice: string; back: {url: string; host: string} | null; onLogout: () => void}) {
-  const asset = useAssets().get((c as {assetId?: string}).assetId), money = (v: string) => moneyIn(v, asset);
+  const asset = useAssets().get(c.settlementAssetId), money = (v: string) => moneyIn(v, asset);
   const b = c.blocker, t = taskPhase(b);
   const phase = t.phase === 'working' ? 'help' : t.phase;
   const at = STEPS.findIndex(([k]) => k === phase);
   const focus = t.active ?? t.delivered ?? b.assistance.filter(a => a.state !== 'failed').at(-1);
   const left = BigInt(c.allowance.remaining);
-  const fee = BigInt(c.maxFeeShannons ?? '0');
+  const fee = BigInt(c.maxFeeUnits ?? c.maxFeeShannons ?? '0');
   const gone = !!c.allowance.revoked_at || Date.parse(c.allowance.expires_at) <= Date.now();
   useEffect(() => { const id = setInterval(() => void reload().catch(() => {}), 8000); return () => clearInterval(id); }, [reload]);
 
@@ -131,13 +131,13 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
 
 /** The sponsor's own tool asked to buy one covered service. The app's name is shown only after the server verifies the signed request. */
 function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload: () => Promise<Case>}) {
-  const asset = useAssets().get((c as {assetId?: string}).assetId), money = (v: string) => moneyIn(v, asset);
+  const asset = useAssets().get(c.settlementAssetId), money = (v: string) => moneyIn(v, asset);
   const q = new URLSearchParams(location.search), offerId = q.get('offerId'), challenge = q.get('planner'), req = q.get('planner_request');
   const [app, setApp] = useState<{name: string; origin: string} | null | undefined>(offerId && challenge && req ? undefined : null), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
   useEffect(() => { if (!offerId || !challenge || !req) return; api<{external_app: {name: string; origin: string}}>(S + '/commerce/external-checkout/context', 'POST', {offerId, challenge, plannerRequest: req}).then(r => setApp(r.external_app)).catch(() => setApp(null)); }, []);
   const offer = c.offers.find(o => o.id === offerId);
   if (!offerId || !challenge || !offer || done) return null;
-  const charge = BigInt(offer.rate_shannons) + fee;
+  const charge = BigInt(offer.rateUnits ?? offer.rate_shannons) + fee;
   return <section className="sp-card" aria-label="Approve purchase"><span className="eyebrow">{app ? app.name + ' is asking' : 'Another app is asking'}</span>
     <h2>{offer.title}</h2>
     <p className="muted">{app === undefined ? 'Checking the request…' : app ? 'Verified request from ' + hostOf(app.origin) + '.' : 'This checkout could not be verified. Reopen checkout from the external service to try again.'} You pay 0 CKB. {c.sponsorName} pays at most {money(String(charge))}.</p>
@@ -151,7 +151,7 @@ function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload
 
 /** The services the sponsor covers for this task. One tap each; the price shown is what the sponsor can be charged at most. */
 function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case; fee: bigint; left: bigint; gone: boolean; run: Run; reload: () => Promise<Case>; retry?: boolean; more?: boolean; reward?: 'first' | 'more'}) {
-  const asset = useAssets().get((c as {assetId?: string}).assetId), money = (v: string) => moneyIn(v, asset);
+  const asset = useAssets().get(c.settlementAssetId), money = (v: string) => moneyIn(v, asset);
   const [busy, setBusy] = useState('');
   const offers = c.offers.filter(o => o.state === 'published');
   if (gone && !reward) return <section className="sp-card"><h2>{c.sponsorName} is no longer covering new help</h2><p className="muted">Anything already delivered stays on this page. Go back to the product you came from to ask for more.</p></section>;
@@ -161,9 +161,9 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
     const remaining = BigInt(grant.spending_limit) - BigInt(grant.spent) - BigInt(grant.reserved);
     return remaining < left ? remaining : left;
   };
-  const blocks = (o: Offer) => o.kind !== 'session' ? 1 : Math.max(1, Math.min(o.max_units, 10, Number(remainingFor(o) / (BigInt(o.rate_shannons) + fee || 1n))));
+  const blocks = (o: Offer) => o.kind !== 'session' ? 1 : Math.max(1, Math.min(o.max_units, 10, Number(remainingFor(o) / (BigInt(o.rateUnits ?? o.rate_shannons) + fee || 1n))));
   const start = async (o: Offer) => { setBusy(o.id); await run(async () => {
-    const key = 'twillby:sponsored:' + c.caseId + ':' + o.id, cap = String((BigInt(o.rate_shannons) + fee) * BigInt(blocks(o)));
+    const key = 'twillby:sponsored:' + c.caseId + ':' + o.id, cap = String((BigInt(o.rateUnits ?? o.rate_shannons) + fee) * BigInt(blocks(o)));
     let saved = JSON.parse(localStorage.getItem(key) || 'null');
     if (!saved || saved.cap !== cap) { saved = {key: crypto.randomUUID(), cap}; localStorage.setItem(key, JSON.stringify(saved)); }
     const a = await api<{id: string}>(S + '/commerce/agreements', 'POST', {offerId: o.id, ...saved, funding: 'sponsored', confirm: true, blockerId: c.blocker.id});
@@ -175,7 +175,7 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
   return <section className="sp-card" aria-label="Help available">
     <h2>{reward === 'more' ? 'Use more of your benefit' : reward ? 'Choose how to use your benefit' : more ? 'More help' : retry ? 'Try another way' : 'Choose how you want help'}</h2>
     {retry && <p className="muted">The last attempt did not complete and you were not charged.</p>}
-    <div className="sp-offers">{offers.map(o => { const room = remainingFor(o), charge = BigInt(o.rate_shannons) + fee, short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
+    <div className="sp-offers">{offers.map(o => { const room = remainingFor(o), charge = BigInt(o.rateUnits ?? o.rate_shannons) + fee, short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
       return <div className="sp-offer" key={o.id}>
         <span className="dot"><Icon name={k.icon} size={22} /></span>
         <span className="grow"><b>{o.title}</b><small>{k.label} · {o.host}</small><span className="sp-brief">{o.brief}</span>
@@ -188,7 +188,7 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
 
 /** One service the customer is using on this task: waiting, working, delivered, accepted, cancelled, failed or expired. */
 function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload: () => Promise<Case>}) {
-  const asset = useAssets().get((c as {assetId?: string}).assetId), money = (v: string) => moneyIn(v, asset);
+  const asset = useAssets().get(c.settlementAssetId), money = (v: string) => moneyIn(v, asset);
   const [a, setA] = useState<any>(null), [media, setMedia] = useState<any>(null), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
   const stopped = useRef(false), consenting = useRef(false), cur = useRef<any>(null);
   const get = async () => { const r = await api<any>(S + '/commerce/agreements/' + id); cur.current = r; setA(r); if (['stopping', 'finished', 'failed'].includes(r.state)) { consenting.current = false; setMedia(null); } return r; };

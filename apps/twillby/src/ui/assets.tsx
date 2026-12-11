@@ -6,13 +6,13 @@ import {ambientAsset, setAmbientAsset} from './core.js';
 
 /** The asset registry the server publishes. Until it does (or when it is unreachable) CKB is the only asset, so existing deployments are unchanged. */
 let cache: Promise<Asset[]> | null = null;
-const load = () => cache ??= api<Asset[]>('/assets').then(list => [CKB, ...list.filter(a => a.id !== CKB.id)]).catch(() => { cache = null; return [CKB]; });
+const load = () => cache ??= api<Asset[]>('/settlement-assets').then(list => [CKB, ...list.filter(a => a.id !== CKB.id)]).catch(() => { cache = null; return [CKB]; });
 export const resetAssets = () => { cache = null; };
 
 export function useAssets() {
   const [list, setList] = useState<Asset[]>([CKB]);
   useEffect(() => { let live = true; void load().then(l => { if (live) setList(l); }); return () => { live = false; }; }, []);
-  const get = (id?: string | null): Asset => list.find(a => a.id === id) ?? (id ? {id, symbol: 'units', name: 'Unknown asset', decimals: 0, kind: 'token'} : CKB);
+  const get = (id?: string | null): Asset => list.find(a => a.id === id) ?? (id ? {id, symbol: 'units', name: 'Unknown asset', decimals: 0, kind: 'udt'} : CKB);
   return {list, get, fmt: (id?: string | null) => (v: string) => formatUnits(v, get(id)), exact: (id?: string | null) => (v: string) => formatUnitsExact(v, get(id))};
 }
 

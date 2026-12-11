@@ -67,7 +67,7 @@ curl -X POST ${root}handoff \\
 /** Organizer: a benefit programme customers earn by doing something that matters to the business. The business confirms activity itself by default, or connects its own product to confirm automatically. */
 export function Benefits({view}: {view: ProgrammeView}) {
   const {run, toast, data, search} = useApp();
-  const assets = useAssets(), asset = assets.get((view.programme as {assetId?: string}).assetId);
+  const assets = useAssets(), asset = assets.get((view.programme as {settlementAssetId?: string}).settlementAssetId);
   const money = (v: string) => moneyIn(v, asset);
   // Token routes carry no routing fee in the first release; the CKB network fee applies only to CKB programmes.
   const fee = asset.kind === 'native' ? BigInt(data?.status.maxFeeShannons ?? '0') : 0n;
@@ -102,7 +102,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
       onMade={(cycle) => { reloadAll(); setPanel(cycle.confirmationMode === 'merchant' ? {k: 'share', cycle} : {k: 'code', cycle, secret: cycle.secret}); }} copy={copy} />}
     {panel.k === 'confirm' && <ConfirmPanel cycles={openMerchant} start={panel} onClose={back} />}
     {panel.k === 'passes' && <PassList programmeId={pid} cycle={panel.cycle} onClose={back} onConfirm={passId => setPanel({k: 'confirm', cycle: panel.cycle.id, pass: passId})} />}
-    {panel.k === 'share' && <><p className="confirm-ok" role="status"><Icon name="check" size={22} /><span><b>Your benefit is live.</b> {money(String(BigInt(panel.cycle.awardShannons) * BigInt(panel.cycle.maxAwards)))} is set aside from your campaign budget. Invite customers below, then confirm their visits as they happen.</span></p>
+    {panel.k === 'share' && <><p className="confirm-ok" role="status"><Icon name="check" size={22} /><span><b>Your benefit is live.</b> {money(String(BigInt((panel.cycle.awardUnits ?? panel.cycle.awardShannons)) * BigInt(panel.cycle.maxAwards)))} is set aside from your campaign budget. Invite customers below, then confirm their visits as they happen.</span></p>
       <SharePanel cycle={panel.cycle} business={business} onClose={back} /></>}
     {panel.k === 'code' && <ConnectPanel cycle={panel.cycle} secret={panel.secret} copy={copy} onClose={back} />}
 
@@ -139,7 +139,7 @@ function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, 
   const [custom, setCustom] = useState('');
   const [count, setCount] = useState(repeat ? String(repeat.threshold) : '3');
   const money = (v: string) => moneyIn(v, asset);
-  const [limit, setLimit] = useState(repeat ? formatUnitsExact(repeat.awardShannons, asset).replace(' ' + asset.symbol, '') : '');
+  const [limit, setLimit] = useState(repeat ? formatUnitsExact((repeat.awardUnits ?? repeat.awardShannons), asset).replace(' ' + asset.symbol, '') : '');
   const [awards, setAwards] = useState(repeat ? String(repeat.maxAwards) : '20');
   const [closes, setCloses] = useState(day(14));
   const [redeem, setRedeem] = useState(day(CAP_DAYS));

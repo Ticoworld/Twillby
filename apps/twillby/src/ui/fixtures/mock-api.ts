@@ -233,10 +233,10 @@ export function installFixtures(requested: string) {
           {key: 'jobs', label: 'Background jobs', state: 'ok', checkedAt: ago(1), detail: '0 failed in 24 h'},
           {key: 'relay', label: 'Public trial (Relay)', state: 'ok', checkedAt: ago(3)},
         ],
-        totals: empty ? {businesses: 0, programmes: 0, customers: 0, providers: 0, committed: '0', reserved: '0', spent: '0', unallocated: '0'} : {...(fixtureAsset ? {byAsset: [{assetId: 'ckb', programmes: 3, committed: '8000000000', reserved: '1100000000', spent: '2080000000', unallocated: '4400000000'}, {assetId: 'susd', programmes: 1, committed: '1000000000', reserved: '400000000', spent: '520000000', unallocated: '500000000'}]} : {}), businesses: 3, programmes: 4, customers: 134, providers: 3, committed: '9000000000', reserved: '1500000000', spent: '2600000000', unallocated: '4900000000'},
+        totals: empty ? {businesses: 0, programmes: 0, customers: 0, providers: 0, committed: '0', reserved: '0', spent: '0', unallocated: '0'} : {...(fixtureAsset ? {byAsset: [{settlementAssetId: 'CKB', programmes: 3, committed: '8000000000', reserved: '1100000000', spent: '2080000000', unallocated: '4400000000'}, {settlementAssetId: 'susd', programmes: 1, committed: '1000000000', reserved: '400000000', spent: '520000000', unallocated: '500000000'}]} : {}), businesses: 3, programmes: 4, customers: 134, providers: 3, committed: '9000000000', reserved: '1500000000', spent: '2600000000', unallocated: '4900000000'},
         businesses: empty ? [] : [
           {id: 'b1', name: 'Lumen Auth', programmes: 2, state: 'live', allocated: '5000000000', reserved: '900000000', spent: '1800000000', customers: 41, incentiveCommitted: '1200000000', lastActivityAt: ago(12)},
-          {id: 'b2', ...(fixtureAsset ? {assetId: 'susd'} : {}), name: 'Harbour Barbers', programmes: 1, state: 'live', allocated: '1000000000', reserved: '400000000', spent: '520000000', customers: 86, incentiveCommitted: '900000000', lastActivityAt: ago(95)},
+          {id: 'b2', ...(fixtureAsset ? {settlementAssetId: 'susd'} : {}), name: 'Harbour Barbers', programmes: 1, state: 'live', allocated: '1000000000', reserved: '400000000', spent: '520000000', customers: 86, incentiveCommitted: '900000000', lastActivityAt: ago(95)},
           {id: 'b3', name: 'Builders Guild', programmes: 1, state: 'paused', allocated: '3000000000', reserved: '200000000', spent: '280000000', customers: 7, incentiveCommitted: '0', lastActivityAt: ago(60 * 30)},
         ],
         providers: empty ? [] : [
@@ -253,7 +253,7 @@ export function installFixtures(requested: string) {
         trial: {places: 5, claimed: empty ? 0 : 4, remaining: empty ? 5 : 1, claimsEndAt: iso(8 * 86400e3), perCaseCap: '110000', combinedCap: '550000', spent: empty ? '0' : '300000'},
       });
     }
-    if (p === '/assets') return reply([{id: 'susd', symbol: 'SUSD', name: 'Sapa USD', decimals: 8, kind: 'token', testnet: true, limits: ['It works only for services in campaigns funded in SUSD.', 'Payments go straight to the provider, so a service is available only if the provider can receive SUSD.']}]);
+    if (p === '/settlement-assets') return reply([{id: 'susd', symbol: 'SUSD', name: 'Sapa USD', decimals: 8, kind: 'udt', testnet: true, limits: ['It works only for services in campaigns funded in SUSD.', 'Payments go straight to the provider, so a service is available only if the provider can receive SUSD.']}]);
     if (p === '/commerce-status') return reply({personalFundingReady: scenario === 'member', maxFeeShannons: '0', network: 'pudge-testnet'});
     if (p === '/commerce/owner-connections') return reply(scenario === 'member' ? [{id: 'c1', state: 'ready', network: 'pudge-testnet', fiber_public_key: '02ab…fixture'}] : []);
     if (p === '/commerce/owner-endpoints') return reply([]);

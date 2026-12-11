@@ -7,16 +7,16 @@ export type FiberTypeScript = {
 };
 
 const hashTypes = {data: 0, type: 1, data1: 2, data2: 4} as const;
-export const maxSettlementUnits = (1n << 128n) - 1n;
+export const maxSettlementUnits = (1n << 63n) - 1n;
 const hexBytes = /^0x(?:[0-9a-f]{2})*$/;
 const hash256 = /^0x[0-9a-f]{64}$/;
 
 export function settlementUnits(value: unknown): bigint {
-  if (typeof value !== 'string' || !/^(?:0|[1-9][0-9]{0,38})$/.test(value)) {
+  if (typeof value !== 'string' || !/^(?:0|[1-9][0-9]{0,18})$/.test(value)) {
     throw Error('Invalid settlement base units');
   }
   const units = BigInt(value);
-  if (units > maxSettlementUnits) throw Error('Settlement amount exceeds Fiber range');
+  if (units > maxSettlementUnits) throw Error('Settlement amount exceeds ledger range');
   return units;
 }
 

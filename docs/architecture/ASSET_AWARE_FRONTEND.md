@@ -19,3 +19,11 @@ Funding readiness includes settlementAssetId, available, reserved, settled and c
 Expose settlementAssetId on scoped case details, eligible services, grants, reservations, commerce charges and provider earnings. The existing confirmed-activity, redemption consent, merchant pass and review journeys use the programme asset from the server. Display allowance and programme commitments in that denomination. Show principal, routing fee and on-chain fee as separately denominated values. Operator and provider totals group by assetId. Never infer the asset from an invoice prefix, the offer price or the route.
 
 Non-CKB requests and responses use base-unit strings. Existing CKB shannon fields remain CKB-only compatibility fields. This contract is published ahead of the full endpoint cutover. The isolated API and qualified scenarios will be recorded here as they become available.
+
+## Combined review environment
+
+The loopback launcher at http://127.0.0.1:18966 opens the combined review application on port 18963. Use separate browser profiles for founder, customer, provider and operator. The CKB merchant fixture uses simulated settlement. The SUSD review programme is bounded to a single test token of allocation and its resource payments use a dedicated Pudge route. The launcher links a fresh earning pass and the corresponding merchant confirmation screen.
+
+The registry is /api/settlement-assets. Domain rows expose settlementAssetId. The nested monetary type uses assetId and units. Cycle and pass amounts use awardUnits, offer rates use rateUnits, and scoped checkout uses capUnits and maxFeeUnits. Award shannon aliases are emitted for CKB. Legacy commerce fields are being removed from UDT consumers as those consumers adopt the explicit unit fields. Single amounts and commitments are bounded by signed PostgreSQL bigint. Direct sponsored fixed-price resource payment is the supported SUSD product mode in this candidate.
+
+The first browser run confirmed two mock merchant activities, displayed 0.1 SUSD, and redeemed the guide through the separately running gateway and provider. The durable claim for payment 0xd64e56938b9215258c2d26da94198f98f2f1616f315ec7d4e6b9758c84dfd4d3 settled with zero routing fee.

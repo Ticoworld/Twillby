@@ -95,7 +95,7 @@ export function platformAdmin(pool:Pool,options:{
       ];
       return res.json({auditId,generatedAt,network:health.network??'unconfigured',
        build:{commit:options.buildCommit??'local',migrations:data.migrations},health:checks,
-       totals:{...data.ledger,businesses:data.businesses,providers:data.providers,customers:data.customers+data.scopedCustomers},
+       totals:{...data.ledger,byAsset:data.ledgerByAsset,businesses:data.businesses,providers:data.providers,customers:data.customers+data.scopedCustomers},
        businesses:data.businessRows,providers:data.providerRows,incentives:data.cycleRows,
        reconciliation:{...data.dispatch,ambiguous:data.ambiguous,openAgreements:data.openAgreements,lastBackupAt:null,attention:data.attention},
        trial:{state:trial.state,places:trial.slots??0,claimed:trial.claimed??0,remaining:trial.remaining??0,
