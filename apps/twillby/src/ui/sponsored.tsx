@@ -119,7 +119,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
 
     {phase === 'help' && !t.active && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} retry={b.assistance.some(a => a.state === 'failed')} />}
     {phase === 'check' && <NextStep c={c} back={back} />}
-    {(phase === 'check' || phase === 'done') && !c.incentive && <Receipt c={c} done={phase === 'done'} />}
+    {(phase === 'check' || phase === 'done') && !c.incentive && <Receipt c={c} />}
     {!c.incentive && (phase === 'check' || phase === 'done') && <Report c={c} run={run} reload={reload} phase={phase} />}
     {phase === 'check' && !c.incentive && <p className="sp-small">Need more help? You can start another service below.</p>}
     {phase === 'check' && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} more />}
@@ -190,19 +190,23 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
 }
 
 /** What happened, in the customer's terms: what was paid, by whom and to whom. Built only from the case's own payment records. */
-function Receipt({c, done}: {c: Case; done: boolean}) {
+function Receipt({c}: {c: Case}) {
   const money = useAssetMoney(c.settlementAssetId), asset = money.asset;
   const rows = c.blocker.assistance.filter(a => a.state === 'finished' && BigInt(a.spent_shannons) > 0n);
   if (!rows.length) return null;
   const total = rows.reduce((n, a) => n + BigInt(a.spent_shannons), 0n);
   const said = [...c.blocker.outcomes].reverse().find(o => o.kind === 'customer_report');
-  return <section className="sp-card sp-receipt" aria-label={done ? 'Summary and receipt' : 'Receipt'}>
-    <h2>{done ? 'You are unstuck. Here is what happened.' : 'Your receipt'}</h2>
-    {done && <dl className="sp-sum"><div><dt>Your problem</dt><dd>{issueTitle(c.blocker.issue)}</dd></div>
-      <div><dt>The help</dt><dd>{rows.map(a => a.title).join(', ')}</dd></div>
-      <div><dt>The result</dt><dd>{c.verifiedAt ? c.sponsorName + '’s product confirmed it on ' + new Date(c.verifiedAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.' : 'Not yet confirmed by ' + c.sponsorName + '’s product.'}{said ? ' You said: ' + (said.status === 'resolved' ? 'resolved.' : 'not resolved yet.') : ''}</dd></div></dl>}
-    <p>You paid <b>0</b>. {c.sponsorName} paid <b>{money(String(total))}</b> to {rows.length === 1 ? 'the expert' : 'the experts'} for the work delivered.</p>
-    <ul className="sp-rcpt">{rows.map(a => { const o = c.offers.find(x => x.id === a.offer_id); return <li key={a.id}><span><b>{a.title}</b><small>{kindInfo[a.kind].label}{o?.host ? ' · ' + o.host : ''} · Paid</small></span><span className="num">{money(a.spent_shannons)}</span></li>; })}</ul>
+  // Three separate facts. Charged amounts come from the sponsor's agreement; they say nothing about what the provider received.
+  return <section className="sp-card sp-receipt" aria-label="Receipt">
+    <h2>{c.verifiedAt ? 'Resolved. Here is what happened.' : 'What happened so far'}</h2>
+    <dl className="sp-sum">
+      <div><dt>Your problem</dt><dd>{issueTitle(c.blocker.issue)}</dd></div>
+      <div><dt>1 · Delivered</dt><dd>{rows.map(a => a.title).join(', ')}</dd></div>
+      <div><dt>2 · Charged to {c.sponsorName}</dt><dd><b className="num">{money(String(total))}</b>. You paid 0. This is the sponsor’s recorded spend; provider payout is not shown here.</dd></div>
+      <div><dt>3 · Verified result</dt><dd>{c.verifiedAt ? c.sponsorName + '’s product confirmed it on ' + new Date(c.verifiedAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.' : 'Not verified yet. It counts as resolved only when ' + c.sponsorName + '’s product confirms it.'}</dd></div>
+      {said && <div><dt>Your own answer</dt><dd>{said.status === 'resolved' ? 'You said it worked.' : 'You said it is not resolved yet.'} Recorded separately; it does not change the verified result.</dd></div>}
+    </dl>
+    <ul className="sp-rcpt">{rows.map(a => { const o = c.offers.find(x => x.id === a.offer_id); return <li key={a.id}><span><b>{a.title}</b><small>{kindInfo[a.kind].label}{o?.host ? ' · ' + o.host : ''} · Delivered</small></span><span className="num">{money(a.spent_shannons)}</span></li>; })}</ul>
     <p className="small muted">{asset?.testnet !== false ? 'These are test funds with no monetary value. ' : ''}<a className="link" href="/?evidence">See how Twillby’s payments are recorded and what is still unvalidated</a>.</p>
   </section>;
 }
@@ -302,10 +306,10 @@ function Report({c, run, reload, phase}: {c: Case; run: Run; reload: () => Promi
   // “It worked” is one tap; only “not yet” needs words, because the sponsor needs to know what is still wrong.
   const ok = status === 'resolved' || text.trim().length >= 5;
   if (mine && !edit) return <section className="sp-card"><h2>{mine.status === 'resolved' ? 'You said this is resolved' : 'You said it is not resolved yet'}</h2><p className="muted">{mine.evidence}</p><Button tone="line" small onClick={() => setEdit(true)}>Change my answer</Button></section>;
-  return <section className="sp-card"><h2>Did this get you unstuck?</h2>
-    <p className="muted">{phase === 'check' ? 'Optional. ' + c.sponsorName + '’s own product checks the result too; your answer is recorded next to it.' : 'You can still add your own answer.'}</p>
+  return <section className="sp-card"><h2>Your feedback (optional)</h2>
+    <p className="muted">{phase === 'check' ? 'Did it work for you? This is your own view. ' + c.sponsorName + '’s product verifies the result separately.' : 'You can still add your own answer.'}</p>
     <form className="form" onSubmit={e => { e.preventDefault(); if (!ok) return; setBusy(true); void run(async () => { await api(S + '/commerce/activation/blockers/' + b.id + '/outcomes', 'POST', {kind: 'customer_report', status, evidence: text.trim() || 'Customer confirmed it worked.'}); setEdit(false); setText(''); await reload(); }).finally(() => setBusy(false)); }}>
-      <div className="choose2" role="group" aria-label="Did this get you unstuck?"><button type="button" aria-pressed={status === 'resolved'} onClick={() => setStatus('resolved')}><Icon name="check" size={18} fill={false} />Yes, it is resolved</button><button type="button" aria-pressed={status === 'unresolved'} onClick={() => setStatus('unresolved')}>Not yet</button></div>
+      <div className="choose2" role="group" aria-label="Did it work for you?"><button type="button" aria-pressed={status === 'resolved'} onClick={() => setStatus('resolved')}><Icon name="check" size={18} fill={false} />Yes, it is resolved</button><button type="button" aria-pressed={status === 'unresolved'} onClick={() => setStatus('unresolved')}>Not yet</button></div>
       <label className="field">{status === 'resolved' ? 'Add a note (optional)' : 'What is still going wrong?'}<textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={EVIDENCE_MAX} placeholder={status === 'resolved' ? 'e.g. The first request now returns 200' : 'e.g. The login still loops back'} /></label>
       <Button tone="primary" busy={busy} disabled={!ok}>Save my answer</Button></form></section>;
 }
