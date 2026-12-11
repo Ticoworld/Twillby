@@ -2,7 +2,7 @@ import {PgBoss} from 'pg-boss';
 import type {Pool,PoolClient} from 'pg';
 import {queueDatabase} from './queue-database.js';
 import type {TreasuryAdapter,PaymentResult} from './treasury.js';
-import {expireCommerceSponsorship,expireSessionConsent,bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
+import {expireCommerceSponsorship,expireSessionConsent,retainSponsoredSession,bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
 
 export type CommerceDependencies={treasury:TreasuryAdapter;treasuryFor?:(programmeId:string)=>Promise<TreasuryAdapter>;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
 const QUEUE='twillby-commercial-reconciliation';
@@ -60,9 +60,9 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
   else if(sender.state==='failed'&&receipt.state!=='Paid'&&receipt.evidence.pendingCount===0)await finalizeCommerceUnit(pool,unit.id,{state:'failed',receipt});
  }
  agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
- if(agreement.state==='active'&&agreement.kind==='session'&&!(await pool.query("SELECT 1 FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed')",[id])).rowCount){
+ if(agreement.state==='active'&&agreement.kind==='session'&&+agreement.lease_until>Date.now()&&!(await pool.query("SELECT 1 FROM commerce_units WHERE agreement_id=$1 AND state NOT IN ('settled','failed')",[id])).rowCount){
   const proof=await provider.usage(agreement,agreement);
-  if(!proof.connected&&agreement.authorized_units>0){await stopCommerce(pool,agreement.member_id,id,'Host or participant disconnected');await provider.stop(id);}
+  if(!proof.connected&&agreement.authorized_units>0&&!await retainSponsoredSession(pool,agreement)){await stopCommerce(pool,agreement.member_id,id,'Host or participant disconnected');await provider.stop(id);}
   else if(proof.connected&&proof.activeMilliseconds>=(agreement.authorized_units+1)*agreement.unit_seconds*1000){
    try{await commitCommerceUnit(pool,id,proof,{},queue);}catch(error){if((error as Error).message!=='Session authorization has stopped')throw error;}
   }

@@ -2,6 +2,8 @@ import {createHash,randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
 import {activationId,activationTransaction,authenticatedIntegration,createSponsorIntegrationInTransaction,issueInvite,issueSponsoredSessionForIntegration,organizer,sponsorRequestKey} from './customer-activation.js';
 
+import {activeSponsoredAgreement} from './sponsored-session-store.js';
+
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 const activityPattern=/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/;
 const validCount=(value:unknown,max:number):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=1&&value<=max;
@@ -147,6 +149,11 @@ export function merchantIncentive(pool:Pool,actor:string,rawCycle:unknown,action
   const progress=await applyIncentiveActivity(client,integration,cycle,digest(pass.id),
    action==='confirm'?'events':action==='handoff'?'handoff':'status',eventHash,cycle.activity,
    action==='confirm'?actor:undefined);
+  if(action==='status'||action==='join'){
+   const participant=(await client.query('SELECT case_id FROM incentive_participants WHERE cycle_id=$1 AND subject_hash=$2',[cycleId,digest(pass.id)])).rows[0];
+   const activeAgreement='state' in progress&&progress.state==='unlocked'&&participant?.case_id?await activeSponsoredAgreement(client,participant.case_id):null;
+   return {...progress,passId:pass.id,activeAgreement};
+  }
   return {...progress,passId:pass.id};
  });
 }

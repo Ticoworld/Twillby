@@ -5,14 +5,15 @@ import express from 'express';
 import {commerceFixture} from './commerce-fixture.mjs';
 import {createSponsorIntegration,issueSponsoredSession,recordSponsorMilestone,sponsorHandoff} from '../build/customer-activation.js';
 import {defineMilestone} from '../build/activation-outcomes.js';
+import {expireSessionConsent} from '../build/commerce-engine.js';
 import {commerceRoutes} from '../build/commerce-routes.js';
 import {sponsoredSessionRoutes} from '../build/sponsored-session-routes.js';
 
-const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||process.env.PGDATABASE!=='twillby_frontend_review_test';
+const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||!['twillby_frontend_review_test','twillby_integration_test'].includes(process.env.PGDATABASE);
 process.env.TWILLBY_HANDOFF_SIGNING_KEY ??= randomUUID();
 
 test('scoped handoff, concurrent reservations, consent, renewal and revocation', {skip}, async()=>{
- const f=await commerceFixture('resource');
+ const f=await commerceFixture('session');
  const app=express();
  app.use(express.json());
  const commerce=commerceRoutes(f.pool,{fee:'5',queue:()=>f.queue,capacity:()=>f.treasury.capacity(),provider:()=>f.provider});
@@ -55,6 +56,10 @@ test('scoped handoff, concurrent reservations, consent, renewal and revocation',
   assert.deepEqual(orders.map(r=>r.status).sort(),[201,409]);
   const agreement=await orders.find(r=>r.ok).json();
   assert.equal(f.metrics().sends,0);
+  assert.equal((await call('/commerce/agreements/'+agreement.id+'/start',{},cookie)).status,200);
+  assert.equal((await order()).status,409);
+  await f.pool.query("UPDATE commerce_agreements SET lease_until=now()-interval '10 seconds' WHERE id=$1",[agreement.id]);
+  assert.equal(await expireSessionConsent(f.pool,agreement.id),undefined);
   const milestone=await recordSponsorMilestone(f.pool,integration.secret,{
    ...terms,caseId:old.caseId,eventId:randomUUID(),evidence:'Inventory replay passed',
   });
@@ -67,7 +72,18 @@ test('scoped handoff, concurrent reservations, consent, renewal and revocation',
   assert.equal(recovered.status,200);
   assert.equal((await call('/case',undefined,cookie)).status,401);
   const restoredCookie=cookieFrom(recovered);
+  const restoredCase=await (await call('/case',undefined,restoredCookie)).json();
+  assert.equal(restoredCase.activeAgreement.id,agreement.id);
+  assert.equal(restoredCase.activeAgreement.state,'active');
+  assert.equal((await call('/commerce/agreements/'+agreement.id+'/start',{},restoredCookie)).status,200);
+  assert.equal(f.metrics().sends,0);
+  assert.equal((await f.pool.query('SELECT count(*)::int AS total FROM commerce_agreements WHERE allowance_id=$1',
+   [view.allowance.id])).rows[0].total,1);
   assert.equal((await call('/commerce/agreements/'+agreement.id,undefined,restoredCookie)).status,200);
+  await f.pool.query("UPDATE commerce_agreements SET lease_until=now()-interval '91 seconds' WHERE id=$1",[agreement.id]);
+  assert.equal((await expireSessionConsent(f.pool,agreement.id)).state,'finished');
+  assert.equal((await call('/commerce/agreements/'+agreement.id+'/start',{},restoredCookie)).status,409);
+  assert.equal((await (await call('/case',undefined,restoredCookie)).json()).activeAgreement,null);
   await issueSponsoredSession(f.pool,integration.secret,terms,true);
   assert.equal((await call('/case',undefined,restoredCookie)).status,401);
   await assert.rejects(issueSponsoredSession(f.pool,integration.secret,terms,false),/handoff unavailable/);

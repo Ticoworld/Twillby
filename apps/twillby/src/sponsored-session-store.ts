@@ -51,6 +51,18 @@ export async function getSponsoredAccess(pool:Pool,token:string):Promise<Sponsor
      AND m.user_id=i.organizer_id AND m.role='organizer')`,[tokenHash(token)])).rows[0];
 }
 
+export async function activeSponsoredAgreement(db:Pick<Pool,'query'>,caseId:string){
+ return (await db.query(`SELECT g.id,g.state,o.kind,g.lease_until AS "consentUntil"
+  FROM sponsor_activation_cases c JOIN sponsored_sessions s ON s.case_id=c.id
+  JOIN customer_allowances a ON a.invitation_id=c.invitation_id AND a.member_id=s.member_id
+  JOIN activation_blocker_agreements l ON l.blocker_id=c.blocker_id
+  JOIN commerce_agreements g ON g.id=l.agreement_id AND g.allowance_id=a.id AND g.member_id=s.member_id
+  JOIN commerce_offers o ON o.id=g.offer_id
+  WHERE c.id=$1 AND s.revoked_at IS NULL AND a.revoked_at IS NULL AND a.expires_at>clock_timestamp()
+    AND g.state IN ('authorized','active','stopping')
+  ORDER BY (o.kind='session') DESC,g.created_at DESC,g.id LIMIT 1`,[caseId])).rows[0]??null;
+}
+
 export function logoutSponsoredSession(pool:Pool,token:string) {
  return pool.query('UPDATE sponsored_sessions SET session_hash=NULL,session_expires_at=NULL WHERE session_hash=$1',[tokenHash(token)]);
 }

@@ -2,7 +2,7 @@ import {Router,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
 import {activationAccess} from './customer-activation.js';
 import {programmeBlockers} from './activation-outcomes.js';
-import {exchangeSponsoredCode,getSponsoredAccess,logoutSponsoredSession,sponsoredToken,type SponsoredAccess} from './sponsored-session-store.js';
+import {activeSponsoredAgreement,exchangeSponsoredCode,getSponsoredAccess,logoutSponsoredSession,sponsoredToken,type SponsoredAccess} from './sponsored-session-store.js';
 
 type ScopedRequest=Request&{userId?:string;sponsored?:SponsoredAccess};
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
@@ -48,7 +48,7 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
  });
  router.get('/case',async(req:ScopedRequest,res)=>{
   const {userId,allowanceId,blockerId,...context}=req.sponsored!;
-  const [activation,blockers,incentive,programme]=await Promise.all([
+  const [activation,blockers,incentive,programme,activeAgreement]=await Promise.all([
    activationAccess(pool,userId,context.programmeId),
    programmeBlockers(pool,userId,context.programmeId),
    pool.query(`SELECT c.id AS "cycleId",i.name,c.activity,COALESCE(c.label,regexp_replace(c.activity,'[._:-]+',' ','g')) AS label,
@@ -56,13 +56,14 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
      FROM incentive_participants p JOIN incentive_cycles c ON c.id=p.cycle_id
      JOIN sponsor_integrations i ON i.id=c.integration_id WHERE p.case_id=$1`,[context.caseId]),
    pool.query('SELECT settlement_asset_id FROM programmes WHERE id=$1',[context.programmeId]),
+   activeSponsoredAgreement(pool,context.caseId),
   ]);
   const allowance=activation.allowances.find(a=>a.id===allowanceId);
   const blocker=blockers.find(b=>b.id===blockerId);
   if(!allowance||!blocker)return unavailable(res);
   const eligible=new Set<string>(allowance.offers.filter((offer:{eligible:boolean})=>offer.eligible)
    .map((offer:{offer_id:string})=>offer.offer_id));
-  return res.json({...context,settlementAssetId:programme.rows[0]?.settlement_asset_id,blocker,allowance,offers:await offers(userId,context.programmeId,eligible),
+  return res.json({...context,settlementAssetId:programme.rows[0]?.settlement_asset_id,blocker,allowance,activeAgreement,offers:await offers(userId,context.programmeId,eligible),
    verifiedAt:blocker.verified_milestone?.observed_at??null,maxFeeUnits:programme.rows[0]?.settlement_asset_id==='CKB'?maxFeeShannons:'0',...(programme.rows[0]?.settlement_asset_id==='CKB'?{maxFeeShannons}:{}),incentive:incentive.rows[0]??null});
  });
  router.use('/commerce',async(req:ScopedRequest,res,next)=>{

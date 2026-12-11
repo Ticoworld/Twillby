@@ -64,6 +64,14 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
         [row.profile_id,row.settlement_asset_id,row.kind])).rowCount)throw Error('Commercial settlement asset unavailable');
   }
   if(row.host_id===user)throw Error('Choose a service hosted by another member');
+  if(input.funding==='sponsored'&&input.blockerId&&row.kind==='session'){
+   const inProgress=await client.query(`SELECT 1 FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id
+    JOIN activation_blocker_agreements l ON l.agreement_id=a.id JOIN sponsored_sessions s ON s.member_id=a.member_id
+    JOIN sponsor_activation_cases c ON c.id=s.case_id AND c.blocker_id=l.blocker_id
+    WHERE a.member_id=$1 AND l.blocker_id=$2 AND a.funding='sponsored' AND o.kind='session'
+      AND a.state IN ('authorized','active','stopping') LIMIT 1`,[user,input.blockerId]);
+   if(inProgress.rowCount)throw Error('Resume the existing session');
+  }
   const budget=BigInt(row.rate_shannons)+fee,maxUnits=Number(cap/budget<BigInt(row.max_units)?cap/budget:BigInt(row.max_units));if(maxUnits<1)throw Error('Spending cap is below one service unit');
   let accountId:string|null=null,sponsorshipId:string|null=null,allowanceId:string|null=null;
   if(input.funding==='sponsored'){
@@ -148,6 +156,8 @@ export async function consentCommerce(pool:Pool,user:string,id:string){
   const agreement=(await client.query('SELECT * FROM commerce_agreements WHERE id=$1 AND member_id=$2 FOR UPDATE',[id,user])).rows[0];
   if(!agreement||!['authorized','active'].includes(agreement.state))throw Error('Session authorization has stopped');
   if(!await sponsorshipActive(client,agreement))throw Error('Sponsored service authorization required');
+  if(agreement.state==='active'&&await retainSponsoredSession(client,agreement)&&
+    Date.now()>=+agreement.lease_until+sponsoredReconnectMs)throw Error('Session authorization has stopped');
   return (await client.query("UPDATE commerce_agreements SET state='active',lease_until=now()+interval '5 seconds' WHERE id=$1 RETURNING *",[id])).rows[0];
  });
 }
@@ -165,10 +175,22 @@ export async function stopCommerce(pool:Pool,user:string,id:string,reason='Membe
   if(!agreement)throw Error('Commercial agreement not found');return stopLocked(client,agreement,reason);
  });
 }
+const sponsoredReconnectMs=90_000;
+export async function retainSponsoredSession(db:Pick<Pool,'query'>,agreement:any){
+ if(agreement.funding!=='sponsored'||!agreement.allowance_id)return false;
+ return Boolean((await db.query(`SELECT 1 FROM sponsored_sessions s JOIN sponsor_activation_cases c ON c.id=s.case_id
+  JOIN customer_allowances a ON a.invitation_id=c.invitation_id AND a.member_id=s.member_id
+  JOIN activation_blocker_agreements l ON l.blocker_id=c.blocker_id
+  JOIN commerce_agreements g ON g.id=l.agreement_id AND g.allowance_id=a.id
+  JOIN commerce_offers o ON o.id=g.offer_id AND o.kind='session'
+  WHERE g.id=$1 AND s.revoked_at IS NULL`,[agreement.id])).rowCount);
+}
 export async function expireSessionConsent(pool:Pool,id:string){
  return transaction(pool,async client=>{
   const agreement=(await client.query("SELECT * FROM commerce_agreements WHERE id=$1 AND state='active' AND lease_until<=clock_timestamp() FOR UPDATE",[id])).rows[0];
-  return agreement?stopLocked(client,agreement,'Session disconnected'):undefined;
+  if(!agreement)return;
+  if(Date.now()<+agreement.lease_until+sponsoredReconnectMs&&await retainSponsoredSession(client,agreement))return;
+  return stopLocked(client,agreement,'Session disconnected');
  });
 }
 
