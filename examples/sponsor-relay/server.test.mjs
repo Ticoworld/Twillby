@@ -108,3 +108,54 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
   }
 });
 
+
+test('practice awards only a passing replay and resumes the same qualifying participant', async () => {
+  const directory=await mkdtemp(join(tmpdir(),'relay-practice-'));
+  const origin='https://practice.example.test', twillby='https://twillby.example.test';
+  const secret='v'.repeat(43), cycleId='d3aa0be6-ac66-4c8d-b417-6644768b8c0e';
+  const events=new Map();
+  const request=globalThis.fetch;
+  globalThis.fetch=async (url,options) => {
+    assert.equal(options.headers.authorization,'Bearer '+secret);
+    const input=JSON.parse(options.body);
+    assert.equal(input.cycleId,cycleId);
+    if(url.endsWith('/events')){
+      assert.equal(input.activity,'inventory.replay.verified');
+      if(events.has(input.subject))assert.equal(events.get(input.subject),input.eventId);
+      events.set(input.subject,input.eventId);
+    }
+    if(url.endsWith('/handoff')){
+      assert.ok(events.has(input.subject));
+      return Response.json({url:twillby+'/app/sponsored#handoff='+'b'.repeat(43)});
+    }
+    const unlocked=events.has(input.subject);
+    return Response.json({state:unlocked?'unlocked':'earning',progress:Number(unlocked),threshold:1});
+  };
+  const server=referenceApp({origin,twillby,sponsorSecret:'s'.repeat(43),cookieKey:'c'.repeat(43),accessCodes:['a'.repeat(43)],
+    practiceCampaign:{cycleId},publicTrial:{secret,directory,slots:2,caseCapShannons:'100000',aggregateCapShannons:'200000',
+      endsAt:new Date(Date.now()+60_000).toISOString()}}).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const base='http://127.0.0.1:'+server.address().port;
+  const post=(path,cookie,body)=>request(base+path,{method:'POST',redirect:'manual',
+    headers:{origin,...(cookie?{cookie}:{})},body});
+  try {
+    const join=await post('/trial');
+    assert.equal(join.status,303);
+    const session=join.headers.get('set-cookie').split(';')[0];
+    const verify=(deduplicate,ordering,eventFilter)=>post('/verify',session,new URLSearchParams({deduplicate,ordering,eventFilter}));
+    await verify('none','arrival','all');
+    assert.equal(events.size,0);
+    assert.match(await (await verify('event','revision','updates')).text(),/Use benefit in Twillby/);
+    await verify('event','revision','updates');
+    assert.equal(events.size,1);
+    assert.match(await (await request(base+'/resume',{headers:{cookie:session}})).text(),/Use benefit in Twillby/);
+    const handoff=await post('/help',session);
+    assert.equal(handoff.status,303);
+    assert.match(handoff.headers.get('location'),/\/app\/sponsored#handoff=/);
+  } finally {
+    server.close();
+    await once(server,'close');
+    globalThis.fetch=request;
+    await rm(directory,{recursive:true,force:true});
+  }
+});

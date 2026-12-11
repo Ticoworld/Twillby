@@ -42,6 +42,12 @@ test('scoped handoff, concurrent reservations, consent, renewal and revocation',
   const responses=await Promise.all([call('/exchange',{code:next.code}),call('/exchange',{code:next.code})]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,404]);
   const cookie=cookieFrom(responses.find(r=>r.ok));
+  assert.equal((await call('/receipt')).status,401);
+  const receipt=await (await call('/receipt',undefined,cookie)).json();
+  assert.equal(receipt.caseId,next.caseId);
+  assert.equal(receipt.sponsorExpenditureUnits,'0');
+  assert.equal(receipt.payoutStatus,'not_started');
+  assert.deepEqual(receipt.productOutcome,{status:'pending',verifiedAt:null});
   const view=await (await call('/case',undefined,cookie)).json();
   assert.equal(view.returnUrl,'https://relay.example/resume');
   assert.equal(view.blocker.milestone_definition,'Check stable inventory totals');
@@ -71,6 +77,9 @@ test('scoped handoff, concurrent reservations, consent, renewal and revocation',
   assert.equal(status.sponsored_session,true);
   assert.equal(status.verified_at.toISOString(),milestone.observed_at.toISOString());
   assert.equal(status.spent_shannons,'0');
+  const verifiedReceipt=await (await call('/receipt',undefined,cookie)).json();
+  assert.equal(verifiedReceipt.sponsorExpenditureUnits,'0');
+  assert.deepEqual(verifiedReceipt.productOutcome,{status:'verified',verifiedAt:milestone.observed_at.toISOString()});
   const restore=await issueSponsoredSession(f.pool,integration.secret,terms,false);
   const recovered=await call('/exchange',{code:restore.code});
   assert.equal(recovered.status,200);
