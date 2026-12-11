@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import {commerceFixture} from './commerce-fixture.mjs';
-import {closeIncentiveCycle,createIncentiveCycle,listIncentiveCycles,sponsorIncentive} from '../build/incentive-cycles.js';
+import {closeIncentiveCycle,createIncentiveCycle,listIncentiveCycles,listMerchantPasses,merchantIncentive,sponsorIncentive} from '../build/incentive-cycles.js';
 import {createSponsorIntegration,issueSponsoredSession,issueActivationInvite} from '../build/customer-activation.js';
 import {exchangeSponsoredCode,getSponsoredAccess} from '../build/sponsored-session-store.js';
 import {defineMilestone} from '../build/activation-outcomes.js';
@@ -66,5 +66,40 @@ test('verified activity converts a reserved slot exactly once and settles throug
   assert.notEqual(nextCycle.id,cycleId);
   assert.equal(nextCycle.integrationId,integration.id);
   await assert.rejects(sponsorIncentive(f.pool,integration.secret,{cycleId:nextCycle.id,subject,eventId:first,activity:terms.activity},'events'),/event conflict/);
+ }finally{await f.cleanup();}
+});
+
+test('merchant passes bind activity and funded redemption to the signed-in customer',{skip},async()=>{
+ const f=await commerceFixture('resource');
+ try{
+  await defineMilestone(f.pool,f.organizer,f.programme,'Complete two visits');
+  const cycle=await createIncentiveCycle(f.pool,f.organizer,f.programme,{
+   integration:{name:'Return visits',spendingLimit:'200',offers:[{offerId:f.offer}]},
+   confirmationMode:'merchant',activity:'visit.completed',threshold:2,maxAwards:1,redeemBy:later(360000),
+  });
+  assert.equal(cycle.secret,undefined);
+  const pass=await merchantIncentive(f.pool,f.member,cycle.id,'join');
+  assert.equal((await merchantIncentive(f.pool,f.member,cycle.id,'join')).passId,pass.passId);
+  assert.equal((await listMerchantPasses(f.pool,f.member))[0].passId,pass.passId);
+  await assert.rejects(merchantIncentive(f.pool,f.host,cycle.id,'handoff'),/cycle unavailable/);
+  const confirm=(reference,actor=f.organizer,passId=pass.passId)=>merchantIncentive(f.pool,actor,cycle.id,'confirm',{reference,passId});
+  await assert.rejects(confirm('Receipt A',f.member),/Organizer access required/);
+  assert.equal((await confirm('Receipt A')).progress,1);
+  assert.equal((await confirm(' receipt a ')).progress,1);
+  const another=await merchantIncentive(f.pool,f.host,cycle.id,'join');
+  await assert.rejects(confirm('Receipt A',f.organizer,another.passId),/event conflict/);
+  const unlocked=await Promise.all([confirm('Receipt B'),confirm('Receipt B')]);
+  assert.ok(unlocked.every(r=>r.state==='unlocked'&&r.progress===2));
+  const handoff=await merchantIncentive(f.pool,f.member,cycle.id,'handoff');
+  const session=await exchangeSponsoredCode(f.pool,handoff.code);
+  const access=await getSponsoredAccess(f.pool,session.token);
+  const agreement=await authorizeCommerce(f.pool,access.userId,{
+   offerId:f.offer,funding:'sponsored',cap:'105',maxFee:'5',key:randomUUID(),blockerId:access.blockerId,
+  },await f.treasury.capacity(),f.queue);
+  await consentCommerce(f.pool,access.userId,agreement.id);
+  await commitCommerceUnit(f.pool,agreement.id,f.proof(),{},f.queue);
+  await tickCommerce(f.pool,agreement.id,{treasury:f.treasury,provider:()=>f.provider},f.queue);
+  const [listed]=await listIncentiveCycles(f.pool,f.organizer,f.programme);
+  assert.deepEqual([listed.unlocked,listed.redeemed,listed.reserved,listed.spent],[1,1,'0','102']);
  }finally{await f.cleanup();}
 });

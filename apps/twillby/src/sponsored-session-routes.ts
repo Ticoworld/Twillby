@@ -52,7 +52,7 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
    activationAccess(pool,userId,context.programmeId),
    programmeBlockers(pool,userId,context.programmeId),
    pool.query(`SELECT c.id AS "cycleId",i.name,c.activity,COALESCE(c.label,regexp_replace(c.activity,'[._:-]+',' ','g')) AS label,
-     p.progress,c.threshold,c.redeem_by AS "redeemBy",c.award_shannons::text AS "awardShannons"
+     p.progress,c.threshold,c.confirmation_mode AS "confirmationMode",c.redeem_by AS "redeemBy",c.award_shannons::text AS "awardShannons"
      FROM incentive_participants p JOIN incentive_cycles c ON c.id=p.cycle_id
      JOIN sponsor_integrations i ON i.id=c.integration_id WHERE p.case_id=$1`,[context.caseId]),
   ]);

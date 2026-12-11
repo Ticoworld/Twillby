@@ -329,8 +329,11 @@ export function issueSponsoredSession(pool:Pool,secret:string,input:any,revoke:b
  const requestHash=digest(sponsorRequestKey(input?.requestKey));
  const subjectHash=digest(sponsorRequestKey(input?.subject));
  const issue=revoke?null:description(input?.issue,4000);
- return activationTransaction(pool,async client=>{
-  const integration=await authenticatedIntegration(client,secret);
+ return activationTransaction(pool,async client=>
+  issueSponsoredSessionForIntegration(client,await authenticatedIntegration(client,secret),requestHash,subjectHash,issue,revoke));
+}
+
+export async function issueSponsoredSessionForIntegration(client:PoolClient,integration:any,requestHash:string,subjectHash:string,issue:string|null,revoke=false){
   const existing=(await client.query(`SELECT c.id,c.issue,c.invitation_id,i.used_by,i.expires_at,
     s.subject_hash,s.revoked_at,policy.revoked_at AS invitation_revoked,policy.expires_at AS policy_expires_at,
     a.revoked_at AS allowance_revoked,a.expires_at AS allowance_expires_at
@@ -391,7 +394,6 @@ export function issueSponsoredSession(pool:Pool,secret:string,input:any,revoke:b
   await client.query('UPDATE sponsored_sessions SET code_hash=$2,code_expires_at=$3 WHERE case_id=$1',
    [caseId,digest(code),expiresAt]);
   return {caseId,code,expiresAt};
- });
 }
 
 export async function redeemActivationInvite(pool:Pool,user:string,token:string){

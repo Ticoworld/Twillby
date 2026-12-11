@@ -1,5 +1,5 @@
 import {enrollCommerceProvider,type ApprovedProviderTransport} from './provider-enrollment.js';
-import {closeIncentiveCycle,createIncentiveCycle,listIncentiveCycles} from './incentive-cycles.js';
+import {closeIncentiveCycle,createIncentiveCycle,listIncentiveCycles,listMerchantPasses,merchantIncentive} from './incentive-cycles.js';
 import {Router,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
@@ -24,7 +24,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    if(message==='Allowance adjustment key reused'||message==='Invitation replacement conflict'||message==='Customer allowance cannot be adjusted')return res.status(409).json({error:message});
    if(message==='Organizer access required'||message==='Activation outcome authority required')return res.status(403).json({error:message});
    if(['Incentive cycle unavailable','Activation campaign unavailable','Activation invitation unavailable','Customer allowance unavailable','Activation blocker unavailable','Activation agreement link unavailable'].includes(message))return res.status(404).json({error:message});
-   if(['Incentive cycle conflict','Programme allocation exceeded','Activation offers unavailable','Customer allowance unavailable or exhausted','Revoke the redeemed customer allowance','Treasury capacity exceeded'].includes(message))return res.status(409).json({error:message});
+   if(['Incentive event conflict','Incentive award required','Incentive cycle conflict','Programme allocation exceeded','Activation offers unavailable','Customer allowance unavailable or exhausted','Revoke the redeemed customer allowance','Treasury capacity exceeded'].includes(message))return res.status(409).json({error:message});
    const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
    return res.status(message==='Organizer access required'||message==='Responsible provider required'||message==='Outcome authority required'?403:safe?409:503).json({error:safe?message:'Service temporarily unavailable. Your original request and receipt are preserved.'});
   }
@@ -55,6 +55,23 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  const queue=()=>{const result=config.queue();if(!result)throw Error('Durable service recovery unavailable');return result;};
  const ownerEnabled=()=>Boolean(config.ownerEndpoints?.length&&config.decoder&&config.origin&&config.genesis);
  router.get('/programmes/:id/activation',route(async(req,res,user)=>res.json(await activationAccess(pool,user,String(req.params.id)))));
+ router.get('/merchant-benefits',route(async(_req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  return res.json(await listMerchantPasses(pool,user));
+ }));
+ router.get('/merchant-benefits/:cycle',route(async(req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  return res.json(await merchantIncentive(pool,user,req.params.cycle,'status'));
+ }));
+ for(const action of ['join','confirm','handoff'] as const)router.post('/merchant-benefits/:cycle/'+action,route(async(req,res,user)=>{
+  res.set('Cache-Control','no-store');
+  const result=await merchantIncentive(pool,user,req.params.cycle,action,req.body);
+  if('code' in result){
+   const {code,...terms}=result;
+   return res.json({...terms,path:'/app/sponsored#handoff='+code});
+  }
+  return res.json(result);
+ }));
  router.post('/programmes/:id/activation/incentive-cycles/:cycle/close',route(async(req,res,user)=>
   res.json(await closeIncentiveCycle(pool,user,String(req.params.id),String(req.params.cycle)))));
  router.get('/programmes/:id/activation/incentive-cycles',route(async(req,res,user)=>

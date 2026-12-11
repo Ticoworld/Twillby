@@ -77,6 +77,7 @@ export async function commerceFixture(kind='session',network='isolated-devnet',o
   await pool.query('DELETE FROM sponsor_milestone_observations WHERE integration_id IN (SELECT id FROM sponsor_integrations WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM incentive_events WHERE cycle_id IN (SELECT id FROM incentive_cycles WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM incentive_participants WHERE cycle_id IN (SELECT id FROM incentive_cycles WHERE programme_id=$1)',[f.programme]);
+  await pool.query('DELETE FROM merchant_incentive_passes WHERE cycle_id IN (SELECT id FROM incentive_cycles WHERE programme_id=$1)',[f.programme]);
   await pool.query('DELETE FROM incentive_cycles WHERE programme_id=$1',[f.programme]);
   const scoped=await pool.query(`DELETE FROM sponsored_sessions s USING sponsor_activation_cases c,sponsor_integrations i
     WHERE s.case_id=c.id AND c.integration_id=i.id AND i.programme_id=$1 RETURNING s.member_id`,[f.programme]);
