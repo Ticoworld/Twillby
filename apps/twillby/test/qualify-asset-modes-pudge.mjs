@@ -83,7 +83,8 @@ try{
  const vaultKey=randomBytes(32);
  let interruption;
  let peers=[];
- const realMedia=process.argv.includes('--livekit');
+ const manualMedia=process.argv.includes('--interactive-livekit');
+ const realMedia=manualMedia||process.argv.includes('--livekit');
  const media=realMedia?new LiveSessionMedia(providerDb,'ws://127.0.0.1:17880','devkey','secret'):{ensure:async()=>{},participants:async()=>peers,close:async()=>{}};
  const createProvider=()=>new CommercialProviderService(providerDb,async(method,params)=>{
   if(method==='settle_invoice'&&interruption==='before'){interruption=undefined;throw Error('Process stopped before native settlement');}
@@ -129,7 +130,7 @@ try{
   return agreement;
  };
  const proof=()=>({id:randomUUID(),observedAt:later(0),activeMilliseconds:0,connected:true,evidence:{}});
- const reviewCases=process.argv.includes('--metered-only')?[]:['accept','cancel','deadline'];
+ const reviewCases=manualMedia||process.argv.includes('--metered-only')?[]:['accept','cancel','deadline'];
  for(const mode of reviewCases){
   const agreement=await authorize(mode==='deadline'?expiryReview:review);
   const before=await programme();
@@ -175,11 +176,41 @@ try{
   const offerForMedia=await one(pool,'SELECT * FROM commerce_offers WHERE id=$1',[session.id]);
   await independent.ensure(termsForMedia,offerForMedia);
   const script=readFileSync(new URL('../node_modules/livekit-client/dist/livekit-client.umd.js',import.meta.url));
-  browserServer=createServer((req,res)=>{
+  const sessionExpiry=Date.now()+180_000;
+  const roles=new Map([[randomBytes(24).toString('hex'),id.host],[randomBytes(24).toString('hex'),id.customer]]);
+  browserServer=createServer(async(req,res)=>{
+   res.setHeader('Cache-Control','no-store');
+   const route=new URL(req.url,'http://127.0.0.1');
+   if(manualMedia&&route.pathname.startsWith('/join/')){
+    const key=route.pathname.slice('/join/'.length), identity=roles.get(key);
+    if(!identity||Date.now()>=sessionExpiry)return res.writeHead(404).end();
+    if(req.method==='GET')return res.writeHead(200,{'content-type':'text/html'}).end(
+     '<button id="join">Join test room</button><p id="status"></p><script src="/livekit.js"></script><script src="/join.js"></script>');
+    if(req.method!=='POST'||req.headers.origin!=='http://127.0.0.1:'+browserServer.address().port)return res.writeHead(403).end();
+    roles.delete(key);
+    try{
+     const grant=await media.token(metered.id,identity);
+     return res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify(grant));
+    }
+    catch{return res.writeHead(503).end();}
+   }
+   if(manualMedia&&route.pathname==='/join.js')return res.writeHead(200,{'content-type':'application/javascript'}).end(
+    "document.querySelector('#join').onclick=async()=>{const status=document.querySelector('#status');try{const reply=await fetch(location.pathname,{method:'POST'});if(!reply.ok)throw Error('Join link expired or used');const {url,token}=await reply.json();const room=new LivekitClient.Room();room.on(LivekitClient.RoomEvent.TrackSubscribed,track=>document.body.append(track.attach()));await room.connect(url,token);await room.localParticipant.setMicrophoneEnabled(true);status.textContent='Connected';}catch(e){status.textContent=e.message;}}");
    if(req.url==='/livekit.js')return res.writeHead(200,{'content-type':'application/javascript'}).end(script);
    return res.writeHead(200,{'content-type':'text/html'}).end('<script src="/livekit.js"></script>');
   });
   await new Promise(resolve=>browserServer.listen(0,'127.0.0.1',resolve));
+  if(manualMedia){
+   const [host,customer]=roles.keys();
+   console.log('Bounded LiveKit host http://127.0.0.1:'+browserServer.address().port+'/join/'+host);
+   console.log('Bounded LiveKit customer http://127.0.0.1:'+browserServer.address().port+'/join/'+customer);
+   try{
+    await poll(async()=>{
+     await consentCommerce(pool,id.customer,metered.id);
+     return (await media.participants('twillby-'+metered.id)).length===2;
+    },Math.max(1,sessionExpiry-Date.now()));
+   }catch(error){await stopCommerce(pool,id.customer,metered.id,'Paired rehearsal expired');throw error;}
+  }else{
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH,
    args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
   await Promise.all([id.host,id.customer].map(async identity=>{
@@ -194,6 +225,7 @@ try{
    },token);
   }));
   assert.equal((await media.participants('twillby-'+metered.id)).length,2);
+  }
  }
  const paid=await poll(async()=>{
   await consentCommerce(pool,id.customer,metered.id);
@@ -203,6 +235,7 @@ try{
  });
  peers=[];
  await stopCommerce(pool,id.customer,metered.id,'Qualification completed');
+ await independent.stop(metered.id);
  const expectedSpend=reviewCases.length?2000000n:1000000n;
  assert.equal((await programme()).spent,expectedSpend.toString());
  assert.equal((await programme()).reserved,'0');
