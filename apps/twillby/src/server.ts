@@ -177,7 +177,12 @@ app.get('/api/commerce-status',requireAuth,(_req,res)=>res.json({network:live?.n
 let ensureCommercialWorker:()=>Promise<void>=async()=>{};
 if(commercialEnabled){
  const commercialNetwork=testNetwork(commercialEnabled);if(commercialNetwork.code!==live?.networkCode)throw Error('Commercial payment network mismatch');
- const configured=JSON.parse(readFileSync(process.env.TWILLBY_COMMERCIAL_PROVIDERS_FILE!,'utf8')) as Array<{endpoint:string;destination:string;credentialFile:string;id?:string}>;
+ const configured=JSON.parse(readFileSync(process.env.TWILLBY_COMMERCIAL_PROVIDERS_FILE!,'utf8')) as Array<{endpoint:string;destination:string;credentialFile:string;id?:string;proofTreasuryRouteId?:string}>;
+ const transports=configured.map((item,index)=>{
+  const proof=item.proofTreasuryRouteId?enrolledTreasuries.proofDecoder(item.proofTreasuryRouteId):undefined;
+  if(proof&&proof.genesis!==commercialNetwork.genesis)throw Error('Provider enrollment proof network mismatch');
+  return {id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:commercialNetwork.code,proof};
+ });
  const clients=new Map(configured.map(item=>[item.endpoint,{destination:item.destination,client:new CommercialProviderClient(item.endpoint,readFileSync(item.credentialFile,'utf8').trim())}]));
  const provider=(row:{endpoint:string;destination:string;network:string})=>{const selected=clients.get(row.endpoint);if(!selected||selected.destination!==row.destination||row.network!==commercialNetwork.code)throw Error('Commercial provider route not approved');return selected.client;};
  const ownerOrigin=process.env.TWILLBY_ORIGIN!,ownerGenesis=commercialNetwork.genesis;
@@ -189,7 +194,7 @@ if(commercialEnabled){
   const treasury=await enrolledTreasuries.resolve(id,'budget')??await programmeTreasury(id);
   return treasury.capacity();
  };
- const commerce=commerceRoutes(pool,{planner:planner?plannerConfig({...planner,key:Buffer.from(readFileSync(planner.keyFile,'utf8').trim(),'base64')}):undefined,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:configured.map((item,index)=>({id:item.id??'provider-'+index,endpoint:item.endpoint,destination:item.destination,network:commercialNetwork.code,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,programmeCapacity,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT o.programme_id, p.destination FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity(String(o.destination).replace(/^0x/, '').toLowerCase());},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop});
+ const commerce=commerceRoutes(pool,{planner:planner?plannerConfig({...planner,key:Buffer.from(readFileSync(planner.keyFile,'utf8').trim(),'base64')}):undefined,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:transports.map(item=>({...item,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,programmeCapacity,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT o.programme_id, p.destination FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity(String(o.destination).replace(/^0x/, '').toLowerCase());},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop});
  app.use('/api/commerce',requireAuth,commerce);
  app.use('/api/sponsored',sponsoredSessionRoutes(pool,commerce,commerce.programmeOffers,live?.fee??'0'));
  ensureCommercialWorker=async()=>{

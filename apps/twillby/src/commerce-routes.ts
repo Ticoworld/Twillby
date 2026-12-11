@@ -161,20 +161,20 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.post('/owner-challenges',route(async(req,res,user)=>{if(!ownerEnabled()||config.publicPreview)throw Error('Personal service payments are not qualified');return res.status(201).json(await walletConnectionChallenge(pool,user,config.network??'isolated-devnet',config.origin!,req.body,config.ownerEndpoints!));}));
  router.post('/owner-connect',route(async(req,res,user)=>{if(!ownerEnabled()||config.publicPreview)throw Error('Personal service payments are not qualified');return res.status(201).json(await connectOwnerWallet(pool,config.decoder!,user,text(req.body.challengeId,36),text(req.body.invoice,10000),config.browserOwnerEndpoint));}));
  router.post('/agreements/:id/owner-grant',route(async(req,res,user)=>{if(!ownerEnabled())throw Error('Personal service payments are not qualified');return res.json(await attachOwnerGrant(pool,user,String(req.params.id),req.body,config.origin!,config.genesis!));}));
- router.get('/provider-accounts',route(async(_req,res,user)=>res.json((await pool.query("SELECT id,fiber_public_key,network FROM member_payment_accounts WHERE member_id=$1 AND control_verified_at IS NOT NULL AND state<>'closed' AND superseded_at IS NULL",[user])).rows)));
+ router.get('/provider-accounts',route(async(_req,res,user)=>res.json((await pool.query("SELECT id,fiber_public_key,network FROM member_payment_accounts WHERE member_id=$1 AND control_verified_at IS NOT NULL AND state IN ('ready','provisioning') AND superseded_at IS NULL",[user])).rows)));
  router.get('/provider-transports',route(async(_req,res,user)=>{
   res.set('Cache-Control','no-store');
   const {rows}=await pool.query(`SELECT id,fiber_public_key,network FROM member_payment_accounts
-   WHERE member_id=$1 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state<>'closed'`,[user]);
+   WHERE member_id=$1 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state IN ('ready','provisioning')`,[user]);
   const transports=(config.transports??[]).flatMap(t=>rows.filter(
    account=>account.fiber_public_key===t.destination&&account.network===t.network
-  ).map(account=>({id:t.id,destination:t.destination,network:t.network,accountId:account.id})));
+  ).map(account=>({id:t.id,destination:t.destination,network:t.network,accountId:account.id,settlementAssetId:t.proof?.asset??'CKB'})));
   return res.json(transports);
  }));
  router.post('/provider-enrollments',route(async(req,res,user)=>{
   const accountId=text(req.body.accountId,36);
   const account=(await pool.query(`SELECT fiber_public_key,network FROM member_payment_accounts
-   WHERE id=$1 AND member_id=$2 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state<>'closed'`,[accountId,user])).rows[0];
+   WHERE id=$1 AND member_id=$2 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state IN ('ready','provisioning')`,[accountId,user])).rows[0];
   if(!account||!config.decoder)throw Error('Verified provider membership required');
   const matches=(config.transports??[]).filter(t=>t.destination===account.fiber_public_key&&t.network===account.network);
   const transport=req.body.transportId===undefined&&matches.length===1?matches[0]:matches.find(t=>t.id===req.body.transportId);

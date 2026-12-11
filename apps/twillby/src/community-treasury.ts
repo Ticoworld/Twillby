@@ -3,8 +3,9 @@ import {readFileSync} from 'node:fs';
 import type {Pool} from 'pg';
 import {RemoteTreasury} from './remote-treasury.js';
 import {activationTransaction} from './customer-activation.js';
+import {testNetwork} from './test-network.js';
 import type {TreasuryAdapter} from './treasury.js';
-export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;ownerUserId?:string;custody:string;sharedWithEmails?:string[];rewardOnly?:boolean;assetId?:string;pudgeDepositAddress?:string};
+export type EnrolledRoute={id:string;physicalId:string;genesis:string;publicKey:string;gateway:string;observerFile:string;payerFile:string;enrollmentHash:string;ownerEmail:string;ownerUserId?:string;claimByVerifiedSigner?:boolean;custody:string;sharedWithEmails?:string[];rewardOnly?:boolean;assetId?:string;pudgeDepositAddress?:string};
 const grantOption = 'twillby-pudge-commerce';
 const grantCustody = 'Shared operator-held Pudge test CKB. This grant authorizes sponsored commerce for one campaign.';
 type GrantPolicy = {routeId:string;provider:string;perFounder:bigint;total:bigint;custody:string};
@@ -21,16 +22,39 @@ export class CommunityTreasuries{
     throw Error('Invalid dedicated Pudge deposit configuration');
    if(r.ownerUserId&&(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.ownerUserId)||
     !r.pudgeDepositAddress||r.sharedWithEmails?.length))throw Error('Invalid assigned treasury owner');
+   if(r.claimByVerifiedSigner&&(r.ownerUserId||!r.pudgeDepositAddress||r.rewardOnly||
+    r.sharedWithEmails?.length||r.genesis!==testNetwork('explicit-pudge-only').genesis||
+    routes.some(other=>other!==r&&other.physicalId===r.physicalId)))
+    throw Error('Invalid signer-claimable treasury configuration');
    this.rewards.set(r.id,new RemoteTreasury(r.gateway,readFileSync(r.observerFile,'utf8').trim(),readFileSync(r.payerFile,'utf8').trim(),'reward'));
    this.adapters.set(r.id,new RemoteTreasury(r.gateway,readFileSync(r.observerFile,'utf8').trim(),readFileSync(r.payerFile,'utf8').trim(),'sponsored_order'));
   }
  }
+ proofDecoder(routeId:string){
+  const route=this.routes.find(item=>item.id===routeId&&!item.rewardOnly);
+  if(!route)throw Error('Provider enrollment proof treasury unavailable');
+  return {asset:route.assetId??'CKB',genesis:route.genesis,decoder:this.adapters.get(route.id)!};
+ }
+
+ private async organizerIdentity(db:Pick<Pool,'query'>,user:string,community:string,lock=false){
+  return (await db.query(`SELECT u.email FROM users u JOIN memberships m ON m.user_id=u.id
+   WHERE u.id=$1 AND m.community_id=$2 AND m.role='organizer'${lock?' FOR SHARE OF m,u':''}`,[user,community])).rows[0];
+ }
+
+ private async verifiedPudgeSigner(db:Pick<Pool,'query'>,user:string,lock=false){
+  const account=(await db.query(`SELECT lower(fiber_public_key) AS signer FROM member_payment_accounts
+   WHERE member_id=$1 AND network='pudge-testnet' AND account_kind='external_fiber'
+   AND superseded_at IS NULL AND control_verified_at IS NOT NULL AND state IN ('ready','provisioning')
+   ${lock?'FOR SHARE':''}`,[user])).rows[0];
+  return account?.signer as string|undefined;
+ }
+
  private grantPolicy():GrantPolicy|undefined{
   const routeId=process.env.TWILLBY_TESTNET_GRANT_ROUTE;
   if(!routeId||process.env.TWILLBY_ENABLE_COMMERCIAL_SERVICES!=='explicit-pudge-only')return undefined;
   const provider=process.env.TWILLBY_TESTNET_GRANT_PROVIDER??'';
   if(!/^(02|03)[a-f0-9]{64}$/.test(provider)||
-    !this.routes.some(r=>r.id===routeId&&!r.rewardOnly&&(r.assetId??'CKB')==='CKB'))throw Error('Invalid testnet funding configuration');
+    !this.routes.some(r=>r.id===routeId&&!r.rewardOnly&&!r.claimByVerifiedSigner&&(r.assetId??'CKB')==='CKB'))throw Error('Invalid testnet funding configuration');
   const simulated=process.env.NODE_ENV==='test'&&process.env.TWILLBY_TEST_DATABASE==='1'&&
    ['twillby_product_review_test','twillby_frontend_review_test'].includes(process.env.PGDATABASE??'')&&process.env.PGHOST==='127.0.0.1'&&
    process.env.PGPORT==='55440'&&process.env.TWILLBY_LOCAL_PRODUCT_FIXTURE==='1';
@@ -117,14 +141,14 @@ export class CommunityTreasuries{
  }
 
  async availableRoutes(user:string,community:string){
-  const member=(await this.pool.query(`SELECT u.email FROM users u
-   JOIN memberships m ON m.user_id=u.id
-   WHERE u.id=$1 AND m.community_id=$2 AND m.role='organizer'`,[user,community])).rows[0];
+  const member=await this.organizerIdentity(this.pool,user,community);
   if(!member)throw Error('Organizer access required');
   const email=member.email.toLowerCase();
+  const signer=this.routes.some(route=>route.claimByVerifiedSigner)?await this.verifiedPudgeSigner(this.pool,user):undefined;
   return this.routes.filter(route=>!route.rewardOnly&&
-   (route.ownerUserId?route.ownerUserId===user:[route.ownerEmail,...(route.sharedWithEmails??[])].some(owner=>owner.toLowerCase()===email)))
-   .map(route=>({id:route.id,custodyDescription:route.custody,settlementAssetId:route.assetId??'CKB',enrollmentCodeRequired:!route.ownerUserId,
+   (route.claimByVerifiedSigner?route.publicKey===signer:route.ownerUserId?route.ownerUserId===user:
+    [route.ownerEmail,...(route.sharedWithEmails??[])].some(owner=>owner.toLowerCase()===email)))
+   .map(route=>({id:route.id,custodyDescription:route.custody,settlementAssetId:route.assetId??'CKB',enrollmentCodeRequired:!route.ownerUserId&&!route.claimByVerifiedSigner,
     ...(route.pudgeDepositAddress&&{pudgeDepositAddress:route.pudgeDepositAddress})}));
  }
  async dedicatedFunding(user:string,community:string,treasuryId:string){
@@ -163,29 +187,42 @@ export class CommunityTreasuries{
  }
  async enroll(user:string,community:string,routeId:string,code?:string){
   const route=this.routes.find(r=>r.id===routeId);
-  if(!route||(!route.ownerUserId&&typeof code!=='string')||(code!==undefined&&code.length>256))throw Error('Treasury enrollment rejected');
+  if(!route||(code!==undefined&&code.length>256))throw Error('Treasury enrollment rejected');
+  const codeRequired=!route.ownerUserId&&!route.claimByVerifiedSigner;
+  if(codeRequired&&typeof code!=='string')throw Error('Treasury enrollment rejected');
   const allowed=[route.ownerEmail,...(route.sharedWithEmails??[])].map(email=>email.toLowerCase());
-  const membershipQuery=`SELECT u.email FROM users u JOIN memberships m ON m.user_id=u.id
-   WHERE u.id=$1 AND m.community_id=$2 AND m.role='organizer'`;
-  const authorize=(member:{email:string}|undefined)=>{
-   if(!member||(route.ownerUserId?route.ownerUserId!==user:!allowed.includes(member.email.toLowerCase())))throw Error('Organizer access required');
+  const authorize=async(db:Pick<Pool,'query'>,lock=false)=>{
+   const member=await this.organizerIdentity(db,user,community,lock);
+   if(!member)throw Error('Organizer access required');
+   if(route.claimByVerifiedSigner){
+    if(await this.verifiedPudgeSigner(db,user,lock)!==route.publicKey)throw Error('Organizer access required');
+   }else if(route.ownerUserId?route.ownerUserId!==user:!allowed.includes(member.email.toLowerCase())){
+    throw Error('Organizer access required');
+   }
   };
-  authorize((await this.pool.query(membershipQuery,[user,community])).rows[0]);
-  if(!route.ownerUserId){
+  await authorize(this.pool);
+  if(codeRequired){
    const digest=createHash('sha256').update(code!).digest();
    if(!timingSafeEqual(digest,Buffer.from(route.enrollmentHash,'hex')))throw Error('Treasury enrollment rejected');
   }
   // Authenticated gateway capacity verifies native identity and canonical admission.
   const capacity=await this.adapters.get(route.id)!.capacity() as any;
   if(capacity.physicalId!==route.physicalId||capacity.identity?.genesis!==route.genesis||capacity.identity?.publicKey!==route.publicKey||capacity.identity?.asset!==(route.assetId??'CKB'))throw Error('Gateway physical identity mismatch');
+  if(route.claimByVerifiedSigner){
+   const age=Date.now()-Date.parse(capacity.observedAt);
+   if(!Number.isFinite(age)||age>15000||age< -2000)throw Error('Treasury capacity is not verified');
+  }
   const client=await this.pool.connect();try{
    await client.query('BEGIN');
-   authorize((await client.query(membershipQuery+' FOR SHARE OF m,u',[user,community])).rows[0]);
+   await authorize(client,true);
    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['treasury-enrollment:'+route.physicalId]);
    const physical=(await client.query('SELECT * FROM physical_treasury_accounts WHERE id=$1',[route.physicalId])).rows[0];
    if(!physical?.enabled||physical.network_genesis!==route.genesis||physical.node_public_key!==route.publicKey||physical.asset!==(route.assetId??'CKB'))throw Error('Admitted treasury identity mismatch');
    const existing=(await client.query('SELECT * FROM treasury_enrollments WHERE physical_account_id=$1 AND community_id=$2',[route.physicalId,community])).rows[0];
-   if(existing){await client.query('COMMIT');return existing;}
+   if(existing){
+    if(route.claimByVerifiedSigner&&existing.owner_id!==user)throw Error('Treasury already assigned');
+    await client.query('COMMIT');return existing;
+   }
    const other=await client.query('SELECT 1 FROM treasury_accounts WHERE physical_account_id=$1 AND community_id<>$2',[route.physicalId,community]);
    if(other.rowCount&&!route.sharedWithEmails?.length)throw Error('Shared treasury requires explicit authorization');
    const treasury=randomUUID(),id=randomUUID();

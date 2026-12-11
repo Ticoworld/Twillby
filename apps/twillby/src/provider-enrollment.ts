@@ -2,19 +2,21 @@ import {randomUUID,createHash} from 'node:crypto';
 import type {Pool} from 'pg';
 import type {CommercialProviderClient} from './commerce-provider-client.js';
 import type {TreasuryAdapter} from './treasury.js';
-export type ApprovedProviderTransport={id:string;endpoint:string;destination:string;network:string;client:CommercialProviderClient};
+export type ApprovedProviderTransport={id:string;endpoint:string;destination:string;network:string;client:CommercialProviderClient;proof?:{asset:string;decoder:Pick<TreasuryAdapter,'decodeInvoice'>}};
 export async function enrollCommerceProvider(pool:Pool,user:string,transport:ApprovedProviderTransport,accountId:string,name:string,decoder:TreasuryAdapter){
  if(!name||name.length>120)throw Error('Invalid provider name');
  // Authenticated transport is operator-pinned; callers cannot supply an arbitrary URL.
  const profile=await transport.client.request('/profile');
- if(profile.destination!==transport.destination||profile.network!==transport.network)throw Error('Provider transport identity mismatch');
+ const expectedAsset=transport.proof?.asset??'CKB';
+ if(profile.destination!==transport.destination||profile.network!==transport.network||
+    (transport.proof!==undefined&&(profile.settlementAssetId??'CKB')!==expectedAsset))throw Error('Provider transport identity mismatch');
  const nonce=randomUUID(),description='Twillby provider enrollment '+user+' '+nonce;
- const proof=await transport.client.request('/enrollment-proof',{description});
- const invoice=await decoder.decodeInvoice(proof.invoice);
- if(invoice.destination!==transport.destination||invoice.amount!=='1'||invoice.asset!=='CKB'||invoice.description!==description||!invoice.createdAt||Date.parse(invoice.createdAt)<Date.now()-60000||Date.parse(invoice.createdAt)>Date.now()+2000)throw Error('Provider destination proof rejected');
+ const proof=await transport.client.request('/enrollment-proof',{description,...(transport.proof&&{settlementAssetId:expectedAsset})});
+ const invoice=await (transport.proof?.decoder??decoder).decodeInvoice(proof.invoice);
+ if(invoice.destination!==transport.destination||invoice.amount!=='1'||invoice.asset!==expectedAsset||invoice.description!==description||!invoice.createdAt||Date.parse(invoice.createdAt)<Date.now()-60000||Date.parse(invoice.createdAt)>Date.now()+2000)throw Error('Provider destination proof rejected');
  const client=await pool.connect();try{
   await client.query('BEGIN');
-  const account=(await client.query("SELECT id FROM member_payment_accounts WHERE id=$1 AND member_id=$2 AND fiber_public_key=$3 AND network=$4 AND control_verified_at IS NOT NULL AND state<>'closed' AND superseded_at IS NULL FOR UPDATE",[accountId,user,transport.destination,transport.network])).rows[0];
+  const account=(await client.query("SELECT id FROM member_payment_accounts WHERE id=$1 AND member_id=$2 AND fiber_public_key=$3 AND network=$4 AND control_verified_at IS NOT NULL AND state IN ('ready','provisioning') AND superseded_at IS NULL FOR UPDATE",[accountId,user,transport.destination,transport.network])).rows[0];
   if(!account)throw Error('Verified provider account required');
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['provider-enrollment:'+transport.endpoint]);
   const old=(await client.query('SELECT p.*,e.owner_id,e.account_id FROM commerce_provider_profiles p LEFT JOIN commerce_provider_enrollments e ON e.profile_id=p.id WHERE p.endpoint=$1',[transport.endpoint])).rows[0];
