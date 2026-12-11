@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
 const seed=JSON.parse(fs.readFileSync(process.env.SEED??'seed.json','utf8')),api=seed.origin,ui=process.env.UI??'http://127.0.0.1:18967';
-const out='../../docs/evidence/screenshots/sponsored-real/';fs.mkdirSync(out,{recursive:true});
+const out=process.env.OUT??'../../docs/evidence/screenshots/sponsored-real/';fs.mkdirSync(out,{recursive:true});
 let cookie='';
 const call=async(p,d)=>{const r=await fetch(api+'/api'+p,{method:d===undefined?'GET':'POST',headers:{Origin:api,'Content-Type':'application/json',Cookie:cookie},...(d===undefined?{}:{body:JSON.stringify(d)})});const c=r.headers.getSetCookie();if(c.length)cookie=c.map(v=>v.split(';')[0]).join('; ');return [r.status,await r.json().catch(()=>({}))]};
 await call('/auth/sign-in/email',{email:seed.founderEmail,password:seed.password});
@@ -15,7 +15,7 @@ if(ks>=300)throw Error('integration '+ks+JSON.stringify(key));
 const sponsor=async(path,body)=>{const r=await fetch(api+'/api/sponsor-integrations/'+path,{method:'POST',headers:{Authorization:'Bearer '+key.secret,'Content-Type':'application/json'},body:JSON.stringify(body)});return [r.status,await r.json().catch(()=>({}))];};
 const tag=Math.random().toString(16).slice(2,10),requestKey='ticket-'+tag+'-0001-abcd',subject='customer-'+tag+'-abcdef01';
 const issue='Sign-in loops after redirect\nAfter the OAuth callback the app sends the customer back to /login.';
-const [s1,first]=await sponsor('session',{requestKey,subject,issue});console.log('session',s1,first.url?.slice(0,50));
+const [s1,first]=await sponsor('session',{requestKey,subject,issue});console.log('session',s1,first.url?.slice(0,50),s1>=300?JSON.stringify(first):'');
 const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const open=async(url,w=390)=>{const ctx=await b.newContext({viewport:{width:w,height:900},reducedMotion:'reduce'});const p=await ctx.newPage();await p.goto(url.replace(api,ui));return [ctx,p];};
 const shot=async(p,n)=>{await p.waitForTimeout(1200);await p.screenshot({path:out+n+'.png',fullPage:true});};

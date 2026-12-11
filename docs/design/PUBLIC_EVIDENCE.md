@@ -25,3 +25,12 @@ Landing header and footer, a line under the landing tour section, the tour bar (
 3. **Live data (optional, would replace dated records):** a read-only, sanitized public endpoint exposing per-programme settled totals and payment-session timings, and a way for third parties to confirm a Fiber payment hash, would let the page show current figures. Not built; not faked.
 4. **Record discrepancy:** CURRENT_STATE refers to the original in-flight transfer as ending `49ca`, PUBLIC-SPONSORED-QUALIFICATION gives the full hash `0x1919…19ca`. The page quotes the full hash and says so; please reconcile the records.
 5. **Sources are in a private repository.** If those documents are not to be public, the page's "Source:" lines are traceable only for reviewers with access.
+
+# TW-WO-012B: customer completion experience
+Changes to the sponsored case page (`sponsored.tsx`), frontend only:
+- After delivery the page leads with one next step: "Apply it in <product>" with a single Back button, instead of three competing actions. The product's own check verifies the result.
+- "Did this get you unstuck?" is optional; "Yes" is one tap with no note required (only "Not yet" asks what is wrong).
+- New receipt built only from the case's payment records: problem, help received, result as confirmed by the sponsor's product, "You paid 0. <Sponsor> paid <amount> for the work delivered", per-service lines, and a link to the evidence page. Before/after: `docs/evidence/screenshots/product-12b/{before,after}`.
+- A single offer reads "Your help from <sponsor>" rather than "Choose how you want help".
+Verified: tsc clean, 76 fixture flows, axe 0 findings. NOT verified on the real stack: the live walk (`ui-real-sponsored.mjs`) returned 409 "Programme allocation exceeded" on the local founder-review stack, so session creation could not be exercised; the Relay arrival screen was not re-walked live.
+Backend asks for Codex: (1) the local review programme's allocation is exhausted, so a live customer walk needs a reseed; (2) an optional customer-readable receipt field with the expert payout state per service would let the receipt state "paid" from server data rather than infer it from `state=finished` and `spent>0`; (3) Relay's "come back here" return-to-product copy is unchanged and needs Codex redeploy to show the evidence link.
