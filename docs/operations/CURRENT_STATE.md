@@ -68,3 +68,18 @@ The independent-admission candidate carries the approved asset into a newly conn
 A read-only check of the three previously qualified public SUSD payment hashes returned Success with zero routing fee. Fiber sender session duration was 164 ms for the resource, 5,021 ms for the accepted review and 252 ms for the metered service payment. The review duration includes time spent in the hold. These are native payment-session timings.
 
 Two fresh isolated Pudge signers are running for this work order. The SUSD faucet returned HTTP 429 on the merchant claim and reported a 11,220-second retry interval. The official CKB faucet rejected the cloud requests with HTTP 403. The fresh-pair route has no observed liquidity. Full fresh commercial settlement, natural TLC expiry and fee-bearing routed settlement remain unqualified. The public and review routes continue to serve their existing workloads.
+
+### Fresh Pudge pair and direct settlement
+
+The merchant received 10,000 plain testnet CKB and 500 SUSD in an exact-type cell carrying 150 CKB. The provider received 10,000 plain testnet CKB and opened with zero SUSD principal. Both peers reported the same ready direct channel. The committed channel output carries 370 CKB collateral and 10 SUSD principal. [Funding output](https://pudge.explorer.nervos.org/transaction/0xee40edbf0bb139790fc4201a7b6335a1d0c288929ee447284277f8116f19afdb)
+
+The automated qualification used an isolated product ledger and real Fiber signers. Both fresh accounts proved control with signed invoices. The approved merchant claimed the matching treasury without an enrollment code. The provider completed its exact-asset transport proof. The merchant published a 1 SUSD campaign and approved a resource and a review. The scoped customer completed both under one 0.03 SUSD allowance. The qualification invoked the product domain services and a local HTTP provider transport for enrollment. It exercised provider earnings through its product API.
+
+| Service | Fiber payment | Sender time | Principal | Routing fee |
+| --- | --- | --- | --- | --- |
+| Resource | 0x808099c7e64e6e03c946df1769e3b05a9f736ecca6c6a3dff3c6c259b4fcc992 | 148 ms | 0.01 SUSD | 0 |
+| Accepted review | 0x8484824e3481e12a96e5ac21da56ca8afbea00a0c4332a48d5a59c623ef10444 | 5,719 ms including the hold | 0.01 SUSD | 0 |
+
+Each native sender session reached Success and each independent invoice reached Paid. Sponsor expenditure, provider principal and cost for the originating-product verified outcome each reconciled to 0.02 SUSD. The original allowance had 0.01 SUSD remaining with zero reserved. The same sponsor integration opened a second scoped case with its own allowance.
+
+The natural-expiry experiment started after commercial settlement with a separate 0.01 SUSD hold, payment 0x212d2431dd2f6b01fdd3b73a47ed561e90bcce07231e064b3e908947bdb9fb2b. The payer and receiver showed committed TLCs after the invoice window elapsed. The native TLC timestamp decodes to December 18 at 01:44:21 UTC. Terminal native expiry remains under observation. The public CKB and SUSD routes use separate signers. The fee-bearing relay experiment is pending.
