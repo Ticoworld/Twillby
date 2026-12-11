@@ -11,7 +11,7 @@ import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker,
 import {issueTitle, useMyBlockers} from './activation.js';
 import {MyProblems, TaskHero} from './problems.js';
 import {ExternalCheckout} from './external-checkout.js';
-import {MyPasses} from './passes.js';
+import {MyPasses, usePasses} from './passes.js';
 
 /* ───────── shared: join / create ───────── */
 export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -53,6 +53,7 @@ function CommunityCover({id, name, role, offers, earn}: {id: string; name: strin
 export function Home({member}: {member: Member}) {
   const {data, views, mine, live, go, run, refresh} = useApp();
   const earn = useEarnings();
+  const hasPass = !!usePasses().items?.length;
   const [join, setJoin] = useState(false), [help, setHelp] = useState(false);
   const d = data!;
   const name = firstName(member.display_name);
@@ -73,7 +74,7 @@ export function Home({member}: {member: Member}) {
   return <div className="page">
     <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
     <MyPasses compact />
-    {d.communities.length === 0 ? <Welcome /> : <>
+    {d.communities.length === 0 ? (hasPass ? null : <Welcome />) : <>
       {inflight && <a className="resume" href={receiptPath(inflight.view, inflight.item.id)}>
         <span className="pulse" aria-hidden="true" />
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{money(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />

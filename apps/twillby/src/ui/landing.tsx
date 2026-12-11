@@ -126,8 +126,9 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
       <p className="lede" style={{['--d' as string]: 1}}>Pay for the expert help, guides and benefits that welcome new customers, get them to their first result and bring them back. You set the limits. Your product reports what worked.</p>
       <div className="row wrap lp-cta" style={{['--d' as string]: 2}}>
         <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Start a campaign'}</Button>
-        <a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try the Relay demo</a>
+        <a className="btn line" href="/app/organizer?tour=organizer">Take the sample tour</a>
       </div>
+      <p className="small muted lp-tourline" style={{['--d' as string]: 2, margin: '2px 0 0'}}>No sign-up needed: <a className="link" href="/app/organizer?tour=organizer">see it as a business</a>, <a className="link" href="/app?tour=member">as a customer</a> or <a className="link" href="/app/provider?tour=provider">as an expert</a>. Or <a className="link" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">try the live developer demo</a>.</p>
       <ul className="lp-trust" style={{['--d' as string]: 3}}>
         {['Customers pay nothing', 'Providers paid for delivered work', 'Results reported by your product'].map(t => <li key={t}><Icon name="check" size={16} fill={false} />{t}</li>)}
       </ul>
@@ -138,8 +139,8 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
 
 const FAQ: [string, string][] = [
   ['Is this only for software products?', 'It started with software teams helping customers through technical blockers, and that is where the verified-result loop is most mature. Benefits work for any activity your own systems can confirm, such as repeat purchases, renewals or referrals. The services themselves today are live sessions, written reviews and guides.'],
-  ['What can I reward customers for?', 'Anything your product or records can verify and report. You choose the activity, how many times it counts and the most each customer can use. Twillby counts each reported event once and never pays until the customer approves a service.'],
-  ['Does my customer need a wallet?', 'No. They sign in, ask for help, and your allowance covers it.'],
+  ['What can I reward customers for?', 'A purchase, a visit, a renewal, a referral or anything else you can check. You decide how many times it counts and the most each customer can use. Either you confirm each one yourself by scanning the customer’s pass, or your product reports it automatically. Each receipt counts once, and nothing is paid until the customer approves a service.'],
+  ['Does my customer need a wallet?', 'No. A customer who opens your help link needs no account at all. A customer who keeps a benefit pass signs up for a free Twillby account. Neither needs a wallet, and your allowance covers the help.'],
   ['How much can I lose?', 'Only what you set. Every payment is checked against your budget, allowance and expert caps.'],
   ['When is an expert paid?', 'When the work is delivered or accepted, depending on the service, to the expert’s own payout account. Verifying the customer’s result is separate from payment.'],
   ['How do I know it worked?', 'Your product reports it. That result is kept apart from what the customer or you say.'],
@@ -155,7 +156,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     <section id="journey" className="lp-sec lp-how" aria-labelledby="lp-journey">
       <Reveal className="lp-head"><h2 id="lp-journey">One budget for the whole customer journey.</h2></Reveal>
       <ol className="lp-steps">
-        {([['Attract', 'Give new customers a funded start. A private link carries an allowance for the services you choose.', 'dots'], ['Activate', 'When a customer stalls on the way to their first result, fund the help they need. Your product reports whether they got there.', 'plus'], ['Retain', 'Reward the activity you care about, such as repeat purchases or renewals. Customers unlock benefits redeemed through the same services.', 'rings']] as const).map(([h, t], i) => (
+        {([['Attract', 'Give new customers a funded start. A private link carries an allowance for the services you choose.', 'dots'], ['Activate', 'When a customer stalls on the way to their first result, fund the help they need. Your product reports whether they got there.', 'plus'], ['Retain', 'Reward visits, repeat purchases or renewals. Customers keep a pass, you confirm each visit with a scan, and they unlock benefits you fund.', 'rings']] as const).map(([h, t], i) => (
           <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
         ))}
       </ol>

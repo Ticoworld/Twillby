@@ -25,7 +25,7 @@ const until = (iso: string) => new Date(iso).toLocaleString(undefined, {weekday:
 const benefitSponsor = () => { try { return sessionStorage.getItem('twillby:sponsored:benefit') || ''; } catch { return ''; } };
 
 /** A case-scoped page for a customer who arrived from a sponsor's own product: no sign-up, no password, no wallet, no navigation to the rest of Twillby. */
-export default function Sponsored({fixture}: {fixture?: string}) {
+export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boolean}) {
   const [gate, setGate] = useState<Gate>('loading');
   const [c, setC] = useState<Case | null>(null);
   const [notice, setNotice] = useState('');
@@ -44,7 +44,7 @@ export default function Sponsored({fixture}: {fixture?: string}) {
   const back = c?.returnUrl ? {url: c.returnUrl, host: hostOf(c.returnUrl)} : null;
 
   return <div className="sp">
-    {fixture && <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div>}
+    {tour ? <div className="fixture-bar tour-bar" role="note">Sample tour · made-up data, no real funds · <a href="/?exit-tour=1">Exit the tour</a></div> : fixture && <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div>}
     <header className="sp-top"><Logo size={24} /><span className="grow" /><span className="tag"><i style={{background: 'var(--mint)'}} />Test funds only</span></header>
     <main className="sp-main">
       {gate === 'loading' && <div className="sp-card" role="status" aria-label="Opening your help"><div className="skel" style={{height: 120}} /></div>}

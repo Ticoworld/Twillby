@@ -18,17 +18,22 @@ import './tailwind.css';
 
 const NAV = [['Home', '/app', 'home'], ['Find help', '/app/explore', 'explore'], ['Sponsors', '/app/communities', 'people'], ['Funds', '/app/wallet', 'money']] as const;
 
-export default function Twillby({fixture}: {fixture?: string}) {
+export default function Twillby({fixture, tour}: {fixture?: string; tour?: boolean}) {
   const [member, setMember] = useState<Member | null | undefined>();
   const [path] = useState(location.pathname.replace(/\/$/, '') || '/');
   useTheme();
   const scoped = path === '/app/sponsored';
   useEffect(() => { if (!scoped) api<Member>('/me').then(setMember).catch(() => setMember(null)); }, [scoped]);
-  if (scoped) return <Suspense fallback={<div className="boot" role="status" aria-label="Opening your help"><Mark size={54} animate /></div>}><Sponsored fixture={fixture} /></Suspense>;
-  const bar = fixture ? <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div> : null;
+  if (scoped) return <Suspense fallback={<div className="boot" role="status" aria-label="Opening your help"><Mark size={54} animate /></div>}><Sponsored fixture={fixture} tour={tour} /></Suspense>;
+  const bar = tour ? <TourBar /> : fixture ? <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div> : null;
   if (member === undefined) return <>{bar}<div className="boot" role="status" aria-label="Opening Twillby"><Mark size={54} animate /></div></>;
   if (!member) return <>{bar}<Landing path={path} onAuth={m => { setMember(m); if (location.pathname === '/') history.replaceState(null, '', '/app'); }} /></>;
   return <>{bar}<AppProvider member={member} onSignOut={() => setMember(null)}>{() => <Shell member={member} />}</AppProvider></>;
+}
+
+/** The public sample tour is always labelled: nothing here is real, and the way out is one click. */
+export function TourBar() {
+  return <div className="fixture-bar tour-bar" role="note">Sample tour · made-up data, no real funds · <a href="/?exit-tour=1">Exit the tour</a></div>;
 }
 
 /** Which workspace the person is in decides what the rail offers: a founder runs a campaign, an expert works cases, a customer finds help. */

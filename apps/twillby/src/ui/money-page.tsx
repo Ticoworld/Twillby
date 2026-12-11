@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {api} from '../api.js';
 import type {MemberReward} from '../consumer-data.js';
 import {Icon, Mark} from './art.js';
@@ -17,10 +17,13 @@ export function Money() {
   const d = data!;
   const earn = useEarnings();
   const payoutSetup = location.search.includes('for=payout');
-  const [tools, setTools] = useState(payoutSetup);
+  const [tools, setTools] = useState(false);
   const [payout, setPayout] = useState<MemberReward | null>(null);
   const [busy, act] = useAction(run);
   const s = earn.summary;
+  const hasAccount = !!s?.accounts?.some(a => a.state !== 'closed');
+  // Someone sent here to get paid sees the connect steps at once, unless an account is already connected.
+  useEffect(() => { if (payoutSetup && s && !hasAccount) setTools(true); }, [!!s, hasAccount]);
   const shared = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, milestone: a.milestone, view: d.programmes.find(v => v.programme.id === pid)}))).filter(x => x.view);
   const covered = new Set(shared.map(x => x.view!.programme.id));
   const grants = d.access.map(g => ({g, offer: d.programmes.flatMap(v => v.offers).find(o => o.id === g.offer_id)})).filter(x => x.offer && !covered.has(d.programmes.find(v => v.offers.some(o => o.id === x.g.offer_id))?.programme.id ?? ''));
@@ -34,7 +37,7 @@ export function Money() {
   });
   return <div className="page">
     <div className="page-head"><div><h1>{payoutSetup ? "Payouts" : "Funds"}</h1></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
-    <div className="hello">
+    <div className="hello" style={payoutSetup ? {gridTemplateColumns: 'minmax(0,1fr)', maxWidth: 680} : undefined}>
       {!payoutSetup && <div className="panel col allow"><span className="eyebrow">Covered by your sponsors</span><b className="num allow-n">{money(String(allowance))}</b><p className="small muted" style={{margin: 0}}>available for help. Sponsors pay experts directly.</p></div>}
       <div className="panel col allow">
         {earn.ready ? <><span className="eyebrow">Your own account</span><b className="num allow-n">{money(earn.ready.observedLocalShannons ?? '0')}</b><p className="small muted" style={{margin: 0}}>in your own account · {networkName(earn.ready.network)}</p></> :
@@ -42,7 +45,7 @@ export function Money() {
         <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : payoutSetup ? 'Add payout account' : 'Set up'}</button></div>
     </div>
 
-    <div className="split">
+    <div className="split" style={payoutSetup ? {display: 'block', maxWidth: 680} : undefined}>
       <div className="col" style={{gap: 6, minWidth: 0}}>
     {!payoutSetup && (shared.length > 0 || grants.length > 0) && <section className="section"><header><h2>Sponsored access</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))'}}>
       {shared.map(({al, milestone, view}) => { const lim = BigInt(al.spending_limit), left = BigInt(al.remaining); const gone = al.revoked_at ? 'Withdrawn by your sponsor' : Date.parse(al.expires_at) <= Date.now() ? 'Expired' : '';
@@ -80,7 +83,7 @@ export function Money() {
     </div>
 
     <Sheet open={tools} onClose={() => setTools(false)} title={payoutSetup ? 'Payout account' : 'Your account'}>
-      <p className="small muted">{payoutSetup ? 'You need a payout account to be paid for your services. Add a Fiber account you control and prove it is yours by signing a small test invoice. You never pay that invoice.' : 'Optional. Sponsored help and rewards work without any of this.'}</p>
+      <p className="small muted">{payoutSetup && hasAccount ? 'Your payout account is connected. Withdraw or close it below. Earnings from sponsors arrive here as work is delivered.' : payoutSetup ? 'You need a payout account to be paid for your services. Add a Fiber account you control and prove it is yours by signing a small test invoice. You never pay that invoice.' : 'Optional. Sponsored help and rewards work without any of this.'}</p>
       <BrowserAccount onChange={reload} />
       <OwnerAccount run={run} onChange={async () => { await reload(); }} />
       <ExternalAccount run={run} summary={s} reload={reload} notify={m => toast(m)} />
