@@ -29,7 +29,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    return res.status(message==='Organizer access required'||message==='Responsible provider required'||message==='Outcome authority required'?403:safe?409:503).json({error:safe?message:'Service temporarily unavailable. Your original request and receipt are preserved.'});
   }
  };
- type Availability={availability:'reachable'|'unavailable'|'disabled';public_media_ready:boolean|null;checked_at:string|null};
+ type Availability={availability:'reachable'|'unavailable'|'disabled';public_media_ready:boolean|null;checked_at:string|null;settlementAssetId?:string};
  const providerCache=new Map<string,{result:Promise<Availability>;until:number}>();
  const providerAvailability=async(profileId:string):Promise<Availability>=>{
   const profile=(await pool.query('SELECT endpoint,destination,network,enabled FROM commerce_provider_profiles WHERE id=$1',[profileId])).rows[0];
@@ -40,7 +40,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    try{
     const info=await config.provider(profile).request('/profile',undefined,5000);
     if(info.destination===profile.destination&&info.network===profile.network)
-     return {availability:'reachable',public_media_ready:info.publicMediaReady===true,checked_at:new Date().toISOString()};
+     return {availability:'reachable',settlementAssetId:typeof info.settlementAssetId==='string'?info.settlementAssetId:'CKB',public_media_ready:info.publicMediaReady===true,checked_at:new Date().toISOString()};
    }catch{}
    return {availability:'unavailable',public_media_ready:null,checked_at:new Date().toISOString()};
   })();
@@ -186,13 +186,23 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   GROUP BY sponsor.id,sponsor.name,profile.network,a.settlement_asset_id ORDER BY sponsor.name,sponsor.id,profile.network,a.settlement_asset_id`,[user])).rows)));
  router.get('/profiles',route(async(_req,res,user)=>{
   const profiles=(await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows;
-  return res.json(await Promise.all(profiles.map(async profile=>({...profile,...await providerAvailability(profile.id)}))));
+  return res.json(await Promise.all(profiles.map(async profile=>{
+   const observation=await providerAvailability(profile.id);
+   const approved=(await pool.query('SELECT asset_id FROM commerce_provider_settlement_assets WHERE profile_id=$1',[profile.id])).rows;
+   const assetIds=approved.length?approved.map(row=>String(row.asset_id)):['CKB'];
+   const assets=assetIds.map(settlementAssetId=>({settlementAssetId,state:observation.availability==='reachable'&&observation.settlementAssetId===settlementAssetId?'reachable':'unavailable'}));
+   return {...profile,...observation,assets};
+  })));
  }));
  const programmeOffers=async(user:string,programme:string,allowed?:ReadonlySet<string>)=>{
   const offers=await listCommerceOffers(pool,user,programme);
   return Promise.all(offers.filter(offer=>!allowed||allowed.has(offer.id)).map(async offer=>{
    const provider_availability=await providerAvailability(offer.profile_id);
    const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
+   const unsupportedAsset=offer.settlement_asset_id!=='CKB'&&
+    (offer.kind!=='resource'||provider_availability.settlementAssetId!==offer.settlement_asset_id);
+   if(unsupportedAsset)return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,
+    available:false,availabilityReason:'The provider has no verified route for this payment asset and service.'};
    return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
   }));
  };

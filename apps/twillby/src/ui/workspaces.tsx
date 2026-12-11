@@ -233,9 +233,9 @@ export function Provider({member}: {member: Member}) {
 const READY: Record<string, [string, string]> = {ready: ['Ready to receive', 'on'], not_ready: ['Needs setup', 'wait'], unsupported: ['Not supported yet', 'wait']};
 /** Whether this provider can be paid in each asset. A campaign pays in one asset, so a service in a campaign needs the provider ready for that asset.
  *  Shown only when the server reports per-asset readiness; otherwise payouts are CKB only and there is nothing to add. */
-function Readiness({profiles}: {profiles: {id: string; name: string; assets?: {assetId: string; state: string}[]}[]}) {
+function Readiness({profiles}: {profiles: {id: string; name: string; assets?: {settlementAssetId: string; state: string}[]}[]}) {
   const {get} = useAssets();
-  const rows = profiles.flatMap(p => (p.assets ?? []).map(a => ({key: p.id + a.assetId, name: p.name, asset: get(a.assetId), state: a.state})));
+  const rows = profiles.flatMap(p => (p.assets ?? []).map(a => ({key: p.id + a.settlementAssetId, name: p.name, asset: get(a.settlementAssetId), state: a.state})));
   if (!rows.length) return null;
   return <ul className="olist" aria-label="Receiving by asset" style={{marginTop: 8}}>{rows.map(r => { const [label, tone] = READY[r.state] ?? [r.state, 'wait']; return <li key={r.key}><span className="grow"><b>{r.asset.symbol}</b><small className="muted" style={{display: 'block'}}>{profiles.length > 1 ? r.name + ' · ' : ''}{r.asset.testnet ? 'Test asset, no real-world value' : r.asset.name}</small></span><span className={'status ' + tone}>{label}</span></li>; })}</ul>;
 }
