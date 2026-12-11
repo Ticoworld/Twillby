@@ -177,7 +177,7 @@ export function TreasuryPanel({communityId, run, refresh, compact}: {communityId
   return <div className="col">
     <details className="more" open={compact ? undefined : !treasuries.length && !t.loading}><summary>{treasuries.length ? 'Funding account connected' : compact ? 'Connect a funding account' : 'Connect a funding account'}</summary>
       <ol className="small muted" style={{margin: '8px 0 0', paddingLeft: 20, display: 'grid', gap: 4}}>
-        <li><b>Prove the account is yours.</b> {routes.some(r => r.enrollmentCodeRequired === false) ? 'Your Pudge account is verified, so the routes below are claimed without a code.' : 'Verify your Pudge account on the Funds page, or use the route ID and one-time code the Twillby team gives you.'}</li>
+        <li><b>Prove the account is yours.</b> {routes.some(r => r.enrollmentCodeRequired === false) ? 'Your Pudge account is verified, so the routes below are claimed without a code.' : <> <a href="/app/wallet?for=payout" target="_blank" rel="noreferrer">Verify your Pudge account in Funds (opens a new tab)</a>, then return here and reload to see your approved routes. If you were issued a route ID and code, enter them below.</>}</li>
         <li><b>Choose an approved route.</b> A route is a funding account the Twillby team has checked and admitted. It fixes the currency your campaign is paid in.</li>
         <li><b>Add funds, then wait.</b> A deposit only counts once the payment network shows spendable capacity. That can take a few minutes, and the Funding panel says when it is ready.</li>
         <li><b>Make sure an expert can be paid.</b> Services in this currency need a provider who has enabled it. The Funding panel lists who can.</li>

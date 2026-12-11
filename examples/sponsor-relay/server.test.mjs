@@ -20,12 +20,14 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
     },
   };
   const cases = new Map();
+  const receipt = {accepted:true,case_id:'first-case',spent_shannons:'100000',paid_agreements:1,verified_at:'2026-12-11T12:00:00.000Z',time_to_milestone_seconds:42,cost_per_verified_milestone_shannons:'100000'};
+  let receiptKey;
   const fetchLocal = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     assert.equal(options.headers.authorization, 'Bearer ' + trialSecret);
     const body = JSON.parse(options.body);
     if (url.endsWith('/handoff/status')) {
-      return cases.has(body.requestKey) ? Response.json({accepted: true}) : new Response(null, {status: 404});
+      return cases.has(body.requestKey) ? Response.json(body.requestKey===receiptKey?receipt:{accepted: true}) : new Response(null, {status: 404});
     }
     assert.equal(url, twillby + '/api/sponsor-integrations/session');
     const previous = cases.get(body.requestKey);
@@ -83,6 +85,16 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
     assert.equal((await request('/help', '192.0.2.2', cookie(second))).status, 303);
     assert.equal(cases.size, 2);
     assert.equal(new Set(cases.values()).size, 2);
+    [receiptKey]=cases.keys();
+    const getReceipt = cookie => fetchLocal('http://127.0.0.1:'+server.address().port+'/receipt',{headers:cookie?{cookie}:{}});
+    assert.equal((await getReceipt()).status,404);
+    assert.equal((await getReceipt(cookie(second))).status,404);
+    const download=await getReceipt(cookie(first));
+    assert.match(download.headers.get('content-disposition'),/attachment/);
+    const row=await download.json();
+    assert.equal(row.caseId,receipt.case_id);
+    assert.equal(row.spentShannons,'100000');
+    assert.equal(row.costPerVerifiedOutcomeShannons,'100000');
     await stop();
     await start();
     assert.equal((await request('/trial', '192.0.2.3')).status, 409);

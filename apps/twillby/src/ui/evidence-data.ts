@@ -20,12 +20,22 @@ export type Payment = {
 
 export const EXPLORER = 'https://pudge.explorer.nervos.org/transaction/';
 
-export const AS_OF = 'December 11, 2026';
+export const AS_OF = 'December 12, 2026';
 
-const CS: Source = {doc: 'docs/operations/CURRENT_STATE.md', section: 'Public SUSD admission'};
-const ISO: Source = {doc: 'docs/operations/CURRENT_STATE.md', section: 'Fresh Pudge pair and direct settlement'};
+const CS: Source = {doc: 'docs/operations/RELEASE_HISTORY_THROUGH_WO010B.md', section: 'Public SUSD admission'};
+const WO010C: Source = {doc: 'docs/operations/CURRENT_STATE.md', section: 'WO-010C release qualification'};
+const HISTORY = 'docs/operations/RELEASE_HISTORY_THROUGH_WO010B.md';
+const ISO: Source = {doc: HISTORY, section: 'TW-WO-010A commercial checkpoint'};
 
 export const PAYMENTS: Payment[] = [
+  {cls: 'public', date: '2026-12-11', where: 'Public Relay trial, build f0a216d', service: 'Inventory Webhook Recovery Guide', amount: '100,000 shannons', fee: '0',
+    hash: '0xf06244bdcad69dfa0bc4e106fe0803d7959a62ac823f715dd1b6a223df92ffee', result: 'Sender Success, recipient invoice Paid', src: WO010C},
+  {cls: 'public', date: '2026-12-11', where: 'Public merchant practice programme, build f0a216d', service: 'Practice checklist', amount: '0.01 SUSD', fee: '0',
+    hash: '0x1f3fe815ce2a2a78caad6bb2997d05539e97570b99082508650af0501bd1f1c2', result: 'Sender Success, recipient invoice Paid', src: WO010C},
+  {cls: 'isolated', date: '2026-12-11', where: 'Paired LiveKit, build e525151', service: 'First metered unit after reconnect', amount: '0.01 SUSD', fee: '0',
+    hash: '0x9c0f87470df7986ffbc1810e5415f3f973943e3cdb735574fc961bbda641c9b4', result: 'Sender Success, recipient invoice Paid', src: WO010C},
+  {cls: 'isolated', date: '2026-12-11', where: 'Paired LiveKit, build e525151', service: 'Metered unit after reloading a paid session', amount: '0.01 SUSD', fee: '0',
+    hash: '0xe404cac2aa267489aa17965d8101abd928e797bd7be6af7696c9f83183059045', result: 'Sender Success, recipient invoice Paid', src: WO010C},
   {cls: 'public', date: '2026-12-11', where: 'Public site, build 8bf30cd, SUSD practice programme', service: 'Resource (guide)', fee: '0', ms: 164, msNote: 'native sender session',
     hash: '0xaef6b4cdeac1176850c8171d36b8847a702fd2ec6024e31bdfe9f797f3a9f57e', result: 'Sender Success, provider invoice Paid', src: CS},
   {cls: 'public', date: '2026-12-11', where: 'Public site, build 8bf30cd, SUSD practice programme', service: 'Accepted review', fee: '0', ms: 5021, msNote: 'native sender session, includes the hold until acceptance',
@@ -33,11 +43,11 @@ export const PAYMENTS: Payment[] = [
   {cls: 'public', date: '2026-12-11', where: 'Public site, build 8bf30cd, SUSD practice programme', service: 'Metered live session', fee: '0', ms: 252, msNote: 'native sender session for one metered payment',
     hash: '0x20cbf024eab908d6f09f95d7d5b6338aed4e0b2db3b31b3b532009052907fc9a', result: 'Sender Success, provider invoice Paid', src: CS},
   {cls: 'public', date: '2026-12-11', where: 'Public site, independent expert on a second sponsor’s route', service: 'Resource (guide)', amount: '100,000 shannons', fee: '0',
-    hash: '0x1c473f4c54362cda510b513f3b0a7b8b2050d18a2cef620c1df35fe30ab5de74', result: 'Success at the second sponsor, Paid on the expert’s own invoice', src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'Evidence and priorities'}},
+    hash: '0x1c473f4c54362cda510b513f3b0a7b8b2050d18a2cef620c1df35fe30ab5de74', result: 'Success at the second sponsor, Paid on the expert’s own invoice', src: {doc: HISTORY, section: 'WO-010A and WO-010B integration'}},
   {cls: 'public', date: '2026-12-11', where: 'Public site, merchant-confirmed benefit', service: 'Redeemed benefit', amount: '100,000 shannons', fee: '0', hashEnd: '161e50f3',
-    result: 'Sender Success, expert Paid. The visits that unlocked it were fixture visits.', src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'Evidence and priorities'}},
+    result: 'Sender Success, expert Paid. The visits that unlocked it were fixture visits.', src: {doc: HISTORY, section: 'WO-010A and WO-010B integration'}},
   {cls: 'public', date: '2026-12-11', where: 'Public Relay trial', service: 'Recovery guide', amount: '100,000 shannons', fee: '0', hashEnd: 'b04e87e6',
-    result: 'Sender Success, recipient Paid. Relay then recorded successful inventory verification.', src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'Code-free public trial'}},
+    result: 'Sender Success, recipient Paid. Relay then recorded successful inventory verification.', src: {doc: HISTORY, section: 'Code-free public trial'}},
   {cls: 'public', date: '2026-12-10', where: 'Public site, build b6aa334, Relay and Inspector', service: 'Metered live session', amount: '100,000 shannons', fee: '0', hashEnd: 'a7da4320',
     result: 'Sender Success, provider Paid', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Actual Pudge and LiveKit'}},
   {cls: 'public', date: '2026-12-10', where: 'Public site, build b6aa334, Relay and Inspector', service: 'Requester-accepted review', amount: '200,000 shannons', fee: '0', hashEnd: '512c90c3',
@@ -59,9 +69,13 @@ export const PAYMENTS: Payment[] = [
 export type Reconciliation = {cls: EvidenceClass; date: string; title: string; lines: string[]; caveat?: string; src: Source};
 
 export const RECONCILIATIONS: Reconciliation[] = [
+  {cls: 'isolated', date: '2026-12-11', title: 'Paired LiveKit reconnect', src: WO010C,
+    lines: ['The customer reloaded before the first charge and again after settlement. Both rejoins used fresh consent on the same agreement.', 'Two distinct charges totalled 0.02 SUSD with zero fee. The expired reconnect window left zero reserved.']},
+  {cls: 'public', date: '2026-12-11', title: 'Public release f0a216d', src: WO010C,
+    lines: ['The Relay guide settled 100,000 shannons. The practice checklist settled 0.01 SUSD.', 'Each agreement matched its allowance debit and provider receipt, with zero reserved and zero routing fee.']},
   {cls: 'public', date: '2026-12-11', title: 'Public SUSD practice programme', src: CS,
     lines: ['1 SUSD allocated, with 12 awards capped at 0.03 SUSD each.', 'The canonical ledger recorded 3,000,000 base units (0.03 SUSD) spent with zero reserved after three journeys.', 'Each sender reported Success and each independent provider invoice reported Paid, at zero routing fee.']},
-  {cls: 'public', date: '2026-12-11', title: 'Independent expert, public CKB', src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'Evidence and priorities'},
+  {cls: 'public', date: '2026-12-11', title: 'Independent expert, public CKB', src: {doc: HISTORY, section: 'WO-010A and WO-010B integration'},
     lines: ['Agreement settled 100,000 shannons with zero fee and zero reservation.', 'Provider earnings reconciled to the same principal as the sponsor’s debit.']},
   {cls: 'public', date: '2026-12-10', title: 'Relay and Inspector qualification case', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Actual Pudge and LiveKit'},
     lines: ['450,000 shannons settled and zero reserved for the case.', 'After these runs the ledger held zero open commerce agreements and 40 dispatch claims: 38 settled and 2 failed.'],
@@ -73,11 +87,13 @@ export const RECONCILIATIONS: Reconciliation[] = [
 export type Outcome = {cls: EvidenceClass; date: string; product: string; claim: string; lines: string[]; src: Source};
 
 export const OUTCOMES: Outcome[] = [
+  {cls: 'public', date: '2026-12-12', product: 'Relay (public trial)', claim: 'The Relay receipt matched verified inventory and settled sponsor spend', src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'WO-012A independent trial'},
+    lines: ['The returned customer reproduced the failure and then passed all six inventory replay checks.', 'The receipt reported one paid service, 100,000 shannons in sponsor expenditure and 100,000 shannons per verified outcome. The canonical ledger recorded zero reserved.']},
   {cls: 'public', date: '2026-12-10', product: 'Relay (inventory sync sandbox)', claim: 'Relay’s own replay verified the inventory result', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Actual Pudge and LiveKit'},
     lines: ['Recorded at 13:02:48 WAT, with 450,000 shannons settled across the case.', 'Both human resolution fields were unset: the customer and the sponsor did not report a resolution.']},
   {cls: 'public', date: '2026-12-10', product: 'Relay (inventory sync sandbox)', claim: 'A judge pass opened one guide, then Relay verified the result', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Judge pass'},
     lines: ['Verification recorded at 13:03:49 WAT. The guide settled for 100,000 shannons.', 'The customer entered without a separate Twillby account, through Relay’s scoped link.']},
-  {cls: 'public', date: '2026-12-11', product: 'Relay (public trial)', claim: 'Relay recorded successful inventory verification', src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'Code-free public trial'},
+  {cls: 'public', date: '2026-12-11', product: 'Relay (public trial)', claim: 'Relay recorded successful inventory verification', src: {doc: HISTORY, section: 'Code-free public trial'},
     lines: ['The harness had closed the browser after the click; the same authorization was resumed and settled for 100,000 shannons with zero fee.']},
   {cls: 'public', date: 'Date not recorded', product: 'Workshop Planner', claim: 'Sponsor and customer each recorded an outcome observation for the test case', src: {doc: 'docs/operations/PUBLIC-ACTIVATION-QUALIFICATION.md', section: 'Public Pudge operation'},
     lines: ['The API reported 250,000 shannons of linked expenditure, one confirmed resolution and one achieved milestone.', 'These observations describe the qualification case.']},
@@ -94,7 +110,7 @@ export const MULTIHOP = {
   firstAttempt: 'A first attempt failed: the explicit route’s upstream expiry did not cover the downstream channel’s observed forwarding delta. Its claim was preserved and confirmed terminal before a new invoice was issued.',
   expiry: {hash: '0x212d2431dd2f6b01fdd3b73a47ed561e90bcce07231e064b3e908947bdb9fb2b', note: 'A separate natural-expiry test payment shows committed TLCs after the invoice window elapsed. The native expiry time decodes to December 18, 01:44:21 UTC. It was still Inflight and Received when last recorded.'},
   notIntegrated: 'The commercial routed-payment path and the product’s outcome ledger for routed fees are not integrated. In the product, public payments settle at zero routing fee.',
-  src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'WO-010A and WO-010B integration'},
+  src: {doc: HISTORY, section: 'WO-010A and WO-010B integration'},
 };
 
 export const HUMAN = {
@@ -108,12 +124,11 @@ export const HUMAN = {
 };
 
 export const OPEN_ITEMS: {title: string; body: string; src: Source}[] = [
-  {title: 'An earlier transfer is still in flight', body: 'The original treasury-receiving transfer, hash 0x1919d13a1bae0fcc87a636f3398be94dc74a08070c85fdf545518142ccaf19ca, still reported Inflight at the sender on December 11. Its claims are retained and only its status is being read. (Another record refers to it by a different ending, 49ca; the full hash above is from the probe record.)', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Original transfer and ledger'}},
+  {title: 'An earlier transfer is still in flight', body: 'The original treasury-receiving transfer, hash 0x1919d13a1bae0fcc87a636f3398be94dc74a08070c85fdf545518142ccaf19ca, still reported Inflight at the sender on December 11. Its claims are retained and only its status is being read. The source receipt and sender probe establish the suffix as 19ca. Earlier handoff notes contained a transcription error.', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Original transfer and ledger'}},
   {title: 'Fee-bearing routed commerce is unqualified', body: 'The routed payment above was an operator-assisted native experiment. Routed fees are not yet in the product’s settlement or outcome ledger.', src: MULTIHOP.src},
-  {title: 'Fresh commercial settlement on the newest pair', body: 'The newest signer pair settled directly. A SUSD faucet limit and a CKB faucet refusal prevented a fuller run on that pair.', src: {doc: 'docs/operations/CURRENT_STATE.md', section: 'TW-WO-010A commercial checkpoint'}},
 ];
 
 export const LIMITS = [
   'Fiber payments are off-chain. Their hashes are recorded by the operators; a visitor cannot query them from a public service today. Only channel funding and closing transactions are on-chain and checkable on the Pudge explorer.',
-  'Records are dated and transcribed from the project repository, which is private. They are not live statistics and this page does not read the ledger.',
+  'The downloadable snapshot contains the dated qualification observations and their source references. Figures describe the recorded runs.',
 ];

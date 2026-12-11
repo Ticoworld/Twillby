@@ -124,7 +124,7 @@ test('restricted invite redemption is atomic, single-use and walletless', {skip}
   assert.match(competing.find(x=>x.status==='rejected').reason.message,/allocation/);
   const unused=competing.find(x=>x.status==='fulfilled').value;
   const preview=await activationInvitePreview(f.pool,unused.token);
-  assert.deepEqual(Object.keys(preview).sort(),['allowance_expires_at','expires_at','milestone_definition','programme_name','spending_limit','sponsor_name']);
+  assert.deepEqual(Object.keys(preview).sort(),['allowance_expires_at','expires_at','milestone_definition','programme_name','settlementAssetId','spending_limit','sponsor_name']);
   assert.equal(preview.spending_limit,'600');
   await assert.rejects(f.pool.query('UPDATE programmes SET allocation=599 WHERE id=$1',[f.programme]),/allocation/);
   await revokeActivationInvite(f.pool,f.organizer,unused.invitationId);
@@ -225,7 +225,10 @@ test('concurrent cross-offer caps, definitive fees and outcome attribution', {sk
   await assert.rejects(linkActivationAgreement(f.pool,f.member,other.id,resource.id),/unavailable/);
   await assert.rejects(recordActivationOutcome(f.pool,f.member,blocker.id,{kind:'resolution',status:'resolved',evidence:'Self-attestation'}),/authority/);
   await recordActivationOutcome(f.pool,f.member,blocker.id,{kind:'customer_report',status:'resolved',evidence:'The original test now passes.'});
-  assert.deepEqual(await activationMetrics(f.pool,f.organizer,f.programme),{
+  const {sponsoredSpendByService,...metrics}=await activationMetrics(f.pool,f.organizer,f.programme);
+  assert.equal(sponsoredSpendByService.reduce((sum,row)=>sum+BigInt(row.spentUnits),0n),306n);
+  assert.deepEqual(metrics,{
+   settlementAssetId:'CKB',
    programme_spent_shannons:'306',sponsored_commerce_spent_shannons:'306',blocker_linked_spent_shannons:'306',
    confirmed_resolved_blockers:'0',blockers_with_achieved_milestone:'0',cost_per_confirmed_resolution_shannons:null,verified_milestones:'0',verified_milestone_spend_shannons:'0',cost_per_verified_milestone_shannons:null,
   });
@@ -393,5 +396,47 @@ test('worker restart reconciles the original shared-allowance payment exactly on
  }finally{
   await worker?.stop();
   await f.cleanup();
+ }
+});
+
+test('service expenditure groups every sponsored agreement by programme and asset', {skip}, async()=>{
+ const f=await commerceFixture('resource','pudge-testnet');
+ const [physical,treasury,programme,offer]=Array.from({length:4},()=>randomUUID());
+ try{
+  const asset='udt:'+'43'.repeat(32);
+  await f.pool.query("INSERT INTO settlement_assets(id,symbol,name,decimals,kind,network_genesis,type_script) VALUES($1,'TEST','Test token',8,'udt',$2,$3) ON CONFLICT DO NOTHING",[asset,'0x'+'43'.repeat(32),{args:'0x43'}]);
+  await f.pool.query(`INSERT INTO physical_treasury_accounts(id,network_genesis,node_public_key,asset,observed_available,observed_at,enabled)
+   SELECT $1,network_genesis,node_public_key,$2,observed_available,clock_timestamp(),true FROM physical_treasury_accounts WHERE id=$3`,[physical,asset,f.physical]);
+  await f.pool.query(`INSERT INTO treasury_accounts(id,community_id,custody_description,adapter_reference,physical_account_id,settlement_asset_id)
+   VALUES($1::uuid,$2,'Disposable fixture',$1::uuid::text,$3,$4)`,[treasury,f.community,physical,asset]);
+  await f.pool.query(`INSERT INTO programmes(id,community_id,treasury_id,name,status,allocation,settlement_asset_id)
+   VALUES($1,$2,$3,'Token programme','published',1000,$4)`,[programme,f.community,treasury,asset]);
+  await f.pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,
+   rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements,state,resource_id)
+   SELECT $1,$2,profile_id,host_id,host_account_id,kind,title,brief,
+   rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements,state,resource_id FROM commerce_offers WHERE id=$3`,[offer,programme,f.offer]);
+  for(const [target,service,payer,denomination,amount] of [[f.programme,f.offer,f.physical,'CKB',3],[programme,offer,physical,asset,7]]){
+   await f.pool.query(`INSERT INTO commerce_agreements(id,offer_id,programme_id,member_id,funding,physical_account_id,
+    idempotency_key,cap_shannons,max_fee_shannons,rate_shannons,unit_seconds,max_units,reserved_shannons,spent_shannons,state,settlement_asset_id)
+    SELECT gen_random_uuid(),$1,$2,$3,'sponsored',$4,'history-'||$2::uuid::text||'-'||sequence,100,0,100,5,1,0,$5,'finished',$6
+    FROM generate_series(1,130) sequence`,[service,target,f.member,payer,amount,denomination]);
+   const report=await activationMetrics(f.pool,f.organizer,target);
+   const expected=String(130*amount);
+   assert.equal(report.settlementAssetId,denomination);
+   assert.equal(report.sponsored_commerce_spent_shannons,expected);
+   assert.equal(report.sponsoredSpendByService.length,1);
+   assert.equal(report.sponsoredSpendByService[0].offerId,service);
+   assert.equal(report.sponsoredSpendByService[0].runs,'130');
+   assert.equal(report.sponsoredSpendByService[0].spentUnits,expected);
+   await assert.rejects(activationMetrics(f.pool,f.member,target),/Organizer access required/);
+  }
+ }finally{
+  try{
+   await f.pool.query('DELETE FROM commerce_agreements WHERE programme_id=$1',[programme]);
+   await f.pool.query('DELETE FROM commerce_offers WHERE id=$1',[offer]);
+   await f.pool.query('DELETE FROM programmes WHERE id=$1',[programme]);
+   await f.pool.query('DELETE FROM treasury_accounts WHERE id=$1',[treasury]);
+   await f.pool.query('DELETE FROM physical_treasury_accounts WHERE id=$1',[physical]);
+  }finally{await f.cleanup();}
  }
 });

@@ -97,7 +97,7 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 /* ───────── controls ───────── */
 .btn{--bg-btn:var(--ink);--fg-btn:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font-weight:700;background:var(--bg-btn);color:var(--fg-btn);transition:transform .35s var(--spring),box-shadow .2s,opacity .2s,background .2s;position:relative;overflow:hidden;white-space:nowrap}
 .btn:hover{transform:translateY(-1px)} .btn:active{transform:scale(.96)}
-.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+.btn.btn[disabled]{background:var(--surface-2);color:var(--ink);opacity:1;transition:none;box-shadow:none;outline:1px solid currentColor;outline-offset:-1px;cursor:not-allowed;transform:none}
 .btn.primary{--bg-btn:var(--violet);--fg-btn:#fff;box-shadow:0 8px 22px -6px color-mix(in srgb,var(--violet) 70%,transparent)}
 .btn.soft{--bg-btn:var(--surface-2);--fg-btn:var(--ink)}
 .btn.line{--bg-btn:transparent;--fg-btn:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-2)}

@@ -110,7 +110,7 @@ export function PassPage({cycleId}: {cycleId: string}) {
     const t = setInterval(() => { if (!document.hidden) void load(); }, 5000); return () => clearInterval(t);
   }, [cycleId]);
   if (gone && !status) return <div className="page narrow"><Empty spot="offline" title="This programme is not open"><p>The link may be old, or the business has closed it. Ask them for a current link.</p><a className="btn soft" href="/app">Back home</a></Empty></div>;
-  if (!status) return <div className="page narrow"><div className="skel" style={{height: 280}} /></div>;
+  if (!status) return <div className="page narrow" role="status" aria-busy="true"><h1>Opening your pass</h1><div className="skel" style={{height: 280}} /></div>;
   const s = status, who = name || 'the business', unlocked = s.state === 'unlocked';
   const use = () => act(async () => { const r = await api<{path: string}>('/commerce/merchant-benefits/' + cycleId + '/handoff', 'POST', {}); location.assign(r.path); });
   return <div className="page narrow passpage">

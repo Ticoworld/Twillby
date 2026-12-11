@@ -108,7 +108,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
 }
 
 export async function getCommerceAgreement(pool:Pool,user:string,id:string){
- const agreement=(await pool.query(`SELECT a.*,a.cap_shannons AS "capUnits",a.spent_shannons AS "spentUnits",a.reserved_shannons AS "reservedUnits",a.max_fee_shannons AS "maxFeeUnits",a.settlement_asset_id AS "settlementAssetId",o.title,o.brief,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,p.community_id,pr.destination,pr.endpoint,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN programmes p ON p.id=a.programme_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1 AND (a.member_id=$2 OR o.host_id=$2 OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=p.community_id AND m.user_id=$2 AND m.role='organizer'))`,[id,user])).rows[0];
+ const agreement=(await pool.query(`SELECT a.*,a.cap_shannons AS "capUnits",a.spent_shannons AS "spentUnits",a.reserved_shannons AS "reservedUnits",a.max_fee_shannons AS "maxFeeUnits",a.session_entered_at AS "sessionEnteredAt",a.settlement_asset_id AS "settlementAssetId",o.title,o.brief,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,p.community_id,pr.destination,pr.endpoint,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN programmes p ON p.id=a.programme_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1 AND (a.member_id=$2 OR o.host_id=$2 OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=p.community_id AND m.user_id=$2 AND m.role='organizer'))`,[id,user])).rows[0];
  if(!agreement)throw Error('Commercial agreement not found');
  if(agreement.funding==='personal')agreement.owner_grant_bound=Boolean((await pool.query('SELECT 1 FROM commerce_owner_grants WHERE agreement_id=$1',[id])).rowCount);
  const units=(await pool.query('SELECT id,sequence,input,amount_shannons,max_fee_shannons,state,payment_hash,received_at,outcome_deadline,decision,delivery,provider_receipt,actual_fee_shannons,created_at,finalized_at FROM commerce_units WHERE agreement_id=$1 ORDER BY sequence',[id])).rows;
@@ -151,14 +151,22 @@ export async function expireCommerceSponsorship(pool:Pool,id:string){
   await stopLocked(client,agreement,'Sponsorship expired or revoked');return true;
  });
 }
-export async function consentCommerce(pool:Pool,user:string,id:string){
+export async function consentCommerce(pool:Pool,user:string,id:string,mode:'start'|'heartbeat'='start'){
  return transaction(pool,async client=>{
   const agreement=(await client.query('SELECT * FROM commerce_agreements WHERE id=$1 AND member_id=$2 FOR UPDATE',[id,user])).rows[0];
   if(!agreement||!['authorized','active'].includes(agreement.state))throw Error('Session authorization has stopped');
   if(!await sponsorshipActive(client,agreement))throw Error('Sponsored service authorization required');
-  if(agreement.state==='active'&&await retainSponsoredSession(client,agreement)&&
-    Date.now()>=+agreement.lease_until+sponsoredReconnectMs)throw Error('Session authorization has stopped');
-  return (await client.query("UPDATE commerce_agreements SET state='active',lease_until=now()+interval '5 seconds' WHERE id=$1 RETURNING *",[id])).rows[0];
+  const scopedSession=await retainSponsoredSession(client,agreement);
+  if(scopedSession&&mode==='heartbeat'&&
+     (agreement.state!=='active'||+agreement.lease_until<=Date.now()))throw Error('Session needs fresh consent');
+  if(scopedSession&&agreement.state==='active'&&
+     Date.now()>=+agreement.lease_until+sponsoredReconnectMs)throw Error('Session authorization has stopped');
+  const result=await client.query(`UPDATE commerce_agreements a SET state='active',
+   lease_until=clock_timestamp()+interval '5 seconds',
+   session_entered_at=CASE WHEN $2='start' AND o.kind='session'
+     THEN COALESCE(a.session_entered_at,clock_timestamp()) ELSE a.session_entered_at END
+   FROM commerce_offers o WHERE a.id=$1 AND o.id=a.offer_id RETURNING a.*`,[id,mode]);
+  return result.rows[0];
  });
 }
 async function stopLocked(client:PoolClient,agreement:any,reason:string){

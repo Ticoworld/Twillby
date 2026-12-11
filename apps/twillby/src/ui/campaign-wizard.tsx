@@ -124,7 +124,7 @@ function Journey({onClose}: {onClose: () => void}) {
               <Button tone="primary" busy={busy} onClick={claimGrant}>Use {money(grant.max_allocation_shannons)} of testnet funding</Button></div>
               : funding.value?.options.some(o => o.kind === 'testnet_grant') ? <p className="notice">Your free testnet funding has been used or the pool is exhausted. Connect your own funded account below.</p> : null}
             <div className="panel col fund-choice"><div className="row between wrap"><b>Your own funded account</b><span className="tag violet">Dedicated</span></div>
-              <small className="muted">For a campaign beyond a demo. You fund an account with test CKB and the operator verifies it, then gives you an enrollment code.</small>
+              <small className="muted">Use a dedicated funded Pudge account. Prove control of its signer and connect the route once it is approved. Routes assigned by code can still be connected here.</small>
               <TreasuryPanel compact communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div></div> : <>
             {usedGrant && <div className="panel col fund-choice"><b>Your shared testnet funding already backs a campaign</b><small className="muted">It supports one campaign. To open another, connect your own funded account.</small>
               <TreasuryPanel compact communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div>}

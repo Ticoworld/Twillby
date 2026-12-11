@@ -49,7 +49,7 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
     {tour ? <TourBar /> : fixture && <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div>}
     <header className="sp-top"><Logo size={24} /><span className="grow" /><span className="tag"><i style={{background: 'var(--mint)'}} />Test funds only</span></header>
     <main className="sp-main">
-      {gate === 'loading' && <div className="sp-card" role="status" aria-label="Opening your help"><div className="skel" style={{height: 120}} /></div>}
+      {gate === 'loading' && <div className="sp-card" role="status" aria-busy="true"><h1>Opening your help</h1><div className="skel" style={{height: 120}} /></div>}
       {gate === 'link' && <Ended title="This link has been used or has expired" body="For your security each link works once and only for a few minutes. Go back to the product you came from and ask for help again." />}
       {gate === 'ended' && benefitSponsor() ? <Ended title="This benefit has ended" body={'The time to use it is over, so nothing more can be started. Anything you already used stays with you. Go back to ' + (benefitSponsor() === '1' ? 'the product you came from' : benefitSponsor()) + ' to see what is available now.'} /> : gate === 'ended' && <Ended title="Your help session has ended" body="Sessions last at most eight hours. Go back to the product you came from and open help again. Your task and anything already delivered will be waiting." />}
       {gate === 'ready' && c && <Case c={c} reload={load} run={run} notice={notice} back={back} onLogout={async () => { await api(S + '/logout', 'POST', {}).catch(() => {}); try { sessionStorage.removeItem('twillby:sponsored:benefit'); } catch { /* private mode */ } setGate('ended'); }} />}
@@ -219,6 +219,7 @@ function NextStep({c, back}: {c: Case; back: {url: string; host: string} | null}
 function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload: () => Promise<Case>}) {
   const money = useAssetMoney(c.settlementAssetId), asset = money.asset;
   const [a, setA] = useState<any>(null), [media, setMedia] = useState<any>(null), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
+  const [microphoneError, setMicrophoneError] = useState(false);
   const stopped = useRef(false), consenting = useRef(false), cur = useRef<any>(null);
   const get = async () => { const r = await api<any>(S + '/commerce/agreements/' + id); cur.current = r; setA(r); if (['stopping', 'finished', 'failed'].includes(r.state)) { consenting.current = false; setMedia(null); } return r; };
   useEffect(() => {
@@ -236,14 +237,23 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
   const act = async (fn: () => Promise<unknown>) => { setBusy(true); await run(fn); setBusy(false); };
   const refresh = async () => { await get(); await reload(); };
   const join = () => act(async () => {
+    setMicrophoneError(false);
+    if (!consenting.current) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+        stream.getTracks().forEach(track => track.stop());
+      } catch {
+        setMicrophoneError(true);
+        return;
+      }
+    }
     stopped.current = false;
     const token = await api(S + '/commerce/agreements/' + id + '/media-token', 'POST', {});
     await api(S + '/commerce/agreements/' + id + '/start', 'POST', {});
     consenting.current = true; setMedia(token); await refresh();
   });
   const stop = () => act(async () => { stopped.current = true; consenting.current = false; setMedia(null); await api(S + '/commerce/agreements/' + id + '/stop', 'POST', {}); await refresh(); });
-  // Once a session has been entered, coming back is a rejoin whatever the server's state is after the 5 s consent lapses.
-  const joined = a.state === 'active' || (a.units ?? []).length > 0 || BigInt(a.spent_shannons ?? 0) > 0n;
+  const joined = Boolean(a.sessionEnteredAt);
   const late = unit?.outcome_deadline && !unit.delivery && !terminal && Date.parse(unit.outcome_deadline) < Date.now();
   const secs = unit?.outcome_deadline ? Math.max(0, Math.ceil((Date.parse(unit.outcome_deadline) - Date.now()) / 1000)) : 0;
   const decide = (decision: 'settle' | 'cancel') => act(async () => { await api(S + '/commerce/units/' + unit.id + '/decision', 'POST', {decision}); await refresh(); });
@@ -255,7 +265,8 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
       {terminal ? <span className={'tag ' + (a.state === 'failed' ? 'rose' : 'mint')}>{a.state === 'failed' ? 'Not completed' : 'Finished'}</span> : kind === 'session' && a.state === 'active' ? <span className="tag rose live"><i />Live</span> : <span className="tag sun">In progress</span>}</div>
 
     {kind === 'session' && !terminal && <>
-      <p className="sp-state">{a.state === 'active' ? 'Your session is running. You are charged only while you and the expert are both connected.' : a.state === 'stopping' ? 'Stopped. Confirming the last payments. Nothing new is charged.' : 'Ready when you are. Nothing is charged until you and the expert are both connected.'}</p>
+      <p className="sp-state">{a.state === 'active' ? (media ? 'You are charged only while you and the expert are both connected.' : 'Rejoin to continue. No new charges start without your consent.') : a.state === 'stopping' ? 'Stopped. Confirming the last payments. Nothing new is charged.' : 'Ready when you are. Nothing is charged until you and the expert are both connected.'}</p>
+      {microphoneError && <p className="notice warn" role="alert">Allow microphone access in your browser, then try joining again.</p>}
       <div className="sp-stats"><span><small>Used so far</small><b className="num">{money(a.spent_shannons)}</b>{(a.units ?? []).some((u: any) => !['settled', 'failed'].includes(u.state)) && <small>plus a block being confirmed</small>}</span><span><small>Most it can cost</small><b className="num">{money(a.cap_shannons)}</b></span></div>
       {joined && !media && a.state !== 'stopping' && <p className="notice" role="status" style={{margin: 0}}><Icon name="clock" size={18} fill={false} /><span><b>You are not in the room right now.</b> Your session is still open and nothing is charged while you are away. Rejoin to carry on, or end it.</span></p>}
       <div className="row wrap">{a.state !== 'stopping' && <Button tone={media ? 'line' : 'primary'} busy={busy} onClick={() => void join()}>{media ? 'Reconnect audio' : joined ? 'Rejoin session' : 'Join session'}</Button>}

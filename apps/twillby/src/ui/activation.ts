@@ -15,7 +15,10 @@ export type Blocker = {
   verified_milestone?: VerifiedMilestone | null;
 };
 export type VerifiedMilestone = {observed_at: string; evidence: string; time_to_milestone_seconds: number | string};
+export type SponsoredServiceSpend = {offerId: string; title: string; kind: string; host: string; runs: string; open: string; spentUnits: string};
+
 export type Metrics = {
+  settlementAssetId?: string; sponsoredSpendByService?: SponsoredServiceSpend[];
   programme_spent_shannons: string; sponsored_commerce_spent_shannons: string; blocker_linked_spent_shannons: string;
   verified_milestones?: string; verified_milestone_spend_shannons?: string; cost_per_verified_milestone_shannons?: string | null;
   confirmed_resolved_blockers: string; blockers_with_achieved_milestone: string; cost_per_confirmed_resolution_shannons: string | null;

@@ -56,7 +56,11 @@ test('scoped handoff, concurrent reservations, consent, renewal and revocation',
   assert.deepEqual(orders.map(r=>r.status).sort(),[201,409]);
   const agreement=await orders.find(r=>r.ok).json();
   assert.equal(f.metrics().sends,0);
-  assert.equal((await call('/commerce/agreements/'+agreement.id+'/start',{},cookie)).status,200);
+  assert.equal((await call('/commerce/agreements/'+agreement.id+'/consent',{},cookie)).status,409);
+  const entered=await call('/commerce/agreements/'+agreement.id+'/start',{},cookie);
+  assert.equal(entered.status,200);
+  const firstEntry=(await entered.json()).sessionEnteredAt;
+  assert.ok(firstEntry);
   assert.equal((await order()).status,409);
   await f.pool.query("UPDATE commerce_agreements SET lease_until=now()-interval '10 seconds' WHERE id=$1",[agreement.id]);
   assert.equal(await expireSessionConsent(f.pool,agreement.id),undefined);
@@ -75,13 +79,19 @@ test('scoped handoff, concurrent reservations, consent, renewal and revocation',
   const restoredCase=await (await call('/case',undefined,restoredCookie)).json();
   assert.equal(restoredCase.activeAgreement.id,agreement.id);
   assert.equal(restoredCase.activeAgreement.state,'active');
-  assert.equal((await call('/commerce/agreements/'+agreement.id+'/start',{},restoredCookie)).status,200);
+  assert.equal(restoredCase.activeAgreement.sessionEnteredAt,firstEntry);
+  assert.equal((await call('/commerce/agreements/'+agreement.id+'/consent',{},restoredCookie)).status,409);
+  const rejoined=await call('/commerce/agreements/'+agreement.id+'/start',{},restoredCookie);
+  assert.equal(rejoined.status,200);
+  assert.equal((await rejoined.json()).sessionEnteredAt,firstEntry);
   assert.equal(f.metrics().sends,0);
   assert.equal((await f.pool.query('SELECT count(*)::int AS total FROM commerce_agreements WHERE allowance_id=$1',
    [view.allowance.id])).rows[0].total,1);
   assert.equal((await call('/commerce/agreements/'+agreement.id,undefined,restoredCookie)).status,200);
   await f.pool.query("UPDATE commerce_agreements SET lease_until=now()-interval '91 seconds' WHERE id=$1",[agreement.id]);
-  assert.equal((await expireSessionConsent(f.pool,agreement.id)).state,'finished');
+  const expired=await expireSessionConsent(f.pool,agreement.id);
+  assert.equal(expired.state,'finished');
+  assert.equal(expired.session_entered_at.toISOString(),firstEntry);
   assert.equal((await call('/commerce/agreements/'+agreement.id+'/start',{},restoredCookie)).status,409);
   assert.equal((await (await call('/case',undefined,restoredCookie)).json()).activeAgreement,null);
   await issueSponsoredSession(f.pool,integration.secret,terms,true);

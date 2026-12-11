@@ -36,7 +36,7 @@ Both qualification purchases entered a native hold with sender Inflight, provide
 
 The provider recorded the timeout cancellation and the app reconciled the terminal result. The second verification read the original agreement and payment hash.
 
-Migration 039 was applied after a protected dump was restored to an isolated ledger. The previous qualified app and tunnel configurations remain recoverable. The named tunnel now uses `twillby-named-tunnel-release.yml` and forwards Relay to loopback 18964. Restart Relay with the protected `relay-sponsor.private.json` from the deployed release directory. Retain the cookie key and integration credential across restarts so tester sessions and request keys remain usable. Check the Relay health path and Twillby readiness after restarting. The earlier payment ending in `49ca` still reports Inflight.
+Migration 039 was applied after a protected dump was restored to an isolated ledger. The previous qualified app and tunnel configurations remain recoverable. The named tunnel now uses `twillby-named-tunnel-release.yml` and forwards Relay to loopback 18964. Restart Relay with the protected `relay-sponsor.private.json` from the deployed release directory. Retain the cookie key and integration credential across restarts so tester sessions and request keys remain usable. Check the Relay health path and Twillby readiness after restarting. The earlier payment ending in `19ca` still reports Inflight.
 
 ## December 9 integrated public release
 
@@ -47,7 +47,7 @@ The Twillby app, ingress and Relay serve `9ce7ccb050e75bf8c23387aa0b43031e2bc55e
 | Live session | Independent customer and provider browser contexts joined the same LiveKit room. Each received a live remote audio track from the other using synthetic microphone input. The session finished at its cap with two paid blocks, 200,000 shannons spent, zero fee and zero reserved. Agreement `b0cfe8d0-3610-4625-a810-471f65c2e49e`. |
 | Separate-origin Workshop Planner | Browser approved the sponsored kit from a verified Planner request and returned to Planner. A fresh browser check reopened the settled receipt with a fresh Planner challenge and displayed **Payment verified. Your kit is ready.** Agreement `dc5cf160-c66e-4458-858f-ee06949afc83`, 150,000 shannons spent, zero fee and zero reserved. |
 | Relay and organizer reporting | Chromium reopened the existing Relay case, used the Twillby return link and displayed the verified replay and 200,000 shannons in reconciled spend. The organizer Outcomes page displayed product verification and cost per verified milestone. |
-| Native reconciliation | The treasury returned Success and the provider invoice returned Paid for both session blocks and the Planner purchase. Payment hashes end in `e1ed9d73`, `537231e3` and `0b7beb47`. The app database showed zero unfinished commerce units and legacy orders after the run. Retain the separate historical `49ca` claim for status-only reconciliation. |
+| Native reconciliation | The treasury returned Success and the provider invoice returned Paid for both session blocks and the Planner purchase. Payment hashes end in `e1ed9d73`, `537231e3` and `0b7beb47`. The app database showed zero unfinished commerce units and legacy orders after the run. Retain the separate historical `19ca` claim for status-only reconciliation. |
 
 ### Independent tester handoff
 
@@ -71,7 +71,7 @@ Windows logged a system-initiated power-off before the outage. On the retained W
 
 The workstation still has to be powered on, online and signed into the existing Windows account. Power-off recovery was not demonstrated. LiveKit credentials remained usable. The Fiber RPC credentials had expired independently. Renewal preserved every signed policy block and replaced only the expiry. Its files and the supervisor are published with the release. The current cloud authentication failed with `invalid_grant`, so the testnet deployment remains on the retained host.
 
-The independent sponsor payment requirement is open. The current Pudge deployment has one enrolled commerce treasury. A second commerce sponsor needs a separately authorized funded route that reaches the provider. The verified rewards route is scoped to a different purpose. Keep the retained `49ca` claim in status-only reconciliation.
+The independent sponsor payment requirement is open. The current Pudge deployment has one enrolled commerce treasury. A second commerce sponsor needs a separately authorized funded route that reaches the provider. The verified rewards route is scoped to a different purpose. Keep the retained `19ca` claim in status-only reconciliation.
 
 ## Relay judge rescue
 

@@ -8,6 +8,23 @@ const escape = value => String(value).replace(/[&<>"']/g, character =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const opaque = /^[A-Za-z0-9_-]{24,128}$/;
 
+function trialReceipt(progress) {
+  if (!progress?.accepted || !progress.case_id) return null;
+  return {
+    caseId: progress.case_id,
+    task: 'Make inventory sync reliable',
+    network: 'Pudge testnet',
+    settlementAsset: 'CKB',
+    spentShannons: progress.spent_shannons,
+    paidAgreements: progress.paid_agreements,
+    verifiedAt: progress.verified_at,
+    elapsedSeconds: progress.time_to_milestone_seconds,
+    costPerVerifiedOutcomeShannons: progress.cost_per_verified_milestone_shannons,
+    customerReportedResolution: progress.customer_reported_resolution,
+    sponsorConfirmedResolution: progress.confirmed_resolution,
+  };
+}
+
 const ISSUE = 'Relay webhook processing updates the wrong inventory quantity after retries and out-of-order deliveries. Help me design and validate event deduplication, stale-revision handling, and event filtering before enabling inventory sync.';
 
 const deliveries = [
@@ -172,6 +189,22 @@ export function referenceApp(config, readiness) {
     const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-relay=([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})(?:;|$)/);
     let key = cookie && equal(cookie[2],mac('cookie:'+cookie[1])) && (allowed.has(cookie[1]) || isTrial(cookie[1])) ? cookie[1] : undefined;
     let notice = '', result = null, progress = null, benefitProgress = null;
+    let policy = null;
+    const publicTrial = Boolean(key && isTrial(key));
+    if (req.method === 'GET' && path === '/receipt') {
+      if (!publicTrial) { res.writeHead(404); return res.end(); }
+      try {
+        const {progress} = await supportStatus(key);
+        const receipt = trialReceipt(progress);
+        if (!receipt) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, {'Content-Type':'application/json; charset=utf-8',
+          'Content-Disposition':'attachment; filename="relay-outcome-receipt.json"'});
+        return res.end(JSON.stringify(receipt, null, 2));
+      } catch {
+        res.writeHead(503);
+        return res.end('Receipt temporarily unavailable. Try again.');
+      }
+    }
     try {
       if (req.method === 'POST') {
         if (req.headers.origin !== origin) {res.writeHead(403);return res.end();}
@@ -229,7 +262,7 @@ export function referenceApp(config, readiness) {
           res.writeHead(303,{Location:target.href});
           return res.end();
         }else if(path==='/verify'){
-          const policy=Object.fromEntries(['deduplicate','ordering','eventFilter'].map(name=>[name,fields.get(name)]));
+          policy=Object.fromEntries(['deduplicate','ordering','eventFilter'].map(name=>[name,fields.get(name)]));
           if (!['none','sku','event'].includes(policy.deduplicate) ||
               !['arrival','revision'].includes(policy.ordering) || !['all','updates'].includes(policy.eventFilter)) {
             res.writeHead(400);return res.end('Invalid policy');
@@ -256,24 +289,29 @@ export function referenceApp(config, readiness) {
       try{({progress}=await supportStatus(key));}
       catch{notice='Support status is temporarily unavailable. You can still run the inventory replay.';}
     }
+    const receipt = publicTrial ? trialReceipt(progress) : null;
+    const selected = (field, value) => policy?.[field] === value ? ' selected' : '';
     const status=progress?(progress.accepted?'Sponsored access accepted':progress.closed?'Invitation closed':'Invitation issued'):'';
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
     res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relay | Inventory sync sandbox</title>
 <style>body{background:#f0f5f7;color:#132d38;font:16px system-ui;margin:0}header{background:#143440;color:#fff;padding:20px max(20px,calc((100vw - 720px)/2));font-weight:700}main{max-width:720px;margin:auto;padding:28px 20px 48px}section{background:#fff;border:1px solid #cbdde4;border-radius:16px;padding:22px;margin:16px 0}h1{font-size:clamp(32px,7vw,54px);margin:.4em 0}h2{margin-top:0}label,input,button,select{display:block}input,button,select{box-sizing:border-box;padding:12px;border-radius:8px;font:inherit}input,select{width:100%;border:1px solid #71929e;margin:8px 0}button{background:#155b60;color:#fff;border:0;cursor:pointer}ol.steps{padding-left:22px;display:grid;gap:6px}details.pass{margin-top:14px;color:#4b6a75}details.pass summary{cursor:pointer;font-size:14px}details.pass form{margin-top:8px}code{background:#e6f0f1;padding:4px 8px;border-radius:5px}pre{white-space:pre-wrap}.state{padding:10px;background:#e7f4ef;border-radius:8px}a{color:#075f69}</style>
 <header>Relay · Developer sandbox</header><main><h1>Make inventory sync reliable</h1><p>A retailer is about to turn on stock sync. The webhook handler overwrites newer inventory with older deliveries and writes the same event twice. Configure the consumer policy and replay the deliveries before launch.</p>
 ${notice?`<p class="state" role="status">${escape(notice)}</p>`:''}
-<section><h2>Configure the webhook consumer</h2><form action="/verify" method="post">
-<label>Deduplication key<select name="deduplicate"><option value="none">No deduplication</option><option value="sku">Inventory SKU</option><option value="event">Delivery event ID</option></select></label>
-<label>Apply inventory updates by<select name="ordering"><option value="arrival">Delivery arrival order</option><option value="revision">Increasing revision per SKU</option></select></label>
-<label>Process event types<select name="eventFilter"><option value="all">Every event type</option><option value="updates">Stock updates only</option></select></label>
+${!key && trial && Date.now()<Date.parse(trial.endsAt) ? '<p><a href="#sponsored-help">Start the free sponsored trial</a></p>' : ''}
+${publicTrial ? `<section aria-label="Your sponsored task"><h2>Your sponsored task</h2><ol class="steps"><li>${receipt?.paidAgreements ? 'Recovery guide received.' : 'Open the recovery guide in Twillby.'}</li><li><a href="#replay">Apply the guide and replay deliveries</a>.</li><li><a href="#outcome-receipt">Review your expenditure and outcome receipt</a>.</li></ol>${!receipt?.paidAgreements ? '<form action="/help" method="post"><button>Open sponsored guide in Twillby</button></form>' : ''}</section>` : ''}
+<section id="replay"><h2>Configure the webhook consumer</h2><form action="/verify" method="post">
+<label>Deduplication key<select name="deduplicate"><option value="none">No deduplication</option><option value="sku"${selected('deduplicate','sku')}>Inventory SKU</option><option value="event"${selected('deduplicate','event')}>Delivery event ID</option></select></label>
+<label>Apply inventory updates by<select name="ordering"><option value="arrival">Delivery arrival order</option><option value="revision"${selected('ordering','revision')}>Increasing revision per SKU</option></select></label>
+<label>Process event types<select name="eventFilter"><option value="all">Every event type</option><option value="updates"${selected('eventFilter','updates')}>Stock updates only</option></select></label>
 <button>Replay deliveries</button></form>
 ${result?(()=>{const want=[['Inventory A',result.stockA,9],['Inventory B',result.stockB,3],['Writes',result.writes,3],['Duplicates caught',result.duplicates,2],['Stale updates skipped',result.stale,2],['Unrelated events ignored',result.ignored,1]];const good=result.passed===true;return `<div class="state" role="status"><b>${good?'Every check passes. Inventory is correct.':'Not yet. '+want.filter(([,got,exp])=>got!==exp).length+' of 6 checks differ from what the retailer needs.'}</b><ul>${want.map(([name,got,exp])=>`<li>${got===exp?'Pass':'Needs work'}: ${name} is ${got ?? 'unset'}${got===exp?'':', expected '+exp}</li>`).join('')}</ul></div>`;})():''}
 <details><summary>Delivery log and acceptance checks</summary><p>The final inventory must be A=9 and B=3, with exactly three writes, two duplicate deliveries, two stale revisions and one unrelated event.</p><pre>${deliveries.map(event=>escape(JSON.stringify(event))).join('\n')}</pre></details></section>
-${key && key===benefitKey ? `<section><h2>Your benefit progress</h2>${benefitProgress ? `<p>${benefitProgress.progress} of ${benefitProgress.threshold} activities verified.</p><progress aria-label="Verified activities" value="${benefitProgress.progress}" max="${benefitProgress.threshold}"></progress>${benefitProgress.state==='unlocked' ? '<p>Your funded benefit is available.</p><form action="/help" method="post"><button>Use benefit in Twillby</button></form>' : benefitProgress.state==='expired' ? '<p>This benefit has expired.</p>' : benefitProgress.state==='capacity_exhausted' ? '<p>All funded benefits have been allocated.</p>' : '<p>Relay counts a successful verification once.</p>'}` : '<p>Progress is temporarily unavailable.</p>'}</section>` : `<section><h2>Stuck? Get expert help, paid for by Relay</h2><p>${key && (judgeKeys.has(key) || isTrial(key)) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet.</p>${status?`<p class="state">${escape(status)}</p>`:''}
-${progress?.case_id?`<ul><li>Customer reported resolution: ${progress.customer_reported_resolution?'yes':'no'}</li><li>Sponsor confirmed resolution: ${progress.confirmed_resolution?'yes':'no'}</li><li>Relay verified inventory sync: ${progress.verified_at?'yes · '+Number(progress.time_to_milestone_seconds)+' seconds from request':'pending'}</li><li>Reconciled sponsor expenditure: ${escape(progress.spent_shannons)} shannons</li></ul>`:''}
+${publicTrial ? `<section id="outcome-receipt"><h2>Outcome receipt</h2>${receipt ? `<dl><dt>Relay inventory verification</dt><dd>${receipt.verifiedAt ? 'Verified by Relay at '+escape(receipt.verifiedAt)+(Number.isFinite(receipt.elapsedSeconds) ? ' · '+receipt.elapsedSeconds+' seconds from request' : '') : 'Awaiting a passing replay'}</dd><dt>Settled sponsor expenditure</dt><dd>${escape(receipt.spentShannons)} shannons on Pudge</dd><dt>Paid services</dt><dd>${escape(receipt.paidAgreements)}</dd>${receipt.costPerVerifiedOutcomeShannons != null ? `<dt>Cost per verified outcome</dt><dd>${escape(receipt.costPerVerifiedOutcomeShannons)} shannons</dd>` : ''}</dl><p><a href="/receipt" download>Download outcome receipt (JSON)</a></p>` : '<p>Open the sponsored guide first to start this case.</p>'}</section>` : ''}
+${key && key===benefitKey ? `<section><h2>Your benefit progress</h2>${benefitProgress ? `<p>${benefitProgress.progress} of ${benefitProgress.threshold} activities verified.</p><progress aria-label="Verified activities" value="${benefitProgress.progress}" max="${benefitProgress.threshold}"></progress>${benefitProgress.state==='unlocked' ? '<p>Your funded benefit is available.</p><form action="/help" method="post"><button>Use benefit in Twillby</button></form>' : benefitProgress.state==='expired' ? '<p>This benefit has expired.</p>' : benefitProgress.state==='capacity_exhausted' ? '<p>All funded benefits have been allocated.</p>' : '<p>Relay counts a successful verification once.</p>'}` : '<p>Progress is temporarily unavailable.</p>'}</section>` : `<section id="sponsored-help"><h2>Stuck? Get expert help, paid for by Relay</h2><p>${key && (judgeKeys.has(key) || isTrial(key)) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet.</p>${status?`<p class="state">${escape(status)}</p>`:''}
+${progress?.case_id&&!publicTrial?`<ul><li>Customer reported resolution: ${progress.customer_reported_resolution?'yes':'no'}</li><li>Sponsor confirmed resolution: ${progress.confirmed_resolution?'yes':'no'}</li><li>Relay verified inventory sync: ${progress.verified_at?'yes · '+Number(progress.time_to_milestone_seconds)+' seconds from request':'pending'}</li><li>Reconciled sponsor expenditure: ${escape(progress.spent_shannons)} shannons</li></ul>`:''}
 ${!key ? `<ol class="steps"><li><b>Start the free trial.</b> Relay reserves a small sponsored allowance for you.</li><li><b>Open your recovery guide in Twillby.</b> Relay pays the expert. You do not need to sign in or have a wallet.</li><li><b>Come back here</b> and apply it, then replay the deliveries.</li></ol>`:''}
 ${!key && trial && Date.now()<Date.parse(trial.endsAt) ? (()=>{const left=Math.max(0,trial.slots-trialClaims().length);return left>0?`<form action="/trial" method="post"><button>Start the free sponsored trial</button><p><small>${left} of ${trial.slots} places left. This is a test network: the test CKB Relay spends has no monetary value, and nothing real is charged to anyone.</small></p></form>`:'<p class="state" role="status"><b>All public places are taken.</b> You can still configure and replay the webhook consumer above. A private tester pass, if you have one, works below.</p>';})() : !key && trial ? '<p class="state" role="status"><b>The public trial has ended.</b> You can still configure and replay the webhook consumer above.</p>' : ''}
-${key?`<form action="/help" method="post"><button>${progress?'Reopen Twillby':'Request sponsored help'}</button></form><p><small>Your place is saved in this browser for 7 days. Come back with the same browser to continue where you left off.</small></p>`:
+${key?`${!publicTrial || receipt?.paidAgreements ? `<form action="/help" method="post"><button>${progress?'Reopen Twillby':'Request sponsored help'}</button></form>` : ''}<p><small>Your place is saved in this browser for 7 days. Come back with the same browser to continue where you left off.</small></p>`:
 '<details class="pass"><summary>I have a private tester pass</summary><form action="/access" method="post"><label for="code">Tester access code</label><input id="code" name="code" type="password" required maxlength="128" autocomplete="off"><button>Unlock sponsored help</button></form></details>'}
 ${key && (judgeKeys.has(key) || isTrial(key))?'<p>Your pass covers the Inventory Webhook Recovery Guide. Open it in Twillby, then apply its recovery steps here.</p>':''}
 <p><small>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB, which has no monetary value. <a href="${twillby}/?evidence">See what Twillby has actually settled, and what is still unvalidated.</a></small></p></section>`}</main></html>`);

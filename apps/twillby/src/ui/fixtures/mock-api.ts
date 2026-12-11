@@ -218,9 +218,16 @@ export function installFixtures(requested: string) {
       const rows = blockers.filter(b => b.programme_id === m![1]).map(blockerRow);
       const lastOf = (b: Json, k: string) => [...b.outcomes].reverse().find((e: Json) => e.kind === k)?.status;
       const spentOn = rows.reduce((n, b) => n + b.assistance.reduce((x: bigint, a: Json) => x + BigInt(a.spent_shannons), 0n), 0n);
-      const all = (activity[m[1]] as Json[]).filter(a => a.funding === 'sponsored').reduce((n, a) => n + BigInt(a.spent_shannons), 0n);
+      const sponsored = (activity[m[1]] as Json[]).filter(a => a.funding === 'sponsored');
+      const all = sponsored.reduce((n, a) => n + BigInt(a.spent_shannons), 0n);
+      const sponsoredSpendByService = [...new Set(sponsored.map(a => a.offer_id))].map(offerId => {
+        const uses = sponsored.filter(a => a.offer_id === offerId);
+        return {offerId, title: uses[0].title, kind: uses[0].kind, host: 'Expert', runs: String(uses.length),
+          open: String(uses.filter(a => ['authorized', 'active', 'stopping'].includes(a.state)).length),
+          spentUnits: String(uses.reduce((sum, a) => sum + BigInt(a.spent_shannons), 0n))};
+      });
       const done = rows.filter(b => lastOf(b, 'resolution') === 'resolved').length;
-      return reply({verified_milestones: String(rows.filter(b => b.verified_milestone).length), verified_milestone_spend_shannons: String(spentOn), cost_per_verified_milestone_shannons: rows.some(b => b.verified_milestone) ? '1020' : null, programme_spent_shannons: String(all), sponsored_commerce_spent_shannons: String(all), blocker_linked_spent_shannons: String(spentOn), confirmed_resolved_blockers: String(done), blockers_with_achieved_milestone: String(rows.filter(b => lastOf(b, 'milestone') === 'achieved').length), cost_per_confirmed_resolution_shannons: done ? (spentOn / BigInt(done)).toString() + '.00' : null});
+      return reply({settlementAssetId: programmeAsset(m[1]) ?? 'CKB', sponsoredSpendByService, verified_milestones: String(rows.filter(b => b.verified_milestone).length), verified_milestone_spend_shannons: String(spentOn), cost_per_verified_milestone_shannons: rows.some(b => b.verified_milestone) ? '1020' : null, programme_spent_shannons: String(all), sponsored_commerce_spent_shannons: String(all), blocker_linked_spent_shannons: String(spentOn), confirmed_resolved_blockers: String(done), blockers_with_achieved_milestone: String(rows.filter(b => lastOf(b, 'milestone') === 'achieved').length), cost_per_confirmed_resolution_shannons: done ? (spentOn / BigInt(done)).toString() + '.00' : null});
     }
     if (p === '/operator/access') return requested === 'operator' || requested === 'operator-empty' ? reply({operator: true}) : reply({error: 'Operator access required'}, 403);
     if (p === '/operator/overview') {
@@ -297,7 +304,7 @@ export function installFixtures(requested: string) {
     if ((m = p.match(/^\/commerce\/agreements\/([^/]+)(?:\/(start|stop|media-token|consent|notes))?$/))) {
       const a = agreements[m[1]]; if (!a) return reply({error: 'Not found'}, 404);
       if (m[2] === 'start') {
-        if (a.kind === 'session') { a.state = 'active'; tick(a); }
+        if (a.kind === 'session') { a.state = 'active'; a.sessionEnteredAt ??= new Date().toISOString(); tick(a); }
         else if (a.kind === 'resource' && failPay) { a.state = 'failed'; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'failed', amount_shannons: a.cap_shannons}]; }
         else if (a.kind === 'resource') { a.state = 'finished'; a.spent_shannons = a.cap_shannons; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'settled', amount_shannons: a.cap_shannons, actual_fee_shannons: '0', payment_hash: '0x5b…fixture', provider_receipt: true, delivery: {markdown: doc}}]; }
         else { a.state = 'active'; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'held', amount_shannons: a.cap_shannons, input: body, outcome_deadline: new Date(Date.now() + 90000).toISOString()}]; }

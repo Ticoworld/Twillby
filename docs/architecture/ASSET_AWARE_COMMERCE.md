@@ -27,7 +27,7 @@ A merchant funds a programme in one asset and issues an existing merchant pass. 
 - Identify an asset by genesis and either an explicit native discriminator or the exact canonical Molecule Script. Treat symbol, decimals, deployment classification and approved dependency policy as metadata. Require exactly one matching UDT invoice attribute or no UDT attribute for CKB. Check network prefix, destination, amount, hash and expiry independently.
 - Use unsigned u128 base units at the native boundary, bounded PostgreSQL numeric with integral values in storage, bigint in TypeScript and decimal strings in the API. Enforce one immutable programme asset across treasury, cycle, allowance, offer, agreement, payment and receipt. Carry explicit asset identity through provider capabilities and earnings.
 - Track token-wallet balance, token-channel outbound liquidity, CKB collateral and CKB transaction fees separately. Record routing fee denomination and cap explicitly. Initial UDT routes must go directly to the authorized provider and charge zero routing fees. Require additional evidence before enabling a fee-bearing route.
-- Retain the original signer, asset, reference and payment hash in durable dispatch claims. Keep ambiguous reservations until status-only reconciliation determines the outcome. Check receiver evidence and pending TLC resolution before releasing a failed authorization. Preserve the historical 49ca identity.
+- Retain the original signer, asset, reference and payment hash in durable dispatch claims. Keep ambiguous reservations until status-only reconciliation determines the outcome. Check receiver evidence and pending TLC resolution before releasing a failed authorization. Preserve the historical 19ca identity.
 
 ## Implementation order
 

@@ -4,7 +4,7 @@ import {mkdirSync, existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 const origin = process.env.UI_ORIGIN ?? 'http://127.0.0.1:5199';
-const out = join(process.cwd(), '..', '..', 'docs', 'evidence', 'screenshots', 'flows');
+const out = process.env.TWILLBY_FLOW_SCREENSHOTS ?? join(process.cwd(), '..', '..', 'docs', 'evidence', 'screenshots', 'flows');
 mkdirSync(out, {recursive: true});
 const exe = [process.env.TWILLBY_CHROME_EXECUTABLE, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].filter(Boolean).find(p => existsSync(p));
 const C = '00000000-0000-4000-8000-0000000000';
@@ -145,7 +145,7 @@ const flows = {
     await p.getByRole('link', {name: 'Outcomes'}).click();
     await p.getByText('Verified outcomes').first().waitFor();
     await p.getByText('Sponsor confirmed').first().waitFor();
-    await p.getByText('Time to activation').waitFor(); await p.getByRole('region', {name: 'Where your budget went'}).waitFor(); await p.getByText('paid to experts').waitFor(); await s('report');
+    await p.getByText('Time to activation').waitFor(); await p.getByRole('region', {name: 'Where your budget went'}).waitFor(); await p.getByText('in sponsored service spend').waitFor(); await s('report');
     await p.getByRole('button', {name: 'To review', exact: true}).click();
     await p.getByRole('button', {name: /API key rejected in production/}).click();
     await p.getByText('Has not reported yet').or(p.getByText('Says it is resolved')).first().waitFor();
