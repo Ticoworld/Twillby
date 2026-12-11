@@ -4,6 +4,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import express from 'express';
 import {commerceFixture} from './commerce-fixture.mjs';
+import {LiveSessionMedia} from '../build/live-session-media.js';
+import {RoomServiceClient} from 'livekit-server-sdk';
 import {AuthorizedTreasury} from '../build/authorized-treasury.js';
 const additional=process.env.TWILLBY_ASSET_REVIEW_CONFIG
  ?JSON.parse(readFileSync(process.env.TWILLBY_ASSET_REVIEW_CONFIG,'utf8')):undefined;
@@ -20,7 +22,10 @@ const options=demo?{capacity:'2000000000000',rate:'500000000',reviewSeconds:300}
 const savedDir=process.env.TWILLBY_RESUME_PRODUCT_REVIEW;
 if(savedDir&&!demo)throw Error('Product review recovery requires the disposable review database');
 const existing=savedDir?JSON.parse(readFileSync(process.env.REAL_API_INFO,'utf8')):undefined;
-const f=await commerceFixture('resource',network,{...options,providerPort,existing});
+const ckbMedia=frontend&&Boolean(additional);
+const f=await commerceFixture('resource',network,{...options,providerPort,existing,
+ ...(ckbMedia?{mediaFactory:pool=>new LiveSessionMedia(pool,'ws://127.0.0.1:17880','devkey','secret')}:{})});
+const ckbRooms=ckbMedia?new RoomServiceClient('http://127.0.0.1:17880','devkey','secret'):undefined;
 const origin='http://127.0.0.1:'+appPort,transport='http://127.0.0.1:'+providerPort;
 const endpoint=transport+'/'+f.profile;
 const dir=savedDir??mkdtempSync(join(tmpdir(),'twillby-wo008-'));
@@ -87,17 +92,18 @@ simulator.post('/payment',async(req,res)=>res.json(await payer(req).payAuthorize
 simulator.post('/payment-status',async(req,res)=>res.json(await payer(req).reconcile(req.body.reference,req.body.paymentHash)));
 const router=express.Router();
 simulator.use('/'+f.profile,router);
-router.get('/profile',(_req,res)=>res.json({network,destination:f.destination,publicMediaReady:false}));
+router.get('/profile',async(_req,res)=>res.json({network,destination:f.destination,publicMediaReady:await ckbRooms?.listRooms().then(()=>true,()=>false)??false}));
 router.post('/agreements',async(req,res)=>{
  const row=await f.service.agreement(req.body);
- if(req.body.kind==='session')await f.providerDb.query('UPDATE provider_commerce_agreements SET active_milliseconds=5000 WHERE id=$1',[req.body.id]);
+ if(!ckbMedia&&req.body.kind==='session')await f.providerDb.query('UPDATE provider_commerce_agreements SET active_milliseconds=5000 WHERE id=$1',[req.body.id]);
  res.json(row);
 });
 router.post('/units',async(req,res)=>res.json(await f.service.prepare(req.body)));
 router.get('/units/:id',async(req,res)=>res.json(await f.service.inspect(req.params.id)));
 router.post('/units/:id/delivery',async(req,res)=>res.json(await f.service.deliver(req.params.id,req.body.host,req.body.delivery)));
 router.post('/units/:id/decision',async(req,res)=>res.json(await f.service.decide(req.params.id,req.body.decision,req.body.authority)));
-router.post('/agreements/:id/usage',(_req,res)=>res.json({...f.proof(),activeMilliseconds:5000}));
+router.post('/agreements/:id/usage',async(req,res)=>res.json(ckbMedia?await f.service.usage(req.params.id):{...f.proof(),activeMilliseconds:5000}));
+if(ckbMedia)router.post('/agreements/:id/token',async(req,res)=>res.json(await f.media.token(req.params.id,req.body.identity,req.body.displayName)));
 router.post('/agreements/:id/stop',async(req,res)=>{await f.service.stop(req.params.id);res.json({ok:true});});
 router.post('/agreements/:id/notes',async(req,res)=>res.json(await f.service.notes(req.params.id,req.body.host,req.body.notes)));
 const listen=port=>new Promise((resolve,reject)=>simulator.listen(port,'127.0.0.1',resolve).once('error',reject));
