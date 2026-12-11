@@ -8,7 +8,7 @@ import {CommercialProviderService} from '../build/commercial-provider-service.js
 import {PreimageVault} from '../build/preimage-vault.js';
 
 export async function commerceFixture(kind='session',network='isolated-devnet',options={}){
- const databases={twillby_asset_candidate_test:'twillby_asset_provider_candidate_test',twillby_frontend_review_test:'twillby_frontend_review_provider_test',twillby_integration_test:'twillby_integration_provider_test',twillby_activation_test:'twillby_activation_provider_test',twillby_product_review_test:'twillby_product_review_provider_test',twillby_wo009_activation_test:'twillby_wo009_provider_test'};
+ const databases={twillby_asset_modes_test:'twillby_asset_modes_provider_test',twillby_asset_candidate_test:'twillby_asset_provider_candidate_test',twillby_frontend_review_test:'twillby_frontend_review_provider_test',twillby_integration_test:'twillby_integration_provider_test',twillby_activation_test:'twillby_activation_provider_test',twillby_product_review_test:'twillby_product_review_provider_test',twillby_wo009_activation_test:'twillby_wo009_provider_test'};
  const database=process.env.PGDATABASE;
  if(!Object.hasOwn(databases,database)||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable commerce fixture required');
  if(!['isolated-devnet','pudge-testnet'].includes(network))throw Error('Invalid simulated network');

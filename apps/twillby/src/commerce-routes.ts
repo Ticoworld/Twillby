@@ -237,10 +237,17 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   const funding=req.body.funding;if(!['sponsored','personal'].includes(funding))throw Error('Invalid commercial input');
   if(funding==='personal'&&!ownerEnabled())throw Error('Personal service payments are not qualified');
   const blockerId=req.body.blockerId==null?undefined:activationId(req.body.blockerId);
-  const offer=(await pool.query('SELECT p.settlement_asset_id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id WHERE o.id=$1',[text(req.body.offerId,36)])).rows[0];
+  const offer=(await pool.query('SELECT p.settlement_asset_id,o.kind,o.profile_id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id WHERE o.id=$1',[text(req.body.offerId,36)])).rows[0];
   if(!offer)throw Error('Commercial offer unavailable');
   if(req.body.settlementAssetId!==undefined&&req.body.settlementAssetId!==offer.settlement_asset_id)throw Error('Commercial settlement asset unavailable');
-  return res.status(201).json(await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:settlementAmountInput(req.body.capUnits,req.body.cap),maxFee:offer.settlement_asset_id==='CKB'?config.fee:'0',key:text(req.body.key,128),blockerId},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue()));
+  if(offer.settlement_asset_id!=='CKB'&&offer.kind!=='resource'){
+   const observed=await providerAvailability(offer.profile_id);
+   if(observed.settlementAssetId!==offer.settlement_asset_id||!observed.supportedModes?.includes(offer.kind)||
+      (offer.kind==='session'&&!observed.public_media_ready))throw Error('Commercial settlement asset unavailable');
+  }
+  const agreement=await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:settlementAmountInput(req.body.capUnits,req.body.cap),maxFee:offer.settlement_asset_id==='CKB'?config.fee:'0',key:text(req.body.key,128),blockerId},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue());
+  return res.status(201).json({...agreement,settlementAssetId:agreement.settlement_asset_id,
+   capUnits:agreement.cap_shannons,reservedUnits:agreement.reserved_shannons,spentUnits:agreement.spent_shannons,maxFeeUnits:agreement.max_fee_shannons});
  }));
  router.get('/agreements/:id',route(async(req,res,user)=>res.json(await getCommerceAgreement(pool,user,String(req.params.id)))));
  router.post('/external-checkout/context',route(async(req,res,user)=>{

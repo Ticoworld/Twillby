@@ -9,7 +9,7 @@ import {defineMilestone} from '../build/activation-outcomes.js';
 import {authorizeCommerce,consentCommerce,commitCommerceUnit} from '../build/commerce-engine.js';
 import {tickCommerce} from '../build/commerce-worker.js';
 
-const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||!['twillby_asset_candidate_test','twillby_wo009_activation_test'].includes(process.env.PGDATABASE);
+const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||!['twillby_asset_modes_test','twillby_asset_candidate_test','twillby_wo009_activation_test'].includes(process.env.PGDATABASE);
 const later=ms=>new Date(Date.now()+ms).toISOString();
 
 test('verified activity converts a reserved slot exactly once and settles through the original commerce ledger',{skip},async()=>{
