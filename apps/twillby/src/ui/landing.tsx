@@ -171,7 +171,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
       <ol className="lp-steps lp-tour">
         {CHAPTERS.map(ch => <li className="lp-step" key={ch.key}><span className="lp-sn">0{ch.n}</span><h3>{ch.short}</h3><p>{ch.title}.</p>
           <p className="small muted">{ch.live.note}</p>
-          <div className="row wrap"><a className="btn primary small" href={ch.path}>See it with sample data</a><a className="btn line small" href={ch.live.href} {...(ch.live.href.startsWith('http') ? {rel: 'noreferrer'} : {})}>{ch.live.label}</a></div></li>)}
+          <div className="row wrap"><a className="btn primary small" href={ch.path}>See it with sample data</a><a className="btn line small" href={ch.live.href.startsWith('/?exit-tour') ? new URLSearchParams(ch.live.href.split('?')[1]).get('next')! : ch.live.href} {...(ch.live.href.startsWith('http') ? {rel: 'noreferrer'} : {})}>{ch.live.label}</a></div></li>)}
       </ol>
     </section>
 
