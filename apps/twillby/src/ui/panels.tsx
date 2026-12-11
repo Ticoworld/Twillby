@@ -72,10 +72,17 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
   const [receipt, setReceipt] = useState<any>(summary?.accounts.find(a => a.state === 'closed' && a.closure)?.closure ?? null);
   const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
   const [busy, act] = useAction(run);
+  const [linkErr, setLinkErr] = useState('');
+  /** A connector that is not running surfaces as a bare "Failed to fetch"; say what it means and keep it next to the form that caused it. */
+  const guard = (fn: () => Promise<void>) => { setLinkErr(''); void act(async () => { try { await fn(); } catch (e) {
+    const m = (e as Error).message ?? '';
+    if (/fetch|network|load failed/i.test(m)) { setLinkErr('We could not reach your Fiber account connector. Check that it is running on this computer and that the session authorization is current, then try again.'); return; }
+    setLinkErr(m || 'That did not work. Check the authorization and try again.');
+  } }); };
   const hasAccount = !!summary?.accounts?.some(a => a.state !== 'closed' || a.closure);
   return <>
     <details className="more" open={!hasAccount ? true : undefined}><summary>Connect an external Fiber account</summary>
-      <form className="form" onSubmit={e => { const v = form(e); void act(async () => {
+      <form className="form" onSubmit={e => { const v = form(e); guard(async () => {
         sessionStorage.setItem(externalWalletTokenKey, v.authorization);
         const account = await externalWallet('/account');
         const proof = await api<any>('/member/account/challenges', 'POST', {publicKey: account.publicKey});
@@ -84,9 +91,10 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
         await api('/member/account/refresh', 'POST', {}); await reload(); notify('External account control and receiving liquidity verified.');
       }); }}>
         <label className="field">Session authorization<input name="authorization" type="password" autoComplete="off" required /><small>Local devnet connector. It stays in this tab and the connector, and permits one approved 1 CKB purchase with zero routing fee.</small></label>
-        <Button tone="soft" busy={busy}>Connect local account</Button>
+        <Button tone="primary" busy={busy}>Connect local account</Button>
+        {linkErr && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>{linkErr}</span></p>}
       </form>
-      <Button tone="line" small style={{marginTop: 10}} onClick={() => void act(async () => { await externalWallet('/account'); await api('/member/account/refresh', 'POST', {}); await reload(); notify('Existing external session restored.'); })}>Check existing session</Button>
+      <Button tone="line" small style={{marginTop: 10}} onClick={() => guard(async () => { await externalWallet('/account'); await api('/member/account/refresh', 'POST', {}); await reload(); notify('Existing external session restored.'); })}>Check existing session</Button>
       <p className="small muted" style={{marginTop: 10}}>You control this account through your own Fiber wallet or node. Its operator controls signing, backup and withdrawal; Twillby never receives its private keys.</p>
       <details style={{marginTop: 8}}><summary className="link small" style={{cursor: 'pointer'}}>Connect another wallet manually</summary>
         <form className="form" style={{marginTop: 10}} onSubmit={e => { const v = form(e); void act(async () => setChallenge(await api('/member/account/challenges', 'POST', {publicKey: v.publicKey}))); }}>

@@ -1,0 +1,30 @@
+// Real-backend new-expert onboarding: the sponsor creates an expert link in the UI, a brand-new person joins, then walks the profile and payout steps.
+// SEED=<seed.json> UI=http://127.0.0.1:18967 node test/ui-real-expert.mjs
+import fs from 'node:fs';
+import {chromium} from 'playwright-core';
+const seed=JSON.parse(fs.readFileSync(process.env.SEED??'seed.json','utf8')),ui=process.env.UI??'http://127.0.0.1:18967';
+const out='../../docs/evidence/screenshots/expert-real/';fs.mkdirSync(out,{recursive:true});
+const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const signIn=async(p,e,x)=>{await p.goto(ui+'/');await p.evaluate(async([e,x])=>fetch('/api/auth/sign-in/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:x})}),[e,x]);};
+const sp=await (await b.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'})).newPage();
+await signIn(sp,seed.founderEmail,seed.password);await sp.goto(ui+'/app/organizer');
+await sp.getByRole('link',{name:'Experts',exact:true}).click();await sp.getByRole('button',{name:'Create expert link'}).click();
+const url=(await sp.getByLabel('Expert invitation link').inputValue()).replace(/^https?:\/\/[^/]+/,ui);
+const size=process.env.SIZE==='mobile'?{width:390,height:844}:{width:1280,height:900},tag=size.width<500?'m':'d';
+const x=await (await b.newContext({viewport:size,reducedMotion:'reduce'})).newPage();
+const text=async()=>(await x.locator('main,body').first().innerText()).replace(/\n+/g,' / ').slice(0,400);
+let n=0;const shot=async name=>{await x.waitForTimeout(500);await x.screenshot({path:out+tag+'-'+(++n)+'-'+name+'.png',fullPage:true});console.log(name,'->',x.url().replace(ui,''),'|',await text());};
+await x.goto(url);await x.getByRole('heading',{name:/invited to help customers succeed/}).waitFor({timeout:15000});await shot('invite');
+await x.getByRole('button',{name:'Accept invitation'}).click();
+await x.getByLabel('Your name').fill('Maya Okafor');await x.getByLabel('Email').fill('maya-'+tag+'-'+Date.now()+'@test.invalid');await x.getByLabel('Password').fill(seed.password);
+await x.locator('form').getByRole('button',{name:'Create account',exact:true}).click();
+await x.getByRole('button',{name:'Accept invitation'}).first().waitFor({timeout:20000});await x.getByRole('button',{name:'Accept invitation'}).first().click();
+await x.getByRole('link',{name:'Set up my expert profile'}).waitFor({timeout:15000});await shot('joined');
+await x.getByRole('link',{name:'Set up my expert profile'}).click();await x.waitForTimeout(1500);await shot('profile-setup');
+console.log('buttons:',(await x.getByRole('button').allInnerTexts()).join(' | '));
+console.log('fields:',(await x.locator('input,textarea,select').evaluateAll(e=>e.map(i=>(i.labels?.[0]?.innerText||i.getAttribute('aria-label')||i.name||i.type)))).join(' | '));
+await x.getByText('Add payout account',{exact:true}).first().click();await x.waitForTimeout(1200);await shot('payout-form');
+console.log('fields:',(await x.locator('input,textarea,select').evaluateAll(e=>e.map(i=>(i.labels?.[0]?.innerText||i.getAttribute('aria-label')||i.name||i.type)))).join(' | '));
+console.log('buttons:',(await x.getByRole('button').allInnerTexts()).join(' | '));
+await x.locator('input[type=password]').fill('not-a-real-session');await x.getByRole('button',{name:'Connect local account'}).click();await x.waitForTimeout(2500);await shot('payout-bad-session');
+await b.close();

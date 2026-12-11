@@ -22,12 +22,14 @@ const plain = (activity: string) => activity.replace(/[._:-]+/g, ' ').trim();
 const hostOf = (u: string | null) => { try { return u ? new URL(u).hostname : ''; } catch { return ''; } };
 const until = (iso: string) => new Date(iso).toLocaleString(undefined, {weekday: 'short', hour: 'numeric', minute: '2-digit'});
 
+const benefitSponsor = () => { try { return sessionStorage.getItem('twillby:sponsored:benefit') || ''; } catch { return ''; } };
+
 /** A case-scoped page for a customer who arrived from a sponsor's own product: no sign-up, no password, no wallet, no navigation to the rest of Twillby. */
 export default function Sponsored({fixture}: {fixture?: string}) {
   const [gate, setGate] = useState<Gate>('loading');
   const [c, setC] = useState<Case | null>(null);
   const [notice, setNotice] = useState('');
-  const load = useCallback(async () => { const next = await api<Case>(S + '/case'); setC(next); return next; }, []);
+  const load = useCallback(async () => { const next = await api<Case>(S + '/case'); try { sessionStorage.setItem('twillby:sponsored:benefit', rewardOf(next) ? (next.sponsorName || '1') : ''); } catch { /* private mode */ } setC(next); return next; }, []);
   useEffect(() => {
     (async () => {
       const code = new URLSearchParams(location.hash.slice(1)).get('handoff');
@@ -47,8 +49,8 @@ export default function Sponsored({fixture}: {fixture?: string}) {
     <main className="sp-main">
       {gate === 'loading' && <div className="sp-card" role="status" aria-label="Opening your help"><div className="skel" style={{height: 120}} /></div>}
       {gate === 'link' && <Ended title="This link has been used or has expired" body="For your security each link works once and only for a few minutes. Go back to the product you came from and ask for help again." />}
-      {gate === 'ended' && <Ended title="Your help session has ended" body="Sessions last at most eight hours. Go back to the product you came from and open help again. Your task and anything already delivered will be waiting." />}
-      {gate === 'ready' && c && <Case c={c} reload={load} run={run} notice={notice} back={back} onLogout={async () => { await api(S + '/logout', 'POST', {}).catch(() => {}); setGate('ended'); }} />}
+      {gate === 'ended' && benefitSponsor() ? <Ended title="This benefit has ended" body={'The time to use it is over, so nothing more can be started. Anything you already used stays with you. Go back to ' + (benefitSponsor() === '1' ? 'the product you came from' : benefitSponsor()) + ' to see what is available now.'} /> : gate === 'ended' && <Ended title="Your help session has ended" body="Sessions last at most eight hours. Go back to the product you came from and open help again. Your task and anything already delivered will be waiting." />}
+      {gate === 'ready' && c && <Case c={c} reload={load} run={run} notice={notice} back={back} onLogout={async () => { await api(S + '/logout', 'POST', {}).catch(() => {}); try { sessionStorage.removeItem('twillby:sponsored:benefit'); } catch { /* private mode */ } setGate('ended'); }} />}
     </main>
     <footer className="sp-foot">Twillby · Pudge testnet. Test funds only, nothing here is real money.</footer>
   </div>;
