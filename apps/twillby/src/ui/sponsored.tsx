@@ -1,7 +1,8 @@
 import React, {Suspense, lazy, useCallback, useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {Icon, Logo} from './art.js';
-import {Button, kindInfo, money} from './core.js';
+import {Button, kindInfo, money as moneyIn} from './core.js';
+import {AssetNote, useAssets} from './assets.js';
 import {issueTitle, EVIDENCE_MAX, type Blocker} from './activation.js';
 import {taskPhase} from './problems.js';
 import type {Offer} from '../consumer-data.js';
@@ -64,6 +65,7 @@ type Run = (fn: () => Promise<unknown>) => Promise<void>;
 const STEPS = [['describe', 'Described'], ['help', 'Get help'], ['check', 'Check the result'], ['done', 'Resolved']] as const;
 
 function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => Promise<Case>; run: Run; notice: string; back: {url: string; host: string} | null; onLogout: () => void}) {
+  const asset = useAssets().get((c as {assetId?: string}).assetId), money = (v: string) => moneyIn(v, asset);
   const b = c.blocker, t = taskPhase(b);
   const phase = t.phase === 'working' ? 'help' : t.phase;
   const at = STEPS.findIndex(([k]) => k === phase);
@@ -82,7 +84,8 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
       <h1>{gone ? 'This benefit has ended' : spentAll ? 'You have used your benefit' : 'You unlocked help paid for by ' + c.sponsorName}</h1>
       <p className="muted">{gone ? 'It ended on ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '. ' : ''}You earned this for <b>{('label' in reward && reward.label) || plain(reward.activity)}</b>{'progress' in reward && reward.threshold ? ' (' + reward.progress + ' of ' + reward.threshold + ' verified by ' + c.sponsorName + ')' : ''}.{gone ? ' What you already used stays below.' : spentAll ? ' Everything it covered has been used.' : ' Choose a service below to use it. Nothing is charged until you approve one.'}</p>
       {!gone && !spentAll && <ol className="taskprog" aria-label="Progress">{[['Earned', 2], ['Choose a service', used ? 2 : 1], ['Use it', used && !t.active ? 2 : 0]].map(([label, st], n) => <li key={label as string} className={st === 2 ? 'done' : st === 1 ? 'now' : ''} aria-current={st === 1 ? 'step' : undefined}><span className="n">{st === 2 ? <Icon name="check" size={12} /> : n + 1}</span>{label}</li>)}</ol>}
-      <p className="sp-pay">You pay <b>0 CKB</b>. {gone ? 'Your benefit is no longer available.' : left <= 0n ? 'You have used all of this benefit.' : c.sponsorName + ' covers up to ' + money(String(left)) + ' of your benefit until ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.'}</p>
+      <p className="sp-pay">You pay <b>0 {asset.symbol}</b>. {gone ? 'Your benefit is no longer available.' : left <= 0n ? 'You have used all of this benefit.' : c.sponsorName + ' covers up to ' + money(String(left)) + ' of your benefit until ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.'}</p>
+      <AssetNote asset={asset} who="customer" />
     </section>
     {notice && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>{notice}</span></p>}
     <External c={c} fee={fee} run={run} reload={reload} />
@@ -104,7 +107,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
       {!c.incentive && b.milestone_definition && <p className="sp-goal"><b>Goal</b> {b.milestone_definition}</p>}
       {!c.incentive && <ol className="taskprog" aria-label="Progress">{STEPS.map(([k, label], i) => <li key={k} className={i < at || phase === 'done' ? 'done' : i === at ? 'now' : ''} aria-current={i === at && phase !== 'done' ? 'step' : undefined}><span className="n">{i < at || phase === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>{label}</li>)}</ol>}
       {c.verifiedAt && <p className="sp-ok"><Icon name="check" size={16} />{c.sponsorName}'s product confirmed this on {new Date(c.verifiedAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'})}.</p>}
-      <p className="sp-pay">You pay <b>0 CKB</b>. {gone ? c.sponsorName + ' is no longer covering new help.' : left <= 0n ? c.sponsorName + "'s funding for this " + (c.incentive ? 'benefit' : 'task') + ' is used up.' : c.sponsorName + ' covers up to ' + money(String(left)) + ' more.'}</p>
+      <p className="sp-pay">You pay <b>0 {asset.symbol}</b>. {gone ? c.sponsorName + ' is no longer covering new help.' : left <= 0n ? c.sponsorName + "'s funding for this " + (c.incentive ? 'benefit' : 'task') + ' is used up.' : c.sponsorName + ' covers up to ' + money(String(left)) + ' more.'}</p>
     </section>
 
     {notice && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>{notice}</span></p>}
@@ -128,6 +131,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
 
 /** The sponsor's own tool asked to buy one covered service. The app's name is shown only after the server verifies the signed request. */
 function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload: () => Promise<Case>}) {
+  const asset = useAssets().get((c as {assetId?: string}).assetId), money = (v: string) => moneyIn(v, asset);
   const q = new URLSearchParams(location.search), offerId = q.get('offerId'), challenge = q.get('planner'), req = q.get('planner_request');
   const [app, setApp] = useState<{name: string; origin: string} | null | undefined>(offerId && challenge && req ? undefined : null), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
   useEffect(() => { if (!offerId || !challenge || !req) return; api<{external_app: {name: string; origin: string}}>(S + '/commerce/external-checkout/context', 'POST', {offerId, challenge, plannerRequest: req}).then(r => setApp(r.external_app)).catch(() => setApp(null)); }, []);
@@ -147,6 +151,7 @@ function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload
 
 /** The services the sponsor covers for this task. One tap each; the price shown is what the sponsor can be charged at most. */
 function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case; fee: bigint; left: bigint; gone: boolean; run: Run; reload: () => Promise<Case>; retry?: boolean; more?: boolean; reward?: 'first' | 'more'}) {
+  const asset = useAssets().get((c as {assetId?: string}).assetId), money = (v: string) => moneyIn(v, asset);
   const [busy, setBusy] = useState('');
   const offers = c.offers.filter(o => o.state === 'published');
   if (gone && !reward) return <section className="sp-card"><h2>{c.sponsorName} is no longer covering new help</h2><p className="muted">Anything already delivered stays on this page. Go back to the product you came from to ask for more.</p></section>;
@@ -183,6 +188,7 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
 
 /** One service the customer is using on this task: waiting, working, delivered, accepted, cancelled, failed or expired. */
 function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload: () => Promise<Case>}) {
+  const asset = useAssets().get((c as {assetId?: string}).assetId), money = (v: string) => moneyIn(v, asset);
   const [a, setA] = useState<any>(null), [media, setMedia] = useState<any>(null), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
   const stopped = useRef(false), consenting = useRef(false), cur = useRef<any>(null);
   const get = async () => { const r = await api<any>(S + '/commerce/agreements/' + id); cur.current = r; setA(r); if (['stopping', 'finished', 'failed'].includes(r.state)) { consenting.current = false; setMedia(null); } return r; };

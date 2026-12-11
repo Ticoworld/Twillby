@@ -1,11 +1,12 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {Icon} from './art.js';
-import {Button, money, useApp, useAction} from './core.js';
+import {Button, money as moneyIn, useApp, useAction} from './core.js';
+import {AssetNote, useAssets} from './assets.js';
 import {Qr, Ring, confirmLink, joinLink} from './passes.js';
 
 /** One benefit programme as the business sees it. `confirmationMode` says who confirms activity: the business itself, or its own product. */
-export type Cycle = {id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; closesAt: string; redeemBy: string; awardShannons: string; name?: string; label?: string; closedAt?: string | null; revokedAt?: string | null; unlocked?: number; participants?: number; redeemed?: number; reserved?: string; spent?: string; confirmationMode?: 'merchant' | 'integration'; secret?: string};
+export type Cycle = {assetId?: string; id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; closesAt: string; redeemBy: string; awardShannons: string; name?: string; label?: string; closedAt?: string | null; revokedAt?: string | null; unlocked?: number; participants?: number; redeemed?: number; reserved?: string; spent?: string; confirmationMode?: 'merchant' | 'integration'; secret?: string};
 
 export const cap = (t: string) => t.replace(/[._:-]+/g, ' ').replace(/^./, m => m.toUpperCase());
 export const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
@@ -133,6 +134,7 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
 
 /** The link and QR customers use to join. They create a free account, which keeps their pass. */
 export function SharePanel({cycle, business, onClose}: {cycle: Cycle; business: string; onClose: () => void}) {
+  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(cycle.assetId));
   const {toast} = useApp();
   const link = joinLink(cycle.id);
   const label = cycle.label ?? cycle.activity.replace(/[._:-]+/g, ' ');
@@ -148,6 +150,7 @@ export function SharePanel({cycle, business, onClose}: {cycle: Cycle; business: 
 
 /** How a programme is doing, in numbers a business owner reads at a glance. */
 export function CycleCard({c, business, onConfirm, onShare, onClose, onRepeat, onCode, onPasses, busy}: {c: Cycle; business: string; onConfirm: () => void; onShare: () => void; onClose: () => void; onRepeat: () => void; onCode: () => void; onPasses: () => void; busy?: boolean}) {
+  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(c.assetId));
   const phase = phaseOf(c), [tag, tone] = PHASE[phase], merchant = c.confirmationMode === 'merchant';
   const used = c.unlocked ?? 0, pct = Math.round(used / Math.max(1, c.maxAwards) * 100);
   return <article className="mcard" aria-label={c.label ?? c.activity}>
@@ -174,7 +177,8 @@ export function CycleCard({c, business, onConfirm, onShare, onClose, onRepeat, o
 }
 
 /** What the customer's pass will look like, so the business sees the other side of what it sets up. */
-export function PassPreview({business, label, count, limit, until}: {business: string; label: string; count: number; limit: string; until: string}) {
+export function PassPreview({business, label, count, limit, until, assetId}: {business: string; label: string; count: number; limit: string; until: string; assetId?: string}) {
+  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(assetId));
   const total = Number.isInteger(count) && count > 0 ? count : 3, done = Math.min(total - 1, total > 1 ? 1 : 0);
   return <aside className="demo" aria-label="How it looks to your customer"><div className="demo-h"><span className="eyebrow">Your customer sees</span><span className="tag faint">No money moves</span></div>
     <div className="pass-hero" style={{padding: '20px 14px'}}><span className="eyebrow">{business}</span><b style={{fontFamily: 'var(--display)', fontSize: '1.25rem'}}>{label || 'Your activity'}</b>
