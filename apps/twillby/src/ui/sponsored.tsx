@@ -245,7 +245,8 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     {kind === 'review' && unit?.state === 'held' && unit.delivery && !unit.decision && a.outcome_authority === 'requester' && <div className="row wrap"><Button tone="mint" busy={busy} onClick={() => void decide('settle')}>Accept the review</Button><Button tone="line" busy={busy} onClick={() => void decide('cancel')}>Cancel, nothing is paid</Button><small className="faint">{c.sponsorName} pays only if you accept.</small></div>}
     {kind === 'review' && !terminal && !unit?.delivery && unit && !unit.decision && <div><Button tone="line" small busy={busy} onClick={() => void decide('cancel')}>Cancel and release the funds</Button></div>}
     {kind === 'review' && unit?.state === 'settled' && <p className="sp-ok"><Icon name="check" size={16} />Accepted. {c.sponsorName} paid for it.</p>}
-    {kind === 'review' && (unit?.state === 'failed' || unit?.decision === 'cancel') && <p className="sp-state">Cancelled. The funds were released and nothing was paid to the expert.</p>}
+    {kind === 'review' && unit?.decision === 'cancel' && unit.state !== 'failed' && <p className="sp-state">Cancellation requested. The funds stay reserved while Fiber confirms the payment can no longer settle.</p>}
+    {kind === 'review' && unit?.state === 'failed' && <p className="sp-state">Cancelled. The funds were released and nothing was paid to the expert.</p>}
     {a.state === 'failed' && <p className="sp-state">This did not complete. Payments that did not settle were not charged.</p>}
     {a.state === 'finished' && kind === 'session' && <p className="sp-state">Session finished. Total used: <b className="num">{money(a.spent_shannons)}</b>, paid by {c.sponsorName}.</p>}
   </section>;

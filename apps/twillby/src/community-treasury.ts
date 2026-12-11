@@ -132,7 +132,7 @@ export class CommunityTreasuries{
   const enrollment=(await this.pool.query(`SELECT route_id,physical_account_id FROM treasury_enrollments
    WHERE treasury_id=$1 AND community_id=$2`,[treasuryId,community])).rows[0];
   const route=this.routes.find(item=>item.id===enrollment?.route_id&&item.physicalId===enrollment.physical_account_id);
-  if(!route?.pudgeDepositAddress||!routes.some(item=>item.id===route.id))return null;
+  if(!route||(!route.pudgeDepositAddress&&(route.assetId??'CKB')==='CKB')||!routes.some(item=>item.id===route.id))return null;
   const view=await this.adapters.get(route.id)!.capacity().catch((cause:unknown)=>{
    throw new DedicatedFundingUnavailable('Dedicated treasury capacity unavailable',{cause});
   });
@@ -153,8 +153,11 @@ export class CommunityTreasuries{
    [treasuryId,community,user])).rows[0];
   if((route.assetId??'CKB')!=='CKB')return {network:'pudge',settlementAssetId:route.assetId,
    depositAddress:route.pudgeDepositAddress,custodyDescription:route.custody,available:view.available,
-   reserved:view.reserved,chainCapacity:null,observedAt:view.observedAt,programmeLedger:ledger};
-  return {network:'pudge',asset:'CKB',pudgeDepositAddress:route.pudgeDepositAddress,
+   reserved:view.reserved,settled:ledger.settledShannons,chainCapacity:null,observedAt:view.observedAt,
+   programmeLedger:{programmeCount:ledger.programmeCount,allocatedUnits:ledger.allocatedShannons,checkoutReservedUnits:ledger.checkoutReservedShannons,
+    benefitAndRewardReservedUnits:ledger.benefitAndRewardReservedShannons,settledUnits:ledger.settledShannons,unusedProgrammeUnits:ledger.unusedProgrammeShannons}};
+  return {network:'pudge',asset:'CKB',settlementAssetId:'CKB',pudgeDepositAddress:route.pudgeDepositAddress,
+   available:view.available,reserved:view.reserved,settled:ledger.settledShannons,chainCapacity:null,
    custodyDescription:route.custody,availableShannons:view.available,reservedShannons:view.reserved,
    observedAt:view.observedAt,programmeLedger:ledger};
  }

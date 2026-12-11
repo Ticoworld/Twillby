@@ -117,7 +117,8 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     if (host || kind === 'session' || !unit) return kind === 'review' && isMember && agreement.state === 'authorized' ? {tone: 'warn', icon: 'clock', title: 'Next step.', body: 'Send the material below so the expert can start.'} : null;
     if (kind !== 'review' || !isMember) return null;
     if (agreement.state === 'authorized') return {tone: 'warn', icon: 'clock', title: 'Next step.', body: 'Send the material below so the expert can start.'};
-    if (unit.state === 'failed' || unit.decision === 'cancel') return {tone: '', icon: 'alert', title: 'Cancelled.', body: 'The funds were released. Nothing was paid to the expert.'};
+    if (unit.decision === 'cancel' && unit.state !== 'failed') return {tone: 'warn', icon: 'clock', title: 'Cancellation requested.', body: 'The funds stay reserved while Fiber confirms the payment can no longer settle.'};
+    if (unit.state === 'failed') return {tone: '', icon: 'alert', title: 'Cancelled.', body: 'The funds were released. Nothing was paid to the expert.'};
     if (unit.state === 'settled') return {tone: 'good', icon: 'check', title: 'Accepted and paid.', body: 'Tell us below whether it solved your problem.'};
     if (unit.delivery) return {tone: 'good', icon: 'check', title: 'Your review is ready.', body: 'Read it, then accept it to pay the expert, or cancel to release the funds.'};
     if (unit.outcome_deadline && !terminal && Date.parse(unit.outcome_deadline) < Date.now()) return {tone: 'warn', icon: 'clock', title: 'Past the delivery time.', body: 'The expert has not delivered in time. Cancel to release the funds, or keep waiting.'};

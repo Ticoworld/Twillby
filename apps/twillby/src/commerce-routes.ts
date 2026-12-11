@@ -62,7 +62,12 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
     (pr.enabled AND ($1='CKB' OR (pr.network='pudge-testnet' AND EXISTS(SELECT 1 FROM commerce_provider_settlement_assets x WHERE x.profile_id=pr.id AND x.asset_id=$1)))) AS "canReceive",
     EXISTS(SELECT 1 FROM commerce_offers o WHERE o.profile_id=pr.id AND o.programme_id=$2 AND o.state='published') AS "hasPublishedService"
    FROM commerce_provider_profiles pr JOIN providers pv ON pv.id=pr.provider_id WHERE pr.enabled ORDER BY pv.name,pr.id`,[programme.settlement_asset_id,req.params.id])).rows;
-  return res.json({settlementAssetId:programme.settlement_asset_id,providers:rows});
+  const providers=await Promise.all(rows.map(async row=>{
+   if(!row.canReceive)return row;
+   const provider=await providerAvailability(row.id);
+   return {...row,canReceive:provider.availability==='reachable'&&provider.settlementAssetId===programme.settlement_asset_id};
+  }));
+  return res.json({settlementAssetId:programme.settlement_asset_id,providers});
  }));
  router.get('/programmes/:id/activation',route(async(req,res,user)=>res.json(await activationAccess(pool,user,String(req.params.id)))));
  router.get('/merchant-benefits',route(async(_req,res,user)=>{
