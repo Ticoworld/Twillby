@@ -15,3 +15,9 @@ The LiveKit test used two independent Chromium contexts with synthetic microphon
 
 Migration 048 defaults the new modes to disabled per provider and asset. The provider must declare the corresponding mode and advertise media readiness before a metered offer appears available. Current dispatch remains pinned to one verified peer and channel. Fiber exposes explicit multi-hop route construction with UDT identity. A two-hop Pudge settlement, hop-by-hop asset and liquidity verification, and independent fee reconciliation are required to qualify a routed fee policy. [Fiber payment RPC](https://www.fiber.world/docs/api-reference/payments/payment) · [Multi-hop routing](https://www.fiber.world/docs/concept/routing/multi-hop)
 
+
+A separate native hold with a 15-second invoice expiry stayed Received after expiry on the retained RC2 build. Explicit cancellation returned sender Failed and receiver Cancelled for 0x7663e6a2cef7d188cf84de84ff55f5f0d6a4a7e76a386bfbb7262c5991ee2c10. This observed behavior supports retaining reservations until terminal evidence arrives.
+
+The bounded owner connector on port 18416 lists spare CKB channel 0x3e79e4488dc72804d0490736e3d3d74f5ef9be3f8265fcab861746d6ec6eb190 as ChannelReady with zero unresolved payments. Its Pudge funding transaction is 0x4fde740be02b9486c824a71f31f61f94edff21fbc08875b5d824be99f1894e58. The existing closed receipt remains visible. The new spare remains open for the browser rehearsal, and the owner connector has a two-hour runtime bound.
+
+The application type check, 81 unit tests, and 15 PostgreSQL commerce and incentive regression checks passed. The combined review application remains on 90eff5c.
