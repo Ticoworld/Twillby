@@ -11,6 +11,7 @@ import {Landing} from './landing.js';
 import {Communities, ContributionPage, Explore, Home, ServicePage} from './member-pages.js';
 import {Money} from './money-page.js';
 import {PassPage, PassesPage} from './passes.js';
+import {AssetScope} from './assets.js';
 import {OP_NAV, Operator, opTab, useOperatorAccess} from './operator.js';
 import {ORG_NAV, Organizer, Provider, orgTab} from './workspaces.js';
 const Sponsored = lazy(() => import('./sponsored.js'));
@@ -100,11 +101,12 @@ function Route({member, seg}: {member: Member; seg: string[]}) {
   if (page === 'join') return <Invite token={communityId} />;
   if (page === 'communities') {
     const view = d.programmes.find(v => v.community.id === communityId && v.programme.id === programmeId);
-    if (view && detail === 'services') { const offer = view.offers.find(o => o.id === detailId && o.state === 'published'); if (offer) return <ServicePage key={offer.id} {...{view, offer, member}} />; }
-    if (view && detail === 'opportunities') { const task = view.tasks.find(t => t.id === detailId && t.state !== 'draft'); if (task) return <ContributionPage key={task.id} {...{task, view, member}} />; }
-    if (view && detail === 'activity') return <ActivityPage key={detailId} id={detailId} view={view} member={member} stopOnLeave />;
+    const scope = (node: React.ReactElement) => <AssetScope assetId={(view?.programme as {assetId?: string} | undefined)?.assetId}>{node}</AssetScope>;
+    if (view && detail === 'services') { const offer = view.offers.find(o => o.id === detailId && o.state === 'published'); if (offer) return scope(<ServicePage key={offer.id} {...{view, offer, member}} />); }
+    if (view && detail === 'opportunities') { const task = view.tasks.find(t => t.id === detailId && t.state !== 'draft'); if (task) return scope(<ContributionPage key={task.id} {...{task, view, member}} />); }
+    if (view && detail === 'activity') return scope(<ActivityPage key={detailId} id={detailId} view={view} member={member} stopOnLeave />);
     if (detail) return <div className="page"><Empty spot="offline" title="That is not available"><p>It may have been unpublished, or the link is for another community.</p><a className="btn soft" href="/app">Back home</a></Empty></div>;
-    return <Communities communityId={communityId} programmeId={programmeId} />;
+    return scope(<Communities communityId={communityId} programmeId={programmeId} />);
   }
   return <Home member={member} />;
 }

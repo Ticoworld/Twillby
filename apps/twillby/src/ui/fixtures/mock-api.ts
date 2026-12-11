@@ -85,6 +85,10 @@ export function installFixtures(requested: string) {
   const addEvent = (b: Json, actor: string, kind: string, status: string, evidence: string) => { const e = {id: crypto.randomUUID(), blocker_id: b.id, actor_id: actor, kind, status, evidence, created_at: new Date(Date.now() + b.outcomes.length * 1000 - 60000).toISOString()}; b.outcomes.push(e); return e; };
   const link = (a: Json, b: Json) => { a.blocker = {id: b.id, issue: b.issue, ticket_reference: b.ticket_reference}; a.blocker_id = b.id; };
   const blockerRow = (b: Json) => ({verified_milestone: b.verified_milestone ?? null, ...b, assistance: (Object.values(agreements) as Json[]).filter(a => a.blocker_id === b.id).map(a => ({id: a.id, offer_id: a.offer_id, title: a.title, kind: a.kind, state: a.state, spent_shannons: a.spent_shannons, reserved_shannons: ['authorized', 'active', 'stopping'].includes(a.state) ? String(BigInt(a.cap_shannons) - BigInt(a.spent_shannons)) : '0', has_delivery: a.kind === 'resource' ? a.state === 'finished' : (a.units ?? []).some((u: Json) => !!u.delivery)}))});
+  // ?asset=susd runs the scenario with every programme paying in a test token, to exercise the asset-aware screens. Remembered for the session.
+  const qAsset = new URLSearchParams(location.search).get('asset'); if (qAsset) sessionStorage.setItem('twillby:fixture-asset', qAsset === 'ckb' ? '' : qAsset);
+  const fixtureAsset = sessionStorage.getItem('twillby:fixture-asset') || '';
+  if (fixtureAsset) for (const l of Object.values(programmes) as Json[][]) for (const x of l) x.assetId = fixtureAsset;
   const organizes = (programme: string) => communities.some(c => c.role === 'organizer' && ((programmes[c.id] as Json[]) ?? []).some(x => x.id === programme));
   const mk = (n: number, o: Json) => { const a: Json = {id: uuid(n), programme_id: uuid(20), kind: 'session', state: 'finished', funding: 'sponsored', member_id: uuid(5), host_id: uuid(2), network: 'pudge-testnet', requirements: [], units: [], created_at: new Date(Date.now() - n * 3600e3).toISOString(), reserved_shannons: '0', ...o}; delete a.outcome; delete a.sponsor; delete a.blocker; agreements[a.id] = a; sync(a); if (o.blocker) { const b = addBlocker(a.member_id, a.programme_id, o.blocker.issue, o.blocker.ticket, n); link(a, b); if (o.outcome) addEvent(b, a.member_id, 'customer_report', o.outcome, o.outcome === 'resolved' ? 'The original problem no longer happens.' : 'It still fails after the session.'); if (o.sponsor) addEvent(b, me.id, 'resolution', o.sponsor, o.sponsor === 'resolved' ? 'Reproduced the fix on a clean environment.' : 'The regression is still reproducible.'); } return a; };
   const brief = (title: string, detail: string, ..._legacy: string[]) => ({issue: title + String.fromCharCode(10) + detail, ticket: title.startsWith('Webhook') ? 'SUP-1042' : ''});
@@ -229,10 +233,10 @@ export function installFixtures(requested: string) {
           {key: 'jobs', label: 'Background jobs', state: 'ok', checkedAt: ago(1), detail: '0 failed in 24 h'},
           {key: 'relay', label: 'Public trial (Relay)', state: 'ok', checkedAt: ago(3)},
         ],
-        totals: empty ? {businesses: 0, programmes: 0, customers: 0, providers: 0, committed: '0', reserved: '0', spent: '0', unallocated: '0'} : {businesses: 3, programmes: 4, customers: 134, providers: 3, committed: '9000000000', reserved: '1500000000', spent: '2600000000', unallocated: '4900000000'},
+        totals: empty ? {businesses: 0, programmes: 0, customers: 0, providers: 0, committed: '0', reserved: '0', spent: '0', unallocated: '0'} : {...(fixtureAsset ? {byAsset: [{assetId: 'ckb', programmes: 3, committed: '8000000000', reserved: '1100000000', spent: '2080000000', unallocated: '4400000000'}, {assetId: 'susd', programmes: 1, committed: '1000000000', reserved: '400000000', spent: '520000000', unallocated: '500000000'}]} : {}), businesses: 3, programmes: 4, customers: 134, providers: 3, committed: '9000000000', reserved: '1500000000', spent: '2600000000', unallocated: '4900000000'},
         businesses: empty ? [] : [
           {id: 'b1', name: 'Lumen Auth', programmes: 2, state: 'live', allocated: '5000000000', reserved: '900000000', spent: '1800000000', customers: 41, incentiveCommitted: '1200000000', lastActivityAt: ago(12)},
-          {id: 'b2', name: 'Harbour Barbers', programmes: 1, state: 'live', allocated: '1000000000', reserved: '400000000', spent: '520000000', customers: 86, incentiveCommitted: '900000000', lastActivityAt: ago(95)},
+          {id: 'b2', ...(fixtureAsset ? {assetId: 'susd'} : {}), name: 'Harbour Barbers', programmes: 1, state: 'live', allocated: '1000000000', reserved: '400000000', spent: '520000000', customers: 86, incentiveCommitted: '900000000', lastActivityAt: ago(95)},
           {id: 'b3', name: 'Builders Guild', programmes: 1, state: 'paused', allocated: '3000000000', reserved: '200000000', spent: '280000000', customers: 7, incentiveCommitted: '0', lastActivityAt: ago(60 * 30)},
         ],
         providers: empty ? [] : [
@@ -249,6 +253,7 @@ export function installFixtures(requested: string) {
         trial: {places: 5, claimed: empty ? 0 : 4, remaining: empty ? 5 : 1, claimsEndAt: iso(8 * 86400e3), perCaseCap: '110000', combinedCap: '550000', spent: empty ? '0' : '300000'},
       });
     }
+    if (p === '/assets') return reply([{id: 'susd', symbol: 'SUSD', name: 'Sapa USD', decimals: 8, kind: 'token', testnet: true, limits: ['It works only for services in campaigns funded in SUSD.', 'Payments go straight to the provider, so a service is available only if the provider can receive SUSD.']}]);
     if (p === '/commerce-status') return reply({personalFundingReady: scenario === 'member', maxFeeShannons: '0', network: 'pudge-testnet'});
     if (p === '/commerce/owner-connections') return reply(scenario === 'member' ? [{id: 'c1', state: 'ready', network: 'pudge-testnet', fiber_public_key: '02ab…fixture'}] : []);
     if (p === '/commerce/owner-endpoints') return reply([]);
@@ -307,14 +312,14 @@ export function installFixtures(requested: string) {
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles$/))) {
       if (method === 'GET') return reply(cycles);
       const merchant = body.confirmationMode === 'merchant';
-      const cycle = {id: uuid(900 + cycles.length), integrationId: uuid(950 + cycles.length), name: body.integration?.name ?? 'Benefit', label: body.label ?? null, activity: body.activity, threshold: body.threshold, maxAwards: body.maxAwards, awarded: 0, unlocked: 0, participants: 0, redeemed: 0, reserved: '0', spent: '0', closesAt: body.closesAt, redeemBy: body.redeemBy, closedAt: null, awardShannons: body.integration?.spendingLimit ?? '1000', confirmationMode: merchant ? 'merchant' : 'integration', revokedAt: null};
+      const cycle = {assetId: fixtureAsset || undefined, id: uuid(900 + cycles.length), integrationId: uuid(950 + cycles.length), name: body.integration?.name ?? 'Benefit', label: body.label ?? null, activity: body.activity, threshold: body.threshold, maxAwards: body.maxAwards, awarded: 0, unlocked: 0, participants: 0, redeemed: 0, reserved: '0', spent: '0', closesAt: body.closesAt, redeemBy: body.redeemBy, closedAt: null, awardShannons: body.integration?.spendingLimit ?? '1000', confirmationMode: merchant ? 'merchant' : 'integration', revokedAt: null};
       cycles.unshift(cycle);
       return reply({...cycle, ...(merchant ? {} : {secret: btoa(crypto.randomUUID() + crypto.randomUUID()).replace(/[=+/]/g, 'x').slice(0, 43)})}, 201);
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles\/([^/]+)\/close$/)) && method === 'POST') {
       const c = cycles.find((x: any) => x.id === m![2]); if (!c) return reply({error: 'Incentive cycle unavailable'}, 409); c.closedAt = iso(0); return reply({id: c.id, closedAt: c.closedAt});
     }
-    if (p === '/commerce/merchant-benefits' && method === 'GET') return reply(passes.map(x => ({passId: x.passId, cycleId: x.cycleId, label: x.label, activity: 'purchase.completed', threshold: x.threshold, redeemBy: x.redeemBy, name: x.name, businessName: String(x.name).split(' · ')[0], progress: x.progress, unlocked: x.progress >= x.threshold})));
+    if (p === '/commerce/merchant-benefits' && method === 'GET') return reply(passes.map(x => ({passId: x.passId, cycleId: x.cycleId, label: x.label, activity: 'purchase.completed', threshold: x.threshold, redeemBy: x.redeemBy, name: x.name, assetId: fixtureAsset || undefined, businessName: String(x.name).split(' · ')[0], progress: x.progress, unlocked: x.progress >= x.threshold})));
     if ((m = p.match(/^\/commerce\/merchant-benefits\/([^/]+)(?:\/(join|confirm|handoff))?$/))) {
       const cid = m[1], action = m[2] ?? 'status';
       let pass = action === 'confirm' ? passes.find(x => x.passId === body.passId) : passes.find(x => x.cycleId === cid);
@@ -329,7 +334,7 @@ export function installFixtures(requested: string) {
         else { pass.refs.push(ref); pass.progress++; if (cyc && pass.progress === pass.threshold) cyc.unlocked++; } }
       const state = pass.ended ? 'expired' : pass.progress >= pass.threshold ? 'unlocked' : 'earning';
       if (action === 'handoff') { if (state !== 'unlocked') return reply({error: 'Incentive award required'}, 409); return reply({caseId: uuid(500), path: '/app/sponsored?fixture=sponsored&state=reward#handoff=fixture', expiresAt: iso(300e3), passId: pass.passId}); }
-      return reply({...(action === 'confirm' ? {eventStatus, alreadyCounted} : {}), cycleId: pass.cycleId, passId: pass.passId, confirmationMode: 'merchant', activity: 'purchase.completed', label: pass.label, progress: pass.progress, threshold: pass.threshold, state, redeemBy: pass.redeemBy, awardShannons: pass.award ?? '1500000'});
+      return reply({...(action === 'confirm' ? {eventStatus, alreadyCounted} : {}), assetId: fixtureAsset || undefined, cycleId: pass.cycleId, passId: pass.passId, confirmationMode: 'merchant', activity: 'purchase.completed', label: pass.label, progress: pass.progress, threshold: pass.threshold, state, redeemBy: pass.redeemBy, awardShannons: pass.award ?? '1500000'});
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles\/([^/]+)\/passes$/))) {
       if (!organizes(m[1])) return reply({error: 'Forbidden'}, 403);

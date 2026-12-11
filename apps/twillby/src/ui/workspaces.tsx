@@ -11,6 +11,8 @@ import {Integration} from './integration.js';
 import {Benefits} from './incentives.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
+import {AssetNote, AssetScope, useAssets} from './assets.js';
+import {parseUnits} from '../asset.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
 import {FundingPanel} from './funding.js';
 import {ActivityRow} from './widgets.js';
@@ -35,16 +37,17 @@ export function Organizer() {
   const tab = orgTab(search);
   const view = views.find(v => v.programme.id === sel) ?? views[0];
   const {run, refresh, go} = useApp();
-  if (!orgs.length) return <div className="page narrow"><div className="page-head"><div><h1>Fund what your customers need to succeed</h1><p>Pay for the help, guides and benefits that welcome customers, get them unstuck and bring them back, and see whether it got them to the result you care about.</p></div></div>
+  // Same root element type as the full page below, so the campaign wizard keeps its state when the first campaign is created.
+  if (!orgs.length) return <AssetScope assetId={undefined}><div className="page narrow"><div className="page-head"><div><h1>Fund what your customers need to succeed</h1><p>Pay for the help, guides and benefits that welcome customers, get them unstuck and bring them back, and see whether it got them to the result you care about.</p></div></div>
     <section className="panel" aria-label="How a campaign works"><ol className="setup">
       <li><div className="setup-n">1</div><div className="setup-b"><h3>Set a budget</h3><p className="small muted">Use Twillby test funds to start, or connect your own funded account. Your budget caps everything that is spent.</p></div></li>
       <li><div className="setup-n">2</div><div className="setup-b"><h3>Approve experts</h3><p className="small muted">Invite an expert, or offer a service yourself. Customers only see services you approve.</p></div></li>
       <li><div className="setup-n">3</div><div className="setup-b"><h3>Invite customers or connect your product</h3><p className="small muted">Send a private link with an allowance, or offer help inside your app when a customer is stuck. Later, reward the activity you want to see more of. You define what counts as success.</p></div></li>
     </ol>
     <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
-    <CampaignWizard open={create} onClose={() => setCreate(false)} /></div>;
+    <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;
   const label = ORG_NAV.find(([k]) => k === tab)![1];
-  return <div className="page">
+  return <AssetScope assetId={(view?.programme as {assetId?: string} | undefined)?.assetId}><div className="page">
     <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {view.programme.name}</p>}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       {views.length > 1 && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}
@@ -57,7 +60,7 @@ export function Organizer() {
       {tab === 'rewards' && <Rewards key={view.programme.id} view={view} />}
     </>}
     <CampaignWizard open={create} onClose={() => setCreate(false)} />
-  </div>;
+  </div></AssetScope>;
 }
 
 function Kpi({label, value, sub, tone, na}: {label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: 'key'; na?: boolean}) {
@@ -200,6 +203,7 @@ function Rewards({view}: {view: ProgrammeView}) {
 
 /* ───────── Provider ───────── */
 export function Provider({member}: {member: Member}) {
+  const assets = useAssets();
   const {data, run, refresh} = useApp();
   const d = data!;
   const views = d.programmes;
@@ -216,13 +220,24 @@ export function Provider({member}: {member: Member}) {
     <div className="bench" style={{marginTop: 28}}>
       {!firstRun && <section><h2 style={{marginBottom: 10}}>Your services</h2>
         {profiles.loading ? <Skeletons rows={2} h={64} /> : !mineOffers.length ? <div className="stub-empty"><Icon name="plus" size={22} fill={false} /><b>{enrolled ? 'Publish your first service' : 'No services yet'}</b>{enrolled ? <Button tone="primary" small onClick={() => setSheet(true)}>New service</Button> : <small>Add a payout account to start</small>}</div> :
-          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>}
+          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons, assets.get((v.programme as {assetId?: string}).assetId))}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>}
       <section><div className="panel"><div className="row between"><b>Payout account</b><span className={'status ' + (enrolled ? 'on' : 'wait')}>{enrolled ? 'Verified' : 'Not added'}</span></div>
         {enrolled && <p className="small muted" style={{margin: '6px 0 0'}}>{(profiles.value ?? []).map(p => p.name).join(', ')}</p>}
+        {enrolled && <Readiness profiles={profiles.value ?? []} />}
         <ProviderEnroll run={run} refresh={reload} open={enrolled ? false : undefined} label={enrolled ? 'Add another' : 'Add payout account'} /></div></section>
     </div>
     <PublishSheet open={sheet} onClose={() => setSheet(false)} profiles={profiles.value ?? []} views={views} />
   </div>;
+}
+
+const READY: Record<string, [string, string]> = {ready: ['Ready to receive', 'on'], not_ready: ['Needs setup', 'wait'], unsupported: ['Not supported yet', 'wait']};
+/** Whether this provider can be paid in each asset. A campaign pays in one asset, so a service in a campaign needs the provider ready for that asset.
+ *  Shown only when the server reports per-asset readiness; otherwise payouts are CKB only and there is nothing to add. */
+function Readiness({profiles}: {profiles: {id: string; name: string; assets?: {assetId: string; state: string}[]}[]}) {
+  const {get} = useAssets();
+  const rows = profiles.flatMap(p => (p.assets ?? []).map(a => ({key: p.id + a.assetId, name: p.name, asset: get(a.assetId), state: a.state})));
+  if (!rows.length) return null;
+  return <ul className="olist" aria-label="Receiving by asset" style={{marginTop: 8}}>{rows.map(r => { const [label, tone] = READY[r.state] ?? [r.state, 'wait']; return <li key={r.key}><span className="grow"><b>{r.asset.symbol}</b><small className="muted" style={{display: 'block'}}>{profiles.length > 1 ? r.name + ' · ' : ''}{r.asset.testnet ? 'Test asset, no real-world value' : r.asset.name}</small></span><span className={'status ' + tone}>{label}</span></li>; })}</ul>;
 }
 
 /** First run for an independent expert: what happens, in order, and what to do now. */
@@ -243,6 +258,8 @@ function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose:
   const [busy, act] = useAction(run);
   const [kind, setKind] = useState<'session' | 'review' | 'resource'>('session');
   const [resource, setResource] = useState<any>(null);
+  const assets = useAssets(), [pid, setPid] = useState('');
+  const chosen = views.find(v => v.programme.id === pid) ?? views[0], asset = assets.get((chosen?.programme as {assetId?: string} | undefined)?.assetId);
   return <Sheet open={open} onClose={onClose} title="Publish a service">
     <Segmented label="Kind" value={kind} onChange={setKind} options={[['session', 'Live session'], ['review', 'Review'], ['resource', 'Resource']] as const} />
     {kind === 'resource' && !resource && <form className="form" onSubmit={e => { const v = form(e); void act(async () => setResource(await api('/commerce/resources', 'POST', v))); }}>
@@ -251,14 +268,15 @@ function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose:
       <label className="field">Content (Markdown)<textarea name="markdown" minLength={40} maxLength={48000} required rows={8} /><small>Published content is immutable; publish a new resource for revisions. Customers receive it only once payment is confirmed.</small></label>
       <Button tone="primary" busy={busy}>Save resource content</Button></form>}
     {(kind !== 'resource' || resource) && <form className="form" onSubmit={e => { const v = form(e); const profile = profiles.find(p => p.id === v.profileId); void act(async () => {
-      await api('/commerce/offers', 'POST', {programmeId: v.programmeId, profileId: profile.id, hostAccountId: profile.host_account_id, kind, resourceId: resource?.id, title: v.title, brief: v.brief, rate: ckbToShannons(v.rate), unitSeconds: Number(v.unitSeconds ?? 30), maxUnits: Number(v.maxUnits ?? 12), reviewSeconds: Number(v.reviewSeconds ?? 90), authority: v.authority ?? 'requester', requirements: (v.requirements ?? '').split('\n').map(l => l.trim()).filter(Boolean)});
+      await api('/commerce/offers', 'POST', {programmeId: v.programmeId, profileId: profile.id, hostAccountId: profile.host_account_id, kind, resourceId: resource?.id, title: v.title, brief: v.brief, rate: parseUnits(v.rate, asset), unitSeconds: Number(v.unitSeconds ?? 30), maxUnits: Number(v.maxUnits ?? 12), reviewSeconds: Number(v.reviewSeconds ?? 90), authority: v.authority ?? 'requester', requirements: (v.requirements ?? '').split('\n').map(l => l.trim()).filter(Boolean)});
       await refresh(); onClose(); toast('Sent to the sponsor for approval.');
     }); }}>
       <div className="two"><label className="field">Paid to<select name="profileId">{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label className="field">Campaign<select name="programmeId">{views.map(v => <option key={v.programme.id} value={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label></div>
+        <label className="field">Campaign<select name="programmeId" value={chosen?.programme.id} onChange={e => setPid(e.target.value)}>{views.map(v => <option key={v.programme.id} value={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label></div>
       <label className="field">Title<input name="title" maxLength={120} required defaultValue={kind === 'resource' ? resource?.title : undefined} /></label>
       <label className="field">What the customer will receive<textarea name="brief" minLength={20} maxLength={12000} required rows={3} /></label>
-      <label className="field">{kind === 'session' ? 'Price per block (CKB)' : 'Price (CKB)'}<input name="rate" inputMode="decimal" required placeholder="e.g. 15" /></label>
+      <label className="field">{kind === 'session' ? `Price per block (${asset.symbol})` : `Price (${asset.symbol})`}<input name="rate" inputMode="decimal" required placeholder="e.g. 15" /><small>This campaign pays in {asset.symbol}. Your payout account must be able to receive {asset.symbol}.</small></label>
+      <AssetNote asset={asset} who="provider" />
       {kind === 'session' && <div className="two"><label className="field">Block length (s)<input name="unitSeconds" type="number" min="5" max="300" defaultValue="30" required /></label><label className="field">Max blocks<input name="maxUnits" type="number" min="1" max="240" defaultValue="12" required /></label></div>}
       {kind === 'review' && <><div className="two"><label className="field">Time to deliver (seconds)<input name="reviewSeconds" type="number" min="15" max="300" defaultValue="90" required /></label><label className="field">Accepted by<select name="authority"><option value="requester">The customer</option><option value="organizer">The sponsor</option></select></label></div>
         <label className="field">Deliverables (one per line)<textarea name="requirements" required rows={3} defaultValue={'Explain the main finding with a concrete example\nProvide actionable next steps and a verification plan'} /></label></>}

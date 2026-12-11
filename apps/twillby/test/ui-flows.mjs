@@ -342,6 +342,23 @@ const flows = {
     await p.getByRole('button', {name: 'Verify returned funds on CKB'}).click(); await p.getByText(/returned to your CKB key, verified independently/).waitFor({timeout: 15000}); await s('verified');
     if (calls.filter(c => c === '/close').length !== 1) throw new Error('closed more than once');
   },
+  async 'asset-aware'(p, s) {
+    // Business: a SUSD campaign. The amount field, commitments and notes use the programme asset; CKB is not mentioned.
+    await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer&asset=susd`);
+    await p.getByText('Paid in').waitFor(); await p.getByText('SUSD is a test asset on a test network').first().waitFor();
+    await p.getByRole('button', {name: /New benefit|Create the first benefit/}).first().click();
+    await p.getByLabel('Most each customer can use (SUSD)').fill('2.5'); await p.getByText('SUSD', {exact: false}).first().waitFor();
+    if (await p.getByText(/CKB/).count()) throw new Error('a SUSD campaign must not show CKB amounts or labels'); await s('business');
+    // Customer: pass shows the denomination, not a crypto explanation.
+    await p.goto(`${origin}/app/benefit/00000000-0000-4000-8000-000000000801?fixture=member&asset=susd`);
+    await p.getByText(/You pay 0 SUSD/).waitFor(); await p.getByText('test currency with no real-world value').waitFor(); await s('customer');
+    // Operator: assets are reported separately, never summed.
+    await p.goto(`${origin}/app/operator?fixture=operator&asset=susd`);
+    await p.getByText('committed in SUSD').waitFor(); await p.getByText('committed in CKB').waitFor(); await s('operator');
+    // Return to the CKB experience unchanged.
+    await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer&asset=ckb`);
+    await p.getByText('Paid in').first().waitFor(); if (await p.getByText(/SUSD/).count()) throw new Error('CKB experience must not mention SUSD');
+  },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
     await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');

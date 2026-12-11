@@ -2,6 +2,7 @@ import React, {createContext, useCallback, useContext, useEffect, useLayoutEffec
 import {flushSync} from 'react-dom';
 import {api} from '../api.js';
 import {formatShannons} from '../money.js';
+import {formatUnits, type Asset} from '../asset.js';
 import {consumerData, type ConsumerData, type Activity, type ProgrammeView, type Offer} from '../consumer-data.js';
 import {Icon, Spot, type SpotName} from './art.js';
 import {explain} from './explain.js';
@@ -102,7 +103,11 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
 /** Exact amount, for receipts and anywhere a figure must be checked to the last shannon. */
 export const moneyExact = (v: string) => formatShannons(/^-?\d+(\.\d*)?$/.test(v) ? v.split('.')[0] : '0').replace(/\.0 CKB$/, ' CKB');
 /** Ordinary summaries: whole amounts at or above 0.01 CKB are shown to two decimals at most, so a balance reads 130 CKB, not 129.99999996. Smaller amounts stay exact. */
-export const money = (v: string) => {
+let ambient: Asset | undefined;
+export const ambientAsset = () => ambient;
+export const setAmbientAsset = (a: Asset | undefined) => { ambient = a; };
+export const money = (v: string, asset: Asset | undefined = ambient) => {
+  if (asset && asset.id !== 'ckb') return formatUnits(v, asset);
   if (!/^-?\d+(\.\d*)?$/.test(v)) return '0 CKB';
   const n = BigInt(v.split('.')[0]);
   const abs = n < 0n ? -n : n;

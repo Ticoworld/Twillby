@@ -1,9 +1,10 @@
 import React, {useMemo, useState} from 'react';
-import {ckbToShannons, formatShannons} from '../money.js';
+import {formatUnitsExact, parseUnits} from '../asset.js';
+import {AssetNote, useAssets} from './assets.js';
 import type {ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
 import {explain} from './activation.js';
-import {Button, Empty, Segmented, money, useApp, useAction, useFetch} from './core.js';
+import {Button, Empty, Segmented, money as moneyIn, useApp, useAction, useFetch} from './core.js';
 import {api} from '../api.js';
 import {ConfirmPanel, CycleCard, PassList, PassPreview, SharePanel, phaseOf, type Cycle} from './merchant.js';
 
@@ -66,7 +67,10 @@ curl -X POST ${root}handoff \\
 /** Organizer: a benefit programme customers earn by doing something that matters to the business. The business confirms activity itself by default, or connects its own product to confirm automatically. */
 export function Benefits({view}: {view: ProgrammeView}) {
   const {run, toast, data, search} = useApp();
-  const fee = BigInt(data?.status.maxFeeShannons ?? '0');
+  const assets = useAssets(), asset = assets.get((view.programme as {assetId?: string}).assetId);
+  const money = (v: string) => moneyIn(v, asset);
+  // Token routes carry no routing fee in the first release; the CKB network fee applies only to CKB programmes.
+  const fee = asset.kind === 'native' ? BigInt(data?.status.maxFeeShannons ?? '0') : 0n;
   const [busy, act] = useAction(run);
   const pid = view.programme.id, business = view.community.name;
   const offers = view.offers.filter(o => o.state === 'published');
@@ -91,9 +95,10 @@ export function Benefits({view}: {view: ProgrammeView}) {
 
   return <div className="integ">
     <header className="integ-h"><span className="eyebrow">Customer benefits</span><h2>Bring customers back with a benefit they earn</h2>
-      <p className="muted">Pick what a customer does, such as a purchase, a visit or a referral. When they have done it enough times, they unlock help paid for by you.</p></header>
+      <p className="muted">Pick what a customer does, such as a purchase, a visit or a referral. When they have done it enough times, they unlock help paid for by you.</p>
+      <p className="small" style={{margin: 0}}>Paid in <b>{asset.symbol}</b>, the asset of this campaign's budget. Every benefit, service and payment in this campaign uses it.</p><AssetNote asset={asset} /></header>
 
-    {panel.k === 'new' && <NewBenefit key={panel.repeat?.id ?? 'new'} {...{view, offers, fee, room, business, path}} repeat={panel.repeat} onCancel={back}
+    {panel.k === 'new' && <NewBenefit key={panel.repeat?.id ?? 'new'} {...{view, offers, fee, room, business, path, asset}} repeat={panel.repeat} onCancel={back}
       onMade={(cycle) => { reloadAll(); setPanel(cycle.confirmationMode === 'merchant' ? {k: 'share', cycle} : {k: 'code', cycle, secret: cycle.secret}); }} copy={copy} />}
     {panel.k === 'confirm' && <ConfirmPanel cycles={openMerchant} start={panel} onClose={back} />}
     {panel.k === 'passes' && <PassList programmeId={pid} cycle={panel.cycle} onClose={back} onConfirm={passId => setPanel({k: 'confirm', cycle: panel.cycle.id, pass: passId})} />}
@@ -125,7 +130,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
 }
 
 type Made = Cycle;
-function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, onMade, copy}: {view: ProgrammeView; offers: ProgrammeView['offers']; fee: bigint; room: bigint | null; business: string; path: string; repeat?: Cycle; onCancel: () => void; onMade: (c: Made) => void; copy: (t: string, w: string) => Promise<void>}) {
+function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, onMade, copy, asset}: {asset: import('../asset.js').Asset; view: ProgrammeView; offers: ProgrammeView['offers']; fee: bigint; room: bigint | null; business: string; path: string; repeat?: Cycle; onCancel: () => void; onMade: (c: Made) => void; copy: (t: string, w: string) => Promise<void>}) {
   const {run} = useApp();
   const [busy, act] = useAction(run);
   const [mode, setMode] = useState<'merchant' | 'integration'>(repeat?.confirmationMode ?? 'merchant');
@@ -133,7 +138,8 @@ function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, 
   const preset = KINDS.find(k => k[0] === kind)!;
   const [custom, setCustom] = useState('');
   const [count, setCount] = useState(repeat ? String(repeat.threshold) : '3');
-  const [limit, setLimit] = useState(repeat ? formatShannons(repeat.awardShannons).replace(' CKB', '') : '');
+  const money = (v: string) => moneyIn(v, asset);
+  const [limit, setLimit] = useState(repeat ? formatUnitsExact(repeat.awardShannons, asset).replace(' ' + asset.symbol, '') : '');
   const [awards, setAwards] = useState(repeat ? String(repeat.maxAwards) : '20');
   const [closes, setCloses] = useState(day(14));
   const [redeem, setRedeem] = useState(day(CAP_DAYS));
@@ -146,7 +152,7 @@ function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, 
   const activity = repeat?.activity ?? (mode === 'merchant' ? (kind === 'custom' ? (slug ? 'custom.' + slug : '') : preset[2]) : kind === 'custom' ? custom.trim() : preset[2]);
   const chosen = picked.length ? picked : offers.map(o => o.id);
   const n = Number(count), a = Number(awards);
-  const amount = useMemo(() => { try { return ckbToShannons(limit.trim()); } catch { return ''; } }, [limit]);
+  const amount = useMemo(() => { try { return parseUnits(limit.trim(), asset); } catch { return ''; } }, [limit]);
   const total = amount && a > 0 ? BigInt(amount) * BigInt(Math.floor(a)) : 0n;
   const over = room !== null && total > room;
   const cheapest = offers.filter(o => chosen.includes(o.id)).reduce<bigint | null>((m, o) => { const cost = BigInt(o.rate_shannons) + fee; return m === null || cost < m ? cost : m; }, null);
@@ -182,7 +188,7 @@ function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, 
       </section>
       <section className="panel col" style={{gap: 12}} aria-labelledby="b2"><h3 id="b2" style={{margin: 0}}>What do they unlock?</h3>
         <div className="row wrap" style={{gap: 12}}>
-          <label className="field" style={{flex: '1 1 160px'}}>Most each customer can use (CKB)<input inputMode="decimal" value={limit} disabled={!!repeat} onChange={e => setLimit(e.target.value)} placeholder="e.g. 20" required /></label>
+          <label className="field" style={{flex: '1 1 160px'}}>Most each customer can use ({asset.symbol})<input inputMode="decimal" value={limit} disabled={!!repeat} onChange={e => setLimit(e.target.value)} placeholder="e.g. 20" required /></label>
           <label className="field" style={{flex: '1 1 140px'}}>Customers who can unlock<input inputMode="numeric" value={awards} onChange={e => setAwards(e.target.value)} required /></label>
         </div>
         {!repeat && (offers.length > 1 ? <fieldset className="pick"><legend>Services they can use</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>
@@ -205,7 +211,7 @@ function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, 
       <div className="row wrap" style={{gap: 10}}><Button tone="primary" busy={busy} disabled={!valid || over || tooSmall}>Publish benefit</Button><Button tone="line" type="button" onClick={onCancel}>Cancel</Button>
         {!valid && <small className="muted">{!text ? 'Say what customers do.' : closes >= redeem ? 'Using must end after earning ends.' : 'Check the numbers and dates.'}</small>}</div>
     </form>
-    {mode === 'merchant' ? <PassPreview business={business} label={text} count={n} limit={amount} until={redeem} /> : <Preview company={business} activity={activity} count={n} kind={kind} noun={noun} limit={amount} until={redeem} />}
+    {mode === 'merchant' ? <PassPreview business={business} label={text} count={n} limit={amount} until={redeem} assetId={asset.id} /> : <Preview company={business} activity={activity} count={n} kind={kind} noun={noun} limit={amount} until={redeem} assetId={asset.id} />}
   </div>;
 }
 
@@ -241,7 +247,8 @@ function Connect({cycle, origin, lang, setLang, copy}: {cycle: Cycle; origin: st
 }
 
 /** The customer's path with this business's own activity and terms, from their product to the service they pick. Nothing here moves money. */
-function Preview({company, activity, count, kind, noun, limit, until}: {company: string; activity: string; count: number; kind: string; noun: string; limit: string; until: string}) {
+function Preview({company, activity, count, kind, noun, limit, until, assetId}: {assetId?: string; company: string; activity: string; count: number; kind: string; noun: string; limit: string; until: string}) {
+  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(assetId));
   const [i, setI] = useState(0);
   const words = (activity || 'the activity').replace(/[._:-]+/g, ' ');
   const total = Number.isInteger(count) && count > 0 ? count : 3, at = Math.max(0, total - 1);
