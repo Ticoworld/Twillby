@@ -31,6 +31,7 @@ export default function EvidencePage() {
       <p className="ev-lede">Twillby runs on the Pudge test network, so no funds here have monetary value. This page lists what its operators actually did, with the date and the record each fact comes from. It is a dated record, not live statistics, and it does not read any ledger.</p>
       <p className="ev-asof" role="note"><b>Records as of {AS_OF}.</b> Where a record kept only the end of a payment hash, only the end is shown. No customer identities, credentials or private campaign details appear.</p>
 
+      <p id="download"><a className="link" href="/assets/qualification-evidence.json" download>Download qualification evidence (JSON)</a></p>
       <section aria-labelledby="ev-classes" className="ev-legend"><h2 id="ev-classes">Five kinds of evidence, never mixed</h2>
         <ul>{(Object.keys(CLASSES) as EvidenceClass[]).map(c => <li key={c}><Chip cls={c} /><span>{CLASSES[c].means}</span></li>)}</ul></section>
 

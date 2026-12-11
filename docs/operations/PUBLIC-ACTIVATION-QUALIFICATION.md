@@ -15,7 +15,7 @@ After the initial purchase, Planner moved to `https://twillby-planner.getmatterk
 
 The isolated PostgreSQL and simulated Fiber suite passed 22 tests, including the independent HTTPS Planner flow, ambiguous-payment recovery, the business handoff replay, and allowance adjustments. The Pudge tests above used the retained Fiber nodes and funded commerce channel.
 
-The public readiness endpoint confirmed both workers after the restart. The legacy transfer ending `49ca` still reported Inflight at the sender. Retain its original claims and continue status-only reconciliation. The `0491554` app and ingress artifacts, original wallet, previous Planner configuration, original named-tunnel configuration, and pre-cutover ledger snapshot remain available for recovery.
+The public readiness endpoint confirmed both workers after the restart. The legacy transfer ending `19ca` still reported Inflight at the sender. Retain its original claims and continue status-only reconciliation. The `0491554` app and ingress artifacts, original wallet, previous Planner configuration, original named-tunnel configuration, and pre-cutover ledger snapshot remain available for recovery.
 
 ## Restart configuration
 
