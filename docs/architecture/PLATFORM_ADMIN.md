@@ -11,6 +11,10 @@ The API is mounted under `/api/platform-admin` when `TWILLBY_PLATFORM_ADMIN_ALLO
 
 List responses include `auditId`, `items` and `nextCursor`. Send the cursor as `?after=...`. Each authorized read that proceeds writes a durable audit row before returning data. A missing session returns 401, an unlisted identity 403, an invalid cursor 400 and unavailable audit or data 503. Treat a disabled deployment as unavailable. Amounts are decimal shannon strings. Customer and provider details are aggregate. The UI should never expose a repair or payment action using these endpoints.
 
+## Operator console
+
+The application serves the Operator workspace at `/app/operator`. The same identity policy guards `GET /api/operator/access` and `GET /api/operator/overview`. Overview returns one audited snapshot with build, health, totals, and bounded business, provider, incentive and reconciliation lists. The public trial section reads the production claim state, and spend comes from the trial integration ledger. Observations without a live probe display as not measured. Programme budget totals include drafts. Unused programme budget is remaining allocation after current reservations and spend. Customer numbers count account identities and scoped customer sessions.
+
 ## Merchant handoff
 
 `GET /api/commerce/merchant-benefits` now returns `businessName` from the owning community. Organizer-only `GET /api/commerce/programmes/:id/activation/incentive-cycles/:cycle/passes` returns an opaque pass ID, join time, progress and unlock state for each holder without customer contact details. Results use a 50-row UUID cursor with `?after=...`. Merchant confirmation returns `eventStatus` with `counted`, `duplicate`, `closed` or `complete`, alongside `alreadyCounted` for exact replays. A receipt used for another pass is a conflict.

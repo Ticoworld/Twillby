@@ -104,14 +104,24 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
           <label className="field">Signed proof invoice<textarea name="invoice" required maxLength={10000} /></label><Button tone="soft" small>Verify control</Button></form>}
       </details>
     </details>
-    {hasAccount && <details className="more"><summary>Withdraw or close an account</summary>
+    {hasAccount && <details className="more"><summary>Recover channel funds</summary>
       <p className="small muted">Cooperative closure returns channel funds to your own CKB funding key. Finish pending payments first; the account operator stays responsible for backup and recovery.</p>
-      <Button tone="soft" small style={{marginTop: 10}} onClick={() => void act(async () => setChannels((await externalWallet('/channels')).channels))}>Review closure</Button>
+      <form className="form" style={{marginTop: 10}} onSubmit={e => {const v=form(e); guard(async () => {
+        if(v.authorization)sessionStorage.setItem(externalWalletTokenKey,v.authorization);
+        setChannels((await externalWallet('/channels')).channels);
+      });}}>
+        <label className="field">Owner connector authorization<input name="authorization" type="password" autoComplete="off" /></label>
+        <Button tone="soft" small>Review closure</Button>
+      </form>
       {channels.map(c => <div key={c.id} className="panel flat" style={{marginTop: 10}}><b>{c.state}</b><p className="small muted">{money(c.localShannons)} in channel · {c.pendingCount} unresolved payments</p>
         {c.state === 'ChannelReady' && <Button tone="danger" small disabled={c.pendingCount > 0} onClick={() => void act(async () => { await externalWallet('/close', {channelId: c.id, confirm: true}); setChannels((await externalWallet('/channels')).channels); })}>Close to my CKB key</Button>}
-        {c.closeTransactionHash && <details><summary className="small">Close transaction</summary><code>{c.closeTransactionHash}</code></details>}</div>)}
+        {c.closeTransactionHash && <><details><summary className="small">Close transaction</summary><code>{c.closeTransactionHash}</code></details>
+         <Button tone="line" small onClick={() => guard(async () => {
+          const result=await api('/member/account/verify-channel-closure','POST',{channelId:c.id});
+          setReceipt(result);await reload();notify('Channel recovery verified on CKB.');
+         })}>Verify this channel recovery</Button></>}</div>)}
       {channels.length > 0 && <Button tone="line" small style={{marginTop: 10}} onClick={() => void act(async () => { const r = await api<any>('/member/account/confirm-closure', 'POST', {}); setReceipt(r); await reload(); setChannels((await externalWallet('/channels')).channels); notify('Closure and returned outputs independently verified on CKB.'); })}>Verify returned funds on CKB</Button>}
-      {receipt && <p className="notice good" style={{marginTop: 10}}><Icon name="check" size={20} />{money(receipt.returnedShannons)} returned in independently verified CKB outputs. Account closed.</p>}
+      {receipt && <p className="notice good" style={{marginTop: 10}}><Icon name="check" size={20} />{money(receipt.returnedShannons)} returned in independently verified CKB outputs.</p>}
     </details>}
   </>;
 }

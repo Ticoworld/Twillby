@@ -10,10 +10,10 @@ export type Overview = {
   generatedAt: string; network: string; build: {commit: string; migrations: number}; health: Health[];
   totals: {businesses: number; programmes: number; customers: number; providers: number; committed: string; reserved: string; spent: string; unallocated: string};
   businesses: {id: string; name: string; programmes: number; state: 'draft' | 'live' | 'paused' | 'ended'; allocated: string; reserved: string; spent: string; customers: number; incentiveCommitted: string; lastActivityAt: string | null}[];
-  providers: {id: string; name: string; receiving: 'none' | 'provisioning' | 'control_verified' | 'ready' | 'blocked'; liveReady: boolean; services: number; settled: string; pending: string; lastSettledAt: string | null}[];
+  providers: {id: string; name: string; receiving: 'none' | 'provisioning' | 'control_verified' | 'ready' | 'blocked'; liveReady: boolean | null; services: number; settled: string; pending: string; lastSettledAt: string | null}[];
   incentives: {cycleId: string; business: string; label: string; mode: 'merchant' | 'integration'; awarded: number; maxAwards: number; committed: string; reserved: string; spent: string; redeemBy: string; phase: 'earning' | 'redeeming' | 'ended' | 'stopped'}[];
   reconciliation: {settled: number; failed: number; inflight: number; ambiguous: number; openAgreements: number; lastBackupAt: string | null; attention: {agreement: string; state: string; amount: string; business: string; provider: string; updatedAt: string; note: string}[]};
-  trial: {places: number; claimed: number; remaining: number; claimsEndAt: string; perCaseCap: string; combinedCap: string; spent: string};
+  trial: {state?: string; places: number; claimed: number; remaining: number; claimsEndAt: string | null; perCaseCap: string; combinedCap: string; spent: string};
 };
 
 export const OP_NAV = [['overview', 'Overview', 'home'], ['businesses', 'Businesses', 'store'], ['providers', 'Providers', 'bolt'], ['money', 'Money', 'money'], ['health', 'Health', 'shield']] as const;
@@ -39,7 +39,7 @@ export function attention(o: Overview): Item[] {
   for (const h of o.health) if (h.state === 'down' || h.state === 'degraded') items.push({level: h.state === 'down' ? 'high' : 'medium', where: 'health', text: `${h.label} is ${h.state}${h.detail ? ': ' + h.detail : ''}.`});
   for (const p of o.providers) if (p.services > 0 && p.receiving !== 'ready') items.push({level: 'medium', where: 'providers', text: `${p.name} has ${p.services} published ${p.services === 1 ? 'service' : 'services'} but cannot be paid yet (${RECEIVING[p.receiving][0].toLowerCase()}).`});
   for (const b of o.businesses) if (b.state === 'live' && BigInt(b.allocated) > 0n && pct(String(BigInt(b.spent) + BigInt(b.reserved)), b.allocated) >= 90) items.push({level: 'medium', where: 'businesses', text: `${b.name} has used ${pct(String(BigInt(b.spent) + BigInt(b.reserved)), b.allocated)}% of its budget.`});
-  if (o.trial.remaining <= 1) items.push({level: 'medium', where: 'health', text: o.trial.remaining === 0 ? 'No public trial places are left.' : 'One public trial place is left.'});
+  if ((!o.trial.state || o.trial.state === 'open') && o.trial.remaining <= 1) items.push({level: 'medium', where: 'health', text: o.trial.remaining === 0 ? 'No public trial places are left.' : 'One public trial place is left.'});
   if (o.reconciliation.openAgreements > 0) items.push({level: 'medium', where: 'money', text: `${o.reconciliation.openAgreements} agreement${o.reconciliation.openAgreements === 1 ? ' is' : 's are'} still open.`});
   return items.sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high'));
 }
@@ -80,7 +80,7 @@ export function Operator({tab}: {tab: OpTab}) {
         <Stat n={o.totals.businesses} label="businesses" sub={o.totals.programmes + ' programmes'} />
         <Stat n={o.totals.customers} label="customers" />
         <Stat n={o.totals.providers} label="providers" sub={o.providers.filter(p => p.receiving === 'ready').length + ' can be paid'} />
-        <Stat n={money(o.totals.committed)} label="committed by businesses" sub={money(o.totals.unallocated) + ' not yet allocated'} />
+        <Stat n={money(o.totals.committed)} label="committed by businesses" sub={money(o.totals.unallocated) + ' unused programme budget'} />
         <Stat n={money(o.totals.spent)} label="spent" sub={money(o.totals.reserved) + ' reserved'} />
       </section>
       <div className="osplit">
@@ -90,7 +90,7 @@ export function Operator({tab}: {tab: OpTab}) {
         <section className="panel col" style={{gap: 10}} aria-label="Public trial"><h2 style={{margin: 0}}>Public trial</h2>
           <div className="row" style={{gap: 14}}><b className="num" style={{fontSize: '2rem'}}>{o.trial.remaining}</b><span className="muted">of {o.trial.places} places left</span></div>
           <div className="obar" role="img" aria-label={o.trial.claimed + ' of ' + o.trial.places + ' places claimed'}><i className="s" style={{width: Math.round(o.trial.claimed / Math.max(1, o.trial.places) * 100) + '%'}} /></div>
-          <p className="muted small" style={{margin: 0}}>New claims end {new Date(o.trial.claimsEndAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'})}. Each place is capped at {money(o.trial.perCaseCap)}; all places together at {money(o.trial.combinedCap)}.</p></section>
+          <p className="muted small" style={{margin: 0}}>New claims end {o.trial.claimsEndAt ? new Date(o.trial.claimsEndAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) : 'at an unconfigured cutoff'}. Each place is capped at {money(o.trial.perCaseCap)}; all places together at {money(o.trial.combinedCap)}.</p></section>
       </div>
     </>}
 
@@ -98,7 +98,7 @@ export function Operator({tab}: {tab: OpTab}) {
       <p className="muted" style={{margin: 0}}>Each business sets its own budget. Commitments are money set aside for its customers; spent is what has settled to providers.</p>
       {o.businesses.length === 0 ? <Empty spot="community" title="No businesses yet"><p>They appear here when someone creates a campaign.</p></Empty> :
         <div className="otable" role="table" aria-label="Businesses">
-          <div className="orow ohead" role="row"><span role="columnheader">Business</span><span role="columnheader">Status</span><span role="columnheader">Customers</span><span role="columnheader">Budget used</span><span role="columnheader">Benefits committed</span><span role="columnheader">Last activity</span></div>
+          <div className="orow ohead" role="row"><span role="columnheader">Business</span><span role="columnheader">Status</span><span role="columnheader">Customers</span><span role="columnheader">Budget used</span><span role="columnheader">Benefits and rewards reserved</span><span role="columnheader">Last activity</span></div>
           {o.businesses.map(b => <div className="orow" role="row" key={b.id}>
             <span role="cell" data-label="Business"><b>{b.name}</b><small>{b.programmes} {b.programmes === 1 ? 'programme' : 'programmes'}</small></span>
             <span role="cell" data-label="Status"><Tag tone={b.state === 'live' ? 'mint' : b.state === 'paused' ? 'sun' : ''}>{b.state[0].toUpperCase() + b.state.slice(1)}</Tag></span>
@@ -117,7 +117,7 @@ export function Operator({tab}: {tab: OpTab}) {
           {o.providers.map(p => <div className="orow" role="row" key={p.id}>
             <span role="cell" data-label="Provider"><b>{p.name}</b><small>last paid {ago(p.lastSettledAt)}</small></span>
             <span role="cell" data-label="Payout readiness"><Tag tone={RECEIVING[p.receiving][1]}>{RECEIVING[p.receiving][0]}</Tag></span>
-            <span role="cell" data-label="Live sessions">{p.liveReady ? 'Ready' : 'Not ready'}</span>
+            <span role="cell" data-label="Live sessions">{p.liveReady === null ? 'Not measured' : p.liveReady ? 'Ready' : 'Not ready'}</span>
             <span role="cell" data-label="Services">{p.services}</span>
             <span role="cell" data-label="Settled">{money(p.settled)}</span>
             <span role="cell" data-label="Pending">{money(p.pending)}</span></div>)}
@@ -126,7 +126,7 @@ export function Operator({tab}: {tab: OpTab}) {
 
     {tab === 'money' && <>
       <section className="ostats" aria-label="Reconciliation">
-        <Stat n={o.reconciliation.settled} label="settled" /><Stat n={o.reconciliation.inflight} label="in flight" /><Stat n={o.reconciliation.failed} label="failed" /><Stat n={o.reconciliation.ambiguous} label="ambiguous" sub="status-only, not retried" /><Stat n={o.reconciliation.openAgreements} label="open agreements" sub={'last backup ' + ago(o.reconciliation.lastBackupAt)} />
+        <Stat n={o.reconciliation.settled} label="settled" /><Stat n={o.reconciliation.inflight} label="open dispatch claims" /><Stat n={o.reconciliation.failed} label="failed" /><Stat n={o.reconciliation.ambiguous} label="ambiguous" sub="status-only, not retried" /><Stat n={o.reconciliation.openAgreements} label="open agreements" sub={'last backup ' + ago(o.reconciliation.lastBackupAt)} />
       </section>
       <section className="panel col" style={{gap: 10}} aria-label="Payments to review"><h2 style={{margin: 0}}>Payments to review</h2>
         {o.reconciliation.attention.length === 0 ? <p className="muted" style={{margin: 0}}>None. Every payment is settled or cleanly failed.</p> :
@@ -148,7 +148,7 @@ export function Operator({tab}: {tab: OpTab}) {
         <ul className="olist">{o.health.map(h => <li key={h.key} className="top"><span className={'dot ' + ({ok: 'mint', degraded: 'sun', down: 'rose', unknown: ''}[h.state])} aria-hidden="true" /><span className="grow"><b>{h.label}</b>{h.detail && <small className="muted" style={{display: 'block'}}>{h.detail}</small>}</span><span className="col" style={{alignItems: 'flex-end', gap: 2}}><Tag tone={STATE_TAG[h.state][1]}>{STATE_TAG[h.state][0]}</Tag><small className="faint">{h.checkedAt ? 'checked ' + ago(h.checkedAt) : 'no timestamp'}</small></span></li>)}</ul></section>
       <section className="panel col" style={{gap: 10}} aria-label="Public trial capacity"><h2 style={{margin: 0}}>Public trial capacity</h2>
         <div className="ostats" style={{margin: 0}}><Stat n={o.trial.remaining} label="places left" sub={'of ' + o.trial.places} /><Stat n={o.trial.claimed} label="claimed" /><Stat n={money(o.trial.spent)} label="spent so far" sub={'of ' + money(o.trial.combinedCap) + ' combined'} /></div>
-        <p className="muted small" style={{margin: 0}}>Claims end {new Date(o.trial.claimsEndAt).toLocaleString(undefined, {month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit'})}. Routine automated checks should not use these places.</p></section>
+        <p className="muted small" style={{margin: 0}}>Claims end {o.trial.claimsEndAt ? new Date(o.trial.claimsEndAt).toLocaleString(undefined, {month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : 'at an unconfigured cutoff'}. Routine automated checks should not use these places.</p></section>
       <p className="tiny faint">Build {o.build.commit} · migration {o.build.migrations} · {o.network}</p>
     </>}
   </div>;

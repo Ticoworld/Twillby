@@ -98,9 +98,9 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
     const key = 'twillby:confirmed:' + cycle.id + ':' + parsed.pass;
     const seen: string[] = JSON.parse(localStorage.getItem(key) || '[]');
     try {
-      const r = await api<{progress: number; threshold: number; state: string}>('/commerce/merchant-benefits/' + cycle.id + '/confirm', 'POST', {passId: parsed.pass, reference});
+      const r = await api<{progress: number; threshold: number; state: string; alreadyCounted?: boolean}>('/commerce/merchant-benefits/' + cycle.id + '/confirm', 'POST', {passId: parsed.pass, reference});
       const before = Number(localStorage.getItem(key + ':n') ?? -1);
-      const repeat = seen.includes(reference.toLowerCase()) || (ref.trim() !== '' && r.progress === before && before >= 0);
+      const repeat = r.alreadyCounted ?? (seen.includes(reference.toLowerCase()) || (ref.trim() !== '' && r.progress === before && before >= 0));
       localStorage.setItem(key, JSON.stringify([...new Set([...seen, reference.toLowerCase()])].slice(-50))); localStorage.setItem(key + ':n', String(r.progress));
       setDone(d => [{at: Date.now(), cycle: cycle.id, pass: parsed.pass, progress: r.progress, threshold: r.threshold, state: r.state, repeat}, ...d].slice(0, 6));
       pendingVisit.current = null;
@@ -143,7 +143,7 @@ export function SharePanel({cycle, business, onClose}: {cycle: Cycle; business: 
 }
 
 /** How a programme is doing, in numbers a business owner reads at a glance. */
-export function CycleCard({c, business, onConfirm, onShare, onClose, onRepeat, onCode, busy}: {c: Cycle; business: string; onConfirm: () => void; onShare: () => void; onClose: () => void; onRepeat: () => void; onCode: () => void; busy?: boolean}) {
+export function CycleCard({c, business, passPath, onConfirm, onShare, onClose, onRepeat, onCode, busy}: {c: Cycle; business: string; passPath?: string; onConfirm: () => void; onShare: () => void; onClose: () => void; onRepeat: () => void; onCode: () => void; busy?: boolean}) {
   const phase = phaseOf(c), [tag, tone] = PHASE[phase], merchant = c.confirmationMode === 'merchant';
   const used = c.unlocked ?? 0, pct = Math.round(used / Math.max(1, c.maxAwards) * 100);
   return <article className="mcard" aria-label={c.label ?? c.activity}>
@@ -164,6 +164,7 @@ export function CycleCard({c, business, onConfirm, onShare, onClose, onRepeat, o
       {phase === 'earning' && <Button tone="line" small busy={busy} onClick={onClose}>Close to new progress</Button>}
       {(phase === 'redeeming' || phase === 'ended') && <Button tone="line" small onClick={onRepeat}>Run it again</Button>}
     </div>
+    {merchant && passPath && <MerchantPassList path={passPath} />}
     {phase === 'redeeming' && <p className="muted small" style={{margin: 0}}>Nobody can add progress now. Customers who unlocked can still use their benefit until {when(c.redeemBy)}; unused places have been released.</p>}
   </article>;
 }
@@ -176,6 +177,30 @@ export function PassPreview({business, label, count, limit, until}: {business: s
       <Ring done={done} total={total} state="earning" />
       <p className="pass-line" style={{margin: 0}}>{total - done} more {total - done === 1 ? 'time' : 'times'} to unlock help worth up to {limit ? money(limit) : '…'}.</p>
       <p className="tiny muted" style={{margin: 0}}>Use it until {when(until + 'T12:00:00')}. They pay nothing.</p></div></aside>;
+}
+
+function MerchantPassList({path}: {path: string}) {
+ const [items,setItems]=useState<{passId:string;progress:number;unlocked:boolean}[]>([]);
+ const [next,setNext]=useState<string|null>(null);
+ const [threshold,setThreshold]=useState(0);
+ const [loaded,setLoaded]=useState(false);
+ const [error,setError]=useState(false);
+ const [busy,setBusy]=useState(false);
+ async function load(cursor?: string){
+  setBusy(true);
+  try {
+   const page=await api<{items:typeof items;nextCursor:string|null;threshold:number}>(path+(cursor?'?after='+encodeURIComponent(cursor):''));
+   setItems(previous=>cursor?[...previous,...page.items]:page.items);
+   setNext(page.nextCursor);setThreshold(page.threshold);setLoaded(true);setError(false);
+  } catch { setError(true); } finally { setBusy(false); }
+ }
+ return <details className="more" onToggle={e=>{if(e.currentTarget.open&&!loaded&&!busy)void load();}}>
+  <summary>Customer passes</summary>
+  {error && <p role="status">Could not load passes. <button className="link" onClick={()=>void load()}>Retry</button></p>}
+  {loaded && !items.length && <p>No passes yet.</p>}
+  {items.length>0 && <ul>{items.map(pass=><li key={pass.passId}>Pass ending {pass.passId.slice(-4)} · {pass.progress} of {threshold}{pass.unlocked?' · unlocked':''}</li>)}</ul>}
+  {next && <Button tone="line" small busy={busy} onClick={()=>void load(next)}>Load more passes</Button>}
+ </details>;
 }
 
 export {confirmLink};

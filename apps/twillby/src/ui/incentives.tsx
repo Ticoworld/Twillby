@@ -111,7 +111,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
         <div><Button tone="primary" onClick={() => setPanel({k: 'new'})}>Create the first benefit</Button></div></section>}
       {list.length > 0 && <div className="mstats mcard" aria-label="All benefits"><div><b>{totals.customers}</b><small>customers started</small></div><div><b>{totals.unlocked}</b><small>benefits unlocked</small></div><div><b className="num">{money(String(totals.spent))}</b><small>spent so far</small></div><div><b className="num">{room !== null ? money(String(room > 0n ? room : 0n)) : '—'}</b><small>budget still free</small></div></div>}
       {(() => {
-        const card = (c: Cycle) => <CycleCard key={c.id} c={c} business={business} busy={busy}
+        const card = (c: Cycle) => <CycleCard key={c.id} c={c} business={business} busy={busy} passPath={path+'/'+c.id+'/passes'}
           onConfirm={() => setPanel({k: 'confirm', cycle: c.id})} onShare={() => setPanel({k: 'share', cycle: c})} onCode={() => setPanel({k: 'code', cycle: c})}
           onRepeat={() => setPanel({k: 'new', repeat: c})}
           onClose={() => { if (window.confirm('Stop new progress for this benefit? Customers who already unlocked can still use theirs, and unused places are released.')) void act(async () => { await api(path + '/' + c.id + '/close', 'POST', {}); reloadAll(); }); }} />;
