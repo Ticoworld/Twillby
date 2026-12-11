@@ -4,10 +4,20 @@
 
 | Component | Public release | Schema |
 | --- | --- | --- |
-| Twillby | 6734c79eb7a6973a875d7740da3a9d5817924645 | 050 |
-| Relay | 6734c79eb7a6973a875d7740da3a9d5817924645 | Uses the existing public trial integration |
+| Twillby | 935737a | 050 |
+| Relay | 935737a package with the qualified 6734c79 Relay source | Uses the existing public trial integration |
 
 WO-010C build f0a216d is the qualified fallback and dc82fe6 is its consolidated engineering baseline. Both public services were verified after the WO-010C cutover. The migration runner verified all 48 prior checksums and added 049 and 050. The pre-cutover dump restored successfully into a separate database. A protected post-settlement dump and the previous service configurations were retained. Code rollback leaves the canonical ledger and additive migrations in place. The retained CKB recovery baseline is cecc0d2. [Release history](RELEASE_HISTORY_THROUGH_WO010B.md)
+
+## WO-013A commercial independence
+
+The restored Claude review stack is reachable through the existing founder launcher on port 18966. The separate SUSD review channel reported 7.21 SUSD available at the sender and no pending TLCs. The loopback forward uses the existing SSH connection. The review credentials and signing material stay in their existing stores.
+
+Twillby serves the scoped receipt API from 935737a. An existing Relay browser case returned 100,000 shannons of sponsor expenditure and provider principal, zero fees, a settled payout and its independently recorded verification. An anonymous request returned 401. The contract for the receipt UI is in [Sponsored customer receipt](../architecture/SPONSORED_CUSTOMER_RECEIPT.md). The 6734c79 release artifact and aa1778f engineering baseline remain retained.
+
+The isolated practice build is on codex/commercial-independence. The practice configuration uses its own cycle credential, trial state directory and bounded claim capacity. A failing replay emitted no qualifying event. A passing replay unlocked the benefit and the same visitor recovered it from Relay on return. A separate product programme funded 0.05 SUSD and capped awards at two of 0.01 SUSD each. Automated qualification drove the local Relay HTTP interface and completed the resource checkout in Chromium against the separate Twillby and Pudge stack. The payer and receiver reported Success and Paid. The cycle recorded one unlocked and redeemed benefit, 0.01 SUSD spent, zero fees and zero reserved. Payment hash 0x9ea8ac4be2215bf57dae31011d258088005051aa4a2bbfb2d68c7d3eb7fb39a1. Public practice campaign configuration is pending.
+
+The named practice build uses the established funding and provider approvals. The commercial routing path still pins one channel and rejects nonzero UDT fees. Qualification needs an explicit route admission, a bounded fee included in customer authorization, terminal payment reconciliation against the exact principal and fee, and the relay balance delta. The separate native route evidence remains available. The original natural expiry payment ending b9fb2b still reported Inflight by status-only observation.
 
 ## WO-012A independent trial
 
