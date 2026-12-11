@@ -17,3 +17,9 @@ List responses include `auditId`, `items` and `nextCursor`. Send the cursor as `
 
 Provider enrollment can omit `transportId` when exactly one admitted transport matches the verified `accountId`. Discovery returns only transports matched to the caller's verified accounts and includes the matching `accountId`. An explicit transport ID still works for accounts with multiple matches. An operator admits the network endpoint once. The provider discovers and claims that assignment independently.
 
+## Owner recovery handoff
+
+An external Pudge account operator can run `build/pudge-recovery-connector.js` on loopback port 18416 with `TWILLBY_OWNER_RECOVERY_CONFIG_FILE`. Configuration holds the exact HTTPS application `origin`, verified `destination` public key, explicit `channels` allowlist, a durable private claim `directory`, a loopback `fiberEndpoint`, and paths to `browserTokenFile`, `observerTokenFile` and `operatorTokenFile`. The browser token contains 32 random bytes in base64url. The separate native credentials are scoped to observation and cooperative closure.
+
+Use tab-scoped owner authorization with the existing external wallet client. `POST /channels` lists eligible channels and current balances. After the owner confirms a specific channel, call `POST /close` with `{channelId,confirm:true}`. HTTP 202 means check the original channel, including after a timeout. When it is closed, the signed-in owner can call `POST /api/member/account/verify-channel-closure` for the committed CKB receipt. The connector uses the signer's configured CKB funding key and supports cooperative closure only. Test coverage includes lost replies and restart. Browser integration and a fresh Pudge connector-driven close are pending.
+
