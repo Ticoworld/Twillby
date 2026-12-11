@@ -7,7 +7,9 @@ import {AssetNote, useAssetMoney} from './assets.js';
 
 /** A merchant pass: the customer's own account keeps it, the business confirms activity against it, and a funded benefit unlocks at the threshold. */
 export type Pass = {passId: string; cycleId: string; label: string; activity?: string; threshold: number; redeemBy: string; name: string; businessName: string; settlementAssetId?: string; progress: number; unlocked?: boolean};
-export type PassStatus = {cycleId: string; passId: string; label: string; progress: number; threshold: number; state: 'earning' | 'unlocked' | 'capacity_exhausted' | 'expired'; redeemBy: string; awardUnits?: string; awardShannons?: string; settlementAssetId?: string; confirmationMode?: string};
+export type PassStatus = {cycleId: string; passId: string; label: string; progress: number; threshold: number; state: 'earning' | 'unlocked' | 'capacity_exhausted' | 'expired'; redeemBy: string; awardUnits?: string; awardShannons?: string; settlementAssetId?: string; confirmationMode?: string;
+  /** A paid service the customer already started with this benefit and has not finished. Optional until the server reports it (docs/architecture/ACTIVE_SESSION_RESUME.md). */
+  active?: {agreementId: string; title: string; kind: 'session' | 'review' | 'resource'; state: string} | null};
 
 export const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
 
@@ -121,8 +123,9 @@ export function PassPage({cycleId}: {cycleId: string}) {
       {unlocked && <>
         <p className="pass-gift"><b className="num">{money(s.awardUnits ?? s.awardShannons)}</b> of help, paid for by {who}. You pay <b>0 {asset?.symbol ?? ''}</b>.</p>
         <AssetNote asset={asset} who="customer" />
-        <Button tone="primary" block busy={busy} onClick={() => void use()}><Icon name="gift" size={18} fill={false} />Choose a service</Button>
-        <p className="tiny muted">Nothing is charged until you approve a service. Available until {dateOf(s.redeemBy)}.</p></>}
+        {s.active && <p className="notice" role="status" style={{margin: 0, textAlign: 'left'}}><Icon name="clock" size={18} fill={false} /><span><b>{s.active.title} is still open.</b> {s.active.kind === 'session' ? 'Rejoin it to carry on. You are charged only while you and the expert are both connected.' : s.active.kind === 'review' ? 'Your review request is in progress.' : 'Your request is in progress.'}</span></p>}
+        <Button tone="primary" block busy={busy} onClick={() => void use()}><Icon name={s.active ? 'refresh' : 'gift'} size={18} fill={false} />{s.active ? (s.active.kind === 'session' ? 'Rejoin ' : 'Open ') + s.active.title : 'Choose a service'}</Button>
+        <p className="tiny muted">{s.active ? 'Your benefit stays reserved for it.' : 'Nothing is charged until you approve a service.'} Available until {dateOf(s.redeemBy)}.</p></>}
       {s.state === 'earning' && <p className="tiny muted">{who} confirms each one. When you reach {s.threshold}, you unlock help they pay for, until {dateOf(s.redeemBy)}.</p>}
     </section>
     {s.state === 'earning' && <section className="panel col pass-code" aria-label="Show this to the business" style={{alignItems: 'center', gap: 10}}>

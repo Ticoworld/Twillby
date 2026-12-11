@@ -276,6 +276,13 @@ const flows = {
     await p.getByRole('button', {name: 'Publish benefit'}).click();
     await p.getByText('Copy your key now. It is shown once.').waitFor(); await s('key');
   },
+  async 'resume-session'(p, s) {
+    // A customer who reloads while a paid session is open is offered that session, not a fresh choice of services.
+    await p.goto(`${origin}/app/benefit/${U(801)}?fixture=member&resume=1`);
+    await p.getByText('Live debugging session is still open.').waitFor(); await p.getByRole('button', {name: 'Rejoin Live debugging session'}).waitFor();
+    if (await p.getByRole('button', {name: 'Choose a service'}).count()) throw new Error('an open session must replace the choose-a-service prompt'); await s('open');
+    await p.goto(`${origin}/app/benefit/${U(801)}?fixture=member`); await p.getByRole('button', {name: 'Choose a service'}).waitFor();
+  },
   async 'passes'(p, s) {
     await p.goto(`${origin}/app?fixture=member`);
     await p.getByRole('heading', {name: 'Your benefits'}).waitFor();

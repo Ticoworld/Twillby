@@ -340,7 +340,7 @@ export function installFixtures(requested: string) {
         else { pass.refs.push(ref); pass.progress++; if (cyc && pass.progress === pass.threshold) cyc.unlocked++; } }
       const state = pass.ended ? 'expired' : pass.progress >= pass.threshold ? 'unlocked' : 'earning';
       if (action === 'handoff') { if (state !== 'unlocked') return reply({error: 'Incentive award required'}, 409); return reply({caseId: uuid(500), path: '/app/sponsored?fixture=sponsored&state=reward#handoff=fixture', expiresAt: iso(300e3), passId: pass.passId}); }
-      return reply({...(action === 'confirm' ? {eventStatus, alreadyCounted} : {}), settlementAssetId: tokenFixture ? TOKEN : undefined, cycleId: pass.cycleId, passId: pass.passId, confirmationMode: 'merchant', activity: 'purchase.completed', label: pass.label, progress: pass.progress, threshold: pass.threshold, state, redeemBy: pass.redeemBy, awardShannons: pass.award ?? '1500000'});
+      return reply({...(action === 'confirm' ? {eventStatus, alreadyCounted} : {}), ...(state === 'unlocked' && new URLSearchParams(location.search).get('resume') ? {active: {agreementId: uuid(700), title: 'Live debugging session', kind: 'session', state: 'active'}} : {}), settlementAssetId: tokenFixture ? TOKEN : undefined, cycleId: pass.cycleId, passId: pass.passId, confirmationMode: 'merchant', activity: 'purchase.completed', label: pass.label, progress: pass.progress, threshold: pass.threshold, state, redeemBy: pass.redeemBy, awardShannons: pass.award ?? '1500000'});
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles\/([^/]+)\/passes$/))) {
       if (!organizes(m[1])) return reply({error: 'Forbidden'}, 403);
