@@ -138,7 +138,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         {terminal && !unused && agreement.state === 'finished' && agreement.blocker && isMember && <AgreementOutcome blockerId={agreement.blocker.id} programmeId={programmeId} />}
         {/* live session stage */}
         {kind === 'session' && !terminal && <div className="stage-live">
-          <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />{host ? 'Earning per block' : 'Charging per block'}</span>}</div>
+          <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />{!media ? 'Not connected yet' : host ? 'Earning per block' : 'Charging per block'}</span>}</div>
           <div className="meter">
             <Ring value={Number(spent)} max={Number(cap)} size={150}><div><small className="tiny" style={{color: '#cfc6ff', display: 'block'}}>{host ? 'EARNED' : 'SPENT'}</small><Amount value={String(spent)} className="" /></div></Ring>
             <div className="col" style={{gap: 10}}>
@@ -149,7 +149,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
           </div>
           {(agreement.units?.length ?? 0) > 0 && <div className="blocks" aria-label="Payment blocks">{agreement.units.map((u: any) => <i key={u.id} className={u.state === 'settled' ? 'paid' : 'wait'} title={unitState(u.state)} />)}</div>}
           <div className="row wrap">
-            {agreement.state === 'stopping' ? <span className="checking" role="status"><i />Confirming payments. Nothing new is charged.</span> : <Button tone="primary" busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
+            {agreement.state === 'stopping' ? <span className="checking" role="status"><i />Confirming payments. Nothing new is charged.</span> : <Button tone="primary" busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect audio' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
             {(host || isMember) && agreement.state !== 'stopping' && <Button tone="danger" onClick={() => { stopped.current = true; consenting.current = false; setMedia(null); void run(stop); }}><Icon name="stop" size={18} fill={false} />Stop</Button>}
           </div>
           {roomError && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span><b>We could not open the video room.</b> Nothing is charged until you and the {host ? 'customer' : 'expert'} are both connected. Try again, or stop the session.</span></p>}

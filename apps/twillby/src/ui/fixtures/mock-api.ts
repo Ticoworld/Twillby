@@ -5,6 +5,7 @@
  * contracts the real server exposes, so the live integration path is unchanged.
  */
 type Json = Record<string, any>;
+let enrolledProvider = false;
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const CKB = 100_000_000n;
 const shannons = (ckb: number) => String(BigInt(Math.round(ckb * 1e8)));
@@ -238,6 +239,8 @@ export function installFixtures(requested: string) {
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/sponsorships$/))) return reply([{id: 's1', title: 'Turn an idea into a workshop', display_name: 'Chidi', spending_limit: '1200000', reserved: '0', spent: '300000', revoked_at: null, expires_at: new Date(Date.now() + 3600000).toISOString()}]);
     if ((m = p.match(/^\/programmes\/([^/]+)\/tasks$/))) return reply(tasks[m[1]] ?? []);
     if (p === '/member/account') return reply({rewardPayoutEnabled: true, accounts: scenario === 'member' ? [{state: 'ready', network: 'pudge-testnet', accountKind: 'external_fiber', observedLocalShannons: '48200000', inboundCapacityShannons: '90000000', verifiedAt: new Date().toISOString()}] : [], rewards: {settled_lifetime_shannons: scenario === 'new' || scenario === 'public' ? '0' : '2500000', approved_unpaid_shannons: rewards.some(r => r.state === 'approved_unpaid') ? '5000000' : '0', payout_pending_shannons: '0', needs_reconciliation_shannons: '0'}});
+    if (p === '/member/account/verify-channel-closure') return reply({outputs: [{}], returnedShannons: '2399999472'});
+    if (p === '/member/account/confirm-closure') return reply({error: 'Account closure is not independently confirmed yet'}, 409);
     if (p === '/member/rewards') return reply(rewards);
     if (p === '/member/browser-wallet/settings') return reply({enabled: false});
     if (/^\/communities\/[^/]+\/members$/.test(p)) return reply([{id: uuid(5), display_name: 'Chidi'}, {id: uuid(6), display_name: 'Ngozi'}]);
@@ -246,8 +249,10 @@ export function installFixtures(requested: string) {
     if (/^\/communities\/[^/]+\/funding-grants$/.test(p) && method === 'POST') { granted = true; return reply({treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture', network_genesis: 'sample'}, 201); }
     if (/^\/communities\/[^/]+\/treasury-routes$/.test(p)) return reply([]);
     if (/^\/communities\/[^/]+\/treasuries$/.test(p)) return reply(scenario === 'organizer' || (scenario === 'campaign' && (granted || !new URLSearchParams(location.search).has('grant'))) ? [{treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture'}] : []);
-    if (p === '/commerce/profiles') return reply(scenario === 'provider' ? [{id: 'pf1', name: 'Northlight Studio', host_account_id: 'h1'}] : []);
-    if (p === '/commerce/provider-transports' || p === '/commerce/provider-accounts') return reply([]);
+    if (p === '/commerce/profiles') return reply(scenario === 'provider' ? [{id: 'pf1', name: 'Northlight Studio', host_account_id: 'h1'}] : enrolledProvider ? [{id: 'pf9', name: 'Fixture Studio', host_account_id: 'h9'}] : []);
+    if (p === '/commerce/provider-accounts') return reply(scenario === 'new' ? [{id: uuid(600), fiber_public_key: '02' + 'ab'.repeat(32), network: 'pudge-testnet'}] : []);
+    if (p === '/commerce/provider-transports') return reply(scenario === 'new' && !enrolledProvider ? [{id: 'pudge-gateway', destination: '02' + 'ab'.repeat(32), network: 'pudge-testnet', accountId: uuid(600)}] : []);
+    if (p === '/commerce/provider-enrollments' && method === 'POST') { if (body.transportId !== undefined || !body.accountId) return reply({error: 'Verified provider membership required'}, 400); enrolledProvider = true; return reply({id: 'pf9', name: body.name}, 201); }
     if ((m = p.match(/^\/tasks\/([^/]+)\/submissions$/))) return method === 'POST' ? reply({ok: true}) : reply([{id: 'sub1', display_name: 'Chidi', contribution: 'Found 3 keyboard traps in the agenda editor and drafted fixes.', state: 'submitted', reward_state: null}]);
     if ((m = p.match(/^\/commerce\/agreements\/([^/]+)\/planner-return$/))) return failPay || !agreements[m[1]] ? reply({error: 'Return is not available'}, 409) : reply({url: location.origin + '/app?fixture=' + scenario + '&returned=1'});
     if (p === '/commerce/agreements' && method === 'POST') {

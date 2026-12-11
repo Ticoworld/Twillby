@@ -104,16 +104,56 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
           <label className="field">Signed proof invoice<textarea name="invoice" required maxLength={10000} /></label><Button tone="soft" small>Verify control</Button></form>}
       </details>
     </details>
-    {hasAccount && <details className="more"><summary>Withdraw or close an account</summary>
-      <p className="small muted">Cooperative closure returns channel funds to your own CKB funding key. Finish pending payments first; the account operator stays responsible for backup and recovery.</p>
-      <Button tone="soft" small style={{marginTop: 10}} onClick={() => void act(async () => setChannels((await externalWallet('/channels')).channels))}>Review closure</Button>
-      {channels.map(c => <div key={c.id} className="panel flat" style={{marginTop: 10}}><b>{c.state}</b><p className="small muted">{money(c.localShannons)} in channel · {c.pendingCount} unresolved payments</p>
-        {c.state === 'ChannelReady' && <Button tone="danger" small disabled={c.pendingCount > 0} onClick={() => void act(async () => { await externalWallet('/close', {channelId: c.id, confirm: true}); setChannels((await externalWallet('/channels')).channels); })}>Close to my CKB key</Button>}
-        {c.closeTransactionHash && <details><summary className="small">Close transaction</summary><code>{c.closeTransactionHash}</code></details>}</div>)}
-      {channels.length > 0 && <Button tone="line" small style={{marginTop: 10}} onClick={() => void act(async () => { const r = await api<any>('/member/account/confirm-closure', 'POST', {}); setReceipt(r); await reload(); setChannels((await externalWallet('/channels')).channels); notify('Closure and returned outputs independently verified on CKB.'); })}>Verify returned funds on CKB</Button>}
-      {receipt && <p className="notice good" style={{marginTop: 10}}><Icon name="check" size={20} />{money(receipt.returnedShannons)} returned in independently verified CKB outputs. Account closed.</p>}
-    </details>}
+    {hasAccount && <Recovery act={act} busy={busy} reload={reload} notify={notify} summary={summary} guard={guard} linkErr={linkErr} />}
   </>;
+}
+
+type Chan = {id: string; state: string; localShannons: string; pendingCount: number | null; closeTransactionHash: string | null};
+const CHAN_STATE: Record<string, string> = {ChannelReady: 'Open', ShuttingDown: 'Closing', Closed: 'Closed', AwaitingChannelReady: 'Opening', NegotiatingFunding: 'Opening'};
+
+/** Closing a payment channel is not the same as being paid. Earnings are already in the account when they settle; this returns what remains
+ *  in a channel to the owner's own CKB key, and ends that channel. It is reachable only for accounts that have an owner connector running. */
+function Recovery({act, busy, reload, notify, summary, guard, linkErr}: {act: (fn: () => Promise<void>) => Promise<unknown>; busy: boolean; reload: () => Promise<void> | void; notify: (m: string) => void; summary?: Summary; guard: (fn: () => Promise<void>) => void; linkErr: string}) {
+  const [channels, setChannels] = useState<Chan[] | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [receipts, setReceipts] = useState<Record<string, string>>({});
+  const [note, setNote] = useState('');
+  const closed = summary?.accounts.filter(a => a.closure) ?? [];
+  const refresh = async () => setChannels((await externalWallet<{channels: Chan[]}>('/channels')).channels);
+  // While a close is in flight, look again until it settles. The connector keeps one durable claim, so asking twice never closes twice.
+  useEffect(() => {
+    if (!channels?.some(c => c.state === 'ShuttingDown')) return;
+    const t = setInterval(() => { void refresh().catch(() => {}); }, 5000);
+    return () => clearInterval(t);
+  }, [channels]);
+  const verify = () => guard(async () => {
+    const done = (channels ?? []).filter(c => c.state === 'Closed'); if (!done.length) { setNote('No channel has finished closing yet. This can take a few minutes.'); return; }
+    const found: Record<string, string> = {};
+    for (const c of done) { try { found[c.id] = (await api<{returnedShannons: string}>('/member/account/verify-channel-closure', 'POST', {channelId: c.id})).returnedShannons; } catch { /* not committed yet */ } }
+    setReceipts(r => ({...r, ...found}));
+    try { await api('/member/account/confirm-closure', 'POST', {}); await reload(); notify('Closure and returned outputs independently verified on CKB.'); } catch { /* other channels may still be open */ }
+    setNote(Object.keys(found).length ? '' : 'Closing is not confirmed on CKB yet. Check again in a few minutes. Nothing is lost by waiting.');
+  });
+  return <details className="more"><summary>Close a payment channel and recover funds</summary>
+    <div className="notice" style={{marginTop: 8}}><Icon name="shield" size={20} /><span><b>This is not how you receive earnings.</b> Earnings reach your account as work settles. Close a channel only when you are done with it or need its funds back on your own CKB key. Once closed, that channel cannot receive payments, and you need a new one to be paid again.</span></div>
+    <Button tone="soft" small style={{marginTop: 10}} busy={busy} onClick={() => guard(async () => { setNote(''); await refresh(); })}>{channels ? 'Refresh channels' : 'Review my channels'}</Button>
+    {linkErr && <p className="notice warn" role="alert" style={{marginTop: 10}}><Icon name="alert" size={20} /><span>{linkErr}</span></p>}
+    {channels?.length === 0 && <p className="small muted" style={{marginTop: 10}}>Your connector lists no channels that can be recovered here.</p>}
+    {channels?.map(c => { const label = CHAN_STATE[c.state] ?? c.state, unresolved = c.pendingCount === null || c.pendingCount > 0;
+      return <div key={c.id} className="panel flat" style={{marginTop: 10}}><div className="row wrap"><b className="grow">Channel ending {c.id.slice(-6)}</b><span className={'tag ' + (c.state === 'ChannelReady' ? 'mint' : c.state === 'Closed' ? '' : 'sun')}>{label}</span></div>
+        <p className="small muted" style={{margin: '6px 0 0'}}>{money(c.localShannons)} on your side{c.pendingCount ? ' · ' + c.pendingCount + ' unresolved payment' + (c.pendingCount === 1 ? '' : 's') : ''}</p>
+        {c.state === 'ChannelReady' && (confirming === c.id ? <div className="col" style={{gap: 8, marginTop: 10}} role="group" aria-label="Confirm channel closure">
+          <p className="small" style={{margin: 0}}>Close this channel and return about <b>{money(c.localShannons)}</b> to your own CKB key? This cannot be undone.</p>
+          <div className="row wrap" style={{gap: 8}}><Button tone="danger" small busy={busy} onClick={() => guard(async () => { await externalWallet('/close', {channelId: c.id, confirm: true}); setConfirming(null); setNote('Closing requested. This usually takes a few minutes; this page keeps checking.'); await refresh(); })}>Close to my CKB key</Button><Button tone="line" small onClick={() => setConfirming(null)}>Keep it open</Button></div></div>
+          : <Button tone="danger" small style={{marginTop: 10}} disabled={unresolved} onClick={() => setConfirming(c.id)}>Close this channel…</Button>)}
+        {c.state === 'ChannelReady' && unresolved && <p className="tiny faint" style={{margin: '6px 0 0'}}>{c.pendingCount === null ? 'Payment status is unavailable, so closing is paused.' : 'Finish or wait for pending payments before closing.'}</p>}
+        {c.state === 'ShuttingDown' && <p className="small muted" role="status" style={{margin: '8px 0 0'}}><Icon name="clock" size={16} fill={false} /> Closing. If your connector replied slowly, that is fine: it will not close twice.</p>}
+        {receipts[c.id] && <p className="notice good" style={{marginTop: 10}}><Icon name="check" size={20} />{money(receipts[c.id])} returned to your CKB key, verified independently on CKB.</p>}
+        {c.closeTransactionHash && <details><summary className="small">Close transaction</summary><code>{c.closeTransactionHash}</code></details>}</div>; })}
+    {note && <p className="small muted" role="status" style={{marginTop: 10}}>{note}</p>}
+    {channels?.some(c => c.state === 'Closed' || c.state === 'ShuttingDown') && <Button tone="line" small style={{marginTop: 10}} busy={busy} onClick={verify}>Verify returned funds on CKB</Button>}
+    {closed.map((a, i) => <p key={i} className="notice good" style={{marginTop: 10}}><Icon name="check" size={20} />{money(a.closure!.returnedShannons)} returned in independently verified CKB outputs. Account closed.</p>)}
+  </details>;
 }
 
 /* Treasury enrollment + funded programme creation (organizer). */
@@ -143,16 +183,22 @@ export function TreasuryPanel({communityId, run, refresh, compact}: {communityId
 
 /* Provider enrollment. */
 export function ProviderEnroll({run, refresh, open, label = 'Enroll as a provider'}: {run: Run; refresh: () => Promise<void>; open?: boolean; label?: string}) {
-  const f = useFetch(async () => { const [t, a] = await Promise.all([api<any[]>('/commerce/provider-transports'), api<any[]>('/commerce/provider-accounts')]); return {t, a}; }, []);
+  const f = useFetch(async () => { const [t, a] = await Promise.all([api<{id: string; destination: string; accountId: string}[]>('/commerce/provider-transports'), api<{id: string; fiber_public_key: string; network: string}[]>('/commerce/provider-accounts')]); return {t, a}; }, []);
   const [busy, act] = useAction(run);
+  const [accountId, setAccountId] = useState('');
   const t = f.value?.t ?? [], a = f.value?.a ?? [];
+  const account = a.find(x => x.id === accountId) ?? a[0];
+  // The server returns only service connections that match the caller's own verified accounts. One match needs no choice from the person.
+  const mine = t.filter(x => x.accountId === account?.id);
   return <details className="more" open={open}><summary>{label}</summary>
     {!a.length ? <p className="notice" style={{marginTop: 10}}>You need a verified receiving account first. <a href="/app/wallet?for=payout">Verify one in Funds</a>, then come back here.</p> :
-      <form className="form" style={{marginTop: 10}} onSubmit={e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); void act(async () => { await api('/commerce/provider-enrollments', 'POST', d); await refresh(); await f.reload(); }); }}>
-        <label className="field">Provider name<input name="name" maxLength={120} required /></label>
-        <label className="field">Approved service transport<select name="transportId">{t.map(x => <option key={x.id} value={x.id}>{x.id} · {x.destination}</option>)}</select></label>
-        <label className="field">Your verified receiving account<select name="accountId">{a.map(x => <option key={x.id} value={x.id}>{x.network} · {x.fiber_public_key}</option>)}</select></label>
-        <Button tone="primary" busy={busy}>Verify and enroll</Button></form>}
+      <form className="form" style={{marginTop: 10}} onSubmit={e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; void act(async () => { await api('/commerce/provider-enrollments', 'POST', {name: d.name, accountId: account!.id, ...(mine.length > 1 ? {transportId: d.transportId} : {})}); await refresh(); await f.reload(); }); }}>
+        <label className="field">Provider name<input name="name" maxLength={120} required /><small>Shown to sponsors and customers.</small></label>
+        {a.length > 1 && <label className="field">Your verified receiving account<select value={account!.id} onChange={e => setAccountId(e.target.value)}>{a.map(x => <option key={x.id} value={x.id}>{x.network} · …{x.fiber_public_key.slice(-8)}</option>)}</select></label>}
+        {mine.length === 0 ? <p className="notice warn" role="status"><Icon name="alert" size={20} /><span>Your verified account is not yet matched to an approved Twillby service connection. The Twillby team admits your account's service endpoint once, and then enrollment works here. There is nothing more for you to do on this page; ask the team to admit it.</span></p>
+          : mine.length === 1 ? <p className="small muted" style={{margin: 0}}><Icon name="check" size={16} fill={false} /> Your account matches an approved service connection. It is chosen for you.</p>
+          : <label className="field">Approved service connection<select name="transportId">{mine.map(x => <option key={x.id} value={x.id}>{x.id} · …{x.destination.slice(-8)}</option>)}</select></label>}
+        <Button tone="primary" busy={busy} disabled={mine.length === 0}>Verify and enroll</Button></form>}
   </details>;
 }
 
