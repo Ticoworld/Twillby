@@ -15,7 +15,7 @@ export class RemoteTreasury implements TreasuryAdapter {
  }
  capacity(destination?:string){
   return this.request<{available:string;reserved:string;observedAt:string;physicalId:string;
-   identity:{genesis:string;publicKey:string;asset:'CKB'}}>('/capacity',{kind:this.kind,destination});
+   identity:{genesis:string;publicKey:string;asset:string}}>('/capacity',{kind:this.kind,destination});
  }
  decodeInvoice(invoice:string){return this.request<InvoiceDetails>('/invoice',{invoice});}
  async payAuthorized(input:AuthorizedPayment):Promise<PaymentResult>{

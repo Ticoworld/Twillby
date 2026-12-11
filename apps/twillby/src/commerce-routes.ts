@@ -25,7 +25,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    if(message==='Organizer access required'||message==='Activation outcome authority required')return res.status(403).json({error:message});
    if(['Incentive cycle unavailable','Activation campaign unavailable','Activation invitation unavailable','Customer allowance unavailable','Activation blocker unavailable','Activation agreement link unavailable'].includes(message))return res.status(404).json({error:message});
    if(['Incentive event conflict','Incentive award required','Incentive cycle conflict','Programme allocation exceeded','Activation offers unavailable','Customer allowance unavailable or exhausted','Revoke the redeemed customer allowance','Treasury capacity exceeded'].includes(message))return res.status(409).json({error:message});
-   const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
+   const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Commercial settlement asset unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
    return res.status(message==='Organizer access required'||message==='Responsible provider required'||message==='Outcome authority required'?403:safe?409:503).json({error:safe?message:'Service temporarily unavailable. Your original request and receipt are preserved.'});
   }
  };
@@ -113,7 +113,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.get('/programmes/:id/activation/metrics',route(async(req,res,user)=>res.json(await activationMetrics(pool,user,String(req.params.id)))));
  router.get('/programmes/:id/budget',route(async(req,res,user)=>{
   const p=(await pool.query(`
-   SELECT p.id,p.allocation,p.reserved,p.task_reserved,p.spent,m.role,
+   SELECT p.id,p.settlement_asset_id AS "settlementAssetId",p.allocation,p.reserved,p.task_reserved,p.spent,m.role,
     (p.reserved+p.task_reserved)::text AS reserved_total,
     (p.allocation-p.reserved-p.task_reserved-p.spent)::text AS uncommitted_allocation,
     CASE WHEN m.role='organizer' THEN activation_unreserved_permissions(p.id)::text END AS unreserved_permissions,
@@ -136,6 +136,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    }catch{}
   }
   return res.json({...budget,allocated:p.allocation,settled:p.spent,
+   available:liquidity?.available??null,chainCapacity:null,
    funded_liquidity:liquidity?.available??null,funded_liquidity_observed_at:liquidity?.observedAt??null,
    recent,observedAt:new Date().toISOString()});
  }));
@@ -170,16 +171,19 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   return res.status(201).json(await config.provider(profile).request('/resources',{host:user,title:text(req.body.title,120),markdown:text(req.body.markdown,48000)}));
  }));
  router.get('/provider-earnings',route(async(_req,res,user)=>res.json((await pool.query(`
-  SELECT sponsor.id AS sponsor_id,sponsor.name AS sponsor_name,profile.network,
+  SELECT sponsor.id AS sponsor_id,sponsor.name AS sponsor_name,profile.network,a.settlement_asset_id AS "settlementAssetId",
     COUNT(DISTINCT a.id)::int AS paid_agreements,COUNT(*)::int AS settled_units,
-    SUM(u.amount_shannons)::text AS provider_principal_shannons,
-    SUM(u.actual_fee_shannons)::text AS network_fee_shannons,
-    SUM(u.amount_shannons+u.actual_fee_shannons)::text AS sponsor_debit_shannons
+    SUM(u.amount_shannons)::text AS provider_principal_units,
+    CASE WHEN a.settlement_asset_id='CKB' THEN SUM(u.amount_shannons)::text END AS provider_principal_shannons,
+    SUM(u.actual_fee_shannons)::text AS routing_fee_units,
+    CASE WHEN a.settlement_asset_id='CKB' THEN SUM(u.actual_fee_shannons)::text END AS network_fee_shannons,
+    SUM(u.amount_shannons::numeric+u.actual_fee_shannons)::text AS sponsor_debit_units,
+    CASE WHEN a.settlement_asset_id='CKB' THEN SUM(u.amount_shannons::numeric+u.actual_fee_shannons)::text END AS sponsor_debit_shannons
   FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id
   JOIN programmes p ON p.id=a.programme_id JOIN communities sponsor ON sponsor.id=p.community_id
   JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles profile ON profile.id=o.profile_id
   WHERE o.host_id=$1 AND a.funding='sponsored' AND u.state='settled'
-  GROUP BY sponsor.id,sponsor.name,profile.network ORDER BY sponsor.name,sponsor.id,profile.network`,[user])).rows)));
+  GROUP BY sponsor.id,sponsor.name,profile.network,a.settlement_asset_id ORDER BY sponsor.name,sponsor.id,profile.network,a.settlement_asset_id`,[user])).rows)));
  router.get('/profiles',route(async(_req,res,user)=>{
   const profiles=(await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows;
   return res.json(await Promise.all(profiles.map(async profile=>({...profile,...await providerAvailability(profile.id)}))));
@@ -189,7 +193,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   return Promise.all(offers.filter(offer=>!allowed||allowed.has(offer.id)).map(async offer=>{
    const provider_availability=await providerAvailability(offer.profile_id);
    const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
-   return {...offer,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
+   return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
   }));
  };
  router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await programmeOffers(user,String(req.params.id)))));

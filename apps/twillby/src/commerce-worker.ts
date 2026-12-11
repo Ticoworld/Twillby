@@ -45,7 +45,7 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
    if(unit.state==='failed')continue;
   }
   const receipt=await provider.inspect(unit.id);
-  if(receipt.paymentHash!==unit.payment_hash||receipt.amount!==unit.amount_shannons||receipt.destination!==agreement.destination||receipt.currency!==(agreement.network==='isolated-devnet'?'Fibd':'Fibt'))throw Error('Independent commercial receipt mismatch');
+  if(receipt.paymentHash!==unit.payment_hash||receipt.amount!==unit.amount_shannons||(receipt.assetId??'CKB')!==agreement.settlement_asset_id||receipt.destination!==agreement.destination||receipt.currency!==(agreement.network==='isolated-devnet'?'Fibd':'Fibt'))throw Error('Independent commercial receipt mismatch');
   if(agreement.kind==='review'&&receipt.state==='Received'&&receipt.evidence.receivedAt&&receipt.evidence.outcomeDeadline){
    await pool.query("UPDATE commerce_units SET state='held',received_at=COALESCE(received_at,$2),outcome_deadline=COALESCE(outcome_deadline,$3),delivery=COALESCE($4::jsonb,delivery),provider_receipt=$5 WHERE id=$1 AND state NOT IN ('settled','failed')",[unit.id,receipt.evidence.receivedAt,receipt.evidence.outcomeDeadline,JSON.stringify(receipt.delivery??null),JSON.stringify(receipt)]);
    unit=(await pool.query('SELECT * FROM commerce_units WHERE id=$1',[unit.id])).rows[0];

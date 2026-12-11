@@ -10,6 +10,7 @@ export class AuthorizedTreasury implements TreasuryAdapter {
  decodeInvoice(invoice:string){return this.base.decodeInvoice(invoice);}
  async capacity(destination?:string){await assertTreasuryAdmission(this.registry,this.ledger,this.identity);return this.base.capacity(destination);}
  async payAuthorized(input:AuthorizedPayment):Promise<PaymentResult>{
+  if(input.asset!==this.identity.asset)return {state:'ambiguous',evidence:{paymentHash:input.paymentHash}};
   const values=[this.physicalId,input.reference,input.paymentHash.toLowerCase(),input.invoice,input.destination.toLowerCase().replace(/^0x/,''),input.amount,input.maxFee,input.expiresAt];
   const exact=`physical_account_id=$1 AND reference=$2 AND payment_hash=$3 AND invoice=$4 AND destination=$5 AND amount=$6 AND max_fee=$7 AND date_trunc('milliseconds',authorization_expires_at)=$8::timestamptz AND state='prepared' AND dispatch_claimed_at IS NULL`;
   try{await assertTreasuryAdmission(this.registry,this.ledger,this.identity);}catch{

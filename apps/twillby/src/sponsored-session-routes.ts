@@ -48,20 +48,21 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
  });
  router.get('/case',async(req:ScopedRequest,res)=>{
   const {userId,allowanceId,blockerId,...context}=req.sponsored!;
-  const [activation,blockers,incentive]=await Promise.all([
+  const [activation,blockers,incentive,programme]=await Promise.all([
    activationAccess(pool,userId,context.programmeId),
    programmeBlockers(pool,userId,context.programmeId),
    pool.query(`SELECT c.id AS "cycleId",i.name,c.activity,COALESCE(c.label,regexp_replace(c.activity,'[._:-]+',' ','g')) AS label,
      p.progress,c.threshold,c.confirmation_mode AS "confirmationMode",c.redeem_by AS "redeemBy",c.award_shannons::text AS "awardShannons"
      FROM incentive_participants p JOIN incentive_cycles c ON c.id=p.cycle_id
      JOIN sponsor_integrations i ON i.id=c.integration_id WHERE p.case_id=$1`,[context.caseId]),
+   pool.query('SELECT settlement_asset_id FROM programmes WHERE id=$1',[context.programmeId]),
   ]);
   const allowance=activation.allowances.find(a=>a.id===allowanceId);
   const blocker=blockers.find(b=>b.id===blockerId);
   if(!allowance||!blocker)return unavailable(res);
   const eligible=new Set<string>(allowance.offers.filter((offer:{eligible:boolean})=>offer.eligible)
    .map((offer:{offer_id:string})=>offer.offer_id));
-  return res.json({...context,blocker,allowance,offers:await offers(userId,context.programmeId,eligible),
+  return res.json({...context,settlementAssetId:programme.rows[0]?.settlement_asset_id,blocker,allowance,offers:await offers(userId,context.programmeId,eligible),
    verifiedAt:blocker.verified_milestone?.observed_at??null,maxFeeShannons,incentive:incentive.rows[0]??null});
  });
  router.use('/commerce',async(req:ScopedRequest,res,next)=>{

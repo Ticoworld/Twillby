@@ -1,5 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
+import type {UdtSettlementAsset} from './settlement-assets.js';
 import type {Pool} from 'pg';
 import type {CommercialReceipt} from './commerce-engine.js';
 import {PreimageVault} from './preimage-vault.js';
@@ -13,7 +14,14 @@ const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[0-9a-f]{
 const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
 
 export class CommercialProviderService {
- constructor(private pool:Pool,private rpc:Rpc,private vault:PreimageVault,private media:MediaRooms,private destination:string,private currency:'Fibd'|'Fibt'){}
+ constructor(private pool:Pool,private rpc:Rpc,private vault:PreimageVault,private media:MediaRooms,private destination:string,private currency:'Fibd'|'Fibt',private asset?:UdtSettlementAsset){}
+ private get assetId(){return this.asset?.id??'CKB';}
+ private matchesInvoiceAsset(invoice:any){
+  const attrs=invoice?.data?.attrs;
+  if(!Array.isArray(attrs))return false;
+  const scripts=attrs.filter(attribute=>attribute&&Object.hasOwn(attribute,'udt_script'));
+  return this.asset ? scripts.length===1&&scripts[0].udt_script===this.asset.encodedScript : scripts.length===0;
+ }
  async publishResource(host:string,title:string,markdown:string){
   if(!uuid(host)||typeof title!=='string'||title.length<3||title.length>120||typeof markdown!=='string'||markdown.length<40||markdown.length>48000)throw Error('Invalid digital resource');
   const id=(await import('node:crypto')).randomUUID();
@@ -21,10 +29,11 @@ export class CommercialProviderService {
  }
  async agreement(input:any){
   if(!uuid(input?.id)||!uuid(input.hostIdentity)||!uuid(input.memberIdentity)||!['session','review','resource'].includes(input.kind)||!['requester','organizer','provider_checker'].includes(input.authority)||!/^\d{1,19}$/.test(input.rate)||BigInt(input.rate)<=0n||!Number.isInteger(input.unitSeconds)||input.unitSeconds<5||input.unitSeconds>300||!Number.isInteger(input.maxUnits)||input.maxUnits<1||input.maxUnits>240||!Number.isInteger(input.reviewSeconds)||input.reviewSeconds<15||input.reviewSeconds>300||!Array.isArray(input.requirements)||input.requirements.length>12)throw Error('Invalid service agreement');
+  if((input.assetId??'CKB')!==this.assetId)throw Error('Provider settlement asset mismatch');
   if(input.kind==='resource'&&(!uuid(input.resourceId)||!(await this.pool.query('SELECT 1 FROM provider_digital_resources WHERE id=$1 AND host_identity=$2',[input.resourceId,input.hostIdentity])).rowCount))throw Error('Provider resource unavailable');
-  await this.pool.query(`INSERT INTO provider_commerce_agreements(id,kind,host_identity,member_identity,room_name,rate_shannons,unit_seconds,max_units,review_seconds,authority,requirements,resource_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING`,[input.id,input.kind,input.hostIdentity,input.memberIdentity,'twillby-'+input.id,input.rate,input.unitSeconds,input.maxUnits,input.reviewSeconds,input.authority,JSON.stringify(input.requirements),input.kind==='resource'?input.resourceId:null]);
+  await this.pool.query(`INSERT INTO provider_commerce_agreements(id,kind,host_identity,member_identity,room_name,rate_shannons,unit_seconds,max_units,review_seconds,authority,requirements,resource_id,settlement_asset_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT DO NOTHING`,[input.id,input.kind,input.hostIdentity,input.memberIdentity,'twillby-'+input.id,input.rate,input.unitSeconds,input.maxUnits,input.reviewSeconds,input.authority,JSON.stringify(input.requirements),input.kind==='resource'?input.resourceId:null,this.assetId]);
   const existing=(await this.pool.query('SELECT * FROM provider_commerce_agreements WHERE id=$1',[input.id])).rows[0];
-  if(existing.resource_id!==(input.kind==='resource'?input.resourceId:null)||existing.kind!==input.kind||existing.host_identity!==input.hostIdentity||existing.member_identity!==input.memberIdentity||existing.rate_shannons!==input.rate||existing.unit_seconds!==input.unitSeconds||existing.max_units!==input.maxUnits||existing.authority!==input.authority||existing.review_seconds!==input.reviewSeconds||!isDeepStrictEqual(existing.requirements,input.requirements))throw Error('Service agreement terms already bound');
+  if(existing.settlement_asset_id!==this.assetId||existing.resource_id!==(input.kind==='resource'?input.resourceId:null)||existing.kind!==input.kind||existing.host_identity!==input.hostIdentity||existing.member_identity!==input.memberIdentity||existing.rate_shannons!==input.rate||existing.unit_seconds!==input.unitSeconds||existing.max_units!==input.maxUnits||existing.authority!==input.authority||existing.review_seconds!==input.reviewSeconds||!isDeepStrictEqual(existing.requirements,input.requirements))throw Error('Service agreement terms already bound');
   return existing;
  }
  async usage(id:string){
@@ -44,7 +53,7 @@ export class CommercialProviderService {
  }
  async prepare(input:any){
   if(!uuid(input?.id)||!uuid(input.agreementId)||!Number.isInteger(input.sequence)||input.sequence<1)throw Error('Invalid charge unit');
-  const agreement=(await this.pool.query('SELECT * FROM provider_commerce_agreements WHERE id=$1',[input.agreementId])).rows[0];if(!agreement||input.amount!==agreement.rate_shannons||input.sequence>agreement.max_units)throw Error('Charge violates published service terms');
+  const agreement=(await this.pool.query('SELECT * FROM provider_commerce_agreements WHERE id=$1',[input.agreementId])).rows[0];if(!agreement||agreement.settlement_asset_id!==this.assetId||input.amount!==agreement.rate_shannons||input.sequence>agreement.max_units)throw Error('Charge violates published service terms');
   const old=(await this.pool.query('SELECT * FROM provider_commerce_units WHERE id=$1',[input.id])).rows[0];
   if(!old){
    if(agreement.stopped_at)throw Error('Provider session stopped');
@@ -55,7 +64,7 @@ export class CommercialProviderService {
    try{
     if(inserted.rowCount){
      const policy=commercialInvoicePolicy(this.currency);
-     const invoice=await this.rpc('new_invoice',[{amount:'0x'+BigInt(input.amount).toString(16),currency:this.currency,description:'Twillby '+agreement.kind+' '+input.id,hash_algorithm:'sha256',allow_mpp:false,allow_trampoline_routing:true,expiry:'0x'+policy.invoiceSeconds.toString(16),final_expiry_delta:'0x'+policy.finalTlcMilliseconds.toString(16),...(agreement.kind==='review'?{payment_hash:paymentHash}:{payment_preimage:'0x'+preimage.toString('hex')})}]);
+     const invoice=await this.rpc('new_invoice',[{amount:'0x'+BigInt(input.amount).toString(16),currency:this.currency,description:'Twillby '+agreement.kind+' '+input.id,hash_algorithm:'sha256',allow_mpp:false,allow_trampoline_routing:!this.asset,...(this.asset?{udt_type_script:this.asset.script}:{}),expiry:'0x'+policy.invoiceSeconds.toString(16),final_expiry_delta:'0x'+policy.finalTlcMilliseconds.toString(16),...(agreement.kind==='review'?{payment_hash:paymentHash}:{payment_preimage:'0x'+preimage.toString('hex')})}]);
      await this.bindProviderInvoice(input.id,invoice);
     }
    }finally{preimage.fill(0);}
@@ -67,16 +76,16 @@ export class CommercialProviderService {
  }
  private async bindProviderInvoice(id:string,result:any){
   const row=(await this.pool.query('SELECT * FROM provider_commerce_units WHERE id=$1',[id])).rows[0];
-  if(result?.invoice?.data?.payment_hash!==row.payment_hash||result.invoice.currency!==this.currency||BigInt(result.invoice.amount).toString()!==row.amount_shannons||typeof result.invoice_address!=='string')throw Error('Independent invoice mismatch');
+  if(result?.invoice?.data?.payment_hash!==row.payment_hash||!this.matchesInvoiceAsset(result.invoice)||result.invoice.currency!==this.currency||BigInt(result.invoice.amount).toString()!==row.amount_shannons||typeof result.invoice_address!=='string')throw Error('Independent invoice mismatch');
   const attributes=result.invoice.data.attrs,expiry=attributes.find((a:any)=>a.expiry_time!==undefined),payee=attributes.find((a:any)=>a.payee_public_key!==undefined);
   if(String(payee?.payee_public_key).replace(/^0x/,'')!==this.destination||!expiry)throw Error('Invoice destination mismatch');
   const expires=new Date(Number(BigInt(result.invoice.data.timestamp)+BigInt(expiry.expiry_time)*1000n));
   await this.pool.query("UPDATE provider_commerce_units SET invoice=$2,invoice_expires_at=$3,state='open' WHERE id=$1 AND invoice IS NULL",[id,result.invoice_address,expires]);
  }
  async inspect(id:string):Promise<CommercialReceipt>{
-  const unit=(await this.pool.query('SELECT u.*,a.kind,a.resource_id,a.review_seconds,a.notes,a.requirements,a.authority FROM provider_commerce_units u JOIN provider_commerce_agreements a ON a.id=u.agreement_id WHERE u.id=$1',[id])).rows[0];if(!unit)throw Error('Provider charge not found');
+  const unit=(await this.pool.query('SELECT u.*,a.kind,a.resource_id,a.review_seconds,a.notes,a.requirements,a.authority,a.settlement_asset_id FROM provider_commerce_units u JOIN provider_commerce_agreements a ON a.id=u.agreement_id WHERE u.id=$1',[id])).rows[0];if(!unit||unit.settlement_asset_id!==this.assetId)throw Error('Provider charge not found');
   const actual=await this.rpc('get_invoice',[{payment_hash:unit.payment_hash}]);
-  if(actual?.invoice?.data?.payment_hash!==unit.payment_hash||actual.invoice.currency!==this.currency||BigInt(actual.invoice.amount).toString()!==unit.amount_shannons)throw Error('Independent receipt mismatch');
+  if(actual?.invoice?.data?.payment_hash!==unit.payment_hash||!this.matchesInvoiceAsset(actual.invoice)||actual.invoice.currency!==this.currency||BigInt(actual.invoice.amount).toString()!==unit.amount_shannons)throw Error('Independent receipt mismatch');
   let pending:any[]=[],retainedRemovals:any[]=[];
   if(actual.status==='Received'||actual.status==='Cancelled'||actual.status==='Expired'){
    const records=(await this.rpc('list_channels',[{only_pending:false}])).channels.flatMap((channel:any)=>(channel.pending_tlcs||[]).filter((tlc:any)=>tlc.payment_hash===unit.payment_hash));
@@ -96,7 +105,7 @@ export class CommercialProviderService {
    await this.pool.query("UPDATE provider_commerce_units SET state='paid' WHERE id=$1",[id]);
   }
   if(['Cancelled','Expired'].includes(actual.status))await this.pool.query('UPDATE provider_commerce_units SET state=$2 WHERE id=$1',[id,actual.status.toLowerCase()]);
-  return {paymentHash:unit.payment_hash,amount:unit.amount_shannons,destination:this.destination,currency:this.currency,state:actual.status,delivery:unit.delivery??undefined,evidence:{source:'Independent provider Fiber get_invoice',status:actual.status,pendingCount:pending.length,acknowledgedRemovalCount:retainedRemovals.length,receivedAt:unit.received_at,outcomeDeadline:unit.outcome_deadline,deliveryDigest:unit.delivery_digest??(unit.delivery?hash(JSON.stringify(unit.delivery)):null),tlcExpiries:pending.map(tlc=>new Date(Number(BigInt(tlc.expiry))).toISOString())}};
+  return {paymentHash:unit.payment_hash,amount:unit.amount_shannons,destination:this.destination,currency:this.currency,...(this.asset?{assetId:this.asset.id}:{}),state:actual.status,delivery:unit.delivery??undefined,evidence:{source:'Independent provider Fiber get_invoice',status:actual.status,pendingCount:pending.length,acknowledgedRemovalCount:retainedRemovals.length,receivedAt:unit.received_at,outcomeDeadline:unit.outcome_deadline,deliveryDigest:unit.delivery_digest??(unit.delivery?hash(JSON.stringify(unit.delivery)):null),tlcExpiries:pending.map(tlc=>new Date(Number(BigInt(tlc.expiry))).toISOString())}};
  }
  async deliver(id:string,host:string,delivery:{summary:string;strengths:string;actions:string;criteria:{requirement:string;met:boolean;note:string}[]}){
   const unit=(await this.pool.query('SELECT u.*,a.host_identity,a.requirements FROM provider_commerce_units u JOIN provider_commerce_agreements a ON a.id=u.agreement_id WHERE u.id=$1',[id])).rows[0];

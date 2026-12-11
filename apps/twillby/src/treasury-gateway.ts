@@ -18,7 +18,7 @@ export function treasuryGateway(options:Options){
  const app=express();app.disable('x-powered-by');app.use(express.json({limit:'24kb',strict:true}));
  const adapter=(kind:string)=>{
   const base=['sponsored_order','commerce_unit'].includes(kind)?options.sponsored:kind==='reward'?options.reward:undefined;
-  if(!base)throw Error('Unsupported treasury route');
+  if(!base||(options.identity.asset!=='CKB'&&kind!=='commerce_unit'&&kind!=='sponsored_order'))throw Error('Unsupported treasury route');
   return new AuthorizedTreasury(base,options.ledger,options.registry,options.identity,options.physicalId);
  };
  const reconcile=async(kind:string,reference:string,paymentHash:string)=>{
@@ -59,9 +59,10 @@ export function treasuryGateway(options:Options){
   return options.sponsored.decodeInvoice(body.invoice);
  });
  endpoint('/payment','payment','send_payment_with_router',async body=>{
-  if(!validPayment(body))throw Error('Invalid authorization');
+  if(!validPayment(body,options.identity.asset))throw Error('Invalid authorization');
   const claim=await options.ledger.query('SELECT source_kind FROM treasury_dispatch_claims WHERE physical_account_id=$1 AND reference=$2 AND payment_hash=$3',[options.physicalId,body.reference,body.paymentHash]);
   if(!claim.rowCount)return {state:'ambiguous',evidence:{dispatchClaimUnavailable:true,paymentHash:body.paymentHash}};
+  if(options.identity.asset!=='CKB'&&claim.rows[0].source_kind!=='commerce_unit')throw Error('UDT dispatch requires a commerce claim');
   return adapter(claim.rows[0].source_kind).payAuthorized(body);
  });
  endpoint('/payment-status','observe','get_payment',async body=>{
@@ -92,10 +93,10 @@ export function treasuryGateway(options:Options){
  return app;
 }
 
-function validPayment(value:any):value is AuthorizedPayment {
+function validPayment(value:any,asset:string):value is AuthorizedPayment {
  return value&&Object.keys(value).sort().join(',')==='amount,asset,destination,expiresAt,invoice,maxFee,paymentHash,reference'&&
   typeof value.invoice==='string'&&value.invoice.length<=10000&&typeof value.reference==='string'&&value.reference.length>0&&value.reference.length<=128&&
-  /^0x[0-9a-f]{64}$/.test(value.paymentHash)&&/^(02|03)[0-9a-f]{64}$/.test(value.destination)&&value.asset==='CKB'&&
+  /^0x[0-9a-f]{64}$/.test(value.paymentHash)&&/^(02|03)[0-9a-f]{64}$/.test(value.destination)&&value.asset===asset&&
   typeof value.amount==='string'&&/^[1-9]\d{0,18}$/.test(value.amount)&&typeof value.maxFee==='string'&&/^(0|[1-9]\d{0,18})$/.test(value.maxFee)&&
   typeof value.expiresAt==='string'&&Number.isFinite(Date.parse(value.expiresAt));
 }

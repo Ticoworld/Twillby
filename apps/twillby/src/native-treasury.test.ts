@@ -1,3 +1,4 @@
+import {udtSettlementAsset} from './settlement-assets.js';
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {NativeFiberTreasury,NativeFiberRewardTreasury,FiberRpcError,isMissingFiberPayment} from './native-treasury.js';
@@ -145,4 +146,43 @@ test('member reward adapter rejects excess fees and any route that escapes the p
  routeChannel=channelOutpoint;
  assert.deepEqual(await adapter.payAuthorized({...authorized,maxFee:'1'}),{state:'failed',evidence:{notDispatched:true}});
  assert.equal(sends,0);
+});
+
+test('UDT treasury binds invoice, routed asset, capacity, and the original payment status', async()=>{
+ const asset=udtSettlementAsset('0x'+'dc'.repeat(32),{code_hash:'0x'+'12'.repeat(32),hash_type:'type',args:'0xab'});
+ const compatibleInvoice={...invoice,data:{...invoice.data,attrs:[...invoice.data.attrs,{udt_script:asset.encodedScript}]}};
+ let parsed=compatibleInvoice;
+ let channelScript:typeof asset.script|null=asset.script;
+ let sends=0;
+ const rpc=async(method:string,params:unknown[])=>{
+  if(method==='parse_invoice')return {invoice:parsed};
+  if(method==='list_channels'){
+   const result=channels();
+   return {channels:[{...result.channels[0],funding_udt_type_script:channelScript}]};
+  }
+  if(method==='build_router'){
+   assert.deepEqual((params[0] as {udt_type_script:unknown}).udt_type_script,asset.script);
+   return {router_hops:[hop]};
+  }
+  if(method==='send_payment_with_router'){sends++;throw Error('Acknowledgement lost');}
+  if(method==='get_payment')return {payment_hash:hash,status:'Success',fee:'0x0'};
+  throw Error('Unexpected RPC');
+ };
+ const create=()=>new NativeFiberTreasury(rpc,channelId,destination,async()=> '0','Fibt',asset);
+ const adapter=create();
+ const authorization={...terms,asset:asset.id,maxFee:'0'};
+ assert.equal((await adapter.decodeInvoice('invoice')).asset,asset.id);
+ assert.equal((await adapter.capacity()).available,'1000');
+ channelScript={...asset.script,args:'0xac'};
+ await assert.rejects(adapter.capacity(),/settlement asset mismatch/);
+ channelScript=asset.script;
+ parsed={...compatibleInvoice,data:{...compatibleInvoice.data,attrs:[...compatibleInvoice.data.attrs,{udt_script:asset.encodedScript}]}};
+ assert.equal((await adapter.payAuthorized(authorization)).state,'failed');
+ parsed=compatibleInvoice;
+ assert.equal((await adapter.payAuthorized({...authorization,asset:'CKB'})).state,'failed');
+ assert.equal((await adapter.payAuthorized({...authorization,maxFee:'1'})).state,'failed');
+ assert.equal(sends,0);
+ assert.equal((await adapter.payAuthorized(authorization)).state,'ambiguous');
+ assert.equal((await create().reconcile(authorization.reference,hash)).state,'settled');
+ assert.equal(sends,1);
 });
