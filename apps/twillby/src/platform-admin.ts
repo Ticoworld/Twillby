@@ -23,11 +23,14 @@ const businesses=`SELECT b.id,b.name,p.programmes,p.allocated,p.reserved,p.spent
   coalesce(sum(reserved::numeric+task_reserved::numeric) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS reserved,
   coalesce(sum(spent) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS spent FROM programmes WHERE community_id=b.id) p
  WHERE ($1::uuid IS NULL OR b.id>$1) ORDER BY b.id LIMIT 51`;
-const exceptions=`SELECT id,source_kind AS "sourceKind",state,amount::text AS "amountShannons",
- max_fee::text AS "maxFeeShannons",right(payment_hash,12) AS "paymentSuffix",
- created_at AS "createdAt",dispatch_claimed_at AS "claimedAt"
- FROM treasury_dispatch_claims WHERE state IN ('prepared','claimed') AND ($1::uuid IS NULL OR id>$1)
- ORDER BY id LIMIT 51`;
+const exceptions=`SELECT d.id,d.source_kind AS "sourceKind",d.state,pt.asset AS "settlementAssetId",
+ d.amount::text AS "amountUnits",d.max_fee::text AS "maxFeeUnits",
+ CASE WHEN pt.asset='CKB' THEN d.amount::text END AS "amountShannons",
+ CASE WHEN pt.asset='CKB' THEN d.max_fee::text END AS "maxFeeShannons",
+ right(d.payment_hash,12) AS "paymentSuffix",d.created_at AS "createdAt",d.dispatch_claimed_at AS "claimedAt"
+ FROM treasury_dispatch_claims d JOIN physical_treasury_accounts pt ON pt.id=d.physical_account_id
+ WHERE d.state IN ('prepared','claimed') AND ($1::uuid IS NULL OR d.id>$1)
+ ORDER BY d.id LIMIT 51`;
 
 async function trialCapacity(file?:string){
  if(!file)return {state:'unconfigured'};

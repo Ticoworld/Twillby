@@ -113,7 +113,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.get('/programmes/:id/activation/metrics',route(async(req,res,user)=>res.json(await activationMetrics(pool,user,String(req.params.id)))));
  router.get('/programmes/:id/budget',route(async(req,res,user)=>{
   const p=(await pool.query(`
-   SELECT p.id,p.allocation,p.reserved,p.task_reserved,p.spent,m.role,
+   SELECT p.id,p.settlement_asset_id AS "settlementAssetId",p.allocation,p.reserved,p.task_reserved,p.spent,m.role,
     (p.reserved+p.task_reserved)::text AS reserved_total,
     (p.allocation-p.reserved-p.task_reserved-p.spent)::text AS uncommitted_allocation,
     CASE WHEN m.role='organizer' THEN activation_unreserved_permissions(p.id)::text END AS unreserved_permissions,
@@ -136,6 +136,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    }catch{}
   }
   return res.json({...budget,allocated:p.allocation,settled:p.spent,
+   available:liquidity?.available??null,chainCapacity:null,
    funded_liquidity:liquidity?.available??null,funded_liquidity_observed_at:liquidity?.observedAt??null,
    recent,observedAt:new Date().toISOString()});
  }));
@@ -192,7 +193,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   return Promise.all(offers.filter(offer=>!allowed||allowed.has(offer.id)).map(async offer=>{
    const provider_availability=await providerAvailability(offer.profile_id);
    const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
-   return {...offer,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
+   return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
   }));
  };
  router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await programmeOffers(user,String(req.params.id)))));

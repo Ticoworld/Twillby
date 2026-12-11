@@ -62,6 +62,7 @@ export function treasuryGateway(options:Options){
   if(!validPayment(body,options.identity.asset))throw Error('Invalid authorization');
   const claim=await options.ledger.query('SELECT source_kind FROM treasury_dispatch_claims WHERE physical_account_id=$1 AND reference=$2 AND payment_hash=$3',[options.physicalId,body.reference,body.paymentHash]);
   if(!claim.rowCount)return {state:'ambiguous',evidence:{dispatchClaimUnavailable:true,paymentHash:body.paymentHash}};
+  if(options.identity.asset!=='CKB'&&claim.rows[0].source_kind!=='commerce_unit')throw Error('UDT dispatch requires a commerce claim');
   return adapter(claim.rows[0].source_kind).payAuthorized(body);
  });
  endpoint('/payment-status','observe','get_payment',async body=>{
