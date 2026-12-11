@@ -19,3 +19,9 @@
 - The 503 is the generic fallback in `commerce-routes.ts` (~line 30): any message outside the `safe` list is masked. The underlying error is not visible to the UI and I could not reach the stack's server log.
 - Earlier on this stack a paired SUSD session settled; the provider desk still shows the SUSD route "Ready to receive" and 16 finished cases (several are lapsed unbilled test sessions from my retries).
 - Ask: read the app log for the thrown message at that request; check SUSD provider route/signer/gateway reachability and treasury reservation for that programme.
+
+## Frontend checkpoint 2 (branch feat/product-judge-experience, from c8eaac6)
+- Accessibility: full bounded axe scan, settled + loading, desktop + mobile, 102 scans: **0 findings, 0 incomplete** (docs/evidence/a11y-c8eaac6-plus-frontend.txt). The five findings and the navigation timeout in CURRENT_STATE did not reproduce; the sponsored-page finding is consistent with sampling before the main landmark appeared, which the scan now waits for.
+- Browser flows: 76 PASS, 0 FAIL against a fixture server on a separate port (`PORT=5299 node test/dev-fixtures.mjs`).
+- Rejoin: the button said "Rejoin session" only while the server state was exactly `active`. After a reload the 5 s consent can lapse and the state differs, so the customer saw "Join session". It now reads "Rejoin session" whenever the session was ever entered (units, spend or active) and says nothing is charged while away. **Not verified on a paired live stack**; no backend change is needed unless the server drops an `active` agreement to a state that refuses `media-token`. Codex should confirm `media-token` + `start` are accepted for a lapsed-consent `authorized` session.
+- Integration guide (`public/sponsor-integration.md`): tab names now match the app (Product, Customers), added what/why intro and prerequisites, where `TWILLBY_KEY` comes from, asset-aware amounts, and what the sponsor sees in Outcomes.
