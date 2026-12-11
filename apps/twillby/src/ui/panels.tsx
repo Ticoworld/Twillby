@@ -136,7 +136,9 @@ function Recovery({act, busy, reload, notify, summary, guard, linkErr}: {act: (f
   });
   return <details className="more"><summary>Close a payment channel and recover funds</summary>
     <div className="notice" style={{marginTop: 8}}><Icon name="shield" size={20} /><span><b>This is not how you receive earnings.</b> Earnings reach your account as work settles. Close a channel only when you are done with it or need its funds back on your own CKB key. Once closed, that channel cannot receive payments, and you need a new one to be paid again.</span></div>
-    <Button tone="soft" small style={{marginTop: 10}} busy={busy} onClick={() => guard(async () => { setNote(''); await refresh(); })}>{channels ? 'Refresh channels' : 'Review my channels'}</Button>
+    <form className="form" style={{marginTop: 10}} onSubmit={e => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get('authorization') ?? '').trim(); guard(async () => { setNote(''); if (v) sessionStorage.setItem(externalWalletTokenKey, v); await refresh(); }); }}>
+      <label className="field">Owner connector authorization<input name="authorization" type="password" autoComplete="off" /><small>Leave empty if you already connected this account in this tab. The authorization stays in this tab and is never sent to Twillby.</small></label>
+      <div><Button tone="soft" small busy={busy}>{channels ? 'Refresh channels' : 'Review my channels'}</Button></div></form>
     {linkErr && <p className="notice warn" role="alert" style={{marginTop: 10}}><Icon name="alert" size={20} /><span>{linkErr}</span></p>}
     {channels?.length === 0 && <p className="small muted" style={{marginTop: 10}}>Your connector lists no channels that can be recovered here.</p>}
     {channels?.map(c => { const label = CHAN_STATE[c.state] ?? c.state, unresolved = c.pendingCount === null || c.pendingCount > 0;

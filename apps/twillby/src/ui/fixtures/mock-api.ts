@@ -214,20 +214,40 @@ export function installFixtures(requested: string) {
       const done = rows.filter(b => lastOf(b, 'resolution') === 'resolved').length;
       return reply({verified_milestones: String(rows.filter(b => b.verified_milestone).length), verified_milestone_spend_shannons: String(spentOn), cost_per_verified_milestone_shannons: rows.some(b => b.verified_milestone) ? '1020' : null, programme_spent_shannons: String(all), sponsored_commerce_spent_shannons: String(all), blocker_linked_spent_shannons: String(spentOn), confirmed_resolved_blockers: String(done), blockers_with_achieved_milestone: String(rows.filter(b => lastOf(b, 'milestone') === 'achieved').length), cost_per_confirmed_resolution_shannons: done ? (spentOn / BigInt(done)).toString() + '.00' : null});
     }
-    if (p.startsWith('/platform-admin/')) {
-      if (requested === 'operator-denied') return reply({error: 'Platform administrator required'}, 403);
-      if (!isOperator) return reply({error: 'Sign in required'}, 401);
-      const empty = requested === 'operator-empty', auditId = uuid(900), page = (items: Json[], after: string | null) => reply({auditId, items, nextCursor: after});
-      const section = p.slice('/platform-admin/'.length);
-      if (section === 'overview') return reply({auditId, observedAt: iso(-20e3), businesses: empty ? 0 : 3, sponsoredCustomers: empty ? 0 : 134, merchantPassholders: empty ? 0 : 93, enabledProviderProfiles: empty ? 0 : 3, publishedProgrammes: empty ? 0 : 4,
-        programmeLedger: empty ? {allocated: '0', checkoutReserved: '0', benefitAndRewardReserved: '0', spent: '0'} : {allocated: '9000000000', checkoutReserved: '1100000000', benefitAndRewardReserved: '400000000', spent: '2600000000'},
-        settledCommerce: empty ? {units: 0, principal: '0', fees: '0'} : {units: 38, principal: '2600000000', fees: '3800'}, openDispatchClaims: empty ? 0 : 2});
-      if (section === 'health') return reply({auditId, observedAt: iso(-10e3), network: 'pudge-testnet', commerceWorker: true, paymentWorker: true, trial: empty ? {state: 'unconfigured'} : {state: 'open', claimed: 4, slots: 5, remaining: 1, aggregateCapShannons: '550000', endsAt: iso(8 * 86400e3)}});
-      if (section === 'businesses') {
-        const all = empty ? [] : [{id: uuid(910), name: 'Lumen Auth', programmes: 2, allocated: '5000000000', reserved: '900000000', spent: '1800000000'}, {id: uuid(911), name: 'Harbour Barbers', programmes: 1, allocated: '1000000000', reserved: '400000000', spent: '520000000'}, {id: uuid(912), name: 'Builders Guild', programmes: 1, allocated: '3000000000', reserved: '200000000', spent: '280000000'}];
-        return page(all, null);
-      }
-      if (section === 'exceptions') return page(empty ? [] : [{id: uuid(920), sourceKind: 'sponsored_checkout', state: 'claimed', amountShannons: '100000', maxFeeShannons: '1000', paymentSuffix: '49ca0c1d9e2f', createdAt: iso(-25 * 60e3), claimedAt: iso(-24 * 60e3)}, {id: uuid(921), sourceKind: 'merchant_reward', state: 'prepared', amountShannons: '250000', maxFeeShannons: '1000', paymentSuffix: null, createdAt: iso(-40e3), claimedAt: null}], null);
+    if (p === '/operator/access') return requested === 'operator' || requested === 'operator-empty' ? reply({operator: true}) : reply({error: 'Operator access required'}, 403);
+    if (p === '/operator/overview') {
+      if (requested === 'operator-denied') return reply({error: 'Operator access required'}, 403);
+      const ago = (m: number) => iso(-m * 60e3);
+      const empty = requested === 'operator-empty';
+      return reply({
+        generatedAt: iso(-20e3), network: 'pudge-testnet', build: {commit: 'ddc038c', migrations: 45},
+        health: [
+          {key: 'database', label: 'Database', state: 'ok', checkedAt: ago(1), detail: 'Migration 45 applied'},
+          {key: 'ledger', label: 'Payment ledger', state: 'ok', checkedAt: ago(1), detail: '0 open agreements · last backup 41 min ago'},
+          {key: 'treasury', label: 'Sponsor treasury', state: 'ok', checkedAt: ago(2), detail: '2 channels ready'},
+          {key: 'livekit', label: 'Live sessions', state: empty ? 'unknown' : 'ok', checkedAt: empty ? undefined : ago(2)},
+          {key: 'jobs', label: 'Background jobs', state: 'ok', checkedAt: ago(1), detail: '0 failed in 24 h'},
+          {key: 'relay', label: 'Public trial (Relay)', state: 'ok', checkedAt: ago(3)},
+        ],
+        totals: empty ? {businesses: 0, programmes: 0, customers: 0, providers: 0, committed: '0', reserved: '0', spent: '0', unallocated: '0'} : {businesses: 3, programmes: 4, customers: 134, providers: 3, committed: '9000000000', reserved: '1500000000', spent: '2600000000', unallocated: '4900000000'},
+        businesses: empty ? [] : [
+          {id: 'b1', name: 'Lumen Auth', programmes: 2, state: 'live', allocated: '5000000000', reserved: '900000000', spent: '1800000000', customers: 41, incentiveCommitted: '1200000000', lastActivityAt: ago(12)},
+          {id: 'b2', name: 'Harbour Barbers', programmes: 1, state: 'live', allocated: '1000000000', reserved: '400000000', spent: '520000000', customers: 86, incentiveCommitted: '900000000', lastActivityAt: ago(95)},
+          {id: 'b3', name: 'Builders Guild', programmes: 1, state: 'paused', allocated: '3000000000', reserved: '200000000', spent: '280000000', customers: 7, incentiveCommitted: '0', lastActivityAt: ago(60 * 30)},
+        ],
+        providers: empty ? [] : [
+          {id: 'p1', name: 'Northlight Studio', receiving: 'ready', liveReady: true, services: 3, settled: '1900000000', pending: '100000000', lastSettledAt: ago(25)},
+          {id: 'p2', name: 'Grain & Line', receiving: 'control_verified', liveReady: false, services: 1, settled: '0', pending: '0', lastSettledAt: null},
+          {id: 'p3', name: 'Commerce provider', receiving: 'ready', liveReady: true, services: 2, settled: '700000000', pending: '0', lastSettledAt: ago(60 * 5)},
+        ],
+        incentives: empty ? [] : [
+          {cycleId: 'c1', business: 'Harbour Barbers', label: 'Get a haircut', mode: 'merchant', awarded: 12, maxAwards: 40, committed: '800000000', reserved: '200000000', spent: '240000000', redeemBy: iso(20 * 86400e3), phase: 'earning'},
+          {cycleId: 'c2', business: 'Lumen Auth', label: 'Complete a purchase', mode: 'integration', awarded: 5, maxAwards: 5, committed: '100000000', reserved: '0', spent: '100000000', redeemBy: iso(-86400e3), phase: 'ended'},
+        ],
+        reconciliation: {settled: empty ? 0 : 38, failed: empty ? 0 : 2, inflight: 0, ambiguous: empty ? 0 : 1, openAgreements: 0, lastBackupAt: ago(41), attention: empty ? [] : [
+          {agreement: '49ca0c1d', state: 'ambiguous', amount: '100000', business: 'Lumen Auth', provider: 'Northlight Studio', updatedAt: ago(60 * 20), note: 'Sender reports Inflight, receiver reports Cancelled. Status-only; it is not retried.'}]},
+        trial: {places: 5, claimed: empty ? 0 : 4, remaining: empty ? 5 : 1, claimsEndAt: iso(8 * 86400e3), perCaseCap: '110000', combinedCap: '550000', spent: empty ? '0' : '300000'},
+      });
     }
     if (p === '/commerce-status') return reply({personalFundingReady: scenario === 'member', maxFeeShannons: '0', network: 'pudge-testnet'});
     if (p === '/commerce/owner-connections') return reply(scenario === 'member' ? [{id: 'c1', state: 'ready', network: 'pudge-testnet', fiber_public_key: '02ab…fixture'}] : []);

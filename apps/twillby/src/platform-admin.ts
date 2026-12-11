@@ -1,8 +1,9 @@
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {readdir,readFile} from 'node:fs/promises';
 import {isAbsolute} from 'node:path';
 import {Router,type Request} from 'express';
 import type {Pool} from 'pg';
+import {operatorOverview} from './operator-overview.js';
 
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const overview=`SELECT
@@ -39,7 +40,7 @@ async function trialCapacity(file?:string){
   const files=await readdir(config.directory);
   const claimed=files.filter(name=>/^(0|[1-9]\d*)$/.test(name)&&Number(name)<config.slots).length;
   const state=Date.now()>=Date.parse(config.endsAt)?'ended':'open';
-  return {state,claimed,slots:config.slots,remaining:state==='open'?config.slots-claimed:0,
+  return {state,claimed,perCaseCapShannons:config.caseCapShannons,secretHash:typeof config.secret==='string'?createHash('sha256').update(config.secret).digest('hex'):null,slots:config.slots,remaining:state==='open'?config.slots-claimed:0,
    aggregateCapShannons:config.aggregateCapShannons,endsAt:config.endsAt};
  }catch{return {state:'unavailable'};}
 }
@@ -49,31 +50,55 @@ export function platformAdmin(pool:Pool,options:{
  authenticate:(req:Request)=>Promise<string|undefined>;
  health:()=>{network:string|null;commerceWorker:boolean;paymentWorker:boolean};
  trialConfigFile?:string;
+ console?:boolean;
+ buildCommit?:string;
 }){
  const router=Router();
  if(!isAbsolute(options.allowlistFile))throw Error('Platform administrator allowlist requires an absolute path');
- for(const section of ['overview','businesses','exceptions','health'] as const){
+ for(const section of ['access','overview','businesses','exceptions','health'] as const){
+  if(section==='access'&&!options.console)continue;
   router.get('/'+section,async(req,res)=>{
    res.set({'Cache-Control':'no-store','Vary':'Cookie'});
    try{
     const actor=await options.authenticate(req);
-    if(!actor)return res.status(401).json({error:'Sign in required'});
+    if(!actor)return res.status(401).json({error:options.console?'Operator access required':'Sign in required'});
     const allowlist:unknown=JSON.parse(await readFile(options.allowlistFile,'utf8'));
     if(!Array.isArray(allowlist)||!allowlist.every(id=>typeof id==='string'&&uuid.test(id)))
      return res.status(503).json({error:'Administrative access unavailable'});
-    if(!allowlist.includes(actor))return res.status(403).json({error:'Platform administrator required'});
+    if(!allowlist.includes(actor))return res.status(403).json({error:options.console?'Operator access required':'Platform administrator required'});
+    if(section==='access')return res.json({operator:true});
     const cursor=req.query.after??null;
     if(cursor!==null&&(typeof cursor!=='string'||!uuid.test(cursor)||section==='overview'||section==='health'))
      return res.status(400).json({error:'Invalid cursor'});
     const auditId=randomUUID();
     await pool.query('INSERT INTO platform_admin_reads (id,actor_id,section,cursor_id) VALUES ($1,$2,$3,$4)',
      [auditId,actor,section,cursor]);
-    if(section==='health')return res.json({auditId,observedAt:new Date().toISOString(),...options.health(),
-     trial:await trialCapacity(options.trialConfigFile)});
+    const {secretHash,...trial}=await trialCapacity(options.trialConfigFile);
+    if(section==='health')return res.json({auditId,observedAt:new Date().toISOString(),...options.health(),trial});
     const client=await pool.connect();
     try{
-     await client.query('BEGIN READ ONLY');
+     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
      await client.query("SET LOCAL statement_timeout = '4000ms'");
+     if(section==='overview'&&options.console){
+      const data=await operatorOverview(client,secretHash??null);
+      await client.query('COMMIT');
+      const generatedAt=new Date().toISOString(),health=options.health();
+      const checks=[
+       {key:'database',label:'Database',state:'ok',checkedAt:generatedAt},
+       {key:'jobs',label:'Background workers',state:health.commerceWorker&&health.paymentWorker?'ok':'degraded',checkedAt:generatedAt},
+       {key:'treasury',label:'Sponsor treasury',state:'unknown'},
+       {key:'livekit',label:'Live sessions',state:'unknown'},
+       {key:'relay',label:'Public trial records',state:trial.state==='open'||trial.state==='ended'?'ok':'unknown',checkedAt:generatedAt},
+      ];
+      return res.json({auditId,generatedAt,network:health.network??'unconfigured',
+       build:{commit:options.buildCommit??'local',migrations:data.migrations},health:checks,
+       totals:{...data.ledger,businesses:data.businesses,providers:data.providers,customers:data.customers+data.scopedCustomers},
+       businesses:data.businessRows,providers:data.providerRows,incentives:data.cycleRows,
+       reconciliation:{...data.dispatch,ambiguous:data.ambiguous,openAgreements:data.openAgreements,lastBackupAt:null,attention:data.attention},
+       trial:{state:trial.state,places:trial.slots??0,claimed:trial.claimed??0,remaining:trial.remaining??0,
+        claimsEndAt:trial.endsAt??null,perCaseCap:trial.perCaseCapShannons??'0',combinedCap:trial.aggregateCapShannons??'0',spent:data.trialSpent},
+      });
+     }
      const result=section==='overview'?await client.query(overview):await client.query(section==='businesses'?businesses:exceptions,[cursor]);
      await client.query('COMMIT');
      if(section==='overview')return res.json({auditId,observedAt:new Date().toISOString(),...result.rows[0]});
