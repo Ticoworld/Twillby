@@ -25,11 +25,11 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    if(message==='Organizer access required'||message==='Activation outcome authority required')return res.status(403).json({error:message});
    if(['Incentive cycle unavailable','Activation campaign unavailable','Activation invitation unavailable','Customer allowance unavailable','Activation blocker unavailable','Activation agreement link unavailable'].includes(message))return res.status(404).json({error:message});
    if(['Incentive event conflict','Incentive award required','Incentive cycle conflict','Programme allocation exceeded','Activation offers unavailable','Customer allowance unavailable or exhausted','Revoke the redeemed customer allowance','Treasury capacity exceeded'].includes(message))return res.status(409).json({error:message});
-   const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Commercial settlement asset unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
+   const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Commercial settlement asset unavailable','This settlement asset supports fixed-price resources only','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
    return res.status(message==='Organizer access required'||message==='Responsible provider required'||message==='Outcome authority required'?403:safe?409:503).json({error:safe?message:'Service temporarily unavailable. Your original request and receipt are preserved.'});
   }
  };
- type Availability={availability:'reachable'|'unavailable'|'disabled';public_media_ready:boolean|null;checked_at:string|null};
+ type Availability={availability:'reachable'|'unavailable'|'disabled';public_media_ready:boolean|null;checked_at:string|null;settlementAssetId?:string};
  const providerCache=new Map<string,{result:Promise<Availability>;until:number}>();
  const providerAvailability=async(profileId:string):Promise<Availability>=>{
   const profile=(await pool.query('SELECT endpoint,destination,network,enabled FROM commerce_provider_profiles WHERE id=$1',[profileId])).rows[0];
@@ -40,7 +40,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    try{
     const info=await config.provider(profile).request('/profile',undefined,5000);
     if(info.destination===profile.destination&&info.network===profile.network)
-     return {availability:'reachable',public_media_ready:info.publicMediaReady===true,checked_at:new Date().toISOString()};
+     return {availability:'reachable',settlementAssetId:typeof info.settlementAssetId==='string'?info.settlementAssetId:'CKB',public_media_ready:info.publicMediaReady===true,checked_at:new Date().toISOString()};
    }catch{}
    return {availability:'unavailable',public_media_ready:null,checked_at:new Date().toISOString()};
   })();
@@ -186,13 +186,23 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   GROUP BY sponsor.id,sponsor.name,profile.network,a.settlement_asset_id ORDER BY sponsor.name,sponsor.id,profile.network,a.settlement_asset_id`,[user])).rows)));
  router.get('/profiles',route(async(_req,res,user)=>{
   const profiles=(await pool.query(`SELECT pr.id,p.name,pr.destination,pr.network,a.id AS host_account_id FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id JOIN member_payment_accounts a ON a.fiber_public_key=pr.destination AND a.network=pr.network WHERE pr.enabled AND a.member_id=$1 AND a.control_verified_at IS NOT NULL AND a.state<>'closed'`,[user])).rows;
-  return res.json(await Promise.all(profiles.map(async profile=>({...profile,...await providerAvailability(profile.id)}))));
+  return res.json(await Promise.all(profiles.map(async profile=>{
+   const observation=await providerAvailability(profile.id);
+   const approved=(await pool.query('SELECT asset_id FROM commerce_provider_settlement_assets WHERE profile_id=$1',[profile.id])).rows;
+   const assetIds=approved.length?approved.map(row=>String(row.asset_id)):['CKB'];
+   const assets=assetIds.map(settlementAssetId=>({settlementAssetId,state:observation.availability==='reachable'&&observation.settlementAssetId===settlementAssetId?'reachable':'unavailable'}));
+   return {...profile,...observation,assets};
+  })));
  }));
  const programmeOffers=async(user:string,programme:string,allowed?:ReadonlySet<string>)=>{
   const offers=await listCommerceOffers(pool,user,programme);
   return Promise.all(offers.filter(offer=>!allowed||allowed.has(offer.id)).map(async offer=>{
    const provider_availability=await providerAvailability(offer.profile_id);
    const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
+   const unsupportedAsset=offer.settlement_asset_id!=='CKB'&&
+    (offer.kind!=='resource'||provider_availability.settlementAssetId!==offer.settlement_asset_id);
+   if(unsupportedAsset)return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,
+    available:false,availabilityReason:'The provider has no verified route for this payment asset and service.'};
    return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
   }));
  };
@@ -225,7 +235,10 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   const funding=req.body.funding;if(!['sponsored','personal'].includes(funding))throw Error('Invalid commercial input');
   if(funding==='personal'&&!ownerEnabled())throw Error('Personal service payments are not qualified');
   const blockerId=req.body.blockerId==null?undefined:activationId(req.body.blockerId);
-  return res.status(201).json(await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:money(req.body.cap),maxFee:config.fee,key:text(req.body.key,128),blockerId},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue()));
+  const offer=(await pool.query('SELECT p.settlement_asset_id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id WHERE o.id=$1',[text(req.body.offerId,36)])).rows[0];
+  if(!offer)throw Error('Commercial offer unavailable');
+  if(req.body.settlementAssetId!==undefined&&req.body.settlementAssetId!==offer.settlement_asset_id)throw Error('Commercial settlement asset unavailable');
+  return res.status(201).json(await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:money(req.body.capUnits??req.body.cap),maxFee:offer.settlement_asset_id==='CKB'?config.fee:'0',key:text(req.body.key,128),blockerId},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue()));
  }));
  router.get('/agreements/:id',route(async(req,res,user)=>res.json(await getCommerceAgreement(pool,user,String(req.params.id)))));
  router.post('/external-checkout/context',route(async(req,res,user)=>{

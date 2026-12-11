@@ -10,7 +10,7 @@ export type Community = {id:string; name:string; role:string};
 export type Programme = {id:string; name:string; status:string};
 export type Offer = {
   id:string; title:string; brief:string; host:string; host_id:string;
-  kind:'session'|'review'|'resource'; rate_shannons:string; unit_seconds:number;
+  kind:'session'|'review'|'resource'; rateUnits?:string; settlementAssetId?:string; rate_shannons:string; unit_seconds:number;
   max_units:number; review_seconds:number; outcome_authority:string; state:string;
   requirements:string[]; available?:boolean; availabilityReason?:string; provider_availability?:{availability:'reachable'|'unavailable'|'disabled'; public_media_ready:boolean|null; checked_at:string|null};
 };

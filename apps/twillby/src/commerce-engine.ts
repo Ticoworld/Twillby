@@ -59,6 +59,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
   const row=(await client.query(`SELECT o.*,p.settlement_asset_id,p.status,p.allocation,p.reserved,p.spent,p.task_reserved,t.physical_account_id,pr.network FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id JOIN treasury_accounts t ON t.id=p.treasury_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN memberships m ON m.community_id=p.community_id WHERE o.id=$1 AND m.user_id=$2 AND o.state='published' AND pr.enabled FOR UPDATE OF p,t,o`,[input.offerId,user])).rows[0];
   if(!row||row.status!=='published')throw Error('Commercial offer unavailable');
   if(row.settlement_asset_id!=='CKB'){
+   if(row.kind!=='resource')throw Error('This settlement asset supports fixed-price resources only');
    if(input.funding!=='sponsored'||fee!==0n||
       !(await client.query('SELECT 1 FROM commerce_provider_settlement_assets WHERE profile_id=$1 AND asset_id=$2',
         [row.profile_id,row.settlement_asset_id])).rowCount)throw Error('Commercial settlement asset unavailable');
@@ -100,7 +101,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
 }
 
 export async function getCommerceAgreement(pool:Pool,user:string,id:string){
- const agreement=(await pool.query(`SELECT a.*,o.title,o.brief,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,p.community_id,pr.destination,pr.endpoint,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN programmes p ON p.id=a.programme_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1 AND (a.member_id=$2 OR o.host_id=$2 OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=p.community_id AND m.user_id=$2 AND m.role='organizer'))`,[id,user])).rows[0];
+ const agreement=(await pool.query(`SELECT a.*,a.cap_shannons AS "capUnits",a.spent_shannons AS "spentUnits",a.max_fee_shannons AS "maxFeeUnits",a.settlement_asset_id AS "settlementAssetId",o.title,o.brief,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,p.community_id,pr.destination,pr.endpoint,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN programmes p ON p.id=a.programme_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1 AND (a.member_id=$2 OR o.host_id=$2 OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=p.community_id AND m.user_id=$2 AND m.role='organizer'))`,[id,user])).rows[0];
  if(!agreement)throw Error('Commercial agreement not found');
  if(agreement.funding==='personal')agreement.owner_grant_bound=Boolean((await pool.query('SELECT 1 FROM commerce_owner_grants WHERE agreement_id=$1',[id])).rowCount);
  const units=(await pool.query('SELECT id,sequence,input,amount_shannons,max_fee_shannons,state,payment_hash,received_at,outcome_deadline,decision,delivery,provider_receipt,actual_fee_shannons,created_at,finalized_at FROM commerce_units WHERE agreement_id=$1 ORDER BY sequence',[id])).rows;

@@ -63,7 +63,7 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
   const eligible=new Set<string>(allowance.offers.filter((offer:{eligible:boolean})=>offer.eligible)
    .map((offer:{offer_id:string})=>offer.offer_id));
   return res.json({...context,settlementAssetId:programme.rows[0]?.settlement_asset_id,blocker,allowance,offers:await offers(userId,context.programmeId,eligible),
-   verifiedAt:blocker.verified_milestone?.observed_at??null,maxFeeShannons,incentive:incentive.rows[0]??null});
+   verifiedAt:blocker.verified_milestone?.observed_at??null,maxFeeUnits:programme.rows[0]?.settlement_asset_id==='CKB'?maxFeeShannons:'0',...(programme.rows[0]?.settlement_asset_id==='CKB'?{maxFeeShannons}:{}),incentive:incentive.rows[0]??null});
  });
  router.use('/commerce',async(req:ScopedRequest,res,next)=>{
   const scope=req.sponsored!;

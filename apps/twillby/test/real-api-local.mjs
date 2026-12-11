@@ -5,10 +5,13 @@ import {join} from 'node:path';
 import express from 'express';
 import {commerceFixture} from './commerce-fixture.mjs';
 import {AuthorizedTreasury} from '../build/authorized-treasury.js';
+const additional=process.env.TWILLBY_ASSET_REVIEW_CONFIG
+ ?JSON.parse(readFileSync(process.env.TWILLBY_ASSET_REVIEW_CONFIG,'utf8')):undefined;
 const demo=process.env.TWILLBY_LOCAL_PRODUCT_FIXTURE==='1';
 const frontend=demo&&process.env.TWILLBY_FRONTEND_REVIEW==='1';
 const database=frontend?'twillby_frontend_review_test':demo?'twillby_product_review_test':'twillby_activation_test';
 if(process.env.PGDATABASE!==database||process.env.PGHOST!=='127.0.0.1'||process.env.PGPORT!=='55440'||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable local database required');
+if(additional&&!frontend)throw Error('Asset review must use the isolated frontend database');
 const appPort=frontend?18963:demo?18962:18961;
 const providerPort=frontend?19995:demo?19997:19998,dedicatedPort=frontend?19994:19996;
 const mode=demo?'explicit-pudge-only':'explicit-devnet-only';
@@ -110,7 +113,7 @@ if(demo){
  if(savedRoute?.ownerUserId)direct.ownerUserId=savedRoute.ownerUserId;
  Object.assign(process.env,{TWILLBY_TESTNET_GRANT_ROUTE:'local-shared',TWILLBY_TESTNET_GRANT_PROVIDER:f.destination,
   TWILLBY_ENROLLED_TREASURIES_FILE:write('routes.json',JSON.stringify([
-   route('local-shared',f.physical,f.identity,transport,'shared@twillby.test','Simulated shared test funds'),direct
+   route('local-shared',f.physical,f.identity,transport,'shared@twillby.test','Simulated shared test funds'),direct,...(additional?[additional.route]:[])
   ]))});
 }
 Object.assign(process.env,{
@@ -121,7 +124,7 @@ Object.assign(process.env,{
  TWILLBY_TREASURY_OWNER_ID:f.organizer,TWILLBY_PROVIDER_URL:endpoint,TWILLBY_PROVIDER_PUBKEY:f.destination,
  TWILLBY_PROVIDER_KEY_FILE:credential,TWILLBY_MAX_FEE_SHANNONS:'5',TWILLBY_TREASURY_GATEWAY_URL:transport,
  TWILLBY_GATEWAY_OBSERVER_TOKEN_FILE:credential,TWILLBY_GATEWAY_PAYER_TOKEN_FILE:credential,
- TWILLBY_COMMERCIAL_PROVIDERS_FILE:write('providers.json',JSON.stringify([{endpoint,destination:f.destination,credentialFile:credential}])),
+ TWILLBY_COMMERCIAL_PROVIDERS_FILE:write('providers.json',JSON.stringify([{endpoint,destination:f.destination,credentialFile:credential},...(additional?[{endpoint:additional.endpoint,destination:additional.destination,credentialFile:additional.cred}]:[])])),
 });
 await import('../build/server.js');
 const info={origin,password,sponsorEmail,providerEmail,customerEmail:customer+'@test.invalid',community:f.community,programme:f.programme,offers,

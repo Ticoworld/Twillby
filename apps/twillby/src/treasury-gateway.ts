@@ -1,6 +1,7 @@
 import express from 'express';
 import type {Pool} from 'pg';
 import type {AuthorizedPayment,TreasuryAdapter} from './treasury.js';
+import {settlementUnits} from './settlement-assets.js';
 import {AuthorizedTreasury} from './authorized-treasury.js';
 import {authorizeRpcCapability,type RpcCapability} from './rpc-capabilities.js';
 import {assertTreasuryAdmission,type PhysicalTreasuryIdentity} from './treasury-admission.js';
@@ -97,6 +98,6 @@ function validPayment(value:any,asset:string):value is AuthorizedPayment {
  return value&&Object.keys(value).sort().join(',')==='amount,asset,destination,expiresAt,invoice,maxFee,paymentHash,reference'&&
   typeof value.invoice==='string'&&value.invoice.length<=10000&&typeof value.reference==='string'&&value.reference.length>0&&value.reference.length<=128&&
   /^0x[0-9a-f]{64}$/.test(value.paymentHash)&&/^(02|03)[0-9a-f]{64}$/.test(value.destination)&&value.asset===asset&&
-  typeof value.amount==='string'&&/^[1-9]\d{0,18}$/.test(value.amount)&&typeof value.maxFee==='string'&&/^(0|[1-9]\d{0,18})$/.test(value.maxFee)&&
+  settlementUnits(value.amount)>0n&&settlementUnits(value.maxFee)>=0n&&
   typeof value.expiresAt==='string'&&Number.isFinite(Date.parse(value.expiresAt));
 }
