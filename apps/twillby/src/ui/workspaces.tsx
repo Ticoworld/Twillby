@@ -35,11 +35,11 @@ export function Organizer() {
   const tab = orgTab(search);
   const view = views.find(v => v.programme.id === sel) ?? views[0];
   const {run, refresh, go} = useApp();
-  if (!orgs.length) return <div className="page narrow"><div className="page-head"><div><h1>Help your stuck customers succeed</h1><p>Fund expert help for the moment a customer gets stuck, and see whether it got them to the result you care about.</p></div></div>
+  if (!orgs.length) return <div className="page narrow"><div className="page-head"><div><h1>Fund what your customers need to succeed</h1><p>Pay for the help, guides and benefits that welcome customers, get them unstuck and bring them back, and see whether it got them to the result you care about.</p></div></div>
     <section className="panel" aria-label="How a campaign works"><ol className="setup">
       <li><div className="setup-n">1</div><div className="setup-b"><h3>Set a budget</h3><p className="small muted">Use Twillby test funds to start, or connect your own funded account. Your budget caps everything that is spent.</p></div></li>
       <li><div className="setup-n">2</div><div className="setup-b"><h3>Approve experts</h3><p className="small muted">Invite an expert, or offer a service yourself. Customers only see services you approve.</p></div></li>
-      <li><div className="setup-n">3</div><div className="setup-b"><h3>Invite customers or connect your product</h3><p className="small muted">Send a private link with an allowance, or offer help inside your app when a customer is stuck. You define what counts as success.</p></div></li>
+      <li><div className="setup-n">3</div><div className="setup-b"><h3>Invite customers or connect your product</h3><p className="small muted">Send a private link with an allowance, or offer help inside your app when a customer is stuck. Later, reward the activity you want to see more of. You define what counts as success.</p></div></li>
     </ol>
     <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div>;
@@ -100,7 +100,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
         : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
     <Headline pid={pid} published={published} onGo={onGo} />
     <div className="trio">
-      {published && <div className="panel col"><h2>Invite customers</h2><p className="muted" style={{margin: 0}}>Give a stuck customer an allowance for the experts you approved. They get a private, single-use link.</p>
+      {published && <div className="panel col"><h2>Invite customers</h2><p className="muted" style={{margin: 0}}>Give a customer an allowance for the services you approved, to welcome them or help them through a blocker. They get a private, single-use link.</p>
         <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set what counts as success first.</small>}</div></div>}
       {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 130}} aria-hidden="true" />}
       {published && <div className="panel col"><h2>Customer benefits</h2><p className="muted" style={{margin: 0}}>Fund a benefit customers unlock by doing something you care about, such as repeat purchases or renewals.</p><div><Button tone="soft" onClick={() => onGo('benefits')}>Set up a benefit</Button></div></div>}

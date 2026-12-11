@@ -82,7 +82,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await sp.getByRole('button', {name: 'Create expert link'}).click();
     const expertUrl = await sp.getByLabel('Expert invitation link').inputValue(); await sp.shot('expert-link');
     const x = await open(size, 'expert');
-    await x.goto(expertUrl); await x.getByRole('heading', {name: /invited to help customers get unstuck/}).waitFor({timeout: 15000});
+    await x.goto(expertUrl); await x.getByRole('heading', {name: /invited to help customers succeed/}).waitFor({timeout: 15000});
     await x.getByRole('button', {name: 'Accept invitation'}).click();
     await x.getByLabel('Your name').fill('Expert Person'); await x.getByLabel('Email').fill(`expert-${size}-${Date.now()}@test.invalid`); await x.getByLabel('Password').fill(info.password);
     await x.locator('form').getByRole('button', {name: 'Create account', exact: true}).click();

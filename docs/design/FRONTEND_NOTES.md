@@ -364,3 +364,11 @@ Not exercised: LiveKit media (the stack returns 503 for the media token, so the 
 - One Benefits implementation. Codex's parallel `Incentives` screen was folded into `incentives.tsx` on the one-call create (key returned once), cycle listing with unlock counts and the `incentive` metadata on the sponsored case.
 - Real backend, 18963 via `test/frontend-proxy.mjs`: published a benefit from the founder form; reported two verified events, the second unlocked it; handoff opened the sponsored page on a phone viewport; redeemed a guide; the founder list shows 1 of 5 unlocked. Found and fixed: copy-paste examples used subject and event IDs shorter than the 16 character minimum (400 on first use), and the form allowed an amount below the cheapest selected service, which would leave a customer with a benefit they could not spend.
 - Not validated: live room (the stack still returns 503 for the media token), payout verification for a new expert (needs a Fiber account), the review of a benefit by a returning customer after expiry.
+
+## v13 — returning, ended and ordinary sponsored journeys on the real backend
+
+- `test/ui-real-sponsored.mjs` (real stack): a customer arrives from a sponsor with no sign-up, takes a covered guide, the sponsor reports the milestone, the page shows it confirmed, the used link shows the "used or expired" screen, a fresh link for the same request key opens the same case with the earlier guide, and ending the session shows the ended screen. All passed.
+- `test/ui-real-benefit.mjs` (real stack): founder publishes in the UI, two verified events unlock, the customer redeems, and a second handoff reopens the same case with history intact. Passed.
+- Ended benefit: the page no longer lists disabled services. It says the benefit ended, when, what it was earned for, and keeps what was used. A fully used benefit says so. The ordinary page also collapses to one card when the sponsor stops covering help, instead of repeating a warning on every service.
+- Social preview image, manifest and app wording now follow the attract, activate and retain positioning. "Stuck" remains only where it describes the activation moment.
+- Still waiting on Codex: LiveKit media for the live room, payout verification for a brand-new expert, and an expired benefit on the real stack (needs a cycle whose redemption date has passed).

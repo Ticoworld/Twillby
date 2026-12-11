@@ -54,7 +54,7 @@ export function Invite({token}: {token: string}) {
   if (joined) return <Arrival {...{joined, scoped, left, goal, shared, go}} view={view || undefined} />;
 
   if (asExpert) return <div className="page narrow"><div className="invite-card"><Spot name="community" />
-    <span className="eyebrow">Expert invitation</span><h1>You are invited to help customers get unstuck</h1>
+    <span className="eyebrow">Expert invitation</span><h1>You are invited to help customers succeed</h1>
     <p className="muted">Accept to join the campaign. You then publish a service, the sponsor approves it, and you are paid directly for delivered work.</p>
     <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept invitation'}</Button></div></div>;
 
