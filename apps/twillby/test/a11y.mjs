@@ -16,6 +16,8 @@ const pages = [
   ['landing', '/?fixture=signedout'], ['landing-expert', '/app/provider?fixture=signedout'],
 ];
 if (process.env.ONLY) { const keep = process.env.ONLY.split(','); for (let i = pages.length - 1; i >= 0; i--) if (!keep.includes(pages[i][0])) pages.splice(i, 1); }
+// A page can reload under us (dev server, redirects). Retry a step once the new document has settled.
+const retry = async (p, fn) => { for (let i = 0; i < 3; i++) { try { return await fn(); } catch (e) { if (!/context was destroyed|navigation/.test(String(e.message))) throw e; await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(800); } } return fn(); };
 const browser = await chromium.launch({executablePath: exe});
 let bad = 0;
 for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {width: 1360, height: 900}], ['mobile', {width: 390, height: 844}]]) {
@@ -25,10 +27,9 @@ for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {w
     if (name.startsWith('landing')) { for (let y = 0; y < 9000; y += 600) { await p.evaluate(v => scrollTo(0, v), y); await p.waitForTimeout(120); } await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500); }
     if (tab) await p.getByRole('link', {name: tab, exact: true}).click().then(() => p.waitForTimeout(600)).catch(() => {});
     // Settle first: loading placeholders gone and finite animations finished, so fades are not scanned half-way.
-    await p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, {timeout: 20000}).catch(() => {});
-    await p.evaluate(() => Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)).map(a => a.finished.catch(() => {}))));
-    await p.evaluate(axe);
-    const res = await p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']}));
+    await retry(p, () => p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, {timeout: 20000})).catch(() => {});
+    await retry(p, () => p.evaluate(() => Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)).map(a => a.finished.catch(() => {})))));
+    const res = await retry(p, async () => { await p.evaluate(axe); return p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']})); });
     for (const v0 of res.violations.filter(v => ['serious', 'critical', 'moderate'].includes(v.impact))) {
       const v = {...v0, nodes: v0.nodes.filter(n => !n.target.join(' ').includes('fixture-bar'))}; if (!v.nodes.length) continue; bad++; console.log(`${scheme}/${size}/${name}: [${v.impact}] ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')} :: ${v.nodes[0].failureSummary?.split('\n')[1] ?? ''}`.slice(0, 260)); }
     await p.close();

@@ -54,7 +54,13 @@ export function Organizer() {
       <li><div className="setup-n">2</div><div className="setup-b"><h3>Approve experts</h3><p className="small muted">Invite an expert, or offer a service yourself. Customers only see services you approve.</p></div></li>
       <li><div className="setup-n">3</div><div className="setup-b"><h3>Invite customers or connect your product</h3><p className="small muted">Send a private link with an allowance, or offer help inside your app when a customer is stuck. Later, reward the activity you want to see more of. You define what counts as success.</p></div></li>
     </ol>
-    <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
+    <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button>
+    <h2 style={{fontSize: 18, margin: '22px 0 10px'}}>What you can sponsor</h2>
+    <section aria-label="What you can sponsor" style={{display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))', marginBottom: 16}}>
+      {([['store', 'A funded start for new customers', 'A private link carries an allowance for the services you approve. The customer pays nothing and needs no wallet.'], ['live', 'Help the moment they get stuck', 'Offer an expert session, a written review or a guide inside your product. Your own system confirms whether the customer reached the goal.'], ['refresh', 'A benefit that brings them back', 'Customers keep a pass. You confirm each visit or purchase, and when they reach your goal they unlock help you pay for.']] as const).map(([icon, title, body]) => <div className="panel" key={title} style={{margin: 0}}><Icon name={icon} size={22} fill={false} /><h3 style={{margin: '8px 0 4px', fontSize: 16}}>{title}</h3><p className="small muted" style={{margin: 0}}>{body}</p></div>)}
+    </section>
+    <p className="small muted" style={{margin: '0 0 14px'}}>Experts are paid only for work that was delivered, from the budget you set. Afterwards you see every payment, who received it and which customers your product verified reached the goal. Twillby runs on a test network today: test funds have no monetary value.</p>
+    </section>
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;
   const label = ORG_NAV.find(([k]) => k === tab)![1];
   return <AssetScope assetId={view?.programme.settlementAssetId}><div className="page">
@@ -106,12 +112,14 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
   const customers = act1.value?.allowances.length ?? 0, invitations = act1.value?.invitations?.length ?? 0;
   const next = !published ? {t: 'Activate your campaign', p: 'It is a draft. Activate it so invited customers can see the experts you approved.', go: null}
     : !view.offers.some(o => o.state === 'published') ? {t: 'Approve an expert', p: 'Customers need someone to ask. Invite an expert, or offer a service yourself.', go: 'experts' as OrgTab}
+    : !view.offers.some(o => o.state === 'published' && o.available !== false) ? {t: 'No service can be used right now', p: (view.offers.find(o => o.state === 'published' && o.availabilityReason)?.availabilityReason ?? 'The expert’s payment route is not ready to receive in this currency yet.') + ' Customers will see these services as unavailable until it is.', go: 'experts' as OrgTab}
     : !milestone ? {t: 'Say what counts as activated', p: 'Describe the result you want customers to reach. It is how Twillby measures whether help worked.', go: null}
-    : act1.value && customers === 0 && invitations === 0 ? {t: 'Invite your first customer', p: 'Create an invitation with an allowance. They sign in and can ask an expert straight away.', go: null} : null;
+    : act1.value && customers === 0 && invitations === 0 ? {t: 'Invite your first customer', p: 'Create an invitation with an allowance. They sign in and can ask an expert straight away.', go: null}
+    : view.activity.length > 0 ? {t: 'See what your budget bought', p: view.activity.length + (view.activity.length === 1 ? ' payment has' : ' payments have') + ' been made so far. Outcomes shows who was paid for what, and which customers your product verified reached the goal.', go: 'outcomes' as OrgTab, cta: 'See outcomes'} : null;
   return <div className="col" style={{gap: 22}}>
     {next && <div className="next-step" role="note"><div><b>{next.t}</b><p>{next.p}</p></div>
       {!published ? <Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign live.'); })}>Activate campaign</Button>
-        : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>Go to experts</Button>
+        : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>{'cta' in next ? next.cta : 'Go to experts'}</Button>
         : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
     <Headline pid={pid} published={published} onGo={onGo} />
     <div className="trio">
