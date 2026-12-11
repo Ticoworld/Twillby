@@ -2,11 +2,13 @@ import React from 'react';
 import type {ConsumerData, ProgrammeView, Activity} from '../consumer-data.js';
 import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, useTilt} from './art.js';
-import {allowanceFor, earnPath, kindInfo, money, receiptPath, servicePath, statusText, sponsoredFor, type Listing} from './core.js';
+import {useAssetMoney} from './assets.js';
+import {allowanceFor, earnPath, kindInfo, receiptPath, servicePath, statusText, sponsoredFor, type Listing} from './core.js';
 
 export function OfferCard({l, data, feature, mini, i = 0}: {l: Listing; data: ConsumerData; feature?: boolean; mini?: boolean; i?: number}) {
   const tilt = useTilt<HTMLAnchorElement>();
   const {offer, view} = l;
+  const money = useAssetMoney(view.programme.settlementAssetId);
   const info = kindInfo[offer.kind];
   const sponsored = sponsoredFor(data, offer);
   return (
@@ -18,7 +20,7 @@ export function OfferCard({l, data, feature, mini, i = 0}: {l: Listing; data: Co
         <div className="meta">{info.label} · {offer.host}{l.also.length > 0 ? ` · in ${l.also.length + 1} communities` : ''}</div>
         <p>{offer.brief}</p>
         <div className="foot">
-          <span className="price">{money(offer.rate_shannons)}{offer.kind === 'session' && <small> / {offer.unit_seconds}s</small>}</span>
+          <span className="price">{money(offer.rateUnits ?? offer.rate_shannons)}{offer.kind === 'session' && <small> / {offer.unit_seconds}s</small>}</span>
           {sponsored && <span className="pay sponsored">{view.community.name} pays</span>}
         </div>
       </div>
@@ -29,9 +31,10 @@ export function OfferCard({l, data, feature, mini, i = 0}: {l: Listing; data: Co
 export function Ticket({task, view}: {task: CommunityTask; view: ProgrammeView}) {
   const status = task.my_reward_state === 'paid' ? 'Received' : task.my_reward_state === 'approved_unpaid' ? 'Approved' : task.my_submission_state === 'submitted' ? 'In review' : task.my_submission_state === 'rejected' ? 'Not accepted' : null;
   const left = task.max_awards - task.approved_awards;
+  const money = useAssetMoney(view.programme.settlementAssetId), symbol = money.asset?.symbol ?? '';
   return (
     <a className="ticket" href={earnPath(view, task.id)} aria-label={`${task.title}, reward ${money(task.reward_each)}`}>
-      <div className="stub"><span className="num">{money(task.reward_each).replace(' CKB', '')}</span><small>CKB reward</small></div>
+      <div className="stub"><span className="num">{money(task.reward_each).replace(' ' + symbol, '')}</span><small>{symbol} reward</small></div>
       <div className="info">
         <b>{task.title}</b>
         <p>{task.description}</p>
@@ -47,6 +50,7 @@ export function Ticket({task, view}: {task: CommunityTask; view: ProgrammeView})
 export function ActivityRow({view, item}: {view: ProgrammeView; item: Activity}) {
   const personal = item.funding === 'personal';
   const state = item.state;
+  const money = useAssetMoney(view.programme.settlementAssetId);
   return (
     <a className="item" href={receiptPath(view, item.id)}>
       <span className={'dot ' + (personal ? 'mint' : 'sun')}><Icon name={state === 'finished' ? 'check' : state === 'failed' ? 'alert' : 'clock'} size={20} /></span>
@@ -57,7 +61,8 @@ export function ActivityRow({view, item}: {view: ProgrammeView; item: Activity})
 }
 
 /** Stacked threads showing where a programme's allocation is: paid, held, promised, available. */
-export function BudgetBar({allocation, spent, held, tasks}: {allocation: bigint; spent: bigint; held: bigint; tasks: bigint}) {
+export function BudgetBar({assetId, allocation, spent, held, tasks}: {assetId?: string; allocation: bigint; spent: bigint; held: bigint; tasks: bigint}) {
+  const money = useAssetMoney(assetId);
   const free = allocation - spent - held - tasks;
   const pct = (v: bigint) => (allocation > 0n ? Number((v > 0n ? v : 0n) * 10000n / allocation) / 100 : 0);
   const parts = [['Paid to experts', spent, 'var(--violet)'], ['Reserved for ongoing work', held, 'var(--sun)'], ['Reserved for rewards', tasks, 'var(--mint)'], ['Left to use', free, 'var(--surface-2)']] as const;
@@ -77,6 +82,7 @@ export function Ring({value, max, size = 150, color = 'var(--mint-2)', track = '
 
 export function SponsorNote({data, offer}: {data: ConsumerData; offer: Parameters<typeof allowanceFor>[1]}) {
   const a = allowanceFor(data, offer);
+  const money = useAssetMoney(offer.settlementAssetId);
   if (a.left <= 0n) return null;
   return <span className="pay sponsored">{money(String(a.left))} sponsored allowance left</span>;
 }
@@ -84,13 +90,14 @@ export function SponsorNote({data, offer}: {data: ConsumerData; offer: Parameter
 /** Expert discovery row: who, what they help with, the rate and who pays. Availability is not modelled by the API, so none is claimed. */
 export function ExpertRow({l, data, i = 0, as = 'a'}: {l: Listing; data: ConsumerData; i?: number; as?: 'a' | 'div'}) {
   const {offer, view} = l;
+  const money = useAssetMoney(view.programme.settlementAssetId);
   const sponsored = sponsoredFor(data, offer);
   const blocks = offer.max_units ?? undefined;
   const Tag = as as 'a';
   return <Tag className="expert enter" style={{['--i' as string]: Math.min(i, 8)}} {...(as === 'a' ? {href: servicePath(view, offer.id), 'aria-label': `${offer.title}, ${offer.host}`} : {})}>
     <span className="face"><Art seed={offer.host_id || offer.id} kind="session" /></span>
     <span className="who"><b>{offer.title}</b><span>{kindInfo[offer.kind].label} · {offer.host}</span>{offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' && <small className="away">Not reachable right now</small>}</span>
-    <span className="rate"><b className="num">{money(offer.rate_shannons)}</b><small>{offer.kind === 'session' ? `per ${offer.unit_seconds}s${blocks ? ` · up to ${blocks} blocks` : ''}` : offer.kind === 'review' ? 'fixed price · written review' : 'one-time'}</small>
+    <span className="rate"><b className="num">{money(offer.rateUnits ?? offer.rate_shannons)}</b><small>{offer.kind === 'session' ? `per ${offer.unit_seconds}s${blocks ? ` · up to ${blocks} blocks` : ''}` : offer.kind === 'review' ? 'fixed price · written review' : 'one-time'}</small>
       <small className={sponsored ? 'by' : ''}>{sponsored ? view.community.name + ' pays' : 'You pay'}</small></span>
   </Tag>;
 }

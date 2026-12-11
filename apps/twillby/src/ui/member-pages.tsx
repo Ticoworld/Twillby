@@ -4,8 +4,9 @@ import {invitationCode, programmePath} from '../consumer-routes.js';
 import type {Offer, ProgrammeView} from '../consumer-data.js';
 import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, Mark, Spot, useTilt} from './art.js';
-import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotal, useApp, useAction, type Member} from './core.js';
+import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotals, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
+import {AssetNote, useAssetMoney, useAssets} from './assets.js';
 import {ActivityRow, ExpertRow, Ticket} from './widgets.js';
 import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker, isOpen, loadDraft, saveDraft, type Draft} from './blocker.js';
 import {issueTitle, useMyBlockers} from './activation.js';
@@ -60,7 +61,7 @@ export function Home({member}: {member: Member}) {
   const found = useMemo(() => listings(views, d), [views, d]);
   const shown = found.filter(l => !l.fixture);
   const sponsoredFirst = [...shown].sort((a, b) => Number(sponsoredFor(d, b.offer)) - Number(sponsoredFor(d, a.offer)));
-  const allowance = sponsoredTotal(d);
+  const allowances = sponsoredTotals(d), {fmt} = useAssets();
   const tasks = views.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})))
     .sort((a, b) => Number(!!a.task.my_submission_state) - Number(!!b.task.my_submission_state));
   const myTasks = useMyBlockers(0).items.length > 0;
@@ -77,7 +78,7 @@ export function Home({member}: {member: Member}) {
     {d.communities.length === 0 ? (hasPass ? null : <Welcome />) : <>
       {inflight && <a className="resume" href={receiptPath(inflight.view, inflight.item.id)}>
         <span className="pulse" aria-hidden="true" />
-        <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{money(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
+        <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{fmt(inflight.view.programme.settlementAssetId)(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
       <TaskHero />
       {d.communities.some(c => c.role === 'organizer') && <a className="resume run" href="/app/organizer"><span className="grow"><b>Your campaign workspace</b><small>Funding, customers, experts and verified results for {d.communities.filter(c => c.role === 'organizer').map(c => c.name).join(', ')}</small></span><Icon name="chevron" size={20} fill={false} /></a>}
@@ -91,7 +92,7 @@ export function Home({member}: {member: Member}) {
         </div>
         <aside className="side">
           <div className="panel col allow">
-            {allowance > 0n ? <><span className="eyebrow">{sponsors.length === 1 ? 'Covered by ' + sponsors[0] : 'Covered by your sponsors'}</span><b className="num allow-n">{money(String(allowance))}</b><p className="small muted" style={{margin: 0}}>available for help. You pay nothing.</p>
+            {allowances.length > 0 ? <><span className="eyebrow">{sponsors.length === 1 ? 'Covered by ' + sponsors[0] : 'Covered by your sponsors'}</span>{allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>)}<p className="small muted" style={{margin: 0}}>available for help. You pay nothing.</p>
               {helpNow && <Button tone="primary" onClick={() => setHelp(true)}>Get help</Button>}</>
               : (() => {
                 const ended = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, name: d.programmes.find(v => v.programme.id === pid)?.community.name ?? 'Your sponsor'}))).find(x => x.al.revoked_at || Date.parse(x.al.expires_at) <= Date.now());
@@ -146,6 +147,7 @@ export function Explore() {
 export function Communities({communityId, programmeId}: {communityId?: string; programmeId?: string}) {
   const {data, views, member} = useApp();
   const d = data!;
+  const {fmt: fmtAsset} = useAssets();
   const [join, setJoin] = useState(false);
   const community = d.communities.find(c => c.id === communityId);
   if (!communityId) return <div className="page">
@@ -161,7 +163,8 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
   const tasks = scoped.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})));
   const mineHere = scoped.flatMap(v => v.activity.filter(a => a.member_id === member.id).map(item => ({view: v, item})));
   const organizer = community.role === 'organizer';
-  const left = scoped.reduce((s, v) => { const a = d.activation[v.programme.id]?.allowances[0]; return s + (a ? BigInt(a.remaining) : v.offers.reduce((t, o) => t + allowanceFor(d, o).left, 0n)); }, 0n);
+  const leftBy = new Map<string, bigint>();
+  for (const v of scoped) { const a = d.activation[v.programme.id]?.allowances[0], id = v.programme.settlementAssetId ?? 'CKB'; leftBy.set(id, (leftBy.get(id) ?? 0n) + (a ? BigInt(a.remaining) : v.offers.reduce((t, o) => t + allowanceFor(d, o).left, 0n))); }
   return <div className="page">
     <Crumbs items={[['Sponsors', '/app/communities'], [community.name]]} />
     <div className="card" style={{marginBottom: 20}}><Art seed={community.id} kind="community" hero ratio="21/7" />
@@ -170,7 +173,7 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
         {organizer && <a className="btn primary small" href="/app/organizer"><Icon name="store" size={16} fill={false} />Manage</a>}
       </div></div>
     {!programmeId && all.filter(v => v.programme.status === 'published').length > 1 && <div className="chips" style={{marginBottom: 18}}>{all.filter(v => v.programme.status === 'published').map(v => <a key={v.programme.id} className="chip" href={base(v)}>{v.programme.name}</a>)}</div>}
-    {left > 0n && <p className="notice warn" style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{money(String(left))} sponsored</b> for you here. {community.name} pays the expert; it is not money in your account.</span></p>}
+    {[...leftBy].filter(([, n]) => n > 0n).map(([id, n]) => <p className="notice warn" key={id} style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{fmtAsset(id)(String(n))} sponsored</b> for you here. {community.name} pays the expert; it is not money in your account.</span></p>)}
     {found.length === 0 && tasks.length === 0 ? (organizer ? <Empty spot="community" title="Nothing published yet"><p>Publish a programme, a service or a funded task so members have something to do.</p><a className="btn primary" href="/app/organizer">Open organizer workspace</a></Empty> : <Empty spot="community" title="Nothing here yet"><p>Your organizer has not published services or rewards. They will show up here.</p></Empty>) : <>
       {found.length > 0 && <div className="experts">{found.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div>}
       {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
@@ -191,6 +194,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const [sheet, setSheet] = useState(false);
   const info = kindInfo[offer.kind];
   const allow = allowanceFor(d, offer);
+  const money = useAssetMoney(view.programme.settlementAssetId), token = (view.programme.settlementAssetId ?? 'CKB') !== 'CKB';
   const existing = view.activity.find(a => a.offer_id === offer.id && a.member_id === member.id && ['authorized', 'active', 'stopping'].includes(a.state));
   const own = offer.host_id === member.id;
   const external = /^[A-Za-z0-9_-]{43}$/.test(new URLSearchParams(location.search).get('planner') ?? '');
@@ -211,7 +215,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
         {offer.requirements?.length > 0 && <div><h2 style={{fontSize: '1.1rem'}}>What you get</h2><ul style={{margin: '8px 0 0', paddingLeft: 20}}>{offer.requirements.map((l, i) => <li key={i}>{l}</li>)}</ul></div>}
       </div>
       <aside className="panel" style={{position: 'sticky', top: 84}}>
-        <div className="num" style={{fontSize: '2rem', margin: '0 0 2px'}}>{money(offer.rate_shannons)}</div>
+        <div className="num" style={{fontSize: '2rem', margin: '0 0 2px'}}>{money(offer.rateUnits ?? offer.rate_shannons)}</div>{token && <AssetNote asset={money.asset} who="customer" />}
         <p className="muted small" style={{marginBottom: 14}}>{offer.kind === 'session' ? `per ${offer.unit_seconds}-second block, only while it runs` : offer.kind === 'review' ? 'per review, released on acceptance' : 'one-time purchase'}</p>
         {existing ? <a className="btn primary block" href={receiptPath(view, existing.id)} onClick={() => rememberPlanner(existing.id)}>Continue {info.label.toLowerCase()}</a>
           : offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' ? <p className="notice warn" role="status"><Icon name="alert" size={20} />This expert is not reachable right now. Try again in a moment, or pick someone else.</p>
@@ -221,11 +225,11 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
               {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>{view.community.name} pays.</b> {money(String(allow.pool))} left in your allowance.</span></p>
                 : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
               <Button tone="primary" block onClick={() => setSheet(true)}>{info.verb}</Button></>
-          : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>{allow.shared ? <><b>{allow.reason || 'Your sponsored allowance does not cover this.'}.</b> You have {money(String(allow.left))} left. Ask {view.community.name} to top it up, or set up your own account to pay.</> : 'Ask an organizer to sponsor this service for you, or set up your own account to pay.'}</span></p><a className="btn soft block" href="/app/wallet">Set up my account</a></div>}
+          : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>{allow.shared ? <><b>{allow.reason || 'Your sponsored allowance does not cover this.'}.</b> You have {money(String(allow.left))} left. Ask {view.community.name} to top it up{token ? '.' : ', or set up your own account to pay.'}</> : token ? 'This service is paid in ' + (money.asset?.symbol ?? 'another asset') + ', which only a sponsor can cover. Ask ' + view.community.name + ' to sponsor it for you.' : 'Ask an organizer to sponsor this service for you, or set up your own account to pay.'}</span></p>{!token && <a className="btn soft block" href="/app/wallet">Set up my account</a>}</div>}
         <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before anything is authorized.'}</p>
       </aside>
     </div>
-    {!existing && !own && offer.available !== false && !(offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable') && (allow.covers || d.personalReady) && <div className="buybar"><span className="num">{money(offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}
+    {!existing && !own && offer.available !== false && !(offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable') && (allow.covers || (d.personalReady && !token)) && <div className="buybar"><span className="num">{money(offer.rateUnits ?? offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}
     <Checkout open={sheet} onClose={() => setSheet(false)} {...{view, offer, member, rememberPlanner}} />
   </div>;
 }
@@ -240,7 +244,7 @@ export async function authorize({view, offer, member, funding, cap, brief, block
   if (!saved) { saved = {key: crypto.randomUUID(), cap, funding}; localStorage.setItem(key, JSON.stringify(saved)); }
   let linked = funding === 'sponsored' ? blockerId : undefined;
   if (!linked && funding === 'sponsored' && brief) linked = await ensureBlocker(view.programme.id, brief);
-  const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, confirm: true, ...(linked ? {blockerId: linked} : {})});
+  const agreement = await api<{id: string}>('/commerce/agreements', 'POST', {offerId: offer.id, ...saved, ...(view.programme.settlementAssetId ? {settlementAssetId: view.programme.settlementAssetId} : {}), confirm: true, ...(linked ? {blockerId: linked} : {})});
   rememberPlanner(agreement.id); saveDraft(null);
   close?.(); go(receiptPath(view, agreement.id));
   if (offer.kind === 'resource' && funding === 'sponsored') await api('/commerce/agreements/' + agreement.id + '/start', 'POST', {});
@@ -250,11 +254,13 @@ export async function authorize({view, offer, member, funding, cap, brief, block
 function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: boolean; onClose: () => void; view: ProgrammeView; offer: Offer; member: Member; rememberPlanner: (id: string) => void}) {
   const {data, run, go, refresh} = useApp();
   const d = data!;
-  const fee = BigInt(d.status.maxFeeShannons);
+  const money = useAssetMoney(view.programme.settlementAssetId), token = (view.programme.settlementAssetId ?? 'CKB') !== 'CKB';
+  // The network fee is a CKB charge; token routes carry none, and a token service can only be sponsored.
+  const fee = token ? 0n : BigInt(d.status.maxFeeShannons);
   const [busy, act] = useAction(run);
   const allow = allowanceFor(d, offer);
   const sponsoredOk = allow.covers;
-  const [funding, setFunding] = useState<'sponsored' | 'personal'>(sponsoredOk ? 'sponsored' : 'personal');
+  const [funding, setFunding] = useState<'sponsored' | 'personal'>(sponsoredOk || token ? 'sponsored' : 'personal');
   const [units, setUnits] = useState(1);
   const mine = useMyBlockers(0);
   const openHere = mine.items.filter(x => x.programmeId === view.programme.id && isOpen(x.blocker)).map(x => x.blocker);
@@ -264,7 +270,7 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
   const briefed = !!picked || draftReady(brief);
   const [phase, setPhase] = useState<'brief' | 'pay'>(() => needsBrief && !briefed ? 'brief' : 'pay');
   useEffect(() => { if (open) setPhase(needsBrief && !(picked || draftReady(loadDraft() ?? emptyDraft())) ? 'brief' : 'pay'); }, [open]);
-  const charge = BigInt(offer.rate_shannons) + fee;
+  const charge = BigInt(offer.rateUnits ?? offer.rate_shannons) + fee;
   const cap = String(charge * BigInt(units));
   const covering = funding === 'sponsored' && allow.left >= BigInt(cap);
   const blocked = funding === 'sponsored' ? !covering : !d.personalReady;
@@ -285,14 +291,14 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
       {needsBrief && briefed && <div className="brief-chip"><span className="grow"><small>Your problem</small><b>{chosen ? issueTitle(chosen.issue) : issueTitle(brief.issue)}</b></span><button type="button" className="link small" onClick={() => setPhase('brief')}>Edit</button></div>}
       <div className="choice" role="radiogroup" aria-label="Who pays">
         <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => setFunding('sponsored')} /><span className="sw sponsored" /><span className="grow"><b>Sponsored by {view.community.name}</b><br /><small className="muted">{sponsoredOk ? `${money(String(allow.pool))} left in your allowance${allow.shared ? ' · until ' + new Date(allow.shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}` : allow.reason || 'Not sponsored for you'}</small></span></label>
-        <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady} onChange={() => setFunding('personal')} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
+        <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady || token} onChange={() => setFunding('personal')} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{token ? 'Not available for ' + (money.asset?.symbol ?? 'this asset') : d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
       </div>
       {offer.kind === 'session' && <div><div className="stepper">
         <button type="button" aria-label="Fewer blocks" disabled={units <= 1} onClick={() => setUnits(u => Math.max(1, u - 1))}>−</button>
         <div className="v"><b>{units} {units === 1 ? 'block' : 'blocks'}</b><small className="muted">up to {units * offer.unit_seconds} seconds</small></div>
         <button type="button" aria-label="More blocks" disabled={units >= Math.min(offer.max_units, maxFit)} onClick={() => setUnits(u => Math.min(offer.max_units, u + 1))}>+</button>
       </div><p className="small faint" style={{marginTop: 8}}>You only pay for blocks that actually run.</p></div>}
-      {funding === 'sponsored' ? <div className="panel flat col" style={{gap: 6}}><div className="row between"><span>You pay</span><b className="num">0 CKB</b></div><div className="row between muted small"><span>{view.community.name} covers up to (fees included)</span><span className="num">{money(cap)}</span></div></div>
+      {funding === 'sponsored' ? <div className="panel flat col" style={{gap: 6}}><div className="row between"><span>You pay</span><b className="num">0 {money.asset?.symbol ?? ''}</b></div><div className="row between muted small"><span>{view.community.name} covers up to{token ? '' : ' (fees included)'}</span><span className="num">{money(cap)}</span></div></div>
         : <div className="panel flat row between"><span className="muted">Most you can be charged, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>}
       {funding === 'sponsored' && !covering && <p className="notice warn" role="status">Choose a shorter session to fit your sponsorship.</p>}
       <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Sending…' : funding === 'sponsored' ? (offer.kind === 'resource' ? 'Get resource' : offer.kind === 'session' ? 'Start session' : 'Request help') : 'Authorize payment'}</Button>

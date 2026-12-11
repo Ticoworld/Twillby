@@ -4,11 +4,13 @@ import type {Activation, ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
 import {EVIDENCE_MAX, activationApi, duration, heldOn, medianSeconds, issueTitle, resolution, spentOn, type Blocker, type Metrics, type OutcomeKind} from './activation.js';
 import {BlockerCard} from './blocker.js';
-import {Button, ErrorPanel, Empty, Sheet, Skeletons, kindInfo, money, statusText, useAction, useApp, useFetch} from './core.js';
+import {roundUnits} from '../asset.js';
+import {useAssetMoney} from './assets.js';
+import {Button, ErrorPanel, Empty, Sheet, Skeletons, kindInfo, statusText, useAction, useApp, useFetch} from './core.js';
 import {History, Verdicts} from './problems.js';
 
 type Filter = 'all' | 'review' | 'confirmed' | 'open';
-const whole = (v: string) => v.split('.')[0] || '0';
+const whole = (v: string) => { try { return roundUnits(v); } catch { return v; } };
 
 /** Sponsor judgement for one blocker: one honest line of evidence per decision. Customer reports are never copied into it. */
 function Confirm({blocker, kind, options, title, hint, reload}: {reload: () => Promise<unknown>; blocker: Blocker; kind: OutcomeKind; options: [string, string][]; title: string; hint: string}) {
@@ -30,6 +32,7 @@ function Confirm({blocker, kind, options, title, hint, reload}: {reload: () => P
 
 function CaseSheet({view, blocker, who, milestone, onClose, reload}: {view: ProgrammeView; blocker: Blocker | null; who: string; milestone: string | null; onClose: () => void; reload: () => Promise<unknown>}) {
   const b = blocker;
+  const money = useAssetMoney(view.programme.settlementAssetId);
   return <Sheet open={!!b} onClose={onClose} title="Case">
     {b && <>
       <BlockerCard issue={b.issue} ticket={b.ticket_reference} who={who} />
@@ -51,6 +54,7 @@ function CaseSheet({view, blocker, who, milestone, onClose, reload}: {view: Prog
 /** What the sponsor paid for and what actually got fixed. Spend, customer reports, sponsor confirmation and activation are four separate facts. */
 export function OutcomeReport({view}: {view: ProgrammeView}) {
   const pid = view.programme.id;
+  const money = useAssetMoney(view.programme.settlementAssetId);
   const act = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 30000);
   const list = useFetch(() => activationApi.blockers(pid), [pid], 20000);
   const benefits = useFetch(() => api<{unlocked:number; redeemed:number; reserved:string; spent:string}[]>(

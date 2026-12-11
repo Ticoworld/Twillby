@@ -3,7 +3,8 @@ import {api} from '../api.js';
 import type {ProgrammeView} from '../consumer-data.js';
 import {ownerServiceConsent, stopOwnerService} from '../owner-wallet-browser.js';
 import {Icon, Spot} from './art.js';
-import {Amount, Button, Crumbs, ErrorPanel, Pending, Skeletons, base, kindInfo, money, useApp, useAction, type Member} from './core.js';
+import {Button, Crumbs, ErrorPanel, Pending, Skeletons, base, kindInfo, useApp, useAction, type Member} from './core.js';
+import {useAssetMoney} from './assets.js';
 import {Ring} from './widgets.js';
 
 const Room = lazy(() => import('./room.js'));
@@ -21,6 +22,7 @@ import {issueTitle} from './activation.js';
 export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeView; id: string; member: Member; stopOnLeave?: boolean}) {
   const {run, refresh, data} = useApp();
   const role = view.community.role, programmeId = view.programme.id, memberId = member.id;
+  const money = useAssetMoney(view.programme.settlementAssetId);
   const [agreement, setAgreement] = useState<any>(null), [media, setMedia] = useState<any>(null), [notes, setNotes] = useState(''), [loadError, setLoadError] = useState(false);
   const [plannerError, setPlannerError] = useState(false), [roomError, setRoomError] = useState(false);
   const [busy, act] = useAction(run);
@@ -140,7 +142,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         {kind === 'session' && !terminal && <div className="stage-live">
           <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />{!media ? 'Not connected yet' : host ? 'Earning per block' : 'Charging per block'}</span>}</div>
           <div className="meter">
-            <Ring value={Number(spent)} max={Number(cap)} size={150}><div><small className="tiny" style={{color: '#cfc6ff', display: 'block'}}>{host ? 'EARNED' : 'SPENT'}</small><Amount value={String(spent)} className="" /></div></Ring>
+            <Ring value={Number(spent)} max={Number(cap)} size={150}><div><small className="tiny" style={{color: '#cfc6ff', display: 'block'}}>{host ? 'EARNED' : 'SPENT'}</small><b className="num">{money(String(spent))}</b></div></Ring>
             <div className="col" style={{gap: 10}}>
               <div className="stat"><small>{host ? 'Most you can earn' : 'Spending limit'}</small><b>{money(String(cap))}</b></div>
               <div className="stat"><small>{host ? 'Still available' : 'Left to spend'}</small><b>{money(String(left))}</b></div>
@@ -203,7 +205,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
       </div>
 
       <aside className="col" style={{gap: 16}}>
-        {kind !== 'session' && isMember && sponsored && <div className="panel"><div className="eyebrow">You pay</div><div className="num" style={{fontSize: '1.6rem'}}>0 CKB</div><div className="small muted">{view.community.name} covers up to {money(String(cap))}{spent > 0n ? ' and has paid ' + money(String(spent)) : ''}.</div></div>}
+        {kind !== 'session' && isMember && sponsored && <div className="panel"><div className="eyebrow">You pay</div><div className="num" style={{fontSize: '1.6rem'}}>0 {money.asset?.symbol ?? ''}</div><div className="small muted">{view.community.name} covers up to {money(String(cap))}{spent > 0n ? ' and has paid ' + money(String(spent)) : ''}.</div></div>}
         {kind !== 'session' && !(isMember && sponsored) && <div className="panel"><div className="eyebrow">{host ? 'Most you can earn' : 'Spending limit'}</div><div className="num" style={{fontSize: '1.6rem'}}>{money(String(cap))}</div><div className="small muted">{host ? 'Paid' : 'Spent'} <b>{money(String(spent))}</b>{!terminal && <> · {sponsored ? 'reserved' : 'authorized'} {money(agreement.reserved_shannons)}</>}</div></div>}
         {!(isMember && sponsored && kind !== 'session') && <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? (host ? view.community.name + (kind === 'session' ? ' pays you for each block that runs while you are both connected.' : kind === 'review' ? ' pays you when the customer accepts your review.' : ' pays you when the resource is delivered.') : view.community.name + ' pays the expert. You pay nothing.') : 'Paid from your own account. This limit is permission to spend, not a balance.'}</span></div>}
         {!!agreement.units?.length && <div><h3 style={{marginBottom: 12}}>Receipts</h3>
@@ -212,7 +214,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
             {!['settled', 'failed', 'held'].includes(u.state) && <p className="small muted" style={{marginTop: 6}}>Payment pending. We keep checking; nothing is retried for you. <button className="link" onClick={() => void load().catch(() => {})}>Check now</button></p>}
             <div className="num" style={{fontSize: '1.2rem', marginTop: 4}}>{money(u.amount_shannons)}</div>
             <details style={{marginTop: 10}}><summary className="small link" style={{cursor: 'pointer'}}>Payment details</summary>
-              <dl><dt>Routing fee</dt><dd>{u.actual_fee_shannons ? money(u.actual_fee_shannons) : 'Not finalized'}</dd><dt>Network</dt><dd>{agreement.network === 'isolated-devnet' ? 'Isolated devnet' : 'Pudge testnet'}</dd><dt>Provider receipt</dt><dd>{u.provider_receipt ? 'Retained' : 'Awaiting'}</dd></dl>{u.payment_hash && <code>{u.payment_hash}</code>}</details>
+              <dl><dt>Routing fee</dt><dd>{u.actual_fee_shannons != null ? money(u.actual_fee_shannons) : 'Not finalized'}</dd><dt>Network</dt><dd>{agreement.network === 'isolated-devnet' ? 'Isolated devnet' : 'Pudge testnet'}</dd><dt>Provider receipt</dt><dd>{u.provider_receipt ? 'Retained' : 'Awaiting'}</dd></dl>{u.payment_hash && <code>{u.payment_hash}</code>}</details>
           </div>)}</div>}
       </aside>
     </div></div>;

@@ -55,6 +55,15 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  };
  const queue=()=>{const result=config.queue();if(!result)throw Error('Durable service recovery unavailable');return result;};
  const ownerEnabled=()=>Boolean(config.ownerEndpoints?.length&&config.decoder&&config.origin&&config.genesis);
+ router.get('/programmes/:id/receiving-providers',route(async(req,res,user)=>{
+  const programme=(await pool.query("SELECT p.settlement_asset_id FROM programmes p JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND m.role='organizer'",[req.params.id,user])).rows[0];
+  if(!programme)throw Error('Organizer access required');
+  const rows=(await pool.query(`SELECT pv.name,pr.id,
+    (pr.enabled AND ($1='CKB' OR (pr.network='pudge-testnet' AND EXISTS(SELECT 1 FROM commerce_provider_settlement_assets x WHERE x.profile_id=pr.id AND x.asset_id=$1)))) AS "canReceive",
+    EXISTS(SELECT 1 FROM commerce_offers o WHERE o.profile_id=pr.id AND o.programme_id=$2 AND o.state='published') AS "hasPublishedService"
+   FROM commerce_provider_profiles pr JOIN providers pv ON pv.id=pr.provider_id WHERE pr.enabled ORDER BY pv.name,pr.id`,[programme.settlement_asset_id,req.params.id])).rows;
+  return res.json({settlementAssetId:programme.settlement_asset_id,providers:rows});
+ }));
  router.get('/programmes/:id/activation',route(async(req,res,user)=>res.json(await activationAccess(pool,user,String(req.params.id)))));
  router.get('/merchant-benefits',route(async(_req,res,user)=>{
   res.set('Cache-Control','no-store');

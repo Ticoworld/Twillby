@@ -2,7 +2,7 @@ import React, {createContext, useCallback, useContext, useEffect, useLayoutEffec
 import {flushSync} from 'react-dom';
 import {api} from '../api.js';
 import {formatShannons} from '../money.js';
-import {formatUnits, type Asset} from '../asset.js';
+import {CKB, formatUnits, formatUnitsExact} from '../asset.js';
 import {consumerData, type ConsumerData, type Activity, type ProgrammeView, type Offer} from '../consumer-data.js';
 import {Icon, Spot, type SpotName} from './art.js';
 import {explain} from './explain.js';
@@ -99,23 +99,11 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
 }
 
 /* ───────── small building blocks ───────── */
-/** The server can return averages as decimals such as "1020.00". Shannons are whole units, so drop the fraction rather than crash. */
-/** Exact amount, for receipts and anywhere a figure must be checked to the last shannon. */
-export const moneyExact = (v: string) => formatShannons(/^-?\d+(\.\d*)?$/.test(v) ? v.split('.')[0] : '0').replace(/\.0 CKB$/, ' CKB');
-/** Ordinary summaries: whole amounts at or above 0.01 CKB are shown to two decimals at most, so a balance reads 130 CKB, not 129.99999996. Smaller amounts stay exact. */
-let ambient: Asset | undefined;
-export const ambientAsset = () => ambient;
-export const setAmbientAsset = (a: Asset | undefined) => { ambient = a; };
-export const money = (v: string, asset: Asset | undefined = ambient) => {
-  if (asset && asset.id !== 'ckb') return formatUnits(v, asset);
-  if (!/^-?\d+(\.\d*)?$/.test(v)) return '0 CKB';
-  const n = BigInt(v.split('.')[0]);
-  const abs = n < 0n ? -n : n;
-  if (abs < 1_000_000n) return moneyExact(v);
-  const cents = (abs + 500_000n) / 1_000_000n, whole = cents / 100n, frac = cents % 100n;
-  const text = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac ? '.' + frac.toString().padStart(2, '0').replace(/0$/, '') : '');
-  return (n < 0n ? '-' : '') + text + ' CKB';
-};
+/** Exact CKB amount, for receipts and anywhere a figure must be checked to the last shannon. Malformed input is reported, never shown as zero. */
+export const moneyExact = (v: unknown) => { try { return formatUnitsExact(v, CKB); } catch { return 'Unavailable'; } };
+/** Ordinary CKB summaries: 0.01 CKB and above read to two decimals at most, smaller amounts stay exact. This formats CKB only; screens that can hold
+ *  another asset use `useMoney()` or `useAssets().fmt(id)` from assets.tsx. */
+export const money = (v: unknown) => { try { return formatUnits(v, CKB); } catch { return 'Unavailable'; } };
 export function Amount({value, className, tone}: {value: string; className?: string; tone?: 'sun' | 'mint'}) {
   const [shown, setShown] = useState(value);
   const prev = useRef(value);
@@ -224,7 +212,8 @@ export function listings(views: ProgrammeView[], data: ConsumerData): Listing[] 
 }
 /** What this person can spend on one service. Uses the canonical shared allowance when the sponsor issued one; legacy per-service grants otherwise. */
 export function allowanceFor(data: ConsumerData, offer: Offer) {
-  const fee = BigInt(data.status.maxFeeShannons), price = BigInt(offer.rate_shannons);
+  // The CKB network fee is a CKB charge. A token programme's routes carry no fee, so it never counts against a token allowance.
+  const fee = (offer.settlementAssetId ?? 'CKB') === 'CKB' ? BigInt(data.status.maxFeeShannons) : 0n, price = BigInt(offer.rateUnits ?? offer.rate_shannons);
   const pos = (n: bigint) => n > 0n ? n : 0n;
   const shared = sharedAllowance(data, offer.id);
   if (shared) {
@@ -244,12 +233,15 @@ export function sharedAllowance(data: ConsumerData, offerId: string) {
   const a = view && data.activation[view.programme.id];
   return a && a.allowances[0] ? {allowance: a.allowances[0], milestone: a.milestone, view: view!} : null;
 }
-/** One number for "sponsored for you": the largest remaining shared allowance, or legacy grants when none exists. */
-export function sponsoredTotal(data: ConsumerData) {
-  let total = 0n; const seen = new Set<string>();
-  for (const [pid, act] of Object.entries(data.activation)) { const a = act.allowances[0]; if (a) { seen.add(pid); if (!a.revoked_at && Date.parse(a.expires_at) > Date.now()) total += BigInt(a.remaining); } }
-  for (const g of data.access) { const v = data.programmes.find(x => x.offers.some(o => o.id === g.offer_id)); if (v && seen.has(v.programme.id)) continue; const l = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); if (l > 0n) total += l; }
-  return total;
+/** What each sponsor still covers for this person, one total per asset (amounts in different assets are never added), largest asset id order.
+ *  Reads the shared allowance where there is one, otherwise legacy per-service grants. */
+export function sponsoredTotals(data: ConsumerData): {assetId: string; amount: bigint}[] {
+  const totals = new Map<string, bigint>(); const seen = new Set<string>();
+  const add = (assetId: string | undefined, n: bigint) => { const id = assetId ?? 'CKB'; totals.set(id, (totals.get(id) ?? 0n) + n); };
+  const assetOf = (programmeId: string) => data.programmes.find(v => v.programme.id === programmeId)?.programme.settlementAssetId;
+  for (const [pid, act] of Object.entries(data.activation)) { const a = act.allowances[0]; if (a) { seen.add(pid); if (!a.revoked_at && Date.parse(a.expires_at) > Date.now()) add(assetOf(pid), BigInt(a.remaining)); } }
+  for (const g of data.access) { const v = data.programmes.find(x => x.offers.some(o => o.id === g.offer_id)); if (v && seen.has(v.programme.id)) continue; const l = BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved); if (l > 0n) add(v?.programme.settlementAssetId, l); }
+  return [...totals].filter(([, n]) => n > 0n).map(([assetId, amount]) => ({assetId, amount}));
 }
 export const sponsoredFor = (data: ConsumerData, offer: Offer) => allowanceFor(data, offer).covers;
 

@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {api} from '../api.js';
 import {ckbToShannons} from '../money.js';
+import {useAssetMoney} from './assets.js';
 import type {Activation, ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
 import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
@@ -47,7 +48,7 @@ export function Organizer() {
     <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;
   const label = ORG_NAV.find(([k]) => k === tab)![1];
-  return <AssetScope assetId={(view?.programme as {settlementAssetId?: string} | undefined)?.settlementAssetId}><div className="page">
+  return <AssetScope assetId={view?.programme.settlementAssetId}><div className="page">
     <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {view.programme.name}</p>}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       {views.length > 1 && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}
@@ -70,6 +71,7 @@ function Kpi({label, value, sub, tone, na}: {label: string; value: React.ReactNo
 /** The four numbers a founder checks first. Every figure is read from the server. */
 function Headline({pid, published, onGo}: {pid: string; published: boolean; onGo: (t: OrgTab) => void}) {
   const b = useFetch(() => api<any>('/commerce/programmes/' + pid + '/budget'), [pid], 6000);
+  const money = useAssetMoney(b.value?.settlementAssetId);
   const a = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 8000);
   const met = useFetch(() => published ? activationApi.metrics(pid) : Promise.resolve(null), [pid, published], 15000);
   const v = b.value, m = met.value, act = a.value;
@@ -86,6 +88,7 @@ function Headline({pid, published, onGo}: {pid: string; published: boolean; onGo
 
 function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}) {
   const {run, refresh, toast} = useApp();
+  const money = useAssetMoney(view.programme.settlementAssetId);
   const [busy, act] = useAction(run);
   const [invite, setInvite] = useState(false);
   const pid = view.programme.id, published = view.programme.status === 'published';
@@ -112,7 +115,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
     <div className="bench two">
       <Budget key={pid} id={pid} />
       <div className="col" style={{gap: 18}}>
-        <FundingPanel communityId={view.community.id} />
+        <FundingPanel communityId={view.community.id} programmeId={pid} />
         <details className="panel more manage"><summary>Manage funding</summary><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></details>
       </div>
     </div>
@@ -122,6 +125,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
 
 function Access({view}: {view: ProgrammeView}) {
   const {run, refresh, toast} = useApp();
+  const money = useAssetMoney(view.programme.settlementAssetId);
   const [busy, act] = useAction(run);
   const grants = useFetch(() => api<any[]>('/commerce/programmes/' + view.programme.id + '/sponsorships'), [view.programme.id], 5000);
   const people = useFetch(() => api<{id: string; display_name: string}[]>('/communities/' + view.community.id + '/members'), [view.community.id]);
@@ -131,12 +135,12 @@ function Access({view}: {view: ProgrammeView}) {
       {grants.loading ? <Skeletons rows={2} h={60} /> : !(grants.value ?? []).length ? <Empty spot="activity" title="No one yet"><p>Give a customer a limit for an approved service and it appears here.</p></Empty> :
         <div className="list">{grants.value!.map(g => { const gone = g.revoked_at || new Date(g.expires_at).getTime() <= Date.now(); return <div className="item" key={g.id} style={{flexWrap: 'wrap'}}><span className="dot sun"><Icon name="shield" size={20} /></span><span className="grow"><b>{g.title} · {g.display_name}</b><small>{money(g.spending_limit)} limit · {money(g.reserved)} reserved · {money(g.spent)} spent · {g.revoked_at ? 'Revoked' : gone ? 'Expired' : 'Expires ' + new Date(g.expires_at).toLocaleString()}</small></span>
           {!g.revoked_at && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/commerce/sponsorships/' + g.id + '/revoke', 'POST', {}); await grants.reload(); await refresh(); })}>Revoke</Button>}</div>; })}</div>}</div>
-    <form className="panel form" onSubmit={e => { const v = form(e); void act(async () => { await api('/commerce/offers/' + v.offer + '/sponsorships', 'POST', {memberId: v.member, limit: ckbToShannons(v.limit), expiresAt: new Date(Date.now() + 86400000).toISOString()}); await grants.reload(); toast('Access granted for 24 hours.'); }); }}>
+    <form className="panel form" onSubmit={e => { const v = form(e); void act(async () => { await api('/commerce/offers/' + v.offer + '/sponsorships', 'POST', {memberId: v.member, limit: parseUnits(v.limit, money.asset!), expiresAt: new Date(Date.now() + 86400000).toISOString()}); await grants.reload(); toast('Access granted for 24 hours.'); }); }}>
       <h2>Give access</h2>
       {!published.length ? <p className="notice">Approve an expert or service first, then give customers access to it.</p> : people.error ? <p className="notice bad">Members could not be loaded.</p> : !(people.value ?? []).length ? <p className="notice">No customers yet. Invite one from Overview.</p> : <>
         <label className="field">Expert or service<select name="offer">{published.map(o => <option key={o.id} value={o.id}>{o.title}</option>)}</select></label>
         <label className="field">Customer<select name="member">{people.value!.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
-        <label className="field">24-hour limit (CKB)<input name="limit" inputMode="decimal" required /></label>
+        <label className="field">24-hour limit ({money.asset?.symbol ?? '?'})<input name="limit" inputMode="decimal" required /></label>
         <Button tone="sun" busy={busy}>Give access</Button></>}
     </form>
   </div>;
@@ -158,6 +162,7 @@ function InviteExpert({view}: {view: ProgrammeView}) {
 
 function OrgOffers({view}: {view: ProgrammeView}) {
   const {run, refresh} = useApp();
+  const money = useAssetMoney(view.programme.settlementAssetId);
   const [busy, act] = useAction(run);
   const drafts = view.offers.filter(o => o.state === 'draft'), live = view.offers.filter(o => o.state === 'published');
   if (!view.offers.length) return <div className="col" style={{gap: 18}}><Empty spot="community" title="Choose who helps your customers"><p>Experts publish services to your campaign and you approve them. Invite the people you trust, or offer a service yourself from the expert desk.</p><a className="btn soft" href="/app/provider">Offer a service myself</a></Empty><InviteExpert view={view} /></div>;
@@ -170,11 +175,13 @@ function OrgOffers({view}: {view: ProgrammeView}) {
 
 function Rewards({view}: {view: ProgrammeView}) {
   const {run, refresh, toast} = useApp();
+  const token = (view.programme.settlementAssetId ?? 'CKB') !== 'CKB';
   const [busy, act] = useAction(run);
   const [reviewing, setReviewing] = useState<string>('');
   const [open, setOpen] = useState(false);
   const subs = useFetch(() => reviewing ? api<any[]>('/tasks/' + reviewing + '/submissions') : Promise.resolve([]), [reviewing]);
   const ready = view.programme.status === 'published';
+  if (token) return <div className="cockpit"><div className="col" style={{gap: 14}}><h2>Paid contributions</h2><p className="notice" role="note"><Icon name="shield" size={20} /><span>Paid contributions are rewards paid out in CKB, so they are not available in a campaign funded in another asset. Customer benefits and sponsored services are.</span></p></div></div>;
   return <div className="cockpit">
     <div className="col" style={{gap: 14}}>
       <div className="row between"><h2>Paid contributions</h2><Button tone="primary" small onClick={() => setOpen(true)}><Icon name="plus" size={16} fill={false} />New task</Button></div>
@@ -220,7 +227,7 @@ export function Provider({member}: {member: Member}) {
     <div className="bench" style={{marginTop: 28}}>
       {!firstRun && <section><h2 style={{marginBottom: 10}}>Your services</h2>
         {profiles.loading ? <Skeletons rows={2} h={64} /> : !mineOffers.length ? <div className="stub-empty"><Icon name="plus" size={22} fill={false} /><b>{enrolled ? 'Publish your first service' : 'No services yet'}</b>{enrolled ? <Button tone="primary" small onClick={() => setSheet(true)}>New service</Button> : <small>Add a payout account to start</small>}</div> :
-          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{money(o.rate_shannons, assets.get((v.programme as {settlementAssetId?: string}).settlementAssetId))}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>}
+          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{assets.fmt(v.programme.settlementAssetId)(o.rateUnits ?? o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>}
       <section><div className="panel"><div className="row between"><b>Payout account</b><span className={'status ' + (enrolled ? 'on' : 'wait')}>{enrolled ? 'Verified' : 'Not added'}</span></div>
         {enrolled && <p className="small muted" style={{margin: '6px 0 0'}}>{(profiles.value ?? []).map(p => p.name).join(', ')}</p>}
         {enrolled && <Readiness profiles={profiles.value ?? []} />}
@@ -230,14 +237,19 @@ export function Provider({member}: {member: Member}) {
   </div>;
 }
 
-const READY: Record<string, [string, string]> = {ready: ['Ready to receive', 'on'], not_ready: ['Needs setup', 'wait'], unsupported: ['Not supported yet', 'wait']};
-/** Whether this provider can be paid in each asset. A campaign pays in one asset, so a service in a campaign needs the provider ready for that asset.
- *  Shown only when the server reports per-asset readiness; otherwise payouts are CKB only and there is nothing to add. */
-function Readiness({profiles}: {profiles: {id: string; name: string; assets?: {settlementAssetId: string; state: string}[]}[]}) {
-  const {get} = useAssets();
-  const rows = profiles.flatMap(p => (p.assets ?? []).map(a => ({key: p.id + a.settlementAssetId, name: p.name, asset: get(a.settlementAssetId), state: a.state})));
-  if (!rows.length) return null;
-  return <ul className="olist" aria-label="Receiving by asset" style={{marginTop: 8}}>{rows.map(r => { const [label, tone] = READY[r.state] ?? [r.state, 'wait']; return <li key={r.key}><span className="grow"><b>{r.asset.symbol}</b><small className="muted" style={{display: 'block'}}>{profiles.length > 1 ? r.name + ' · ' : ''}{r.asset.testnet ? 'Test asset, no real-world value' : r.asset.name}</small></span><span className={'status ' + tone}>{label}</span></li>; })}</ul>;
+type ProfileAssets = {settlementAssetId: string; state: 'reachable' | 'unavailable'}[];
+/** Approved assets per payout account, as the server reports them. An account that reports none predates asset support and is CKB only. */
+const approved = (p: {assets?: ProfileAssets}) => p.assets ?? [{settlementAssetId: 'CKB', state: 'reachable' as const}];
+/** Whether each payout account can be paid in each asset. A campaign pays in one asset, so a service in it needs a payout account approved for that asset.
+ *  Shown only when the registry lists more than CKB; with CKB alone there is nothing to add. */
+function Readiness({profiles}: {profiles: {id: string; name: string; assets?: ProfileAssets}[]}) {
+  const {list} = useAssets();
+  if (list.length < 2 || !profiles.length) return null;
+  return <ul className="olist" aria-label="Receiving by asset" style={{marginTop: 8}}>{profiles.flatMap(p => list.map(a => {
+    const entry = approved(p).find(x => x.settlementAssetId === a.id);
+    const [label, tone] = !entry ? ['Not enabled', 'wait'] : entry.state === 'reachable' ? ['Ready to receive', 'on'] : ['Approved, not reachable now', 'wait'];
+    return <li key={p.id + a.id}><span className="grow"><b>{a.symbol}</b><small className="muted" style={{display: 'block'}}>{profiles.length > 1 ? p.name + ' · ' : ''}{a.testnet && a.kind !== 'native' ? 'Test asset, no real-world value' : a.name}{!entry ? '. Ask the Twillby team to enable receiving it for this payout account.' : entry.state === 'unavailable' ? '. Twillby cannot reach the payment route for it right now; services in it show as unavailable until it can.' : ''}</small></span><span className={'status ' + tone}>{label}</span></li>;
+  }))}</ul>;
 }
 
 /** First run for an independent expert: what happens, in order, and what to do now. */
@@ -258,24 +270,28 @@ function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose:
   const [busy, act] = useAction(run);
   const [kind, setKind] = useState<'session' | 'review' | 'resource'>('session');
   const [resource, setResource] = useState<any>(null);
-  const assets = useAssets(), [pid, setPid] = useState('');
-  const chosen = views.find(v => v.programme.id === pid) ?? views[0], asset = assets.get((chosen?.programme as {settlementAssetId?: string} | undefined)?.settlementAssetId);
+  const [pid, setPid] = useState('');
+  const chosen = views.find(v => v.programme.id === pid) ?? views[0], assetId = chosen?.programme.settlementAssetId ?? 'CKB', asset = useAssets().get(assetId);
+  // Only payout accounts that can receive this campaign's asset can publish into it.
+  const eligible = profiles.filter(p => approved(p).some(x => x.settlementAssetId === assetId));
   return <Sheet open={open} onClose={onClose} title="Publish a service">
     <Segmented label="Kind" value={kind} onChange={setKind} options={[['session', 'Live session'], ['review', 'Review'], ['resource', 'Resource']] as const} />
     {kind === 'resource' && !resource && <form className="form" onSubmit={e => { const v = form(e); void act(async () => setResource(await api('/commerce/resources', 'POST', v))); }}>
-      <label className="field">Paid to<select name="profileId">{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label className="field">Paid to<select name="profileId">{eligible.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label className="field">Resource title<input name="title" required minLength={3} maxLength={120} /></label>
       <label className="field">Content (Markdown)<textarea name="markdown" minLength={40} maxLength={48000} required rows={8} /><small>Published content is immutable; publish a new resource for revisions. Customers receive it only once payment is confirmed.</small></label>
       <Button tone="primary" busy={busy}>Save resource content</Button></form>}
-    {(kind !== 'resource' || resource) && <form className="form" onSubmit={e => { const v = form(e); const profile = profiles.find(p => p.id === v.profileId); void act(async () => {
-      await api('/commerce/offers', 'POST', {programmeId: v.programmeId, profileId: profile.id, hostAccountId: profile.host_account_id, kind, resourceId: resource?.id, title: v.title, brief: v.brief, rate: parseUnits(v.rate, asset), unitSeconds: Number(v.unitSeconds ?? 30), maxUnits: Number(v.maxUnits ?? 12), reviewSeconds: Number(v.reviewSeconds ?? 90), authority: v.authority ?? 'requester', requirements: (v.requirements ?? '').split('\n').map(l => l.trim()).filter(Boolean)});
+    {asset && !eligible.length && <p className="notice" role="alert"><Icon name="alert" size={20} /><span>None of your payout accounts can receive {asset.symbol} yet, which is what this campaign pays in. Choose a campaign paid in an asset you can receive, or ask the Twillby team to enable {asset.symbol} for your payout account.</span></p>}
+    {!asset && <p className="notice" role="alert"><Icon name="alert" size={20} /><span>This campaign is paid in an asset this version of Twillby does not recognise, so a price cannot be set safely.</span></p>}
+    {asset && eligible.length > 0 && (kind !== 'resource' || resource) && <form className="form" onSubmit={e => { const v = form(e); const profile = eligible.find(p => p.id === v.profileId); void act(async () => {
+      await api('/commerce/offers', 'POST', {programmeId: v.programmeId, profileId: profile.id, hostAccountId: profile.host_account_id, kind, resourceId: resource?.id, title: v.title, brief: v.brief, rate: parseUnits(v.rate, asset!), unitSeconds: Number(v.unitSeconds ?? 30), maxUnits: Number(v.maxUnits ?? 12), reviewSeconds: Number(v.reviewSeconds ?? 90), authority: v.authority ?? 'requester', requirements: (v.requirements ?? '').split('\n').map(l => l.trim()).filter(Boolean)});
       await refresh(); onClose(); toast('Sent to the sponsor for approval.');
     }); }}>
-      <div className="two"><label className="field">Paid to<select name="profileId">{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <div className="two"><label className="field">Paid to<select name="profileId">{eligible.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="field">Campaign<select name="programmeId" value={chosen?.programme.id} onChange={e => setPid(e.target.value)}>{views.map(v => <option key={v.programme.id} value={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label></div>
       <label className="field">Title<input name="title" maxLength={120} required defaultValue={kind === 'resource' ? resource?.title : undefined} /></label>
       <label className="field">What the customer will receive<textarea name="brief" minLength={20} maxLength={12000} required rows={3} /></label>
-      <label className="field">{kind === 'session' ? `Price per block (${asset.symbol})` : `Price (${asset.symbol})`}<input name="rate" inputMode="decimal" required placeholder="e.g. 15" /><small>This campaign pays in {asset.symbol}. Your payout account must be able to receive {asset.symbol}.</small></label>
+      <label className="field">{kind === 'session' ? `Price per block (${asset!.symbol})` : `Price (${asset!.symbol})`}<input name="rate" inputMode="decimal" required placeholder="e.g. 15" /><small>This campaign pays in {asset!.symbol}. Prices are exact to {asset!.decimals} decimal places.</small></label>
       <AssetNote asset={asset} who="provider" />
       {kind === 'session' && <div className="two"><label className="field">Block length (s)<input name="unitSeconds" type="number" min="5" max="300" defaultValue="30" required /></label><label className="field">Max blocks<input name="maxUnits" type="number" min="1" max="240" defaultValue="12" required /></label></div>}
       {kind === 'review' && <><div className="two"><label className="field">Time to deliver (seconds)<input name="reviewSeconds" type="number" min="15" max="300" defaultValue="90" required /></label><label className="field">Accepted by<select name="authority"><option value="requester">The customer</option><option value="organizer">The sponsor</option></select></label></div>

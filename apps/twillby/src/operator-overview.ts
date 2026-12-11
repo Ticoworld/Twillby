@@ -10,11 +10,13 @@ export async function operatorOverview(client:PoolClient,trialSecretHash:string|
   FROM programmes WHERE settlement_asset_id='CKB'
  ), orgs AS (
   SELECT b.id,b.name,p.programmes,CASE WHEN p.live THEN 'live' ELSE 'draft' END AS state,
-   p.allocated,p.reserved,p.spent,p.customers,p."incentiveCommitted",p."lastActivityAt"
+   p.allocated,p.reserved,p.spent,p.customers,p."incentiveCommitted",p."lastActivityAt",p."byAsset"
   FROM communities b CROSS JOIN LATERAL (
    SELECT count(*)::int AS programmes,bool_or(status='published') AS live,
     coalesce(sum(allocation) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS allocated,coalesce(sum(reserved::numeric+task_reserved) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS reserved,
     coalesce(sum(spent) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS spent,coalesce(sum(task_reserved) FILTER (WHERE settlement_asset_id='CKB'),0)::text AS "incentiveCommitted",
+    ARRAY(SELECT json_build_object('settlementAssetId',settlement_asset_id,'allocated',sum(allocation)::text,'reserved',sum(reserved::numeric+task_reserved)::text,
+     'spent',sum(spent)::text,'incentiveCommitted',sum(task_reserved)::text) FROM programmes WHERE community_id=b.id GROUP BY settlement_asset_id ORDER BY settlement_asset_id) AS "byAsset",
     (SELECT count(DISTINCT a.member_id)::int FROM customer_allowances a JOIN programmes ap ON ap.id=a.programme_id WHERE ap.community_id=b.id) AS customers,
     (SELECT max(created_at) FROM activity WHERE community_id=b.id) AS "lastActivityAt"
    FROM programmes WHERE community_id=b.id
@@ -22,7 +24,7 @@ export async function operatorOverview(client:PoolClient,trialSecretHash:string|
  ), provider_rows AS (
   SELECT pr.id,p.name,CASE WHEN NOT pr.enabled THEN 'blocked' WHEN acc.state='ready' THEN 'ready'
    WHEN acc.control_verified_at IS NOT NULL THEN 'control_verified' WHEN acc.state IS NOT NULL THEN 'provisioning' ELSE 'none' END AS receiving,
-   NULL::boolean AS "liveReady",m.services,m.settled,m.pending,m."lastSettledAt"
+   NULL::boolean AS "liveReady",m.services,m.settled,m.pending,m."lastSettledAt",m."byAsset"
   FROM commerce_provider_profiles pr JOIN providers p ON p.id=pr.provider_id
   LEFT JOIN LATERAL (SELECT state,control_verified_at FROM member_payment_accounts WHERE fiber_public_key=pr.destination AND network=pr.network
    AND superseded_at IS NULL AND state<>'closed' ORDER BY verified_at DESC NULLS LAST LIMIT 1) acc ON true
@@ -30,7 +32,13 @@ export async function operatorOverview(client:PoolClient,trialSecretHash:string|
    SELECT count(DISTINCT o.id) FILTER (WHERE o.state='published')::int AS services,
     coalesce(sum(u.amount_shannons) FILTER (WHERE u.state='settled' AND a.settlement_asset_id='CKB'),0)::text AS settled,
     coalesce(sum(u.amount_shannons) FILTER (WHERE u.state IN ('bound','dispatching','ambiguous','held') AND a.settlement_asset_id='CKB'),0)::text AS pending,
-    max(u.finalized_at) FILTER (WHERE u.state='settled') AS "lastSettledAt"
+    max(u.finalized_at) FILTER (WHERE u.state='settled') AS "lastSettledAt",
+    ARRAY(SELECT json_build_object('settlementAssetId',x.asset,'settled',x.settled::text,'pending',x.pending::text,'routingFee',x.fee::text)
+     FROM (SELECT ag.settlement_asset_id AS asset,coalesce(sum(un.amount_shannons) FILTER (WHERE un.state='settled'),0) AS settled,
+       coalesce(sum(un.amount_shannons) FILTER (WHERE un.state IN ('bound','dispatching','ambiguous','held')),0) AS pending,
+       coalesce(sum(un.actual_fee_shannons) FILTER (WHERE un.state='settled'),0) AS fee
+      FROM commerce_offers oo JOIN commerce_agreements ag ON ag.offer_id=oo.id JOIN commerce_units un ON un.agreement_id=ag.id
+      WHERE oo.profile_id=pr.id GROUP BY ag.settlement_asset_id) x ORDER BY x.asset) AS "byAsset"
    FROM commerce_offers o LEFT JOIN commerce_agreements a ON a.offer_id=o.id
    LEFT JOIN commerce_units u ON u.agreement_id=a.id WHERE o.profile_id=pr.id
   ) m ORDER BY m."lastSettledAt" DESC NULLS LAST,pr.id LIMIT 25

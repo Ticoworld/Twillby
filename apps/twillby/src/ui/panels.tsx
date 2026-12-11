@@ -1,7 +1,8 @@
 /* Account, treasury, provider and ledger panels. Logic and API contracts are unchanged from the previous frontend. */
 import React, {useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
-import {ckbToShannons} from '../money.js';
+import {CKB, formatUnits, parseUnits} from '../asset.js';
+import {AssetNote, useAssetMoney, useAssets, useTreasuryAssetId} from './assets.js';
 import {externalWallet, externalWalletTokenKey} from '../external-wallet-client.js';
 import {ownerRequest} from '../owner-wallet-browser.js';
 import {Icon} from './art.js';
@@ -162,24 +163,29 @@ function Recovery({act, busy, reload, notify, summary, guard, linkErr}: {act: (f
 export function TreasuryPanel({communityId, run, refresh, compact}: {communityId: string; run: Run; refresh: () => Promise<void>; compact?: boolean}) {
   const t = useFetch(() => api<any[]>('/communities/' + communityId + '/treasuries'), [communityId]);
   const treasuries = t.value ?? [];
-  const eligible = useFetch(() => api<{id: string; custodyDescription: string}[]>('/communities/' + communityId + '/treasury-routes'), [communityId]);
+  const eligible = useFetch(() => api<{id: string; custodyDescription: string; settlementAssetId?: string}[]>('/communities/' + communityId + '/treasury-routes'), [communityId]);
   const routes = eligible.value ?? [];
   const [busy, act] = useAction(run);
+  const {get} = useAssets(), treasuryAsset = useTreasuryAssetId();
+  const [tid, setTid] = useState('');
+  const chosen = treasuries.find(x => x.treasury_id === tid) ?? treasuries[0], chosenAsset = get(treasuryAsset(chosen));
+  const symOf = (id?: string) => get(id)?.symbol ?? 'an unknown asset';
   const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
   return <div className="col">
     <details className="more" open={compact ? undefined : !treasuries.length && !t.loading}><summary>{treasuries.length ? 'Treasury connected' : compact ? 'I have a route ID and code' : 'Connect a funding treasury'}</summary>
       <p className="small muted">On Pudge testnet, campaign funds come from a treasury account the Twillby operator verifies and admits. The operator gives you a <b>route ID</b> and a one-time <b>enrollment code</b>. Paste them here once and the campaign can draw on that treasury. Funds stay under the disclosed operator&apos;s control, and your customers never touch them.</p>
       <form className="form" style={{marginTop: 10}} onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/treasury-enrollments', 'POST', d); await t.reload(); }); }}>
-        {routes.length ? <label className="field">Available treasury<select name="routeId">{routes.map(route => <option key={route.id} value={route.id}>{route.custodyDescription}</option>)}</select></label> :
+        {routes.length ? <label className="field">Available treasury<select name="routeId">{routes.map(route => <option key={route.id} value={route.id}>{route.custodyDescription}{route.settlementAssetId && route.settlementAssetId !== 'CKB' ? ' · paid in ' + symOf(route.settlementAssetId) : ''}</option>)}</select></label> :
         <label className="field">Route ID from the operator<input name="routeId" required /></label>}<label className="field">One-time enrollment code<input name="code" type="password" autoComplete="off" required /></label><Button tone="soft" busy={busy}>Enroll treasury</Button></form>
-      {treasuries.map(x => <details key={x.treasury_id} style={{marginTop: 10}}><summary className="small">Custody details</summary><p className="small muted">{x.custody_description}</p><code>{x.node_public_key}</code></details>)}
+      {treasuries.map(x => <details key={x.treasury_id} style={{marginTop: 10}}><summary className="small">Custody details</summary><p className="small muted">{x.custody_description}. Campaigns funded from it are paid in {symOf(treasuryAsset(x))}.</p><code>{x.node_public_key}</code></details>)}
     </details>
     {treasuries.length > 0 && <details className="more"><summary>New funded programme</summary>
-      <form className="form" onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/programmes', 'POST', {...d, allocation: ckbToShannons(d.allocation)}); await refresh(); }); }}>
-        <label className="field">Treasury<select name="treasuryId">{treasuries.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description}</option>)}</select></label>
+      <form className="form" onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/programmes', 'POST', {...d, assetId: chosenAsset?.id, allocation: parseUnits(d.allocation, chosenAsset!)}); await refresh(); }); }}>
+        <label className="field">Treasury<select name="treasuryId" value={chosen?.treasury_id} onChange={e => setTid(e.target.value)}>{treasuries.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description} · {symOf(treasuryAsset(x))}</option>)}</select></label>
         <label className="field">Programme name<input name="name" required /></label>
-        <label className="field">Allocation (CKB)<input name="allocation" inputMode="decimal" required /><small>A spending limit. Every reservation also checks the account's real capacity.</small></label>
-        <Button tone="primary" busy={busy}>Create programme draft</Button></form></details>}
+        <label className="field">Allocation ({chosenAsset?.symbol ?? '?'})<input name="allocation" inputMode="decimal" required /><small>A spending limit, in {chosenAsset?.symbol ?? 'the treasury asset'}. The campaign is paid in this asset for good. Every reservation also checks the account's real capacity.</small></label>
+        {chosenAsset && <AssetNote asset={chosenAsset} />}
+        <Button tone="primary" busy={busy} disabled={!chosenAsset}>Create programme draft</Button></form></details>}
   </div>;
 }
 
@@ -207,13 +213,15 @@ export function ProviderEnroll({run, refresh, open, label = 'Enroll as a provide
 /* Live programme allocation: exact ledger values; only the drawing uses bounded proportions. */
 export function Budget({id}: {id: string}) {
   const b = useFetch(() => api<any>('/commerce/programmes/' + id + '/budget'), [id], 3000);
+  const money = useAssetMoney(b.value?.settlementAssetId);
   if (!b.value) return b.loading ? <div className="skel" style={{height: 150}} /> : null;
   const v = b.value;
+  if (!money.asset) return <div className="panel" role="alert"><b>Budget hidden</b><p className="muted small" style={{margin: 0}}>This campaign is funded in an asset this version of Twillby does not recognise, so its amounts are not shown rather than guessed.</p></div>;
   const allocation = BigInt(v.allocation);
   return <div className="panel" aria-label="Campaign budget">
-    <div className="row between wrap"><div className="row" style={{alignItems: 'baseline', gap: 8}}><Amount value={v.allocation} className="" /><span className="muted">campaign budget</span></div>
+    <div className="row between wrap"><div className="row" style={{alignItems: 'baseline', gap: 8}}><b className="num" style={{fontSize: '1.6rem'}}>{money(v.allocation)}</b><span className="muted">campaign budget</span></div>
       <span className="tag faint" role="status">{b.error ? 'Update delayed' : 'Updated ' + new Date(v.observedAt).toLocaleTimeString()}</span></div>
-    <div style={{marginTop: 14}}><BudgetBar allocation={allocation} spent={BigInt(v.spent)} held={BigInt(v.reserved)} tasks={BigInt(v.task_reserved)} /></div>
+    <div style={{marginTop: 14}}><BudgetBar assetId={v.settlementAssetId} allocation={allocation} spent={BigInt(v.spent)} held={BigInt(v.reserved)} tasks={BigInt(v.task_reserved)} /></div>
     {v.uncommitted_allocation != null && (() => {
       const promised = BigInt(v.unreserved_permissions ?? '0'), uncommitted = BigInt(v.uncommitted_allocation), free = uncommitted > promised ? uncommitted - promised : 0n;
       if (v.unreserved_permissions == null) return null;
@@ -221,6 +229,7 @@ export function Budget({id}: {id: string}) {
       return <dl className="breakdown" style={{marginTop: 14}}>{rows.map(([k, val, hint]) => <div key={k}><dt>{k}{hint && <small>{hint}</small>}</dt><dd className="num">{money(val)}</dd></div>)}</dl>;
     })()}
     {v.funded_liquidity != null && v.uncommitted_allocation != null && BigInt(v.funded_liquidity) < BigInt(v.uncommitted_allocation) && <p className="notice" role="status" style={{marginTop: 12}}>Your funding account can cover {money(v.funded_liquidity)} right now, less than the budget left. Add funds before inviting more customers.</p>}
+    {'chainCapacity' in v && v.settlementAssetId !== 'CKB' && <p className="small muted" style={{marginTop: 12}}>Channel collateral (CKB the account keeps for payments): {v.chainCapacity == null ? 'not observed yet' : formatUnits(v.chainCapacity, CKB)}.</p>}
     {v.outstanding_reward_shannons != null && BigInt(v.outstanding_reward_shannons) > 0n && <p className="notice" style={{marginTop: 12}}><b>{money(v.outstanding_reward_shannons)}</b> in approved rewards not yet paid out.</p>}
     <p className="tiny faint" style={{marginTop: 12}}>The budget is your spending limit. Each payment also checks that your funding account can cover it. Customers who pay from their own account do not use it.</p>
     {!!v.recent?.length && <details className="more" style={{marginTop: 12}}><summary>Recent payments</summary>{v.recent.map((r: any) => <div className="item" key={r.id}><span className="grow">{r.label}<br /><small>{new Date(r.at).toLocaleString()}</small></span><b className="num">{money(r.amount)}</b></div>)}</details>}

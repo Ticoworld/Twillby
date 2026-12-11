@@ -1,12 +1,12 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {Icon} from './art.js';
-import {Button, money as moneyIn, useApp, useAction} from './core.js';
-import {AssetNote, useAssets} from './assets.js';
+import {Button, useApp, useAction} from './core.js';
+import {AssetNote, useAssetMoney} from './assets.js';
 import {Qr, Ring, confirmLink, joinLink} from './passes.js';
 
 /** One benefit programme as the business sees it. `confirmationMode` says who confirms activity: the business itself, or its own product. */
-export type Cycle = {settlementAssetId?: string; awardUnits?: string; id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; closesAt: string; redeemBy: string; awardShannons: string; name?: string; label?: string; closedAt?: string | null; revokedAt?: string | null; unlocked?: number; participants?: number; redeemed?: number; reserved?: string; spent?: string; confirmationMode?: 'merchant' | 'integration'; secret?: string};
+export type Cycle = {settlementAssetId?: string; id: string; integrationId: string; activity: string; threshold: number; maxAwards: number; closesAt: string; redeemBy: string; awardUnits?: string; awardShannons?: string; name?: string; label?: string; closedAt?: string | null; revokedAt?: string | null; unlocked?: number; participants?: number; redeemed?: number; reserved?: string; spent?: string; confirmationMode?: 'merchant' | 'integration'; secret?: string};
 
 export const cap = (t: string) => t.replace(/[._:-]+/g, ' ').replace(/^./, m => m.toUpperCase());
 export const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
@@ -134,13 +134,13 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
 
 /** The link and QR customers use to join. They create a free account, which keeps their pass. */
 export function SharePanel({cycle, business, onClose}: {cycle: Cycle; business: string; onClose: () => void}) {
-  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(cycle.settlementAssetId));
+  const money = useAssetMoney(cycle.settlementAssetId);
   const {toast} = useApp();
   const link = joinLink(cycle.id);
   const label = cycle.label ?? cycle.activity.replace(/[._:-]+/g, ' ');
   return <section className="mcard" aria-label="Share this benefit">
     <div className="mcard-h"><div className="grow"><h3>Invite customers</h3><p className="muted small" style={{margin: 0}}>Show the code at your counter, or send the link. Customers create a free account, which keeps their pass. They do not need a wallet.</p></div><Button tone="line" small onClick={onClose}>Done</Button></div>
-    <div className="poster"><span className="eyebrow">{business}</span><h3>{label}</h3><p style={{margin: 0}}>{cycle.threshold === 1 ? 'Do it once' : 'Do it ' + cycle.threshold + ' times'} and unlock help worth up to {money(cycle.awardShannons)}, paid for by {business}.</p><Qr text={link} label={'Join ' + business + ' benefit'} /><small>Scan to join · until {when(cycle.closesAt)}</small></div>
+    <div className="poster"><span className="eyebrow">{business}</span><h3>{label}</h3><p style={{margin: 0}}>{cycle.threshold === 1 ? 'Do it once' : 'Do it ' + cycle.threshold + ' times'} and unlock help worth up to {money((cycle.awardUnits ?? cycle.awardShannons))}, paid for by {business}.</p><Qr text={link} label={'Join ' + business + ' benefit'} /><small>Scan to join · until {when(cycle.closesAt)}</small></div>
     <div className="row wrap" style={{gap: 8}}>
       <Button tone="primary" small onClick={() => void navigator.clipboard.writeText(link).then(() => toast('Link copied'), () => toast('Copy failed. Select the link instead.', 'bad'))}><Icon name="copy" size={16} fill={false} />Copy link</Button>
       <Button tone="line" small onClick={() => window.print()}>Print poster</Button></div>
@@ -150,7 +150,7 @@ export function SharePanel({cycle, business, onClose}: {cycle: Cycle; business: 
 
 /** How a programme is doing, in numbers a business owner reads at a glance. */
 export function CycleCard({c, business, onConfirm, onShare, onClose, onRepeat, onCode, onPasses, busy}: {c: Cycle; business: string; onConfirm: () => void; onShare: () => void; onClose: () => void; onRepeat: () => void; onCode: () => void; onPasses: () => void; busy?: boolean}) {
-  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(c.settlementAssetId));
+  const money = useAssetMoney(c.settlementAssetId);
   const phase = phaseOf(c), [tag, tone] = PHASE[phase], merchant = c.confirmationMode === 'merchant';
   const used = c.unlocked ?? 0, pct = Math.round(used / Math.max(1, c.maxAwards) * 100);
   return <article className="mcard" aria-label={c.label ?? c.activity}>
@@ -178,7 +178,7 @@ export function CycleCard({c, business, onConfirm, onShare, onClose, onRepeat, o
 
 /** What the customer's pass will look like, so the business sees the other side of what it sets up. */
 export function PassPreview({business, label, count, limit, until, assetId}: {business: string; label: string; count: number; limit: string; until: string; assetId?: string}) {
-  const assets = useAssets(), money = (v: string) => moneyIn(v, assets.get(assetId));
+  const money = useAssetMoney(assetId);
   const total = Number.isInteger(count) && count > 0 ? count : 3, done = Math.min(total - 1, total > 1 ? 1 : 0);
   return <aside className="demo" aria-label="How it looks to your customer"><div className="demo-h"><span className="eyebrow">Your customer sees</span><span className="tag faint">No money moves</span></div>
     <div className="pass-hero" style={{padding: '20px 14px'}}><span className="eyebrow">{business}</span><b style={{fontFamily: 'var(--display)', fontSize: '1.25rem'}}>{label || 'Your activity'}</b>
