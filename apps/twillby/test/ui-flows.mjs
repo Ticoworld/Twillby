@@ -352,6 +352,9 @@ const flows = {
     // Customer: pass shows the denomination, not a crypto explanation.
     await p.goto(`${origin}/app/benefit/00000000-0000-4000-8000-000000000801?fixture=member&asset=susd`);
     await p.getByText(/You pay 0 SUSD/).waitFor(); await p.getByText('test currency with no real-world value').waitFor(); await s('customer');
+    // A token service is never offered as "You pay": token programmes are sponsor-funded only.
+    await p.goto(`${origin}/app?fixture=member&asset=susd`); await p.getByText(/Needs .* cover|pays/).first().waitFor();
+    if (await p.getByText('You pay', {exact: true}).count() && await p.getByText(/SUSD/).count() && !(await p.getByText(/Needs .* cover/).count())) throw new Error('token service must not say You pay');
     // Operator: assets are reported separately, never summed.
     await p.goto(`${origin}/app/operator?fixture=operator&asset=susd`);
     await p.getByText('committed in SUSD').waitFor(); await p.getByText('committed in CKB').waitFor(); await p.getByText('settled to providers in SUSD').waitFor(); await s('operator');
