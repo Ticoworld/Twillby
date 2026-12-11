@@ -20,9 +20,11 @@ test('external account observations exclude disabled, unresolved and closed liqu
 test('cooperative exit requires committed matching funding input and live owned output',async()=>{
  const funding='0x'+'ab'.repeat(32),close='0x'+'cd'.repeat(32);
  const owned={code_hash:'0x'+'11'.repeat(32),hash_type:'type',args:'0x'+'22'.repeat(20)},other={...owned,args:'0x'+'33'.repeat(20)};
- const channel={channel_id:'closed-channel',channel_outpoint:funding+'00000000',state:{state_name:'Closed'},shutdown_transaction_hash:close,pending_tlcs:[]};
+ const channelId='0x'+'ef'.repeat(32);
+ const channel={channel_id:channelId,channel_outpoint:funding+'00000000',state:{state_name:'Closed'},shutdown_transaction_hash:close,pending_tlcs:[]};
  let live=true,committed=true,correctInput=true;
- const node=async(method:string)=>method==='node_info'?{pubkey:key,chain_hash:chain,default_funding_lock_script:owned}:{channels:[channel]};
+ let anotherChannelOpen=false;
+ const node=async(method:string)=>method==='node_info'?{pubkey:key,chain_hash:chain,default_funding_lock_script:owned}:{channels:[channel,...(anotherChannelOpen?[{...channel,channel_id:funding,state:{state_name:'ChannelReady'}}]:[])]};
  const ckb=async(method:string,params:unknown[])=>{
   if(method==='get_block_hash')return chain;
   if(method==='get_live_cell')return {status:live?'live':'dead',cell:{output:{lock:owned}}};
@@ -31,6 +33,11 @@ test('cooperative exit requires committed matching funding input and live owned 
  };
  const observer=new ExternalFiberAccountObserver(node,'isolated-devnet',ckb);
  assert.equal((await observer.exit(key)).returnedShannons,'20000000000');
+ anotherChannelOpen=true;
+ assert.equal((await observer.channelExit(key,channelId)).returnedShannons,'20000000000');
+ await assert.rejects(observer.channelExit(key,funding),/not independently confirmed/);
+ await assert.rejects(observer.exit(key),/All account channels/);
+ anotherChannelOpen=false;
  live=false;await assert.rejects(observer.exit(key),/not live/);live=true;
  committed=false;await assert.rejects(observer.exit(key),/not committed/);committed=true;
  correctInput=false;await assert.rejects(observer.exit(key),/funding input mismatch/);
