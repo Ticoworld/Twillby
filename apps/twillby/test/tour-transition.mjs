@@ -5,7 +5,7 @@ const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const mk=async()=>{const p=await (await b.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'})).newPage();p.setDefaultTimeout(20000);const api=[];p.on('request',r=>{if(r.url().includes('/api/'))api.push(r.url().replace(o,''));});return [p,api];};
 const settle=p=>p.waitForTimeout(2500);
-const LIVE=[['rescue','/app/sponsored?tour=sponsored','Try it live in the Relay demo',null],['expert','/app/provider?tour=provider','Become an expert','/app/provider'],['return','/app/passes?tour=member','Sign in as a customer','/app/passes'],['outcomes','/app/organizer?tab=outcomes&tour=organizer','Start a campaign','/app/organizer']];
+const LIVE=[['rescue','/app/sponsored?tour=sponsored','Try it live in the Relay demo',null],['expert','/app/provider?tour=provider','Become an expert','/app/provider'],['return','/app/benefits?tour=member','Sign in as a customer','/app/benefits'],['outcomes','/app/organizer?tab=outcomes&tour=organizer','Start a campaign','/app/organizer']];
 for(const [k,u,label,dest] of LIVE){
  const [p,api]=await mk();await p.goto(o+u);await settle(p);
  ok(await p.locator('.tour-bar').count()===1,k+': sample bar shown, no registration needed');

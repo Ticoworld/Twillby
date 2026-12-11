@@ -276,7 +276,7 @@ ${!key && trial && Date.now()<Date.parse(trial.endsAt) ? (()=>{const left=Math.m
 ${key?`<form action="/help" method="post"><button>${progress?'Reopen Twillby':'Request sponsored help'}</button></form><p><small>Your place is saved in this browser for 7 days. Come back with the same browser to continue where you left off.</small></p>`:
 '<details class="pass"><summary>I have a private tester pass</summary><form action="/access" method="post"><label for="code">Tester access code</label><input id="code" name="code" type="password" required maxlength="128" autocomplete="off"><button>Unlock sponsored help</button></form></details>'}
 ${key && (judgeKeys.has(key) || isTrial(key))?'<p>Your pass covers the Inventory Webhook Recovery Guide. Open it in Twillby, then apply its recovery steps here.</p>':''}
-<p><small>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB, which has no monetary value.</small></p></section>`}</main></html>`);
+<p><small>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB, which has no monetary value. <a href="${twillby}/?evidence">See what Twillby has actually settled, and what is still unvalidated.</a></small></p></section>`}</main></html>`);
   });
 }
 
