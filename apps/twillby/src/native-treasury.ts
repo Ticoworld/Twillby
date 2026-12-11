@@ -54,8 +54,15 @@ export function fiberRpc(url:string,token:string,timeoutMilliseconds=15000):Rpc 
  * TLC on another channel does not consume this route's capacity. Any unresolved TLC for the actual
  * payment hash, on any channel, still keeps reconciliation pending.
  */
+export type PinnedUdtRelay={key:string;downstreamOutpoint:string;feeUnits:string;expiryDeltaMs:number};
+
 export class NativeFiberTreasury implements TreasuryAdapter {
- constructor(private rpc:Rpc,private channelId:string,private providerKey:string,private reserved:()=>Promise<string>,private network:'Fibt'|'Fibd',private asset?:UdtSettlementAsset){}
+ constructor(private rpc:Rpc,private channelId:string,private providerKey:string,private reserved:()=>Promise<string>,private network:'Fibt'|'Fibd',private asset?:UdtSettlementAsset,private relay?:PinnedUdtRelay){
+  if(relay&&(!asset||!/^0[23][0-9a-f]{64}$/.test(relay.key)||relay.key===providerKey||
+   !/^0x[0-9a-f]{64}00000000$/.test(relay.downstreamOutpoint)||settlementUnits(relay.feeUnits)<=0n||
+   !Number.isSafeInteger(relay.expiryDeltaMs)||relay.expiryDeltaMs<60_000||relay.expiryDeltaMs>172_800_000))
+   throw Error('Invalid pinned UDT relay');
+ }
 
  private async channels():Promise<Channel[]> {
   const result=await this.rpc('list_channels',[{only_pending:false}]);
@@ -66,7 +73,7 @@ export class NativeFiberTreasury implements TreasuryAdapter {
  private async readyChannel():Promise<Channel> {
   const c=(await this.channels()).find(x=>x.channel_id===this.channelId);
   if(!c||c.state?.state_name!=='ChannelReady'||!c.enabled)throw new Error('Treasury channel is not ready');
-  if(normalizeKey(String(c.pubkey||''))!==normalizeKey(this.providerKey))throw new Error('Treasury channel is not connected to the approved provider');
+  if(normalizeKey(String(c.pubkey||''))!==normalizeKey(this.relay?.key??this.providerKey))throw new Error('Treasury channel is not connected to the approved provider');
   if(!/^0x[0-9a-f]{64}00000000$/i.test(c.channel_outpoint))throw new Error('Treasury channel outpoint is invalid');
   if(this.asset ? !c.funding_udt_type_script||encodeFiberTypeScript(c.funding_udt_type_script)!==this.asset.encodedScript : c.funding_udt_type_script!=null)
    throw Error('Treasury channel settlement asset mismatch');
@@ -92,16 +99,29 @@ export class NativeFiberTreasury implements TreasuryAdapter {
    invoice=await this.decodeInvoice(input.invoice);
    const fee=settlementUnits(input.maxFee),amount=settlementUnits(input.amount),authorizationExpiry=new Date(input.expiresAt).getTime();
    if(!Number.isFinite(authorizationExpiry)||!input.reference||input.reference.length>128||invoice.paymentHash!==normalizeHash(input.paymentHash)||normalizeKey(invoice.destination)!==normalizeKey(input.destination)||normalizeKey(invoice.destination)!==normalizeKey(this.providerKey)||invoice.asset!==input.asset||BigInt(invoice.amount)!==amount||authorizationExpiry<=Date.now()||new Date(invoice.expiresAt).getTime()>authorizationExpiry)throw new Error('Invoice violates authorization');
-   if(this.asset&&fee!==0n)throw Error('Only zero-fee direct UDT payment is supported');
+   const forwardingFee=this.relay?settlementUnits(this.relay.feeUnits):0n;
+   if(this.asset&&fee!==forwardingFee)throw Error('UDT payment fee does not match the pinned route');
    channel=await this.readyChannel();
    // The invoice gives a minimum, not a safe exact arrival delta. Allow a
    // minute for route construction, network transit and receiver validation.
    const finalDelta=invoice.finalTlcExpiryDeltaMs?BigInt(invoice.finalTlcExpiryDeltaMs)+60_000n:null;
-   const route=await this.rpc('build_router',[{amount:hex(amount),hops_info:[{pubkey:this.providerKey,channel_outpoint:channel.channel_outpoint}],udt_type_script:this.asset?.script??null,final_tlc_expiry_delta:finalDelta?hex(finalDelta):null}]);
+   const hops=this.relay?[{pubkey:this.relay.key,channel_outpoint:channel.channel_outpoint},{pubkey:this.providerKey,channel_outpoint:this.relay.downstreamOutpoint}]
+    :[{pubkey:this.providerKey,channel_outpoint:channel.channel_outpoint}];
+   const route=await this.rpc('build_router',[{amount:hex(amount),hops_info:hops,udt_type_script:this.asset?.script??null,final_tlc_expiry_delta:finalDelta?hex(finalDelta):null}]);
    router=route?.router_hops;
-   if(!Array.isArray(router)||router.length!==1)throw new Error('Fiber did not build the authorized direct route');
-   const hop=router[0],routedAmount=BigInt(hop.amount_received);
-   if(normalizeKey(String(hop.target||''))!==normalizeKey(this.providerKey)||String(hop.channel_outpoint).toLowerCase()!==channel.channel_outpoint.toLowerCase()||routedAmount<amount||routedAmount-amount>fee)throw new Error('Fiber route violates the authorized provider, channel, or fee limit');
+   if(!Array.isArray(router)||router.length!==hops.length||router.some((hop,index)=>
+    normalizeKey(String(hop.target||''))!==normalizeKey(hops[index].pubkey)||
+    String(hop.channel_outpoint).toLowerCase()!==hops[index].channel_outpoint.toLowerCase()))
+    throw Error('Fiber route violates the authorized provider or channel');
+   if(this.relay){
+    if(BigInt(router[1].amount_received)!==amount)throw Error('Fiber route changes provider principal');
+    const upstreamAmount=amount+forwardingFee;
+    if(upstreamAmount>maxSettlementUnits||upstreamAmount>BigInt(channel.local_balance))throw Error('Relay channel capacity exceeded');
+    const upstreamExpiry=BigInt(router[1].incoming_tlc_expiry)+BigInt(this.relay.expiryDeltaMs);
+    router=[{...router[0],amount_received:hex(upstreamAmount),incoming_tlc_expiry:hex(upstreamExpiry)},router[1]];
+   }
+   const routedAmount=BigInt(router[0].amount_received);
+   if(routedAmount<amount||routedAmount-amount>fee)throw Error('Fiber route exceeds the authorized fee');
   } catch {
    // No payment RPC was called. The payment engine may safely release its reservation.
    return {state:'failed',evidence:{notDispatched:true}};
@@ -125,7 +145,9 @@ export class NativeFiberTreasury implements TreasuryAdapter {
    const channels=await this.channels();
    if(channels.some(c=>(c.pending_tlcs||[]).some(t=>isUnresolvedFiberTlc(t)&&normalizeHash(String(t.payment_hash||''))===normalizeHash(paymentHash))))return {state:'pending',evidence:{paymentHash}};
    const result=this.result(r);
-   return this.asset&&result.state==='settled'&&result.fee!=='0'?{state:'ambiguous',evidence:{paymentHash,feeRequiresReconciliation:true}}:result;
+   const expectedFee=this.relay?.feeUnits??'0';
+   return this.asset&&result.state==='settled'&&(result.fee!==expectedFee||(this.relay&&r.fee==null))
+    ?{state:'ambiguous',evidence:{paymentHash,feeRequiresReconciliation:true}}:result;
   } catch {return {state:'ambiguous'};}
  }
 

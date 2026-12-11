@@ -12,11 +12,12 @@ import {isPlannerChallenge,plannerReturn,verifyPlannerRequest,type PlannerConfig
 import {activationAccess,activationId,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,replaceActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration} from './customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from './activation-outcomes.js';
 type UserRequest=Request&{userId?:string};
-type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>ReturnType<TreasuryAdapter['capacity']>;programmeCapacity?:(programmeId:string)=>ReturnType<TreasuryAdapter['capacity']>;fee:string;provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
+type Configuration={publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>ReturnType<TreasuryAdapter['capacity']>;programmeCapacity?:(programmeId:string)=>ReturnType<TreasuryAdapter['capacity']>;fee:string;qualificationRelay?:{physicalAccountId:string;feeUnits:string};provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
 const text=(value:unknown,max:number)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid commercial input');return value.trim();};
 const money=(value:unknown)=>{const result=text(value,19);if(!/^[1-9]\d*$/.test(result)||BigInt(result)>9223372036854775807n)throw Error('Invalid commercial amount');return result;};
 export function commerceRoutes(pool:Pool,config:Configuration & {planner?:PlannerConfig}){
  const router=Router();
+ const qualificationFee=async(programme:string)=>config.qualificationRelay&&(await pool.query('SELECT 1 FROM programmes p JOIN treasury_accounts t ON t.id=p.treasury_id WHERE p.id=$1 AND t.physical_account_id=$2',[programme,config.qualificationRelay.physicalAccountId])).rowCount?config.qualificationRelay.feeUnits:'0';
  const route=(run:(req:UserRequest,res:Response,user:string)=>Promise<unknown>)=>async(req:UserRequest,res:Response)=>{
   try{if(!req.userId)return res.status(401).json({error:'Sign in required'});return await run(req,res,req.userId);}
   catch(error){
@@ -251,7 +252,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   const funding=req.body.funding;if(!['sponsored','personal'].includes(funding))throw Error('Invalid commercial input');
   if(funding==='personal'&&!ownerEnabled())throw Error('Personal service payments are not qualified');
   const blockerId=req.body.blockerId==null?undefined:activationId(req.body.blockerId);
-  const offer=(await pool.query('SELECT p.settlement_asset_id,o.kind,o.profile_id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id WHERE o.id=$1',[text(req.body.offerId,36)])).rows[0];
+  const offer=(await pool.query('SELECT p.settlement_asset_id,o.kind,o.profile_id,o.programme_id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id WHERE o.id=$1',[text(req.body.offerId,36)])).rows[0];
   if(!offer)throw Error('Commercial offer unavailable');
   if(req.body.settlementAssetId!==undefined&&req.body.settlementAssetId!==offer.settlement_asset_id)throw Error('Commercial settlement asset unavailable');
   if(offer.settlement_asset_id!=='CKB'&&offer.kind!=='resource'){
@@ -259,7 +260,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    if(observed.settlementAssetId!==offer.settlement_asset_id||!observed.supportedModes?.includes(offer.kind)||
       (offer.kind==='session'&&!observed.public_media_ready))throw Error('Commercial settlement asset unavailable');
   }
-  const agreement=await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:settlementAmountInput(req.body.capUnits,req.body.cap),maxFee:offer.settlement_asset_id==='CKB'?config.fee:'0',key:text(req.body.key,128),blockerId},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue());
+  const agreement=await authorizeCommerce(pool,user,{offerId:text(req.body.offerId,36),funding,cap:settlementAmountInput(req.body.capUnits,req.body.cap),maxFee:offer.settlement_asset_id==='CKB'?config.fee:await qualificationFee(offer.programme_id),qualificationRelay:config.qualificationRelay,key:text(req.body.key,128),blockerId},funding==='sponsored'?await config.capacity(text(req.body.offerId,36)):undefined,queue());
   return res.status(201).json({...agreement,settlementAssetId:agreement.settlement_asset_id,
    capUnits:agreement.cap_shannons,reservedUnits:agreement.reserved_shannons,spentUnits:agreement.spent_shannons,maxFeeUnits:agreement.max_fee_shannons});
  }));
@@ -335,5 +336,5 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   const unit=(await pool.query('SELECT u.* FROM commerce_units u JOIN commerce_agreements a ON a.id=u.agreement_id WHERE u.id=$1 AND a.member_id=$2 AND a.funding=$3',[req.params.id,user,'personal'])).rows[0];
   if(!unit||!['bound','ambiguous','held'].includes(unit.state))throw Error('Invalid commercial input');return res.json({id:unit.id,invoice:unit.invoice,paymentHash:unit.payment_hash,amount:unit.amount_shannons,maxFee:unit.max_fee_shannons});
  }));
- return Object.assign(router,{programmeOffers});
+ return Object.assign(router,{programmeOffers,qualificationFee});
 }

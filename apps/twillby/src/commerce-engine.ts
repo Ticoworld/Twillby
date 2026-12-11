@@ -44,7 +44,7 @@ export async function createCommerceOffer(pool:Pool,user:string,input:{programme
  return (await pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements,resource_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,[randomUUID(),input.programmeId,input.profileId,user,input.hostAccountId,input.kind,input.title.trim(),input.brief.trim(),input.rate,input.unitSeconds,input.kind!=='session'?1:input.maxUnits,input.reviewSeconds,input.authority,JSON.stringify(input.requirements),input.kind==='resource'?input.resourceId:null])).rows[0];
 }
 
-export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:string;funding:'sponsored'|'personal';cap:string;maxFee:string;key:string;blockerId?:string},capacity?:{available:string;reserved:string;observedAt:string},queue?:CommerceQueue){
+export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:string;funding:'sponsored'|'personal';cap:string;maxFee:string;key:string;blockerId?:string;qualificationRelay?:{physicalAccountId:string;feeUnits:string}},capacity?:{available:string;reserved:string;observedAt:string},queue?:CommerceQueue){
  const cap=positive(input.cap),fee=BigInt(input.maxFee);
  if(!['sponsored','personal'].includes(input.funding)||fee<0n||fee>9223372036854775807n||!input.key||input.key.length>128)throw Error('Invalid commercial authorization');
  return transaction(pool,async client=>{
@@ -59,7 +59,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
   const row=(await client.query(`SELECT o.*,p.settlement_asset_id,p.status,p.allocation,p.reserved,p.spent,p.task_reserved,t.physical_account_id,pr.network FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id JOIN treasury_accounts t ON t.id=p.treasury_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN memberships m ON m.community_id=p.community_id WHERE o.id=$1 AND m.user_id=$2 AND o.state='published' AND pr.enabled FOR UPDATE OF p,t,o`,[input.offerId,user])).rows[0];
   if(!row||row.status!=='published')throw Error('Commercial offer unavailable');
   if(row.settlement_asset_id!=='CKB'){
-   if(input.funding!=='sponsored'||fee!==0n||
+   if(input.funding!=='sponsored'||(fee!==0n&&!(input.qualificationRelay?.physicalAccountId===row.physical_account_id&&input.qualificationRelay?.feeUnits===fee.toString()))||
       !(await client.query("SELECT 1 FROM commerce_provider_settlement_assets WHERE profile_id=$1 AND asset_id=$2 AND ($3='resource' OR ($3='review' AND review_enabled) OR ($3='session' AND session_enabled))",
         [row.profile_id,row.settlement_asset_id,row.kind])).rowCount)throw Error('Commercial settlement asset unavailable');
   }
