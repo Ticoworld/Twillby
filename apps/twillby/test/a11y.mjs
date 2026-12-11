@@ -15,6 +15,7 @@ const pages = [
   ['service', `/app/communities/${C}10/programmes/${C}20/services/${C}31?fixture=member`],
   ['landing', '/?fixture=signedout'], ['landing-expert', '/app/provider?fixture=signedout'],
 ];
+if (process.env.ONLY) { const keep = process.env.ONLY.split(','); for (let i = pages.length - 1; i >= 0; i--) if (!keep.includes(pages[i][0])) pages.splice(i, 1); }
 const browser = await chromium.launch({executablePath: exe});
 let bad = 0;
 for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {width: 1360, height: 900}], ['mobile', {width: 390, height: 844}]]) {
@@ -23,10 +24,27 @@ for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {w
     const p = await ctx.newPage(); await p.goto(origin + url); await p.waitForTimeout(2200);
     if (name.startsWith('landing')) { for (let y = 0; y < 9000; y += 600) { await p.evaluate(v => scrollTo(0, v), y); await p.waitForTimeout(120); } await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500); }
     if (tab) await p.getByRole('link', {name: tab, exact: true}).click().then(() => p.waitForTimeout(600)).catch(() => {});
+    // Settle first: loading placeholders gone and finite animations finished, so fades are not scanned half-way.
+    await p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, {timeout: 20000}).catch(() => {});
+    await p.evaluate(() => Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)).map(a => a.finished.catch(() => {}))));
     await p.evaluate(axe);
     const res = await p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']}));
     for (const v0 of res.violations.filter(v => ['serious', 'critical', 'moderate'].includes(v.impact))) {
       const v = {...v0, nodes: v0.nodes.filter(n => !n.target.join(' ').includes('fixture-bar'))}; if (!v.nodes.length) continue; bad++; console.log(`${scheme}/${size}/${name}: [${v.impact}] ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')} :: ${v.nodes[0].failureSummary?.split('\n')[1] ?? ''}`.slice(0, 260)); }
+    await p.close();
+  }
+  await ctx.close();
+}
+// Loading transitions: scan while the placeholder is showing.
+for (const [size, vp] of [['desktop', {width: 1360, height: 900}], ['mobile', {width: 390, height: 844}]]) {
+  const ctx = await browser.newContext({viewport: vp, reducedMotion: 'reduce'});
+  for (const [name, url] of pages.filter(([n]) => ['home', 'organizer', 'expert', 'pass', 'operator'].includes(n))) {
+    const p = await ctx.newPage(); await p.addInitScript(() => { const f = window.fetch; window.fetch = (...a) => new Promise(r => setTimeout(r, 4000)).then(() => f(...a)); });
+    await p.goto(origin + url, {waitUntil: 'commit'}); const shown = await p.waitForSelector('[aria-busy="true"]', {timeout: 8000}).then(() => true).catch(() => false);
+    if (!shown) { await p.close(); continue; }
+    await p.evaluate(axe);
+    const res = await p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']}));
+    for (const v0 of res.violations.filter(v => ['serious', 'critical', 'moderate'].includes(v.impact))) { const v = {...v0, nodes: v0.nodes.filter(n => !n.target.join(' ').includes('fixture-bar'))}; if (!v.nodes.length) continue; bad++; console.log(`loading/${size}/${name}: [${v.impact}] ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`); }
     await p.close();
   }
   await ctx.close();

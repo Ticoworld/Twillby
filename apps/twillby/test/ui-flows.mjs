@@ -276,6 +276,22 @@ const flows = {
     await p.getByRole('button', {name: 'Publish benefit'}).click();
     await p.getByText('Copy your key now. It is shown once.').waitFor(); await s('key');
   },
+  async 'treasury-setup'(p, s) {
+    // A route claimed by a verified account needs no code; a shared one does. The steps are said in plain words either way.
+    await p.goto(`${origin}/app/organizer?fixture=organizer&routes=signer&asset=susd`);
+    await p.getByText('Manage funding').first().click(); await p.getByText(/Funding account connected|Connect a funding account/).first().click(); await p.getByText('Prove the account is yours.').waitFor();
+    await p.getByText(/No code needed/).waitFor(); if (await p.getByLabel('One-time enrollment code').count()) throw new Error('a signer-claimed route must not ask for a code');
+    await p.getByLabel('Approved funding route').selectOption('route-code'); await p.getByLabel('One-time enrollment code').waitFor(); await s('routes');
+    await p.goto(`${origin}/app/organizer?fixture=organizer`); await p.getByText('Manage funding').first().click(); await p.getByText(/Funding account connected|Connect a funding account/).first().click();
+    await p.getByText('No approved route for your account yet.').waitFor(); await p.getByLabel('Route ID from Twillby').waitFor();
+  },
+  async 'resume-session'(p, s) {
+    // A customer who reloads while a paid session is open is offered that session, not a fresh choice of services.
+    await p.goto(`${origin}/app/benefit/${U(801)}?fixture=member&resume=1`);
+    await p.getByText('Your live session is still open.').waitFor(); await p.getByRole('button', {name: 'Resume session'}).waitFor();
+    if (await p.getByRole('button', {name: 'Choose a service'}).count()) throw new Error('an open session must replace the choose-a-service prompt'); await s('open');
+    await p.goto(`${origin}/app/benefit/${U(801)}?fixture=member`); await p.getByRole('button', {name: 'Choose a service'}).waitFor();
+  },
   async 'passes'(p, s) {
     await p.goto(`${origin}/app?fixture=member`);
     await p.getByRole('heading', {name: 'Your benefits'}).waitFor();
