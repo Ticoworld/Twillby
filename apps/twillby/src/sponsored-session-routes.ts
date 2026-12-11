@@ -2,7 +2,7 @@ import {Router,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
 import {activationAccess} from './customer-activation.js';
 import {programmeBlockers} from './activation-outcomes.js';
-import {activeSponsoredAgreement,exchangeSponsoredCode,getSponsoredAccess,logoutSponsoredSession,sponsoredToken,type SponsoredAccess} from './sponsored-session-store.js';
+import {activeSponsoredAgreement,exchangeSponsoredCode,getSponsoredAccess,logoutSponsoredSession,sponsoredCustomerReceipt,sponsoredToken,type SponsoredAccess} from './sponsored-session-store.js';
 
 type ScopedRequest=Request&{userId?:string;sponsored?:SponsoredAccess};
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
@@ -45,6 +45,10 @@ export function sponsoredSessionRoutes(pool:Pool,commerce:Router,offers:(user:st
   req.sponsored=scope;
   req.userId=scope.userId;
   next();
+ });
+ router.get('/receipt',async(req:ScopedRequest,res)=>{
+  const receipt=await sponsoredCustomerReceipt(pool,req.sponsored!);
+  return receipt?res.json(receipt):unavailable(res);
  });
  router.get('/case',async(req:ScopedRequest,res)=>{
   const {userId,allowanceId,blockerId,...context}=req.sponsored!;

@@ -63,6 +63,37 @@ export async function activeSponsoredAgreement(db:Pick<Pool,'query'>,caseId:stri
   ORDER BY (o.kind='session') DESC,g.created_at DESC,g.id LIMIT 1`,[caseId])).rows[0]??null;
 }
 
+export async function sponsoredCustomerReceipt(db:Pick<Pool,'query'>,scope:SponsoredAccess){
+ const result=await db.query(`SELECT p.settlement_asset_id AS "settlementAssetId",
+   totals.principal AS "providerPrincipalUnits",totals.fees AS "routingFeeUnits",
+   totals.spent AS "sponsorExpenditureUnits",totals.settled AS "settledPayments",
+   totals.pending AS "pendingPayments",totals.failed AS "failedPayments",
+   m.observed_at AS "verifiedAt"
+ FROM sponsor_activation_cases c
+ JOIN programmes p ON p.id=$3
+ LEFT JOIN sponsor_milestone_observations m ON m.case_id=c.id
+ CROSS JOIN LATERAL (
+   SELECT COALESCE(SUM(u.amount_shannons::numeric) FILTER (WHERE u.state='settled'),0)::text AS principal,
+     COALESCE(SUM(u.actual_fee_shannons::numeric) FILTER (WHERE u.state='settled'),0)::text AS fees,
+     COALESCE(SUM(u.amount_shannons::numeric + u.actual_fee_shannons::numeric) FILTER (WHERE u.state='settled'),0)::text AS spent,
+     COUNT(*) FILTER (WHERE u.state='settled')::int AS settled,
+     COUNT(*) FILTER (WHERE u.state NOT IN ('settled','failed'))::int AS pending,
+     COUNT(*) FILTER (WHERE u.state='failed')::int AS failed
+   FROM activation_blocker_agreements l
+   JOIN commerce_agreements a ON a.id=l.agreement_id
+   JOIN commerce_units u ON u.agreement_id=a.id
+   WHERE l.blocker_id=c.blocker_id AND a.member_id=$4 AND a.allowance_id=$5
+     AND a.programme_id=p.id AND a.settlement_asset_id=p.settlement_asset_id AND a.funding='sponsored'
+ ) totals
+ WHERE c.id=$1 AND c.blocker_id=$2`,[scope.caseId,scope.blockerId,scope.programmeId,scope.userId,scope.allowanceId]);
+ const row=result.rows[0];
+ if(!row)return null;
+ const {verifiedAt,...amounts}=row;
+ return {caseId:scope.caseId,...amounts,
+  payoutStatus:row.pendingPayments?'pending':row.settledPayments?'settled':row.failedPayments?'failed':'not_started',
+  productOutcome:{status:verifiedAt?'verified':'pending',verifiedAt}};
+}
+
 export function logoutSponsoredSession(pool:Pool,token:string) {
  return pool.query('UPDATE sponsored_sessions SET session_hash=NULL,session_expires_at=NULL WHERE session_hash=$1',[tokenHash(token)]);
 }
