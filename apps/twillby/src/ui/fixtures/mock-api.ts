@@ -10,7 +10,8 @@ const CKB = 100_000_000n;
 const shannons = (ckb: number) => String(BigInt(Math.round(ckb * 1e8)));
 
 export function installFixtures(requested: string) {
-  const scenario = requested === 'sponsored' ? 'member' : requested, sponsoredPage = requested === 'sponsored';
+  const isOperator = requested === 'operator' || requested === 'operator-empty' || requested === 'operator-denied';
+  const scenario = requested === 'sponsored' ? 'member' : isOperator ? 'organizer' : requested, sponsoredPage = requested === 'sponsored';
   const me = {id: uuid(1), display_name: scenario === 'public' ? 'Public' : 'Ada Okafor'};
   let signedIn = scenario !== 'signedout';
   const roleFor = (c: string) => (scenario === 'organizer' && c === uuid(10) ? 'organizer' : 'member');
@@ -211,6 +212,41 @@ export function installFixtures(requested: string) {
       const all = (activity[m[1]] as Json[]).filter(a => a.funding === 'sponsored').reduce((n, a) => n + BigInt(a.spent_shannons), 0n);
       const done = rows.filter(b => lastOf(b, 'resolution') === 'resolved').length;
       return reply({verified_milestones: String(rows.filter(b => b.verified_milestone).length), verified_milestone_spend_shannons: String(spentOn), cost_per_verified_milestone_shannons: rows.some(b => b.verified_milestone) ? '1020' : null, programme_spent_shannons: String(all), sponsored_commerce_spent_shannons: String(all), blocker_linked_spent_shannons: String(spentOn), confirmed_resolved_blockers: String(done), blockers_with_achieved_milestone: String(rows.filter(b => lastOf(b, 'milestone') === 'achieved').length), cost_per_confirmed_resolution_shannons: done ? (spentOn / BigInt(done)).toString() + '.00' : null});
+    }
+    if (p === '/operator/access') return requested === 'operator' || requested === 'operator-empty' ? reply({operator: true}) : reply({error: 'Operator access required'}, 403);
+    if (p === '/operator/overview') {
+      if (requested === 'operator-denied') return reply({error: 'Operator access required'}, 403);
+      const ago = (m: number) => iso(-m * 60e3);
+      const empty = requested === 'operator-empty';
+      return reply({
+        generatedAt: iso(-20e3), network: 'pudge-testnet', build: {commit: 'ddc038c', migrations: 45},
+        health: [
+          {key: 'database', label: 'Database', state: 'ok', checkedAt: ago(1), detail: 'Migration 45 applied'},
+          {key: 'ledger', label: 'Payment ledger', state: 'ok', checkedAt: ago(1), detail: '0 open agreements · last backup 41 min ago'},
+          {key: 'treasury', label: 'Sponsor treasury', state: 'ok', checkedAt: ago(2), detail: '2 channels ready'},
+          {key: 'livekit', label: 'Live sessions', state: empty ? 'unknown' : 'ok', checkedAt: empty ? undefined : ago(2)},
+          {key: 'jobs', label: 'Background jobs', state: 'ok', checkedAt: ago(1), detail: '0 failed in 24 h'},
+          {key: 'relay', label: 'Public trial (Relay)', state: 'ok', checkedAt: ago(3)},
+        ],
+        totals: empty ? {businesses: 0, programmes: 0, customers: 0, providers: 0, committed: '0', reserved: '0', spent: '0', unallocated: '0'} : {businesses: 3, programmes: 4, customers: 134, providers: 3, committed: '9000000000', reserved: '1500000000', spent: '2600000000', unallocated: '4900000000'},
+        businesses: empty ? [] : [
+          {id: 'b1', name: 'Lumen Auth', programmes: 2, state: 'live', allocated: '5000000000', reserved: '900000000', spent: '1800000000', customers: 41, incentiveCommitted: '1200000000', lastActivityAt: ago(12)},
+          {id: 'b2', name: 'Harbour Barbers', programmes: 1, state: 'live', allocated: '1000000000', reserved: '400000000', spent: '520000000', customers: 86, incentiveCommitted: '900000000', lastActivityAt: ago(95)},
+          {id: 'b3', name: 'Builders Guild', programmes: 1, state: 'paused', allocated: '3000000000', reserved: '200000000', spent: '280000000', customers: 7, incentiveCommitted: '0', lastActivityAt: ago(60 * 30)},
+        ],
+        providers: empty ? [] : [
+          {id: 'p1', name: 'Northlight Studio', receiving: 'ready', liveReady: true, services: 3, settled: '1900000000', pending: '100000000', lastSettledAt: ago(25)},
+          {id: 'p2', name: 'Grain & Line', receiving: 'control_verified', liveReady: false, services: 1, settled: '0', pending: '0', lastSettledAt: null},
+          {id: 'p3', name: 'Commerce provider', receiving: 'ready', liveReady: true, services: 2, settled: '700000000', pending: '0', lastSettledAt: ago(60 * 5)},
+        ],
+        incentives: empty ? [] : [
+          {cycleId: 'c1', business: 'Harbour Barbers', label: 'Get a haircut', mode: 'merchant', awarded: 12, maxAwards: 40, committed: '800000000', reserved: '200000000', spent: '240000000', redeemBy: iso(20 * 86400e3), phase: 'earning'},
+          {cycleId: 'c2', business: 'Lumen Auth', label: 'Complete a purchase', mode: 'integration', awarded: 5, maxAwards: 5, committed: '100000000', reserved: '0', spent: '100000000', redeemBy: iso(-86400e3), phase: 'ended'},
+        ],
+        reconciliation: {settled: empty ? 0 : 38, failed: empty ? 0 : 2, inflight: 0, ambiguous: empty ? 0 : 1, openAgreements: 0, lastBackupAt: ago(41), attention: empty ? [] : [
+          {agreement: '49ca0c1d', state: 'ambiguous', amount: '100000', business: 'Lumen Auth', provider: 'Northlight Studio', updatedAt: ago(60 * 20), note: 'Sender reports Inflight, receiver reports Cancelled. Status-only; it is not retried.'}]},
+        trial: {places: 5, claimed: empty ? 0 : 4, remaining: empty ? 5 : 1, claimsEndAt: iso(8 * 86400e3), perCaseCap: '110000', combinedCap: '550000', spent: empty ? '0' : '300000'},
+      });
     }
     if (p === '/commerce-status') return reply({personalFundingReady: scenario === 'member', maxFeeShannons: '0', network: 'pudge-testnet'});
     if (p === '/commerce/owner-connections') return reply(scenario === 'member' ? [{id: 'c1', state: 'ready', network: 'pudge-testnet', fiber_public_key: '02ab…fixture'}] : []);
