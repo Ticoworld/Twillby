@@ -10,6 +10,7 @@ import {ConnectionBar, ErrorBoundary} from './resilience.js';
 import {Landing} from './landing.js';
 import {Communities, ContributionPage, Explore, Home, ServicePage} from './member-pages.js';
 import {Money} from './money-page.js';
+import {PassPage, PassesPage} from './passes.js';
 import {ORG_NAV, Organizer, Provider, orgTab} from './workspaces.js';
 const Sponsored = lazy(() => import('./sponsored.js'));
 import './ui.css';
@@ -56,7 +57,7 @@ function Shell({member}: {member: Member}) {
   const customerNav = seasoned ? NAV : NAV.slice(0, 2);
   const items: readonly (readonly [string, string, string])[] = mode === 'campaigns' ? ORG_NAV.map(([k, label, icon]) => [label, '/app/organizer' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'expert' ? EXPERT_NAV : customerNav;
   const active = mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (payout ? 1 : 0) : section === 'explore' || (section === 'communities' && seg[6] === 'services') ? 1 : section === 'communities' && (seg[6] === 'activity') ? 0 : (section === 'communities' || section === 'join') && seasoned ? 2 : section === 'wallet' && seasoned ? 3 : (section === 'communities' || section === 'join' || section === 'wallet') ? -1 : 0;
-  const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk'} as Record<string, string>)[section] ?? 'Home';
+  const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', benefit: 'Pass', benefits: 'Passes', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk'} as Record<string, string>)[section] ?? 'Home';
   useEffect(() => { document.title = pageName + ' · Twillby'; }, [pageName]);
   const home = mode === 'campaigns' ? '/app/organizer' : mode === 'expert' ? '/app/provider' : '/app';
   const chooseCustomer = () => { try { sessionStorage.setItem(CUSTOMER_VIEW, '1'); } catch { /* private mode */ } };
@@ -82,6 +83,8 @@ function Route({member, seg}: {member: Member; seg: string[]}) {
   const {data, run, go, refresh} = useApp();
   const d = data!;
   const [, , page, communityId, , programmeId, detail, detailId] = seg;
+  if (page === 'benefit') return <PassPage key={communityId} cycleId={communityId} />;
+  if (page === 'benefits') return <PassesPage />;
   if (page === 'wallet') return <Money />;
   if (page === 'explore') return <Explore />;
   if (page === 'organizer') return <Organizer />;

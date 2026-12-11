@@ -8,6 +8,7 @@ const out = join(process.cwd(), '..', '..', 'docs', 'evidence', 'screenshots', '
 mkdirSync(out, {recursive: true});
 const exe = [process.env.TWILLBY_CHROME_EXECUTABLE, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].filter(Boolean).find(p => existsSync(p));
 const C = '00000000-0000-4000-8000-0000000000';
+const U = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const prog = `/app/communities/${C}10/programmes/${C}20`;
 const sizes = {desktop: {width: 1360, height: 900}, mobile: {width: 390, height: 844}};
 const browser = await chromium.launch({executablePath: exe});
@@ -236,12 +237,58 @@ const flows = {
   },
   async 'benefit-founder'(p, s) {
     await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer`);
-    await p.getByRole('heading', {name: 'Reward customers who keep succeeding with you'}).waitFor();
+    await p.getByRole('heading', {name: 'Bring customers back with a benefit they earn'}).waitFor();
+    await p.getByRole('button', {name: 'Create the first benefit'}).click();
+    await p.getByRole('button', {name: 'Come back and use the product'}).click();
+    await p.getByLabel('How many times').fill('3');
+    await p.getByLabel('Most each customer can use (CKB)').fill('0.002');
+    await p.getByLabel('Customers who can unlock').fill('5');
+    await p.getByText('set aside when you publish').waitFor(); await s('form');
+    await p.getByRole('button', {name: 'Publish benefit'}).click();
+    await p.getByText('Your benefit is live.').waitFor(); await p.getByRole('img', {name: 'Join Builders Guild benefit'}).waitFor(); await s('share');
+    await p.getByRole('button', {name: 'Done'}).click();
+    await p.getByRole('button', {name: 'Confirm a visit'}).first().click();
+    const pass = '11111111-2222-4333-8444-555555555555';
+    await p.getByLabel('Customer’s pass').fill(pass);
+    await p.getByRole('button', {name: 'Confirm', exact: true}).click();
+    await p.getByText('is at 1 of 3').waitFor(); await s('confirmed');
+    await p.getByLabel('Customer’s pass').fill(pass);
+    await p.locator('summary', {hasText: 'Receipt or order number'}).click(); await p.getByLabel('Optional').fill('Receipt 77');
+    await p.getByRole('button', {name: 'Confirm', exact: true}).click(); await p.getByText('is at 2 of 3').waitFor();
+    await p.getByLabel('Customer’s pass').fill(pass); await p.getByLabel('Optional').fill('receipt 77');
+    await p.getByRole('button', {name: 'Confirm', exact: true}).click(); await p.getByText('Already counted.').waitFor(); await s('duplicate');
+    await p.getByLabel('Customer’s pass').fill('not a pass');
+    if (!await p.getByRole('button', {name: 'Confirm', exact: true}).isDisabled()) throw new Error('an invalid pass must not be confirmable');
+    await p.getByLabel('Customer’s pass').fill(pass); await p.getByLabel('Optional').fill('receipt 78');
+    await p.getByRole('button', {name: 'Confirm', exact: true}).click(); await p.getByText('Unlocked.').waitFor(); await s('unlocked');
+    await p.getByRole('button', {name: 'Done'}).click();
+    await p.getByText('1 of 5').first().waitFor(); await s('programme');
+  },
+  async 'benefit-automated'(p, s) {
+    await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer`);
+    await p.getByRole('button', {name: 'Create the first benefit'}).click();
+    await p.getByRole('button', {name: /My product reports it/}).click();
     await p.getByRole('button', {name: 'Complete a purchase'}).click();
     await p.getByLabel('Most each customer can use (CKB)').fill('0.002');
     await p.getByLabel('Customers who can unlock').fill('5');
     await p.getByRole('button', {name: 'Publish benefit'}).click();
-    await p.getByRole('heading', {name: 'Your benefit is live'}).waitFor(); await s('benefit-live');
+    await p.getByText('Copy your key now. It is shown once.').waitFor(); await s('key');
+  },
+  async 'passes'(p, s) {
+    await p.goto(`${origin}/app?fixture=member`);
+    await p.getByRole('heading', {name: 'Your benefits'}).waitFor();
+    await p.getByText('Renew your plan').first().waitFor(); await s('home');
+    await p.getByRole('button', {name: /Get a haircut/}).click();
+    await p.getByRole('img', {name: 'Your pass code'}).waitFor(); await p.getByText('3 more times to unlock').first().waitFor(); await s('pass');
+    await p.goto(`${origin}/app/benefit/${U(801)}?fixture=member`);
+    await p.getByRole('heading', {name: 'You unlocked a benefit'}).waitFor(); await s('unlocked');
+    await p.getByRole('button', {name: 'Choose a service'}).click();
+    await p.getByRole('heading', {name: /You unlocked help paid for by/}).waitFor({timeout: 10000}); await s('redeem');
+    await p.goto(`${origin}/app/benefit/${U(802)}?fixture=member`);
+    await p.getByRole('heading', {name: 'This programme has ended'}).waitFor(); await s('ended');
+    if (await p.getByRole('button', {name: 'Choose a service'}).count()) throw new Error('an ended pass must not offer services');
+    await p.goto(`${origin}/app/benefit/${U(999)}?fixture=member`);
+    await p.getByRole('heading', {name: 'This programme is not open'}).waitFor(); await s('closed');
   },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
