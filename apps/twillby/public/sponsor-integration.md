@@ -2,7 +2,9 @@
 
 When a customer of yours gets stuck, your server asks Twillby for a private link. The customer opens it, picks an approved expert and gets help that **you** pay for; they need no wallet. When your own product confirms the customer reached the goal, your server reports it, and Twillby shows you what was spent and what it achieved. Twillby runs on a test network today: the funds involved have no monetary value.
 
-**Before you start:** a signed-in Twillby account that organizes a published campaign (an activation goal set, at least one approved expert) and about ten minutes. You need a server that can make HTTPS requests; no SDK is required.
+**Before you start.** Sign up with an email address and a password of at least 12 characters (no email verification is required). Then you need a published campaign with an activation goal and at least one approved expert, and a server that can make HTTPS requests; no SDK is required.
+
+**How long it takes.** About ten minutes of your time for the steps below, *if an expert has already published a service you can approve*. Creating the campaign and claiming shared test funds is quick. A brand-new expert is the slow part: they must first prove they control a Fiber test payout account, so allow longer the first time, or invite an expert who is already set up. A customer's link works for 30 minutes and is single use; their allowance lasts 7 days.
 
 In Twillby, publish a funded campaign, set a measurable activation goal, and approve the offers customers can use. Open the **Product** tab, set a per-customer allowance and the HTTPS URL where customers should resume their original task, then create a key. Save the displayed key in your server's secrets store. The Integration page lists existing keys across browsers and lets campaign organizers rotate or revoke them.
 

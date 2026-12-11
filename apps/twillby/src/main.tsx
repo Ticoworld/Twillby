@@ -5,7 +5,7 @@ import Twillby from './ui/app.js';
 if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('/service-worker.js').catch(() => {}); });
 
 /** Public sample tour: the same screens running on built-in sample data, so a visitor can try the business, customer and expert sides without an account or any real funds. Only these scenes are offered, and nothing reaches the server. */
-const TOURS = ['organizer', 'member', 'provider'];
+const TOURS = ['organizer', 'member', 'provider', 'sponsored'];
 
 async function start() {
   let fixture: string | undefined, tour = false;
