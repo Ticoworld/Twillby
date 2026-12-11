@@ -1,0 +1,27 @@
+# Public product evidence (TW-WO-011B)
+
+Registration-free page at `/?evidence` (also `/app/evidence` once the server lists it). Source: `apps/twillby/src/ui/evidence.tsx`, data in `evidence-data.ts`. It makes **no API request**: every fact is a dated record transcribed from the project's qualification documents, shown with its source document and section. Nothing is generated, measured or estimated by the page.
+
+## Five classes, never mixed
+Public transaction (public deployment, test network) · Isolated qualification (separate ledger and signers) · Operator-assisted native (hand-run Fiber experiment, explicitly not production commerce) · Sample data (the guided tour) · Human validation (independent people).
+
+## What it shows
+Settlements (hashes, amounts, fees, sender times), provider earnings against sponsor spend, verified outcomes with the originating product named (Relay, Workshop Planner, an integration report), payment timings with what each timing does and does not measure, the three-node fee-bearing routed payment in its own labelled section (including the failed first attempt and the unresolved natural-expiry payment), and an unresolved list (including two failed dispatch claims and an earlier in-flight transfer).
+
+## Honest gaps shown on the page
+- **No independent human validation is recorded** (operator-controlled browsers, synthetic microphones, fixture visits).
+- Fiber payment hashes are off-chain and cannot be checked by a visitor; only channel funding transactions link to the Pudge explorer (explorer returned HTTP 429 when I tried to re-open one, so those links are unverified from here).
+- Records are as of 2026-12-11 and are not live.
+
+## Discoverability
+Landing header and footer, a line under the landing tour section, the tour bar ("What is real? See the evidence"; leaving for the evidence also leaves sample mode) and Relay's entry page.
+
+## Guardrails (tests)
+`src/evidence-data.test.ts`: every payment has a source, a date and a full 64-hex hash or an 8-hex ending; no email, credential word or UUID in any record; routed payments never appear in the ordinary settlements list; human validation is never claimed. It also asserts every tour chapter path is a path the server serves (this caught `/app/passes`, which is not served; the real route is `/app/benefits`, now fixed in the tour). `test/evidence-check.mjs` checks the page in a browser: no API request, labels present, filters, axe 0 findings, links from landing and tour, Back returns to the tour.
+
+## Backend or operations dependencies for Codex (none required for the page to work)
+1. **Clean URL (optional):** add `evidence` to the `consumerPath` allowlist in `consumer-routes.ts` so `/app/evidence` is served; the frontend already supports it. `/?evidence` works today.
+2. **Deploy:** the public site and Relay still run older builds, so the page, tour and Relay link are not public until released.
+3. **Live data (optional, would replace dated records):** a read-only, sanitized public endpoint exposing per-programme settled totals and payment-session timings, and a way for third parties to confirm a Fiber payment hash, would let the page show current figures. Not built; not faked.
+4. **Record discrepancy:** CURRENT_STATE refers to the original in-flight transfer as ending `49ca`, PUBLIC-SPONSORED-QUALIFICATION gives the full hash `0x1919…19ca`. The page quotes the full hash and says so; please reconcile the records.
+5. **Sources are in a private repository.** If those documents are not to be public, the page's "Source:" lines are traceable only for reviewers with access.

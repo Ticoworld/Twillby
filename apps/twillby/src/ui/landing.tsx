@@ -32,7 +32,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
   return (
     <div className="landing" id="top">
       <div className="wash" />
-      <header className={'bar-top' + (site ? ' lp-nav' : '') + (scrolled ? ' scrolled' : '')}><a href={site ? '#top' : '/app'} className="lp-logo" aria-label="Twillby"><Logo /></a>{site && <nav className="mk-nav" aria-label="Sections"><a href="#journey">What you can fund</a><a href="#how">How it works</a><a href="#roles">Who it is for</a><a href="#proof">Results</a><a href="#faq">FAQ</a></nav>}<span className="lp-nav-act">{site && <Button tone="primary" small className="lp-nav-cta" onClick={() => start(false)}>Start a campaign</Button>}<Button tone="soft" small onClick={() => start(true)}>Sign in</Button></span></header>
+      <header className={'bar-top' + (site ? ' lp-nav' : '') + (scrolled ? ' scrolled' : '')}><a href={site ? '#top' : '/app'} className="lp-logo" aria-label="Twillby"><Logo /></a>{site && <nav className="mk-nav" aria-label="Sections"><a href="#journey">What you can fund</a><a href="#how">How it works</a><a href="#roles">Who it is for</a><a href="#proof">Results</a><a href="/?evidence">Evidence</a><a href="#faq">FAQ</a></nav>}<span className="lp-nav-act">{site && <Button tone="primary" small className="lp-nav-cta" onClick={() => start(false)}>Start a campaign</Button>}<Button tone="soft" small onClick={() => start(true)}>Sign in</Button></span></header>
       <main>
       {site ? <SiteHero founder={founderDesk} start={start} /> : <section className="hero">
         <div>
@@ -173,6 +173,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
           <p className="small muted">{ch.live.note}</p>
           <div className="row wrap"><a className="btn primary small" href={ch.path}>See it with sample data</a><a className="btn line small" href={ch.live.href.startsWith('/?exit-tour') ? new URLSearchParams(ch.live.href.split('?')[1]).get('next')! : ch.live.href} {...(ch.live.href.startsWith('http') ? {rel: 'noreferrer'} : {})}>{ch.live.label}</a></div></li>)}
       </ol>
+      <p className="lp-evline"><b>Which of this is real?</b> <a className="link" href="/?evidence">See the dated records</a>: public test-network payments, isolated qualifications, one operator-assisted routed-fee experiment, and what no independent person has validated yet.</p>
     </section>
 
     <section id="how" className="lp-sec lp-how" aria-labelledby="lp-how">
@@ -230,7 +231,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
 function Footer({start}: {start: (signIn: boolean) => void}) {
   return <footer className="lp-foot">
     <Logo size={24} />
-    <nav aria-label="Footer"><a href="/sponsor-integration.md">Integration guide</a><a href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Relay demo</a><a href="/app/provider">For experts</a><button type="button" onClick={() => start(true)}>Sign in</button></nav>
+    <nav aria-label="Footer"><a href="/sponsor-integration.md">Integration guide</a><a href="/?evidence">Evidence</a><a href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Relay demo</a><a href="/app/provider">For experts</a><button type="button" onClick={() => start(true)}>Sign in</button></nav>
     <p>Pudge testnet · test funds only</p>
   </footer>;
 }
