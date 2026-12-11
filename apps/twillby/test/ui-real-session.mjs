@@ -1,3 +1,5 @@
+// Real-stack paired SUSD live session: customer redeems an unlocked pass, provider opens the host room, both join with synthetic media.
+// SEED=... LINKS=... node test/ui-real-session.mjs (spends one bounded test unit)
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
 const seed=JSON.parse(fs.readFileSync('../../.runtime/founder-review-scenarios.json','utf8')),L=JSON.parse(fs.readFileSync('../../.runtime/combined-review-links.json','utf8')),ui='http://127.0.0.1:18967',o='../../docs/evidence/screenshots/journeys-real/';
