@@ -20,19 +20,44 @@ if (process.env.ONLY) { const keep = process.env.ONLY.split(','); for (let i = p
 const retry = async (p, fn) => { for (let i = 0; i < 3; i++) { try { return await fn(); } catch (e) { if (!/context was destroyed|navigation/.test(String(e.message))) throw e; await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(800); } } return fn(); };
 const browser = await chromium.launch({executablePath: exe});
 let bad = 0;
+let errors = 0;
+const scan = p => p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']}));
+async function scanPage(ctx, label, run) {
+  console.log('START '+label);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(12000);
+  let timer;
+  try {
+    await Promise.race([run(p), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('Page scan exceeded 40 seconds')), 40000);
+    })]);
+    console.log('DONE '+label);
+  } catch (error) {
+    errors++;
+    console.error('ERROR '+label+' '+error.message);
+  } finally {
+    clearTimeout(timer);
+    await p.close();
+  }
+}
 for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {width: 1360, height: 900}], ['mobile', {width: 390, height: 844}]]) {
   const ctx = await browser.newContext({viewport: vp, colorScheme: scheme, reducedMotion: 'reduce'});
   for (const [name, url, tab] of pages) {
-    const p = await ctx.newPage(); await p.goto(origin + url); await p.waitForTimeout(2200);
+    await scanPage(ctx, `${scheme}/${size}/${name}`, async p => {
+    await p.goto(origin + url, {waitUntil: 'domcontentloaded'}); await p.waitForTimeout(1000);
     if (name.startsWith('landing')) { for (let y = 0; y < 9000; y += 600) { await p.evaluate(v => scrollTo(0, v), y); await p.waitForTimeout(120); } await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500); }
     if (tab) await p.getByRole('link', {name: tab, exact: true}).click().then(() => p.waitForTimeout(600)).catch(() => {});
     // Settle first: loading placeholders gone and finite animations finished, so fades are not scanned half-way.
     await retry(p, () => p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, {timeout: 20000})).catch(() => {});
-    await retry(p, () => p.evaluate(() => Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)).map(a => a.finished.catch(() => {})))));
-    const res = await retry(p, async () => { await p.evaluate(axe); return p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']})); });
+    // Paused animations can leave their finished promises pending indefinitely.
+    await retry(p, () => p.evaluate(() => Promise.race([
+      Promise.allSettled(document.getAnimations().filter(a => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)).map(a => a.finished)),
+      new Promise(resolve => setTimeout(resolve, 1500)),
+    ])));
+    const res = await retry(p, async () => { await p.evaluate(axe); return scan(p); });
     for (const v0 of res.violations.filter(v => ['serious', 'critical', 'moderate'].includes(v.impact))) {
       const v = {...v0, nodes: v0.nodes.filter(n => !n.target.join(' ').includes('fixture-bar'))}; if (!v.nodes.length) continue; bad++; console.log(`${scheme}/${size}/${name}: [${v.impact}] ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')} :: ${v.nodes[0].failureSummary?.split('\n')[1] ?? ''}`.slice(0, 260)); }
-    await p.close();
+    });
   }
   await ctx.close();
 }
@@ -40,14 +65,17 @@ for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {w
 for (const [size, vp] of [['desktop', {width: 1360, height: 900}], ['mobile', {width: 390, height: 844}]]) {
   const ctx = await browser.newContext({viewport: vp, reducedMotion: 'reduce'});
   for (const [name, url] of pages.filter(([n]) => ['home', 'organizer', 'expert', 'pass', 'operator'].includes(n))) {
-    const p = await ctx.newPage(); await p.addInitScript(() => { const f = window.fetch; window.fetch = (...a) => new Promise(r => setTimeout(r, 4000)).then(() => f(...a)); });
+    await scanPage(ctx, `loading/${size}/${name}`, async p => {
+    await p.addInitScript(() => { const f = window.fetch; window.fetch = (...a) => new Promise(r => setTimeout(r, 4000)).then(() => f(...a)); });
     await p.goto(origin + url, {waitUntil: 'commit'}); const shown = await p.waitForSelector('[aria-busy="true"]', {timeout: 8000}).then(() => true).catch(() => false);
-    if (!shown) { await p.close(); continue; }
+    if (!shown) throw Error('Loading state was not observed');
     await p.evaluate(axe);
-    const res = await p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']}));
+    const res = await scan(p);
     for (const v0 of res.violations.filter(v => ['serious', 'critical', 'moderate'].includes(v.impact))) { const v = {...v0, nodes: v0.nodes.filter(n => !n.target.join(' ').includes('fixture-bar'))}; if (!v.nodes.length) continue; bad++; console.log(`loading/${size}/${name}: [${v.impact}] ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`); }
-    await p.close();
+    });
   }
   await ctx.close();
 }
-console.log(bad ? `${bad} findings` : 'No serious findings'); await browser.close();
+console.log(`${bad} findings, ${errors} incomplete scans`);
+await browser.close();
+process.exitCode = bad || errors ? 1 : 0;
