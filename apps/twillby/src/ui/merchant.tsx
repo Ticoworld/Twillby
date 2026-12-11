@@ -71,12 +71,22 @@ function Scanner({onCode, onClose}: {onCode: (t: string) => void; onClose: () =>
 }
 
 const refId = () => 'visit-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
-type Done = {at: number; cycle: string; pass: string; progress: number; threshold: number; state: string; repeat: boolean};
+type EventStatus = 'counted' | 'duplicate' | 'closed' | 'complete';
+type Done = {at: number; cycle: string; pass: string; progress: number; threshold: number; state: string; status: EventStatus; replay: boolean};
+/** What the server decided about this confirmation, in the owner's words. `counted` is the only one that moved progress. */
+const OUTCOME: Record<EventStatus, (d: Done) => [title: string, text: string, ok: boolean]> = {
+  counted: d => d.state === 'unlocked' ? ['Unlocked.', 'This customer reached ' + d.threshold + ' and can now use their benefit.', true] : ['Confirmed.', 'Pass ending ' + d.pass.slice(-4) + ' is at ' + d.progress + ' of ' + d.threshold + '.', true],
+  duplicate: d => ['Already counted.', (d.replay ? 'You sent this exact confirmation before' : 'That receipt or order number was already used on this pass') + ', so nothing was added. The pass is at ' + d.progress + ' of ' + d.threshold + '.', false],
+  closed: d => ['Not counted: this benefit is closed to new progress.', 'The pass stays at ' + d.progress + ' of ' + d.threshold + '. Customers who unlocked can still use theirs.', false],
+  complete: d => ['Not counted: this customer already has everything.', 'Their pass is complete at ' + d.threshold + ' of ' + d.threshold + '. They can use their benefit now.', false],
+};
 
 /** The quick path: scan or paste a customer's pass, confirm, and be ready for the next one. */
 export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?: {cycle?: string; pass?: string}; onClose: () => void}) {
   const {run} = useApp();
-  const [cycleId, setCycleId] = useState(start?.cycle && cycles.some(c => c.id === start.cycle) ? start.cycle : cycles[0]?.id ?? '');
+  // The list of programmes can arrive after a scanned link opens this panel, so the choice is resolved on every render rather than frozen at the first.
+  const [chosen, setCycleId] = useState(start?.cycle ?? '');
+  const cycleId = cycles.some(c => c.id === chosen) ? chosen : cycles[0]?.id ?? '';
   const [pass, setPass] = useState(start?.pass ?? '');
   const [ref, setRef] = useState('');
   const [scan, setScan] = useState(false);
@@ -95,14 +105,9 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
     const pending = pendingVisit.current;
     const reference = ref.trim() || (pending?.cycleId === cycle.id && pending.passId === parsed.pass ? pending.reference : refId());
     pendingVisit.current = {cycleId: cycle.id, passId: parsed.pass, reference};
-    const key = 'twillby:confirmed:' + cycle.id + ':' + parsed.pass;
-    const seen: string[] = JSON.parse(localStorage.getItem(key) || '[]');
     try {
-      const r = await api<{progress: number; threshold: number; state: string; alreadyCounted?: boolean}>('/commerce/merchant-benefits/' + cycle.id + '/confirm', 'POST', {passId: parsed.pass, reference});
-      const before = Number(localStorage.getItem(key + ':n') ?? -1);
-      const repeat = r.alreadyCounted ?? (seen.includes(reference.toLowerCase()) || (ref.trim() !== '' && r.progress === before && before >= 0));
-      localStorage.setItem(key, JSON.stringify([...new Set([...seen, reference.toLowerCase()])].slice(-50))); localStorage.setItem(key + ':n', String(r.progress));
-      setDone(d => [{at: Date.now(), cycle: cycle.id, pass: parsed.pass, progress: r.progress, threshold: r.threshold, state: r.state, repeat}, ...d].slice(0, 6));
+      const r = await api<{progress: number; threshold: number; state: string; eventStatus: EventStatus; alreadyCounted: boolean}>('/commerce/merchant-benefits/' + cycle.id + '/confirm', 'POST', {passId: parsed.pass, reference});
+      setDone(d => [{at: Date.now(), cycle: cycle.id, pass: parsed.pass, progress: r.progress, threshold: r.threshold, state: r.state, status: r.eventStatus, replay: r.alreadyCounted}, ...d].slice(0, 6));
       pendingVisit.current = null;
       setPass(''); setRef(''); input.current?.focus();
     } catch (e) { setError(friendlyConfirm((e as Error).message)); }
@@ -110,8 +115,7 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
   const last = done[0];
   return <section className="mcard" aria-label="Confirm a visit">
     <div className="mcard-h"><div className="grow"><h3>Confirm a visit</h3><p className="muted small" style={{margin: 0}}>Scan the customer’s pass, or paste their code. Their progress goes up by one.</p></div><Button tone="line" small onClick={onClose}>Done</Button></div>
-    {last && <div className={'confirm-ok' + (last.repeat ? ' dup' : '')} role="status" aria-live="polite"><Icon name={last.repeat ? 'alert' : 'check'} size={22} />
-      <span><b>{last.repeat ? 'Already counted.' : last.state === 'unlocked' ? 'Unlocked.' : 'Confirmed.'}</b> {last.state === 'unlocked' ? 'This customer reached ' + last.threshold + ' and can now use their benefit.' : 'Pass ending ' + last.pass.slice(-4) + ' is at ' + last.progress + ' of ' + last.threshold + '.'}</span></div>}
+    {last && (() => { const [title, text, ok] = OUTCOME[last.status](last); return <div className={'confirm-ok' + (ok ? '' : ' dup')} role="status" aria-live="polite"><Icon name={ok ? 'check' : 'alert'} size={22} /><span><b>{title}</b> {text}</span></div>; })()}
     <form className="confirm-box" onSubmit={e => { e.preventDefault(); void submit(); }}>
       {cycles.length > 1 && <label className="field">Programme<select value={cycleId} onChange={e => setCycleId(e.target.value)}>{cycles.map(c => <option key={c.id} value={c.id}>{c.label ?? c.activity}</option>)}</select></label>}
       <label className="field">Customer’s pass
@@ -123,7 +127,7 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
       {error && <p className="notice bad" role="alert"><Icon name="alert" size={18} /><span>{error}</span></p>}
       <div><Button tone="primary" busy={busy} disabled={!parsed || !cycle}>Confirm</Button></div>
     </form>
-    {done.length > 1 && <div className="list" aria-label="Recent confirmations">{done.slice(1).map(d => <div className="item" key={d.at}><span className="grow">Pass ending {d.pass.slice(-4)}</span><small>{d.repeat ? 'Already counted · ' : ''}{d.progress} of {d.threshold}{d.state === 'unlocked' ? ' · unlocked' : ''}</small></div>)}</div>}
+    {done.length > 1 && <div className="list" aria-label="Recent confirmations">{done.slice(1).map(d => <div className="item" key={d.at}><span className="grow">Pass ending {d.pass.slice(-4)}</span><small>{d.status !== 'counted' ? 'Not counted · ' : ''}{d.progress} of {d.threshold}{d.state === 'unlocked' ? ' · unlocked' : ''}</small></div>)}</div>}
   </section>;
 }
 
@@ -143,7 +147,7 @@ export function SharePanel({cycle, business, onClose}: {cycle: Cycle; business: 
 }
 
 /** How a programme is doing, in numbers a business owner reads at a glance. */
-export function CycleCard({c, business, passPath, onConfirm, onShare, onClose, onRepeat, onCode, busy}: {c: Cycle; business: string; passPath?: string; onConfirm: () => void; onShare: () => void; onClose: () => void; onRepeat: () => void; onCode: () => void; busy?: boolean}) {
+export function CycleCard({c, business, onConfirm, onShare, onClose, onRepeat, onCode, onPasses, busy}: {c: Cycle; business: string; onConfirm: () => void; onShare: () => void; onClose: () => void; onRepeat: () => void; onCode: () => void; onPasses: () => void; busy?: boolean}) {
   const phase = phaseOf(c), [tag, tone] = PHASE[phase], merchant = c.confirmationMode === 'merchant';
   const used = c.unlocked ?? 0, pct = Math.round(used / Math.max(1, c.maxAwards) * 100);
   return <article className="mcard" aria-label={c.label ?? c.activity}>
@@ -161,10 +165,10 @@ export function CycleCard({c, business, passPath, onConfirm, onShare, onClose, o
       {phase === 'earning' && merchant && <Button tone="primary" small onClick={onConfirm}>Confirm a visit</Button>}
       {phase === 'earning' && merchant && <Button tone="soft" small onClick={onShare}>Invite customers</Button>}
       {!merchant && !c.revokedAt && phase !== 'ended' && <Button tone="soft" small onClick={onCode}>Connection code</Button>}
+      {merchant && (c.participants ?? 0) > 0 && <Button tone="line" small onClick={onPasses}>Customers ({c.participants})</Button>}
       {phase === 'earning' && <Button tone="line" small busy={busy} onClick={onClose}>Close to new progress</Button>}
       {(phase === 'redeeming' || phase === 'ended') && <Button tone="line" small onClick={onRepeat}>Run it again</Button>}
     </div>
-    {merchant && passPath && <MerchantPassList path={passPath} />}
     {phase === 'redeeming' && <p className="muted small" style={{margin: 0}}>Nobody can add progress now. Customers who unlocked can still use their benefit until {when(c.redeemBy)}; unused places have been released.</p>}
   </article>;
 }
@@ -179,28 +183,26 @@ export function PassPreview({business, label, count, limit, until}: {business: s
       <p className="tiny muted" style={{margin: 0}}>Use it until {when(until + 'T12:00:00')}. They pay nothing.</p></div></aside>;
 }
 
-function MerchantPassList({path}: {path: string}) {
- const [items,setItems]=useState<{passId:string;progress:number;unlocked:boolean}[]>([]);
- const [next,setNext]=useState<string|null>(null);
- const [threshold,setThreshold]=useState(0);
- const [loaded,setLoaded]=useState(false);
- const [error,setError]=useState(false);
- const [busy,setBusy]=useState(false);
- async function load(cursor?: string){
-  setBusy(true);
-  try {
-   const page=await api<{items:typeof items;nextCursor:string|null;threshold:number}>(path+(cursor?'?after='+encodeURIComponent(cursor):''));
-   setItems(previous=>cursor?[...previous,...page.items]:page.items);
-   setNext(page.nextCursor);setThreshold(page.threshold);setLoaded(true);setError(false);
-  } catch { setError(true); } finally { setBusy(false); }
- }
- return <details className="more" onToggle={e=>{if(e.currentTarget.open&&!loaded&&!busy)void load();}}>
-  <summary>Customer passes</summary>
-  {error && <p role="status">Could not load passes. <button className="link" onClick={()=>void load()}>Retry</button></p>}
-  {loaded && !items.length && <p>No passes yet.</p>}
-  {items.length>0 && <ul>{items.map(pass=><li key={pass.passId}>Pass ending {pass.passId.slice(-4)} · {pass.progress} of {threshold}{pass.unlocked?' · unlocked':''}</li>)}</ul>}
-  {next && <Button tone="line" small busy={busy} onClick={()=>void load(next)}>Load more passes</Button>}
- </details>;
+type Holder = {passId: string; joinedAt: string; progress: number; unlocked: boolean};
+/** Every pass on one programme, as the business sees it: an opaque ending, when they joined and how far along. No contact details are ever shown. */
+export function PassList({programmeId, cycle, onConfirm, onClose}: {programmeId: string; cycle: Cycle; onConfirm: (passId: string) => void; onClose: () => void}) {
+  const base = '/commerce/programmes/' + programmeId + '/activation/incentive-cycles/' + cycle.id + '/passes';
+  const [rows, setRows] = useState<Holder[]>([]), [next, setNext] = useState<string | null>(null), [loaded, setLoaded] = useState(false), [failed, setFailed] = useState(false), [busy, setBusy] = useState(false), [threshold, setThreshold] = useState(cycle.threshold);
+  const more = async (reset = false) => {
+    setBusy(true);
+    try { const r = await api<{threshold: number; items: Holder[]; nextCursor: string | null}>(base + (!reset && next ? '?after=' + next : '')); setRows(x => reset ? r.items : [...x, ...r.items]); setThreshold(r.threshold); setNext(r.nextCursor); setFailed(false); setLoaded(true); } catch { setFailed(true); } finally { setBusy(false); }
+  };
+  useEffect(() => { void more(true); }, [cycle.id]);
+  const open = phaseOf(cycle) === 'earning' && cycle.confirmationMode === 'merchant';
+  return <section className="mcard" aria-label="Customers on this benefit">
+    <div className="mcard-h"><div className="grow"><h3>Customers: {cap(cycle.label ?? cycle.activity)}</h3><p className="muted small" style={{margin: 0}}>Each customer is shown by the end of their pass code. You never see their contact details.</p></div><Button tone="line" small onClick={onClose}>Done</Button></div>
+    {failed && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>The list could not be loaded. <button className="link" onClick={() => void more(!loaded)}>Try again</button></span></p>}
+    {!loaded && !failed ? <div className="skel" style={{height: 120}} /> : loaded && rows.length === 0 ? <p className="muted" style={{margin: 0}}>Nobody has joined yet. Invite customers to start.</p> :
+      <div className="list" aria-label="Pass holders">{rows.map(r => <div className="item" key={r.passId}><span className="grow"><b>Pass ending {r.passId.slice(-4)}</b><small className="muted" style={{display: 'block'}}>Joined {when(r.joinedAt)}</small></span>
+        <span className={'tag ' + (r.unlocked ? 'mint' : '')}>{r.unlocked ? 'Unlocked' : r.progress + ' of ' + threshold}</span>
+        {open && !r.unlocked && <Button tone="soft" small onClick={() => onConfirm(r.passId)}>Confirm a visit</Button>}</div>)}</div>}
+    {next && <div><Button tone="line" small busy={busy} onClick={() => void more()}>Show more customers</Button></div>}
+  </section>;
 }
 
 export {confirmLink};

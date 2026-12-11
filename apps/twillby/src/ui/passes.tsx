@@ -5,11 +5,9 @@ import {Icon} from './art.js';
 import {Button, Empty, money, useApp, useAction} from './core.js';
 
 /** A merchant pass: the customer's own account keeps it, the business confirms activity against it, and a funded benefit unlocks at the threshold. */
-export type Pass = {passId: string; cycleId: string; label: string; activity?: string; threshold: number; redeemBy: string; name: string; businessName?: string; progress: number; unlocked?: boolean};
+export type Pass = {passId: string; cycleId: string; label: string; activity?: string; threshold: number; redeemBy: string; name: string; businessName: string; progress: number; unlocked?: boolean};
 export type PassStatus = {cycleId: string; passId: string; label: string; progress: number; threshold: number; state: 'earning' | 'unlocked' | 'capacity_exhausted' | 'expired'; redeemBy: string; awardShannons: string; confirmationMode?: string};
 
-/** The business shown to the customer is the first part of the programme name. */
-export const businessOf = (name: string) => name.includes(' · ') ? name.split(' · ')[0] : '';
 export const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
 
 /** What a merchant's phone camera or scanner opens: their own confirm screen with the pass filled in. */
@@ -64,7 +62,7 @@ export function PassCard({pass, status, open}: {pass: Pass; status?: PassStatus;
   const s = status ?? {progress: pass.progress, threshold: pass.threshold, state: 'earning' as const, redeemBy: pass.redeemBy, awardShannons: '0', passId: pass.passId, cycleId: pass.cycleId, label: pass.label};
   return <button type="button" className={'mpass ' + s.state} onClick={open}>
     <Ring done={s.progress} total={s.threshold} state={s.state} />
-    <span className="grow"><small className="eyebrow">{pass.businessName || businessOf(pass.name) || 'Benefit'}</small><b>{pass.label}</b>
+    <span className="grow"><small className="eyebrow">{pass.businessName || 'Benefit'}</small><b>{pass.label}</b>
       <span className="muted small">{status ? stateLine(s, pass.label) : 'Checking…'}</span></span>
     {s.state === 'unlocked' ? <span className="btn primary small" aria-hidden="true">Use</span> : <Icon name="chevron" size={20} />}
   </button>;
@@ -104,7 +102,7 @@ export function PassPage({cycleId}: {cycleId: string}) {
     } catch { setGone(true); }
   };
   useEffect(() => {
-    void load(true).then(() => api<Pass[]>('/commerce/merchant-benefits')).then(l => { const pass=l.find(p => p.cycleId===cycleId); setName(pass?.businessName || businessOf(pass?.name ?? '')); }).catch(() => {});
+    void load(true).then(() => api<Pass[]>('/commerce/merchant-benefits')).then(l => setName(l.find(p => p.cycleId === cycleId)?.businessName ?? '')).catch(() => {});
     const t = setInterval(() => { if (!document.hidden) void load(); }, 5000); return () => clearInterval(t);
   }, [cycleId]);
   if (gone && !status) return <div className="page narrow"><Empty spot="offline" title="This programme is not open"><p>The link may be old, or the business has closed it. Ask them for a current link.</p><a className="btn soft" href="/app">Back home</a></Empty></div>;

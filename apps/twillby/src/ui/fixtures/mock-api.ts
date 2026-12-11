@@ -5,6 +5,7 @@
  * contracts the real server exposes, so the live integration path is unchanged.
  */
 type Json = Record<string, any>;
+let enrolledProvider = false;
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const CKB = 100_000_000n;
 const shannons = (ckb: number) => String(BigInt(Math.round(ckb * 1e8)));
@@ -258,6 +259,8 @@ export function installFixtures(requested: string) {
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/sponsorships$/))) return reply([{id: 's1', title: 'Turn an idea into a workshop', display_name: 'Chidi', spending_limit: '1200000', reserved: '0', spent: '300000', revoked_at: null, expires_at: new Date(Date.now() + 3600000).toISOString()}]);
     if ((m = p.match(/^\/programmes\/([^/]+)\/tasks$/))) return reply(tasks[m[1]] ?? []);
     if (p === '/member/account') return reply({rewardPayoutEnabled: true, accounts: scenario === 'member' ? [{state: 'ready', network: 'pudge-testnet', accountKind: 'external_fiber', observedLocalShannons: '48200000', inboundCapacityShannons: '90000000', verifiedAt: new Date().toISOString()}] : [], rewards: {settled_lifetime_shannons: scenario === 'new' || scenario === 'public' ? '0' : '2500000', approved_unpaid_shannons: rewards.some(r => r.state === 'approved_unpaid') ? '5000000' : '0', payout_pending_shannons: '0', needs_reconciliation_shannons: '0'}});
+    if (p === '/member/account/verify-channel-closure') return reply({outputs: [{}], returnedShannons: '2399999472'});
+    if (p === '/member/account/confirm-closure') return reply({error: 'Account closure is not independently confirmed yet'}, 409);
     if (p === '/member/rewards') return reply(rewards);
     if (p === '/member/browser-wallet/settings') return reply({enabled: false});
     if (/^\/communities\/[^/]+\/members$/.test(p)) return reply([{id: uuid(5), display_name: 'Chidi'}, {id: uuid(6), display_name: 'Ngozi'}]);
@@ -266,8 +269,10 @@ export function installFixtures(requested: string) {
     if (/^\/communities\/[^/]+\/funding-grants$/.test(p) && method === 'POST') { granted = true; return reply({treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture', network_genesis: 'sample'}, 201); }
     if (/^\/communities\/[^/]+\/treasury-routes$/.test(p)) return reply([]);
     if (/^\/communities\/[^/]+\/treasuries$/.test(p)) return reply(scenario === 'organizer' || (scenario === 'campaign' && (granted || !new URLSearchParams(location.search).has('grant'))) ? [{treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture'}] : []);
-    if (p === '/commerce/profiles') return reply(scenario === 'provider' ? [{id: 'pf1', name: 'Northlight Studio', host_account_id: 'h1'}] : []);
-    if (p === '/commerce/provider-transports' || p === '/commerce/provider-accounts') return reply([]);
+    if (p === '/commerce/profiles') return reply(scenario === 'provider' ? [{id: 'pf1', name: 'Northlight Studio', host_account_id: 'h1'}] : enrolledProvider ? [{id: 'pf9', name: 'Fixture Studio', host_account_id: 'h9'}] : []);
+    if (p === '/commerce/provider-accounts') return reply(scenario === 'new' ? [{id: uuid(600), fiber_public_key: '02' + 'ab'.repeat(32), network: 'pudge-testnet'}] : []);
+    if (p === '/commerce/provider-transports') return reply(scenario === 'new' && !enrolledProvider ? [{id: 'pudge-gateway', destination: '02' + 'ab'.repeat(32), network: 'pudge-testnet', accountId: uuid(600)}] : []);
+    if (p === '/commerce/provider-enrollments' && method === 'POST') { if (body.transportId !== undefined || !body.accountId) return reply({error: 'Verified provider membership required'}, 400); enrolledProvider = true; return reply({id: 'pf9', name: body.name}, 201); }
     if ((m = p.match(/^\/tasks\/([^/]+)\/submissions$/))) return method === 'POST' ? reply({ok: true}) : reply([{id: 'sub1', display_name: 'Chidi', contribution: 'Found 3 keyboard traps in the agenda editor and drafted fixes.', state: 'submitted', reward_state: null}]);
     if ((m = p.match(/^\/commerce\/agreements\/([^/]+)\/planner-return$/))) return failPay || !agreements[m[1]] ? reply({error: 'Return is not available'}, 409) : reply({url: location.origin + '/app?fixture=' + scenario + '&returned=1'});
     if (p === '/commerce/agreements' && method === 'POST') {
@@ -309,7 +314,7 @@ export function installFixtures(requested: string) {
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles\/([^/]+)\/close$/)) && method === 'POST') {
       const c = cycles.find((x: any) => x.id === m![2]); if (!c) return reply({error: 'Incentive cycle unavailable'}, 409); c.closedAt = iso(0); return reply({id: c.id, closedAt: c.closedAt});
     }
-    if (p === '/commerce/merchant-benefits' && method === 'GET') return reply(passes.map(x => ({passId: x.passId, cycleId: x.cycleId, label: x.label, activity: 'purchase.completed', threshold: x.threshold, redeemBy: x.redeemBy, name: x.name, progress: x.progress, unlocked: x.progress >= x.threshold})));
+    if (p === '/commerce/merchant-benefits' && method === 'GET') return reply(passes.map(x => ({passId: x.passId, cycleId: x.cycleId, label: x.label, activity: 'purchase.completed', threshold: x.threshold, redeemBy: x.redeemBy, name: x.name, businessName: String(x.name).split(' · ')[0], progress: x.progress, unlocked: x.progress >= x.threshold})));
     if ((m = p.match(/^\/commerce\/merchant-benefits\/([^/]+)(?:\/(join|confirm|handoff))?$/))) {
       const cid = m[1], action = m[2] ?? 'status';
       let pass = action === 'confirm' ? passes.find(x => x.passId === body.passId) : passes.find(x => x.cycleId === cid);
@@ -317,10 +322,19 @@ export function installFixtures(requested: string) {
       if (!pass && action === 'join' && cyc) { pass = {passId: crypto.randomUUID(), cycleId: cid, label: cyc.label ?? cyc.activity, threshold: cyc.threshold, redeemBy: cyc.redeemBy, name: cyc.name, progress: 0, award: cyc.awardShannons, refs: [], ended: false}; passes.push(pass); cyc.participants++; }
       if (!pass && action === 'confirm' && cyc) { pass = {passId: body.passId, cycleId: cid, label: cyc.label ?? cyc.activity, threshold: cyc.threshold, redeemBy: cyc.redeemBy, name: cyc.name, progress: 0, award: cyc.awardShannons, refs: [], ended: false}; passes.push(pass); cyc.participants++; }
       if (!pass) return reply({error: 'Incentive cycle unavailable'}, 409);
-      if (action === 'confirm') { const ref = String(body.reference ?? '').trim().toLowerCase(); if (!ref) return reply({error: 'Invalid activation input'}, 400); if (!pass.refs.includes(ref) && pass.progress < pass.threshold) { pass.refs.push(ref); pass.progress++; if (cyc && pass.progress === pass.threshold) cyc.unlocked++; } }
+      let eventStatus = 'counted', alreadyCounted = false;
+      if (action === 'confirm') { const ref = String(body.reference ?? '').trim().toLowerCase(); if (!ref) return reply({error: 'Invalid activation input'}, 400);
+        const other = passes.find(x => x !== pass && x.cycleId === cid && x.refs.includes(ref)); if (other) return reply({error: 'Incentive event conflict'}, 409);
+        if (pass.refs.includes(ref)) { eventStatus = 'duplicate'; alreadyCounted = true; } else if (cyc && (cyc.closedAt || Date.parse(cyc.closesAt) <= Date.now())) eventStatus = 'closed'; else if (pass.progress >= pass.threshold) eventStatus = 'complete';
+        else { pass.refs.push(ref); pass.progress++; if (cyc && pass.progress === pass.threshold) cyc.unlocked++; } }
       const state = pass.ended ? 'expired' : pass.progress >= pass.threshold ? 'unlocked' : 'earning';
       if (action === 'handoff') { if (state !== 'unlocked') return reply({error: 'Incentive award required'}, 409); return reply({caseId: uuid(500), path: '/app/sponsored?fixture=sponsored&state=reward#handoff=fixture', expiresAt: iso(300e3), passId: pass.passId}); }
-      return reply({cycleId: pass.cycleId, passId: pass.passId, confirmationMode: 'merchant', activity: 'purchase.completed', label: pass.label, progress: pass.progress, threshold: pass.threshold, state, redeemBy: pass.redeemBy, awardShannons: pass.award ?? '1500000'});
+      return reply({...(action === 'confirm' ? {eventStatus, alreadyCounted} : {}), cycleId: pass.cycleId, passId: pass.passId, confirmationMode: 'merchant', activity: 'purchase.completed', label: pass.label, progress: pass.progress, threshold: pass.threshold, state, redeemBy: pass.redeemBy, awardShannons: pass.award ?? '1500000'});
+    }
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles\/([^/]+)\/passes$/))) {
+      if (!organizes(m[1])) return reply({error: 'Forbidden'}, 403);
+      const rows = passes.filter(x => x.cycleId === m![2]).map((x, i) => ({passId: x.passId, joinedAt: iso(-(i + 1) * 3600e3), progress: x.progress, threshold: x.threshold, unlocked: x.progress >= x.threshold}));
+      return reply({threshold: rows[0]?.threshold ?? 3, items: rows.map(({threshold, ...r}) => r), nextCursor: null});
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/integrations$/))) {
       const pr = Object.values(programmes).flat().find((x: any) => x.id === m![1]) as Json | undefined;

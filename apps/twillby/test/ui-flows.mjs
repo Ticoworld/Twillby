@@ -263,6 +263,8 @@ const flows = {
     await p.getByRole('button', {name: 'Confirm', exact: true}).click(); await p.getByText('Unlocked.').waitFor(); await s('unlocked');
     await p.getByRole('button', {name: 'Done'}).click();
     await p.getByText('1 of 5').first().waitFor(); await s('programme');
+    await p.getByRole('button', {name: /^Customers \(/}).first().click(); await p.getByText(/Pass ending/).first().waitFor(); await p.getByText('Unlocked', {exact: true}).first().waitFor(); await s('customers');
+    await p.getByRole('button', {name: 'Done'}).click();
   },
   async 'benefit-automated'(p, s) {
     await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer`);
@@ -307,6 +309,38 @@ const flows = {
     await p.getByText('Nothing needs attention').waitFor(); await s('empty');
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
     if (await p.getByRole('link', {name: 'Operator'}).count()) throw new Error('only operators see the Operator workspace');
+  },
+  async 'provider-enroll'(p, s) {
+    await p.goto(`${origin}/app/provider?fixture=new`);
+    await p.locator('summary', {hasText: 'Add payout account'}).click();
+    await p.getByText('Your account matches an approved service connection').waitFor(); await s('matched');
+    await p.getByLabel('Provider name').fill('Fixture Studio'); await p.getByRole('button', {name: 'Verify and enroll'}).click();
+    await p.getByText('Fixture Studio').first().waitFor(); await s('enrolled');
+  },
+  async 'channel-recovery'(p, s) {
+    // The owner connector runs on the person's own machine, so the browser talks to it directly. Fixture: a stateful stand-in.
+    let state = 'ChannelReady'; const id = '0x' + 'ab'.repeat(32), calls = [];
+    await p.route('http://127.0.0.1:18416/**', async r => { const path = new URL(r.request().url()).pathname;
+      const cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json'};
+      if (r.request().method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
+      calls.push(path);
+      if (path === '/channels') return r.fulfill({headers: cors, body: JSON.stringify({channels: [{id, state, localShannons: '2400000000', pendingCount: 0, closeTransactionHash: state === 'Closed' ? '0x' + 'cd'.repeat(32) : null}]})});
+      if (path === '/close') { state = 'ShuttingDown'; setTimeout(() => { state = 'Closed'; }, 1500); return r.fulfill({status: 202, headers: cors, body: JSON.stringify({channelId: id, state: 'checking'})}); }
+      return r.fulfill({status: 404, headers: cors, body: '{}'}); });
+    await p.goto(`${origin}/app/wallet?fixture=member`);
+    await p.evaluate(() => sessionStorage.setItem('twillby:external-wallet-session', 'fixture-token'));
+    await p.getByRole('button', {name: 'Account', exact: true}).click();
+    await p.locator('summary', {hasText: 'Close a payment channel and recover funds'}).click();
+    await p.getByText('This is not how you receive earnings.').waitFor(); await s('explained');
+    await p.getByRole('button', {name: 'Review my channels'}).click(); await p.getByText('Channel ending').waitFor(); await s('listed');
+    await p.getByRole('button', {name: 'Close this channel…'}).click(); await p.getByText('This cannot be undone').waitFor(); await s('confirm');
+    await p.getByRole('button', {name: 'Keep it open'}).click(); if (calls.includes('/close')) throw new Error('declining must not close anything');
+    await p.getByRole('button', {name: 'Close this channel…'}).click(); await p.getByRole('button', {name: 'Close to my CKB key'}).click();
+    await p.getByText('Closing', {exact: false}).first().waitFor(); await s('closing');
+    await p.getByRole('button', {name: 'Verify returned funds on CKB'}).waitFor({timeout: 15000}).catch(async e => { throw new Error((await p.locator('details.more[open]').last().innerText()).slice(0, 600) + ' // ' + calls.join(',')); });
+    await p.locator('.tag', {hasText: /^Closed$/}).waitFor({timeout: 15000}); // the page keeps checking while a close is in flight
+    await p.getByRole('button', {name: 'Verify returned funds on CKB'}).click(); await p.getByText(/returned to your CKB key, verified independently/).waitFor({timeout: 15000}); await s('verified');
+    if (calls.filter(c => c === '/close').length !== 1) throw new Error('closed more than once');
   },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
