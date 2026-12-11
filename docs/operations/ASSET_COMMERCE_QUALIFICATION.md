@@ -16,3 +16,11 @@ Programme 3d13dc6f-0815-4c00-9e79-f881aca284e3 published a fixed-price training 
 | Operator settlement | The exact asset group included the receipt principal and zero routing fee |
 
 This automated test called the product service functions against separate application and provider PostgreSQL databases. It seeded operator-admitted treasury and verified provider fixtures, used scoped product authorization and durable claims, and used real RPC for invoice, channel, payment and receipt verification. It reconstructed the payment adapter within the harness. Full process restart, deployed gateway and browser qualification are separate checks. [Reproduction harness](../../apps/twillby/test/qualify-asset-benefit-pudge.mjs)
+
+## Integrated CKB review
+
+Claude's 5700f2f is included in the fallback candidate at b41df9e. Public build cecc0d2 remains the qualified deployment. The browser-initiated cooperative recovery transaction and second-session receipt verification are recorded in CURRENT_STATE.md.
+
+The local frontend review backend on port 18963 applied 047 on top of 46 existing migrations. The consolidated candidate passed 76 unit tests and 15 PostgreSQL commerce and incentive tests. The CKB browser pass list, organizer confirmation and replay passed. Closing one unused simulated cycle released 60 CKB of programme headroom. A browser then published a new cycle and unlocked a 1.6 CKB benefit. That award could cover the 1 CKB live service. It was below the 5 CKB fixed-price resource, so the resource redemption check stopped at eligibility.
+
+This candidate still needs the combined CKB and SUSD browser review environment and deployed gateway restart qualification. The SUSD scratch exercise used a pinned zero-fee route and the current programme ledger's signed bigint range. The retained public CKB ledger, services and historical payment declarations were outside the change set.
