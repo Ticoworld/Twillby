@@ -164,7 +164,8 @@ export function Skeletons({rows = 3, h = 120}: {rows?: number; h?: number}) {
 }
 /** Page-shaped placeholder: a title line, a lead panel and a side column, so loading looks like where content will land. */
 export function PageSkeleton() {
-  return <div className="page" aria-busy="true" aria-label="Loading">
+  return <div className="page" role="status" aria-busy="true" aria-label="Loading">
+    <h1 style={{position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap'}}>Loading</h1>
     <div className="skel" style={{height: 38, width: 'min(280px,60%)', margin: '12px 0 26px'}} />
     <div className="split"><div className="col" style={{gap: 14}}>{[96, 96, 260].map((h, i) => <div key={i} className="skel" style={{height: h, animationDelay: i * 120 + 'ms'}} />)}</div>
       <div className="side"><div className="skel" style={{height: 190}} /><div className="skel" style={{height: 110, animationDelay: '150ms'}} /></div></div>

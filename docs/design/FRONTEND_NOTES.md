@@ -412,3 +412,13 @@ Not exercised: LiveKit media (the stack returns 503 for the media token, so the 
 
 ## v19: asset-aware screens
 Superseded the earlier assumed field names. See ASSET_FRONTEND_CONTRACT.md for the rules the UI follows (registry from /api/settlement-assets, `settlementAssetId`, `*Units`, strict money, scoped context, per-asset totals, unobserved is never zero).
+
+## v20: qualified against the combined stack (999cc86)
+Walked on the real CKB and SUSD review stack (founder, returning customer, SUSD provider, operator):
+- Funding shows only the treasury in the campaign's own asset; repeated provider names collapse to one with a count; "who can be paid in SUSD" reads from the server.
+- A token service never says "You pay". With no sponsor cover it reads "Needs <sponsor> cover" (token programmes are sponsor-funded only).
+- A benefit link (`?cycle=`) opens the campaign that owns the cycle, so a SUSD benefit confirms in the SUSD campaign.
+- Operator figure tiles size to their tile; long figures such as "50,500 CKB" no longer clip.
+- A running session with an unconfirmed block says "plus a block being confirmed" instead of implying nothing is owed.
+- Paired SUSD live session verified with synthetic media on the local stack: both sides see each other, block 1 shows "Payment pending" until Pudge confirms it.
+Not done by the frontend: the public CKB recovery receipt walkthrough (needs the protected public expert login) and the public-site LiveKit handoff (uses the protected public host account).

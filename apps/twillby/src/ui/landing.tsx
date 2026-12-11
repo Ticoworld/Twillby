@@ -148,6 +148,7 @@ const FAQ: [string, string][] = [
   ['How do I know it worked?', 'Your product reports it. That result is kept apart from what the customer or you say.'],
   ['What does it take to connect?', 'One key and one server call. The guide has copy-paste examples.'],
   ['Is this real money?', 'Not yet. Twillby runs on the Pudge test network with test funds.'],
+  ['Which currency are campaigns paid in?', 'Each campaign is paid in a single currency, chosen when it is funded, and every amount you see is in that currency. Today the public site uses CKB test funds.'],
 ];
 
 const P = ({k, c = ''}: {k: string; c?: string}) => <i className={`pt pt-${k} ${c}`} aria-hidden="true" />;

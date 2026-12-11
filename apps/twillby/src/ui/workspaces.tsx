@@ -36,6 +36,15 @@ export function Organizer() {
   const views = d.programmes.filter(v => v.community.role === 'organizer');
   const [sel, setSel] = useState(''), [create, setCreate] = useState(false);
   const tab = orgTab(search);
+  // A link to one benefit (`?cycle=`) opens the campaign that owns it, which may not be the first one.
+  const linkedCycle = new URLSearchParams(search).get('cycle');
+  useEffect(() => {
+    if (!linkedCycle || sel) return;
+    let live = true;
+    void Promise.all(views.map(async v => { try { return (await api<{id: string}[]>('/commerce/programmes/' + v.programme.id + '/activation/incentive-cycles')).some(c => c.id === linkedCycle) ? v.programme.id : ''; } catch { return ''; } }))
+      .then(ids => { const hit = ids.find(Boolean); if (live && hit) setSel(hit); });
+    return () => { live = false; };
+  }, [linkedCycle, views.map(v => v.programme.id).join(',')]);
   const view = views.find(v => v.programme.id === sel) ?? views[0];
   const {run, refresh, go} = useApp();
   // Same root element type as the full page below, so the campaign wizard keeps its state when the first campaign is created.
@@ -115,7 +124,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
     <div className="bench two">
       <Budget key={pid} id={pid} />
       <div className="col" style={{gap: 18}}>
-        <FundingPanel communityId={view.community.id} programmeId={pid} />
+        <FundingPanel communityId={view.community.id} programmeId={pid} assetId={view.programme.settlementAssetId} />
         <details className="panel more manage"><summary>Manage funding</summary><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></details>
       </div>
     </div>

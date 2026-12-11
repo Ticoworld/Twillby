@@ -24,13 +24,15 @@ async function read(community: string, t: Treasury): Promise<Reading> {
 }
 
 /** Where a campaign's money comes from, in plain terms, and who can be paid from it. Never shows a failed or pending reading as zero. */
-export function FundingPanel({communityId, programmeId}: {communityId: string; programmeId?: string}) {
+export function FundingPanel({communityId, programmeId, assetId}: {communityId: string; programmeId?: string; assetId?: string}) {
+  const treasuryAsset = useTreasuryAssetId();
   const f = useFetch(async () => {
     const list = await api<Treasury[]>(`/communities/${communityId}/treasuries`);
     return Promise.all(list.map(async t => ({t, r: await read(communityId, t)})));
   }, [communityId], 60000);
   if (f.loading && !f.value) return <div className="skel" style={{height: 110}} />;
-  const rows = f.value ?? [];
+  // A campaign draws on funding in its own asset only, so other treasuries of the community are not part of its picture.
+  const rows = (f.value ?? []).filter(({t, r}) => !assetId || ((r.kind === 'dedicated' ? r.d.settlementAssetId ?? r.d.asset : undefined) ?? treasuryAsset(t)) === assetId);
   if (!rows.length) return null;
   return <div className="panel funding" aria-label="Funding source">
     <div className="row between wrap"><h2 style={{margin: 0}}>Funding</h2><Button tone="soft" small onClick={() => void f.reload()}><Icon name="refresh" size={16} fill={false} />Check again</Button></div>
@@ -38,6 +40,9 @@ export function FundingPanel({communityId, programmeId}: {communityId: string; p
     {programmeId && <Receiving programmeId={programmeId} />}
   </div>;
 }
+
+/** Repeated names collapse to one with a count. */
+const names = (ps: {name: string}[]) => [...ps.reduce((m, p) => m.set(p.name, (m.get(p.name) ?? 0) + 1), new Map<string, number>())].map(([n, c]) => c > 1 ? `${n} (${c})` : n).join(', ');
 
 /** Which payout accounts can actually be paid in this campaign's asset. A service from anyone else cannot be published into it. */
 function Receiving({programmeId}: {programmeId: string}) {
@@ -50,9 +55,9 @@ function Receiving({programmeId}: {programmeId: string}) {
   const can = v.providers.filter(p => p.canReceive), cannot = v.providers.filter(p => !p.canReceive);
   return <div className="fund-src" aria-label="Who can be paid">
     <b>Who can be paid in {asset?.symbol ?? 'this asset'}</b>
-    {can.length ? <p className="small" style={{margin: 0}}>{can.map(p => p.name).join(', ')} can receive it{can.some(p => !p.hasPublishedService) ? '. Invite an expert on the Experts tab to publish a service.' : '.'}</p>
+    {can.length ? <p className="small" style={{margin: 0}}>{names(can)} can receive it{can.some(p => !p.hasPublishedService) ? '. Invite an expert on the Experts tab to publish a service.' : '.'}</p>
       : <p className="notice warn" role="status" style={{margin: 0}}><Icon name="alert" size={18} fill={false} /><span>No provider can receive {asset?.symbol ?? 'this asset'} yet, so no service can be offered in this campaign. Ask the Twillby team to enable it for an expert's payout account.</span></p>}
-    {cannot.length > 0 && <p className="small muted" style={{margin: 0}}>Not enabled yet: {cannot.map(p => p.name).join(', ')}.</p>}
+    {cannot.length > 0 && <p className="small muted" style={{margin: 0}}>Not enabled yet: {names(cannot)}.</p>}
   </div>;
 }
 
