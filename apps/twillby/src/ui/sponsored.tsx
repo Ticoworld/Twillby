@@ -13,7 +13,7 @@ const Doc = lazy(() => import('./doc.js'));
 const S = '/sponsored';
 
 type Allowance = {offers?: {offer_id: string; spending_limit: string; spent: string; reserved: string}[]; id: string; remaining: string; expires_at: string; spending_limit: string; spent: string; reserved: string; revoked_at: string | null};
-type Case = {settlementAssetId?: string; caseId: string; programmeId: string; sponsorName: string; programmeName: string; returnUrl: string | null; expiresAt: string; blocker: Blocker; allowance: Allowance; offers: Offer[]; verifiedAt: string | null; maxFeeShannons?: string; maxFeeUnits?: string; incentive?: {name: string; activity: string; label?: string; progress: number; threshold: number; redeemBy: string} | null};
+type Case = {activeAgreement?: {id: string} | null; settlementAssetId?: string; caseId: string; programmeId: string; sponsorName: string; programmeName: string; returnUrl: string | null; expiresAt: string; blocker: Blocker; allowance: Allowance; offers: Offer[]; verifiedAt: string | null; maxFeeShannons?: string; maxFeeUnits?: string; incentive?: {name: string; activity: string; label?: string; progress: number; threshold: number; redeemBy: string} | null};
 type Gate = 'loading' | 'ready' | 'ended' | 'link';
 
 /** A benefit case is a sponsored case opened after a customer completed the sponsor's qualifying activity. The server names it in `incentive`; until it does, the fixed wording of the issue identifies it. */
@@ -69,7 +69,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
   const b = c.blocker, t = taskPhase(b);
   const phase = t.phase === 'working' ? 'help' : t.phase;
   const at = STEPS.findIndex(([k]) => k === phase);
-  const focus = t.active ?? t.delivered ?? b.assistance.filter(a => a.state !== 'failed').at(-1);
+  const focus = (c.activeAgreement && b.assistance.find(a => a.id === c.activeAgreement?.id)) || t.active || t.delivered || b.assistance.filter(a => a.state !== 'failed').at(-1);
   const left = BigInt(c.allowance.remaining);
   const fee = BigInt(c.maxFeeUnits ?? c.maxFeeShannons ?? '0');
   const gone = !!c.allowance.revoked_at || Date.parse(c.allowance.expires_at) <= Date.now();
@@ -193,13 +193,11 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
   const stopped = useRef(false), consenting = useRef(false), cur = useRef<any>(null);
   const get = async () => { const r = await api<any>(S + '/commerce/agreements/' + id); cur.current = r; setA(r); if (['stopping', 'finished', 'failed'].includes(r.state)) { consenting.current = false; setMedia(null); } return r; };
   useEffect(() => {
-    consenting.current = sessionStorage.getItem('twillby:sponsored-consent:' + id) === 'yes';
+    consenting.current = false;
     void get().catch(() => {});
     const poll = setInterval(() => { if (!['finished', 'failed'].includes(cur.current?.state)) void get().then(() => reload()).catch(() => {}); setTick(x => x + 1); }, 2000);
     const beat = setInterval(() => { if (consenting.current && !stopped.current) void api(S + '/commerce/agreements/' + id + '/consent', 'POST', {}).catch(() => { consenting.current = false; setMedia(null); }); }, 750);
-    const leave = () => { if (consenting.current && !stopped.current) { stopped.current = true; navigator.sendBeacon('/api' + S + '/commerce/agreements/' + id + '/stop', new Blob(['{}'], {type: 'application/json'})); } };
-    window.addEventListener('pagehide', leave);
-    return () => { clearInterval(poll); clearInterval(beat); window.removeEventListener('pagehide', leave); };
+    return () => { clearInterval(poll); clearInterval(beat); };
   }, [id]);
   const challenge = sessionStorage.getItem('twillby:planner:' + id), settled = a?.state === 'finished' && a.units?.some((u: any) => u.state === 'settled');
   const returning = useRef(false);
@@ -209,10 +207,12 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
   const act = async (fn: () => Promise<unknown>) => { setBusy(true); await run(fn); setBusy(false); };
   const refresh = async () => { await get(); await reload(); };
   const join = () => act(async () => {
-    stopped.current = false; await api(S + '/commerce/agreements/' + id + '/start', 'POST', {}); consenting.current = true; sessionStorage.setItem('twillby:sponsored-consent:' + id, 'yes');
-    setMedia(await api(S + '/commerce/agreements/' + id + '/media-token', 'POST', {})); await refresh();
+    stopped.current = false;
+    const token = await api(S + '/commerce/agreements/' + id + '/media-token', 'POST', {});
+    await api(S + '/commerce/agreements/' + id + '/start', 'POST', {});
+    consenting.current = true; setMedia(token); await refresh();
   });
-  const stop = () => act(async () => { stopped.current = true; consenting.current = false; setMedia(null); sessionStorage.removeItem('twillby:sponsored-consent:' + id); await api(S + '/commerce/agreements/' + id + '/stop', 'POST', {}); await refresh(); });
+  const stop = () => act(async () => { stopped.current = true; consenting.current = false; setMedia(null); await api(S + '/commerce/agreements/' + id + '/stop', 'POST', {}); await refresh(); });
   const late = unit?.outcome_deadline && !unit.delivery && !terminal && Date.parse(unit.outcome_deadline) < Date.now();
   const secs = unit?.outcome_deadline ? Math.max(0, Math.ceil((Date.parse(unit.outcome_deadline) - Date.now()) / 1000)) : 0;
   const decide = (decision: 'settle' | 'cancel') => act(async () => { await api(S + '/commerce/units/' + unit.id + '/decision', 'POST', {decision}); await refresh(); });
@@ -228,7 +228,7 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
       <div className="sp-stats"><span><small>Used so far</small><b className="num">{money(a.spent_shannons)}</b>{(a.units ?? []).some((u: any) => !['settled', 'failed'].includes(u.state)) && <small>plus a block being confirmed</small>}</span><span><small>Most it can cost</small><b className="num">{money(a.cap_shannons)}</b></span></div>
       <div className="row wrap">{a.state !== 'stopping' && <Button tone={media ? 'line' : 'primary'} busy={busy} onClick={() => void join()}>{media ? 'Reconnect audio' : a.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
         {a.state !== 'stopping' && <Button tone="danger" busy={busy} onClick={() => void stop()}><Icon name="stop" size={18} fill={false} />End session</Button>}</div>
-      {media?.url && <div className="lk" style={{marginTop: 14}}><Suspense fallback={<div className="skel" style={{height: 300}} />}><Room url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (consenting.current && !stopped.current) void stop(); }} /></Suspense></div>}
+      {media?.url && <div className="lk" style={{marginTop: 14}}><Suspense fallback={<div className="skel" style={{height: 300}} />}><Room url={media.url} token={media.token} onDisconnected={() => { consenting.current = false; setMedia(null); }} /></Suspense></div>}
     </>}
 
     {kind === 'review' && a.state === 'authorized' && <form className="form" onSubmit={e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget).entries()); void act(async () => {

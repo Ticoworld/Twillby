@@ -159,24 +159,40 @@ function Recovery({act, busy, reload, notify, summary, guard, linkErr}: {act: (f
   </details>;
 }
 
+/** An approved funding route offered to this organizer. `enrollmentCodeRequired: false` means the route is claimed by proving control of the matching Pudge account instead of a code. */
+type Route = {id: string; custodyDescription: string; settlementAssetId?: string; enrollmentCodeRequired?: boolean; pudgeDepositAddress?: string};
+
 /* Treasury enrollment + funded programme creation (organizer). */
 export function TreasuryPanel({communityId, run, refresh, compact}: {communityId: string; run: Run; refresh: () => Promise<void>; compact?: boolean}) {
   const t = useFetch(() => api<any[]>('/communities/' + communityId + '/treasuries'), [communityId]);
   const treasuries = t.value ?? [];
-  const eligible = useFetch(() => api<{id: string; custodyDescription: string; settlementAssetId?: string}[]>('/communities/' + communityId + '/treasury-routes'), [communityId]);
+  const eligible = useFetch(() => api<Route[]>('/communities/' + communityId + '/treasury-routes'), [communityId]);
   const routes = eligible.value ?? [];
   const [busy, act] = useAction(run);
   const {get} = useAssets(), treasuryAsset = useTreasuryAssetId();
-  const [tid, setTid] = useState('');
+  const [tid, setTid] = useState(''), [routeId, setRouteId] = useState('');
   const chosen = treasuries.find(x => x.treasury_id === tid) ?? treasuries[0], chosenAsset = get(treasuryAsset(chosen));
   const symOf = (id?: string) => get(id)?.symbol ?? 'an unknown asset';
   const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
   return <div className="col">
-    <details className="more" open={compact ? undefined : !treasuries.length && !t.loading}><summary>{treasuries.length ? 'Treasury connected' : compact ? 'I have a route ID and code' : 'Connect a funding treasury'}</summary>
-      <p className="small muted">On Pudge testnet, campaign funds come from a treasury account the Twillby operator verifies and admits. The operator gives you a <b>route ID</b> and a one-time <b>enrollment code</b>. Paste them here once and the campaign can draw on that treasury. Funds stay under the disclosed operator&apos;s control, and your customers never touch them.</p>
-      <form className="form" style={{marginTop: 10}} onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/treasury-enrollments', 'POST', d); await t.reload(); }); }}>
-        {routes.length ? <label className="field">Available treasury<select name="routeId">{routes.map(route => <option key={route.id} value={route.id}>{route.custodyDescription}{route.settlementAssetId && route.settlementAssetId !== 'CKB' ? ' · paid in ' + symOf(route.settlementAssetId) : ''}</option>)}</select></label> :
-        <label className="field">Route ID from the operator<input name="routeId" required /></label>}<label className="field">One-time enrollment code<input name="code" type="password" autoComplete="off" required /></label><Button tone="soft" busy={busy}>Enroll treasury</Button></form>
+    <details className="more" open={compact ? undefined : !treasuries.length && !t.loading}><summary>{treasuries.length ? 'Funding account connected' : compact ? 'Connect a funding account' : 'Connect a funding account'}</summary>
+      <ol className="small muted" style={{margin: '8px 0 0', paddingLeft: 20, display: 'grid', gap: 4}}>
+        <li><b>Prove the account is yours.</b> {routes.some(r => r.enrollmentCodeRequired === false) ? 'Your Pudge account is verified, so the routes below are claimed without a code.' : 'Verify your Pudge account on the Funds page, or use the route ID and one-time code the Twillby team gives you.'}</li>
+        <li><b>Choose an approved route.</b> A route is a funding account the Twillby team has checked and admitted. It fixes the currency your campaign is paid in.</li>
+        <li><b>Add funds, then wait.</b> A deposit only counts once the payment network shows spendable capacity. That can take a few minutes, and the Funding panel says when it is ready.</li>
+        <li><b>Make sure an expert can be paid.</b> Services in this currency need a provider who has enabled it. The Funding panel lists who can.</li>
+      </ol>
+      {(() => {
+        const chosenRoute = routes.find(r => r.id === routeId) ?? routes[0];
+        const needsCode = routes.length ? chosenRoute?.enrollmentCodeRequired !== false : true;
+        return <form className="form" style={{marginTop: 10}} onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/treasury-enrollments', 'POST', needsCode ? d : {routeId: d.routeId}); await t.reload(); }); }}>
+          {routes.length ? <label className="field">Approved funding route<select name="routeId" value={chosenRoute?.id} onChange={e => setRouteId(e.target.value)}>{routes.map(route => <option key={route.id} value={route.id}>{route.custodyDescription}{route.settlementAssetId && route.settlementAssetId !== 'CKB' ? ' · paid in ' + symOf(route.settlementAssetId) : ' · paid in CKB'}</option>)}</select></label> :
+          <><p className="notice" role="status" style={{margin: 0}}><Icon name="clock" size={18} fill={false} /><span><b>No approved route for your account yet.</b> If the Twillby team gave you a route ID and code, enter them below. Otherwise verify your Pudge account first and check again.</span></p>
+          <label className="field">Route ID from Twillby<input name="routeId" required /></label></>}
+          {needsCode ? <label className="field">One-time enrollment code<input name="code" type="password" autoComplete="off" required /></label>
+            : <p className="small muted" style={{margin: 0}}>No code needed. Twillby checks that your verified Pudge account matches this route{chosenRoute?.settlementAssetId && chosenRoute.settlementAssetId !== 'CKB' ? ' and that it holds ' + symOf(chosenRoute.settlementAssetId) : ''}.</p>}
+          <Button tone="soft" busy={busy}>Connect this account</Button></form>;
+      })()}
       {treasuries.map(x => <details key={x.treasury_id} style={{marginTop: 10}}><summary className="small">Custody details</summary><p className="small muted">{x.custody_description}. Campaigns funded from it are paid in {symOf(treasuryAsset(x))}.</p><code>{x.node_public_key}</code></details>)}
     </details>
     {treasuries.length > 0 && <details className="more"><summary>New funded programme</summary>

@@ -35,7 +35,11 @@ const route=(run:(req:express.Request)=>Promise<unknown>)=>async(req:express.Req
 app.get('/profile',route(async()=>({destination:String(node.pubkey).replace(/^0x/,''),network:network.code,settlementAssetId:asset?.id??'CKB',supportedModes,publicMediaReady:await media.publicReady(),service:'Twillby Sessions and Reviews',custody:'Independent team-operated provider; human outcome decisions are not cryptographic proof of quality'})));
 app.post('/enrollment-proof',route(async req=>{
  const description=String(req.body.description);if(!/^Twillby provider enrollment [0-9a-f-]{36} [0-9a-f-]{36}$/.test(description))throw Error('Invalid enrollment challenge');
- const invoice=await invoices('new_invoice',[{amount:'0x1',description,currency:network.currency,expiry:'0x258',hash_algorithm:'sha256',allow_mpp:false}]);return {invoice:invoice.invoice_address};
+ const proofAsset=req.body.settlementAssetId??'CKB';
+ if(proofAsset!=='CKB'&&proofAsset!==asset?.id)throw Error('Unapproved enrollment asset');
+ const tokenFields=asset&&proofAsset===asset.id?{udt_type_script:asset.script,allow_trampoline_routing:false}:{};
+ const invoice=await invoices('new_invoice',[{amount:'0x1',description,currency:network.currency,expiry:'0x258',hash_algorithm:'sha256',allow_mpp:false,...tokenFields}]);
+ return {invoice:invoice.invoice_address};
 }));
 app.post('/resources',route(req=>service.publishResource(String(req.body.host),req.body.title,req.body.markdown)));
 app.post('/agreements',route(req=>{

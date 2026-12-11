@@ -26,7 +26,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    if(message==='Organizer access required'||message==='Activation outcome authority required')return res.status(403).json({error:message});
    if(['Incentive cycle unavailable','Activation campaign unavailable','Activation invitation unavailable','Customer allowance unavailable','Activation blocker unavailable','Activation agreement link unavailable'].includes(message))return res.status(404).json({error:message});
    if(['Incentive event conflict','Incentive award required','Incentive cycle conflict','Programme allocation exceeded','Activation offers unavailable','Customer allowance unavailable or exhausted','Revoke the redeemed customer allowance','Treasury capacity exceeded'].includes(message))return res.status(409).json({error:message});
-   const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid settlement base units','Settlement amount exceeds ledger range','Conflicting settlement amounts','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Commercial settlement asset unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
+   const safe=['Personal service payments are not qualified','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid settlement base units','Settlement amount exceeds ledger range','Conflicting settlement amounts','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Commercial settlement asset unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Resume the existing session','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
    return res.status(message==='Organizer access required'||message==='Responsible provider required'||message==='Outcome authority required'?403:safe?409:503).json({error:safe?message:'Service temporarily unavailable. Your original request and receipt are preserved.'});
   }
  };
@@ -161,20 +161,20 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.post('/owner-challenges',route(async(req,res,user)=>{if(!ownerEnabled()||config.publicPreview)throw Error('Personal service payments are not qualified');return res.status(201).json(await walletConnectionChallenge(pool,user,config.network??'isolated-devnet',config.origin!,req.body,config.ownerEndpoints!));}));
  router.post('/owner-connect',route(async(req,res,user)=>{if(!ownerEnabled()||config.publicPreview)throw Error('Personal service payments are not qualified');return res.status(201).json(await connectOwnerWallet(pool,config.decoder!,user,text(req.body.challengeId,36),text(req.body.invoice,10000),config.browserOwnerEndpoint));}));
  router.post('/agreements/:id/owner-grant',route(async(req,res,user)=>{if(!ownerEnabled())throw Error('Personal service payments are not qualified');return res.json(await attachOwnerGrant(pool,user,String(req.params.id),req.body,config.origin!,config.genesis!));}));
- router.get('/provider-accounts',route(async(_req,res,user)=>res.json((await pool.query("SELECT id,fiber_public_key,network FROM member_payment_accounts WHERE member_id=$1 AND control_verified_at IS NOT NULL AND state<>'closed' AND superseded_at IS NULL",[user])).rows)));
+ router.get('/provider-accounts',route(async(_req,res,user)=>res.json((await pool.query("SELECT id,fiber_public_key,network FROM member_payment_accounts WHERE member_id=$1 AND control_verified_at IS NOT NULL AND state IN ('ready','provisioning') AND superseded_at IS NULL",[user])).rows)));
  router.get('/provider-transports',route(async(_req,res,user)=>{
   res.set('Cache-Control','no-store');
   const {rows}=await pool.query(`SELECT id,fiber_public_key,network FROM member_payment_accounts
-   WHERE member_id=$1 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state<>'closed'`,[user]);
+   WHERE member_id=$1 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state IN ('ready','provisioning')`,[user]);
   const transports=(config.transports??[]).flatMap(t=>rows.filter(
    account=>account.fiber_public_key===t.destination&&account.network===t.network
-  ).map(account=>({id:t.id,destination:t.destination,network:t.network,accountId:account.id})));
+  ).map(account=>({id:t.id,destination:t.destination,network:t.network,accountId:account.id,settlementAssetId:t.proof?.asset??'CKB'})));
   return res.json(transports);
  }));
  router.post('/provider-enrollments',route(async(req,res,user)=>{
   const accountId=text(req.body.accountId,36);
   const account=(await pool.query(`SELECT fiber_public_key,network FROM member_payment_accounts
-   WHERE id=$1 AND member_id=$2 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state<>'closed'`,[accountId,user])).rows[0];
+   WHERE id=$1 AND member_id=$2 AND control_verified_at IS NOT NULL AND superseded_at IS NULL AND state IN ('ready','provisioning')`,[accountId,user])).rows[0];
   if(!account||!config.decoder)throw Error('Verified provider membership required');
   const matches=(config.transports??[]).filter(t=>t.destination===account.fiber_public_key&&t.network===account.network);
   const transport=req.body.transportId===undefined&&matches.length===1?matches[0]:matches.find(t=>t.id===req.body.transportId);
