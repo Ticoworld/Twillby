@@ -5,7 +5,7 @@ import {Icon} from './art.js';
 import {explain} from './activation.js';
 import {Button, Empty, Segmented, money, useApp, useAction, useFetch} from './core.js';
 import {api} from '../api.js';
-import {ConfirmPanel, CycleCard, PassPreview, SharePanel, phaseOf, type Cycle} from './merchant.js';
+import {ConfirmPanel, CycleCard, PassList, PassPreview, SharePanel, phaseOf, type Cycle} from './merchant.js';
 
 import {when} from './merchant.js';
 /** What a business can reward. The key is the stable name its own server reports; the sentence is what customers read. */
@@ -74,7 +74,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
   const budget = useFetch(() => api<any>('/commerce/programmes/' + pid + '/budget'), [pid]);
   const server = useFetch(() => api<Cycle[]>('/commerce/programmes/' + pid + '/activation/incentive-cycles'), [pid], 20000);
   const q = new URLSearchParams(search);
-  type Panel = {k: 'home'} | {k: 'new'; repeat?: Cycle} | {k: 'confirm'; cycle?: string; pass?: string} | {k: 'share'; cycle: Cycle} | {k: 'code'; cycle: Cycle; secret?: string};
+  type Panel = {k: 'home'} | {k: 'new'; repeat?: Cycle} | {k: 'confirm'; cycle?: string; pass?: string} | {k: 'share'; cycle: Cycle} | {k: 'passes'; cycle: Cycle} | {k: 'code'; cycle: Cycle; secret?: string};
   const [panel, setPanel] = useState<Panel>(q.get('pass') ? {k: 'confirm', cycle: q.get('cycle') ?? undefined, pass: q.get('pass') ?? undefined} : {k: 'home'});
   const list = server.value ?? [];
   const path = '/commerce/programmes/' + pid + '/activation/incentive-cycles';
@@ -96,6 +96,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
     {panel.k === 'new' && <NewBenefit key={panel.repeat?.id ?? 'new'} {...{view, offers, fee, room, business, path}} repeat={panel.repeat} onCancel={back}
       onMade={(cycle) => { reloadAll(); setPanel(cycle.confirmationMode === 'merchant' ? {k: 'share', cycle} : {k: 'code', cycle, secret: cycle.secret}); }} copy={copy} />}
     {panel.k === 'confirm' && <ConfirmPanel cycles={openMerchant} start={panel} onClose={back} />}
+    {panel.k === 'passes' && <PassList programmeId={pid} cycle={panel.cycle} onClose={back} onConfirm={passId => setPanel({k: 'confirm', cycle: panel.cycle.id, pass: passId})} />}
     {panel.k === 'share' && <><p className="confirm-ok" role="status"><Icon name="check" size={22} /><span><b>Your benefit is live.</b> {money(String(BigInt(panel.cycle.awardShannons) * BigInt(panel.cycle.maxAwards)))} is set aside from your campaign budget. Invite customers below, then confirm their visits as they happen.</span></p>
       <SharePanel cycle={panel.cycle} business={business} onClose={back} /></>}
     {panel.k === 'code' && <ConnectPanel cycle={panel.cycle} secret={panel.secret} copy={copy} onClose={back} />}
@@ -112,7 +113,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
       {list.length > 0 && <div className="mstats mcard" aria-label="All benefits"><div><b>{totals.customers}</b><small>customers started</small></div><div><b>{totals.unlocked}</b><small>benefits unlocked</small></div><div><b className="num">{money(String(totals.spent))}</b><small>spent so far</small></div><div><b className="num">{room !== null ? money(String(room > 0n ? room : 0n)) : '—'}</b><small>budget still free</small></div></div>}
       {(() => {
         const card = (c: Cycle) => <CycleCard key={c.id} c={c} business={business} busy={busy}
-          onConfirm={() => setPanel({k: 'confirm', cycle: c.id})} onShare={() => setPanel({k: 'share', cycle: c})} onCode={() => setPanel({k: 'code', cycle: c})}
+          onConfirm={() => setPanel({k: 'confirm', cycle: c.id})} onShare={() => setPanel({k: 'share', cycle: c})} onCode={() => setPanel({k: 'code', cycle: c})} onPasses={() => setPanel({k: 'passes', cycle: c})}
           onRepeat={() => setPanel({k: 'new', repeat: c})}
           onClose={() => { if (window.confirm('Stop new progress for this benefit? Customers who already unlocked can still use theirs, and unused places are released.')) void act(async () => { await api(path + '/' + c.id + '/close', 'POST', {}); reloadAll(); }); }} />;
         const live = list.filter(c => !['ended', 'stopped'].includes(phaseOf(c))), past = list.filter(c => ['ended', 'stopped'].includes(phaseOf(c)));

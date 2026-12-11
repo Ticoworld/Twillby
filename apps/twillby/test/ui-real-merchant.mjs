@@ -14,7 +14,7 @@ await F.getByRole('heading',{name:'Bring customers back with a benefit they earn
 await F.getByRole('button',{name:/New benefit|Create the first benefit/}).first().click();
 await F.getByRole('button',{name:'Come back and use the product'}).click();
 await F.getByLabel('What customers see').fill('Visit the shop');
-await F.getByLabel('How many times').fill('3');await F.getByLabel('Most each customer can use (CKB)').fill('20');await F.getByLabel('Customers who can unlock').fill('3');
+await F.getByLabel('How many times').fill('3');await F.getByLabel('Most each customer can use (CKB)').fill('0.002');await F.getByLabel('Customers who can unlock').fill('3');
 await shot(F,'1-form');
 await F.getByRole('button',{name:'Publish benefit'}).click();
 await F.getByText('Your benefit is live.').waitFor({timeout:30000});await shot(F,'2-share');
@@ -33,13 +33,13 @@ await C.getByText('2 more times to unlock').first().waitFor({timeout:15000});con
 await F.getByLabel('Customer’s pass').fill(confirmUrl);await F.getByRole('button',{name:'Confirm',exact:true}).click();await F.getByText('is at 2 of 3').waitFor();
 await F.getByLabel('Customer’s pass').fill(confirmUrl);await F.locator('summary',{hasText:'Receipt or order number'}).click();await F.getByLabel('Optional').fill('receipt-9001');await F.getByRole('button',{name:'Confirm',exact:true}).click();await F.getByText('Unlocked.').waitFor();
 await F.getByLabel('Customer’s pass').fill(confirmUrl);await F.getByLabel('Optional').fill('RECEIPT-9001');await F.getByRole('button',{name:'Confirm',exact:true}).click();
-await F.getByText(/Already counted|Everything|Unlocked/).first().waitFor();await shot(F,'6-unlocked');
+await F.getByText('Already counted.').waitFor();console.log('server reported duplicate (eventStatus)');await shot(F,'6-unlocked');
 await C.getByRole('heading',{name:'You unlocked a benefit'}).waitFor({timeout:15000});await shot(C,'7-unlocked');console.log('customer unlocked');
 await C.getByRole('button',{name:'Choose a service'}).click();
 await C.getByRole('heading',{name:/You unlocked help paid for by/}).waitFor({timeout:20000});await shot(C,'8-redeem');
 await C.getByRole('button',{name:'Use'}).first().click();await C.getByText('Your guide').first().waitFor({timeout:40000});await shot(C,'9-used');console.log('benefit used');
 // home lists the pass
 await C.goto(ui+'/app');await C.getByText('Visit the shop').first().waitFor({timeout:15000});await shot(C,'10-home');
-await F.getByRole('button',{name:'Done'}).click();await F.getByText(/1 of 3/).first().waitFor({timeout:20000});await shot(F,'11-programme');
+await F.getByRole('button',{name:'Done'}).click();await F.getByRole('button',{name:/^Customers \(/}).first().click();await F.getByText(/Pass ending/).first().waitFor({timeout:20000});await F.getByText('Unlocked',{exact:true}).first().waitFor();await shot(F,'12-customers');console.log('organizer pass list ok');await F.getByRole('button',{name:'Done'}).click();await F.getByText(/1 of 3/).first().waitFor({timeout:20000});await shot(F,'11-programme');
 console.log('programme',await F.locator('.mcard').first().innerText().then(t=>t.replace(/\n+/g,' | ').slice(0,300)));
 await b.close();
