@@ -11,6 +11,7 @@ import {Landing} from './landing.js';
 import {Communities, ContributionPage, Explore, Home, ServicePage} from './member-pages.js';
 import {Money} from './money-page.js';
 import {PassPage, PassesPage} from './passes.js';
+import {OP_NAV, Operator, opTab, useOperatorAccess} from './operator.js';
 import {ORG_NAV, Organizer, Provider, orgTab} from './workspaces.js';
 const Sponsored = lazy(() => import('./sponsored.js'));
 import './ui.css';
@@ -46,7 +47,7 @@ function Shell({member}: {member: Member}) {
   const section = seg[2] ?? 'home';
   const payout = section === 'wallet' && new URLSearchParams(search).get('for') === 'payout';
   const hosting = section === 'communities' && seg[6] === 'activity' && !!data?.programmes.some(v => v.activity.some(x => x.id === seg[7] && x.host_id === member.id));
-  const mode = section === 'organizer' ? 'campaigns' : section === 'provider' || payout || hosting ? 'expert' : 'customer';
+  const mode = section === 'operator' ? 'operator' : section === 'organizer' ? 'campaigns' : section === 'provider' || payout || hosting ? 'expert' : 'customer';
   const isFounder = !!data?.communities.some(c => c.role === 'organizer');
   // A founder signs in to run a campaign, not to buy help: open the campaign workspace unless they chose the customer view or already use help themselves.
   useEffect(() => {
@@ -55,22 +56,23 @@ function Shell({member}: {member: Member}) {
     if (!chose) go('/app/organizer');
   }, [data, path, isFounder, mine.length]);
   const isExpert = !!data?.programmes.some(v => v.offers.some(o => o.host_id === member.id));
-  const multi = isFounder || isExpert || mode !== 'customer';
+  const operator = useOperatorAccess();
+  const multi = isFounder || isExpert || operator || mode !== 'customer';
   const tab = orgTab(search);
   // A customer who has not used any help yet sees only what they can act on: Home and Find help. Sponsors and Funds appear once they matter.
   const seasoned = mine.length > 0 || !!data?.personalReady;
   const customerNav = seasoned ? NAV : NAV.slice(0, 2);
-  const items: readonly (readonly [string, string, string])[] = mode === 'campaigns' ? ORG_NAV.map(([k, label, icon]) => [label, '/app/organizer' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'expert' ? EXPERT_NAV : customerNav;
-  const active = mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (payout ? 1 : 0) : section === 'explore' || (section === 'communities' && seg[6] === 'services') ? 1 : section === 'communities' && (seg[6] === 'activity') ? 0 : (section === 'communities' || section === 'join') && seasoned ? 2 : section === 'wallet' && seasoned ? 3 : (section === 'communities' || section === 'join' || section === 'wallet') ? -1 : 0;
-  const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', benefit: 'Pass', benefits: 'Passes', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk'} as Record<string, string>)[section] ?? 'Home';
+  const items: readonly (readonly [string, string, string])[] = mode === 'operator' ? OP_NAV.map(([k, label, icon]) => [label, '/app/operator' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'campaigns' ? ORG_NAV.map(([k, label, icon]) => [label, '/app/organizer' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'expert' ? EXPERT_NAV : customerNav;
+  const active = mode === 'operator' ? OP_NAV.findIndex(([k]) => k === opTab(search)) : mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (payout ? 1 : 0) : section === 'explore' || (section === 'communities' && seg[6] === 'services') ? 1 : section === 'communities' && (seg[6] === 'activity') ? 0 : (section === 'communities' || section === 'join') && seasoned ? 2 : section === 'wallet' && seasoned ? 3 : (section === 'communities' || section === 'join' || section === 'wallet') ? -1 : 0;
+  const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', benefit: 'Pass', benefits: 'Passes', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk', operator: 'Operator'} as Record<string, string>)[section] ?? 'Home';
   useEffect(() => { document.title = pageName + ' · Twillby'; }, [pageName]);
-  const home = mode === 'campaigns' ? '/app/organizer' : mode === 'expert' ? '/app/provider' : '/app';
+  const home = mode === 'operator' ? '/app/operator' : mode === 'campaigns' ? '/app/organizer' : mode === 'expert' ? '/app/provider' : '/app';
   const chooseCustomer = () => { try { sessionStorage.setItem(CUSTOMER_VIEW, '1'); } catch { /* private mode */ } };
-  const nav = (cls: string) => <nav className={cls} aria-label={mode === 'campaigns' ? 'Campaign' : mode === 'expert' ? 'Expert desk' : 'Main'} style={{['--n' as string]: items.length} as React.CSSProperties}>
+  const nav = (cls: string) => <nav className={cls} aria-label={mode === 'operator' ? 'Operator' : mode === 'campaigns' ? 'Campaign' : mode === 'expert' ? 'Expert desk' : 'Main'} style={{['--n' as string]: items.length} as React.CSSProperties}>
     <span className="pill" style={{['--py' as string]: Math.max(active, 0) * 62 + 'px', ['--px' as string]: Math.max(active, 0) * 100 + '%', opacity: active < 0 ? 0 : 1} as React.CSSProperties} />
     {items.map(([label, url, icon], i) => <a key={url} href={url} aria-current={i === active ? 'page' : undefined}><Icon name={icon as never} size={22} fill={i === active} /><span>{label}</span></a>)}
   </nav>;
-  const spaces = [['Campaigns', '/app/organizer', 'campaigns'], ['Expert desk', '/app/provider', 'expert'], ['Customer view', '/app', 'customer']] as const;
+  const spaces: readonly (readonly [string, string, string])[] = [['Campaigns', '/app/organizer', 'campaigns'], ['Expert desk', '/app/provider', 'expert'], ...(operator ? [['Operator', '/app/operator', 'operator'] as const] : []), ['Customer view', '/app', 'customer']];
   return <div className={'shell mode-' + mode}>
     <aside className="rail" aria-label="Twillby"><a href={home} aria-label="Twillby home" className="brand"><Mark size={34} /></a>{nav('nav')}<div className="spacer" />
       {multi && <div className="roles" role="group" aria-label="Switch workspace"><span className="roles-h">Workspace</span>{spaces.map(([label, url, m]) => <a key={url} href={url} aria-current={m === mode ? 'page' : undefined} onClick={m === 'customer' ? chooseCustomer : undefined}>{label}</a>)}</div>}</aside>
@@ -85,13 +87,14 @@ function Shell({member}: {member: Member}) {
 }
 
 function Route({member, seg}: {member: Member; seg: string[]}) {
-  const {data, run, go, refresh} = useApp();
+  const {data, run, go, refresh, search} = useApp();
   const d = data!;
   const [, , page, communityId, , programmeId, detail, detailId] = seg;
   if (page === 'benefit') return <PassPage key={communityId} cycleId={communityId} />;
   if (page === 'benefits') return <PassesPage />;
   if (page === 'wallet') return <Money />;
   if (page === 'explore') return <Explore />;
+  if (page === 'operator') return <Operator tab={opTab(search)} />;
   if (page === 'organizer') return <Organizer />;
   if (page === 'provider') return <Provider member={member} />;
   if (page === 'join') return <Invite token={communityId} />;

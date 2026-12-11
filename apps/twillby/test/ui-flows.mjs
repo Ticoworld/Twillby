@@ -290,6 +290,24 @@ const flows = {
     await p.goto(`${origin}/app/benefit/${U(999)}?fixture=member`);
     await p.getByRole('heading', {name: 'This programme is not open'}).waitFor(); await s('closed');
   },
+  async operator(p, s) {
+    await p.goto(`${origin}/app/operator?fixture=operator`);
+    await p.getByRole('heading', {name: 'Platform overview'}).waitFor();
+    await p.getByText('Payment 49ca0c1d is ambiguous').waitFor(); await p.getByText('Grain & Line has 1 published service').waitFor(); await s('overview');
+    await p.getByRole('link', {name: 'Businesses'}).first().click(); await p.getByRole('heading', {name: 'Businesses'}).waitFor(); await p.getByText('Harbour Barbers').first().waitFor(); await s('businesses');
+    await p.goto(`${origin}/app/operator?tab=providers&fixture=operator`); await p.getByText('Verified, not ready to receive').waitFor(); await s('providers');
+    await p.goto(`${origin}/app/operator?tab=money&fixture=operator`); await p.getByRole('heading', {name: 'Payments to review'}).waitFor(); await s('money');
+    await p.goto(`${origin}/app/operator?tab=health&fixture=operator`); await p.getByRole('heading', {name: 'Public trial capacity'}).waitFor(); await s('health');
+    for (const b of ['Edit', 'Refund', 'Withdraw', 'Delete', 'Transfer']) if (await p.getByRole('button', {name: b}).count()) throw new Error('the operator console must stay read-only: found ' + b);
+  },
+  async 'operator-states'(p, s) {
+    await p.goto(`${origin}/app/operator?fixture=operator-denied`);
+    await p.getByRole('heading', {name: 'You do not have operator access'}).waitFor(); await s('denied');
+    await p.goto(`${origin}/app/operator?fixture=operator-empty`);
+    await p.getByText('Nothing needs attention').waitFor(); await s('empty');
+    await p.goto(`${origin}/app/organizer?fixture=organizer`);
+    if (await p.getByRole('link', {name: 'Operator'}).count()) throw new Error('only operators see the Operator workspace');
+  },
   async 'invalid-invite'(p, s) {
     await p.goto(`${origin}/app/join/short?fixture=member`);
     await p.getByRole('heading', {name: 'This link is not valid'}).waitFor(); await s('invalid');
