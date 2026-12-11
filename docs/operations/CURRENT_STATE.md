@@ -4,10 +4,20 @@
 
 | Component | Public release | Schema |
 | --- | --- | --- |
-| Twillby | f0a216d09e71fb8806e9378da4dff812c26ce97f | 050 |
-| Relay | f0a216d09e71fb8806e9378da4dff812c26ce97f | Uses the existing public trial integration |
+| Twillby | 6734c79eb7a6973a875d7740da3a9d5817924645 | 050 |
+| Relay | 6734c79eb7a6973a875d7740da3a9d5817924645 | Uses the existing public trial integration |
 
-Both public services were verified after cutover. The migration runner verified all 48 prior checksums and added 049 and 050. The pre-cutover dump restored successfully into a separate database. A protected post-settlement dump and the previous service configurations were retained. Code rollback leaves the canonical ledger and additive migrations in place. The retained CKB recovery baseline is cecc0d2. [Release history](RELEASE_HISTORY_THROUGH_WO010B.md)
+WO-010C build f0a216d is the qualified fallback and dc82fe6 is its consolidated engineering baseline. Both public services were verified after the WO-010C cutover. The migration runner verified all 48 prior checksums and added 049 and 050. The pre-cutover dump restored successfully into a separate database. A protected post-settlement dump and the previous service configurations were retained. Code rollback leaves the canonical ledger and additive migrations in place. The retained CKB recovery baseline is cecc0d2. [Release history](RELEASE_HISTORY_THROUGH_WO010B.md)
+
+## WO-012A independent trial
+
+The public evidence page and sanitized JSON download describe dated qualification on Pudge. The original sender probe and retained receipt identify the legacy payment ending 19ca. The natural TLC expiry experiment is a separate payment ending b9fb2b.
+
+Chromium followed the evidence link from Relay and checked the JSON download, /app/benefits and the public earning pass. In the existing registration-free trial browser session, the customer returned from the settled guide, reproduced the inventory failure, applied the policy and passed all six checks. Relay recorded one product observation. The browser read the same case-scoped receipt after a reload. The canonical ledger matched 100,000 shannons spent, zero reserved and cost per verified outcome of 100,000 shannons. Anonymous access to the receipt returned 404. This qualification reused the WO-010C payment ending 92ffee.
+
+The public merchant pass still requires a customer account and organizer confirmation. For an unattended practice business, the existing sponsor-event cycle can use a dedicated credential and bounded inventory. The practice site would report only an activity it verifies itself, such as a passing server-side replay. That avoids letting a visitor confirm or impersonate an actual merchant. The current Relay trial has its own CKB allowance and the deployed Relay has no separate incentive-cycle configuration.
+
+The campaign wizard links directly to signer verification. Signer-claimable funding can use the existing approved route without an enrollment code. Operator admission still covers independently funded routes, provider transports and supported settlement capabilities. Production UDT still uses the exact authorized direct channel and the zero-fee gateway rule.
 
 ## WO-010C release qualification
 
