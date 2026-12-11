@@ -43,8 +43,20 @@ The build, 74 unit tests, 27 PostgreSQL integration checks and Relay slot test p
 
 ## December 11 integrated commerce release
 
-The public application runs build 8bf30cd with schema migration 048. The public homepage and authenticated operator view passed. The private readiness check reported runtimeVerified on Pudge. The pre-release ledger backup succeeded and the cecc0d2 rollback configuration is retained. The public registry serves CKB. Public SUSD requires a dedicated signer, treasury admission against the canonical ledger and an operator-approved provider route.
+The public application runs build 8bf30cd with schema migration 048. The public homepage and authenticated operator view passed. The private readiness check reported runtimeVerified on Pudge. The pre-release ledger backup succeeded and the cecc0d2 rollback configuration is retained. The build now serves CKB and SUSD through separately admitted treasury and provider routes.
 
 The founder launcher on port 18966 and review app on 18963 serve the combined product. PostgreSQL verified grouped operator accounting, exact-asset funding and receiving-provider readiness. The browser passed CKB and SUSD display checks. In the combined review stack, SUSD resource, conditional review and metered LiveKit payments all reported Paid at the independent recipient and settled in the ledger with zero routing fees. Their hashes end 49348de, c262dd and f5e1b0bdb2b. The replenished SUSD fixture offers all three modes. The bounded CKB recovery connector lists the fresh spare channel, and the review CKB settlement path uses simulated balances.
 
 Candidate contracts and evidence are linked from docs/architecture/ASSET_AWARE_FRONTEND.md.
+
+## Public SUSD admission
+
+Public build 8bf30cd serves the bounded SUSD practice programme from the canonical application ledger. Customers can sign up and join the public earning pass. The merchant confirms two activities before spending is unlocked. The programme has 1 SUSD allocated, with 12 awards capped at 0.03 SUSD each. The dedicated channel initially reported 9.95 SUSD outbound. Pudge confirmed zero routing fees in all three public browser checks. [Public earning pass](https://twillby.getmatterkeep.com/app/benefit/538135cf-4e13-40d4-a9d7-4f08bf229f20)
+
+| Public journey | Native payment hash |
+| --- | --- |
+| Resource | 0xaef6b4cdeac1176850c8171d36b8847a702fd2ec6024e31bdfe9f797f3a9f57e |
+| Accepted review | 0xfb20f5ee69d70905dfd1d1b2dd3e92dd4008896133d0f0e06c23097acf3a93f4 |
+| Metered LiveKit | 0x20cbf024eab908d6f09f95d7d5b6338aed4e0b2db3b31b3b532009052907fc9a |
+
+Each sender reported Success, each independent provider invoice reported Paid, and the canonical programme recorded 3,000,000 base units spent with zero reserved. The persistent signer, gateway and provider services restarted successfully. The post-qualification ledger backup and stopped signer archive were verified. The isolated review stack uses different payment nodes.
