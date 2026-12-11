@@ -2,26 +2,20 @@
 
 ## Public deployment
 
-| Component | Public SHA | Schema |
+| Component | Public release | Schema |
 | --- | --- | --- |
-| Twillby | 8bf30cd | 048 |
-| Relay | 551cb47 | Uses the public scoped trial integration |
+| Twillby | f0a216d09e71fb8806e9378da4dff812c26ce97f | 050 |
+| Relay | f0a216d09e71fb8806e9378da4dff812c26ce97f | Uses the existing public trial integration |
 
-The public asset registry and Relay home both returned HTTP 200 on December 11. Public CKB and direct SUSD commerce use distinct signer routes. The retained CKB recovery baseline is cecc0d2. The canonical ledger and signer archives are the basis for recovery. Earlier qualification and public Pudge evidence are in [release history](RELEASE_HISTORY_THROUGH_WO010B.md).
+Both public services were verified after cutover. The migration runner verified all 48 prior checksums and added 049 and 050. The pre-cutover dump restored successfully into a separate database. A protected post-settlement dump and the previous service configurations were retained. Code rollback leaves the canonical ledger and additive migrations in place. The retained CKB recovery baseline is cecc0d2. [Release history](RELEASE_HISTORY_THROUGH_WO010B.md)
 
-## WO-010C release candidate
+## WO-010C release qualification
 
-The candidate integrates Claude's 054f7f7 into the f516334 checkpoint and requires migration 050. Outcomes aggregates the complete sponsored agreement history on the server and groups spend by offer and settlement asset. PostgreSQL qualification covered 130 agreements each in CKB and a test-token programme.
+The release includes Claude’s e25245f guided-tour correction. The frozen baseline passed 86 application unit tests, 76 browser fixture flows and the accessibility scan with zero findings or incomplete scans. The final merge built and type-checked. Relay’s restored-stack rehearsal exchanged a real registration-free handoff, then reopened the original case after both application processes rolled back on schema 050.
 
-Migration 050 records first LiveKit entry on the existing agreement. The customer can reload before the first charge and receive the Rejoin action for the same agreement. Only explicit consent can renew a lapsed lease within the 90-second reconnect window. Scoped HTTP and PostgreSQL checks covered first entry, heartbeat rejection after consent lapses, fresh consent, and reconnect expiry.
+- **Fresh onboarding.** Separate Chromium contexts registered the merchant and provider and verified distinct Fiber signers with signed control invoices. An operator admitted the dedicated funded treasury and provider transport. The merchant connected its treasury using the operator-issued code and created a 0.5 SUSD programme. The provider enrolled through the UI and the merchant’s invitation. The operator explicitly enabled SUSD session and review capabilities on the provider’s new profile. Browser-facing APIs published and approved the live offer and issued the scoped customer handoff. No additional funding was necessary.
+- **Paired LiveKit on Pudge.** A fresh scoped customer joined and reloaded before incurring any charge. Rejoin on the same agreement required fresh consent. With the host connected in a separate Chromium context, one 0.01 SUSD unit settled. The customer reloaded, explicitly rejoined, and settled a second 0.01 SUSD unit. After the last reload the reconnect window expired and the agreement finished with zero reserved and exactly 0.02 SUSD spent. Fiber reported Success and Paid for both original hashes with zero routing fee. Agreement `7a913a41-cbdc-42a7-afdd-734e86432c2a`. Hashes `0x9c0f87470df7986ffbc1810e5415f3f973943e3cdb735574fc961bbda641c9b4` and `0xe404cac2aa267489aa17965d8101abd928e797bd7be6af7696c9f83183059045`.
+- **Public Relay CKB.** A fresh Chromium context opened the free sponsored trial without customer registration and retrieved the Inventory Webhook Recovery Guide. Agreement `781dd379-25e5-4aef-bcc7-d8834a8e7695` settled 100,000 shannons. The allowance and agreement both recorded 100,000 spent, zero reserved and a provider receipt. The native sender and recipient reported Success and Paid for `0xf06244bdcad69dfa0bc4e106fe0803d7959a62ac823f715dd1b6a223df92ffee`, with zero routing fee.
+- **Public merchant SUSD.** A fresh Chromium customer redeemed the Practice checklist. Agreement `4b246c98-8dba-4098-bae4-5929ef8e2e7b` settled 0.01 SUSD against a 0.03 SUSD allowance, with zero routing fee and zero remaining reservation. The canonical ledger retained the provider receipt and the native sender and recipient reported Success and Paid for `0x1f3fe815ce2a2a78caad6bb2997d05539e97570b99082508650af0501bd1f1c2`.
 
-- Build and TypeScript checks passed. The application unit suite passed 86 tests, and the Relay unit suite passed one.
-- All 76 browser fixture flows passed against fixed source. The accessibility scan reported zero findings and zero incomplete scans.
-- The integration-database run passed 37 tests and skipped 14 requiring other named harnesses or credentials. The dedicated legacy provider integration also passed on its own migrated database. The simulated reward payout fixture now supplies the required receiver-side invoice confirmation.
-- In an isolated restore of the public backup, the migration runner applied 049 and 050 with prior checksum verification. The production application role executed the resource-only enrollment statement after 049. The restored application and candidate Relay issued and exchanged a registration-free handoff using real sponsor endpoints and isolated trial state. Rolling both processes back to Twillby 8bf30cd and Relay 551cb47 on schema 050 reopened the same case. Financial transports were disabled for this rehearsal.
-
-## Outstanding release gates
-
-Fresh browser-driven business funding and provider admission, paired LiveKit reconnect through actual Pudge settlement, and post-deployment settlement and accounting verification remain open. The existing public releases are still serving traffic. WO-010A proved direct Pudge resource and review settlement with the funded pair through application domain functions, and earlier browser checks covered permission denial before a charge. Full paired browser continuity on the merged candidate still needs qualification.
-
-The original natural expiry payment ending b9fb2b was queried by hash on December 11. The payer reported Inflight and both ends of the original channel reported committed TLCs. The direct qualification pair still carries that hold. The separate fee-bearing SUSD route ending 1c43ea remains native qualification evidence. The candidate continues to use direct commercial settlement.
+The original natural expiry payment ending b9fb2b was still Inflight by status-only observation. Its funded pair was kept separate from browser qualification. The fee-bearing route ending 1c43ea remains isolated native evidence. Public commerce uses direct settlement.
