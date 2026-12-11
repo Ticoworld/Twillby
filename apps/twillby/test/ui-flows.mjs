@@ -4,7 +4,7 @@ import {mkdirSync, existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 const origin = process.env.UI_ORIGIN ?? 'http://127.0.0.1:5199';
-const out = join(process.cwd(), '..', '..', 'docs', 'evidence', 'screenshots', 'flows');
+const out = process.env.TWILLBY_FLOW_SCREENSHOTS ?? join(process.cwd(), '..', '..', 'docs', 'evidence', 'screenshots', 'flows');
 mkdirSync(out, {recursive: true});
 const exe = [process.env.TWILLBY_CHROME_EXECUTABLE, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].filter(Boolean).find(p => existsSync(p));
 const C = '00000000-0000-4000-8000-0000000000';

@@ -304,7 +304,7 @@ export function installFixtures(requested: string) {
     if ((m = p.match(/^\/commerce\/agreements\/([^/]+)(?:\/(start|stop|media-token|consent|notes))?$/))) {
       const a = agreements[m[1]]; if (!a) return reply({error: 'Not found'}, 404);
       if (m[2] === 'start') {
-        if (a.kind === 'session') { a.state = 'active'; tick(a); }
+        if (a.kind === 'session') { a.state = 'active'; a.sessionEnteredAt ??= new Date().toISOString(); tick(a); }
         else if (a.kind === 'resource' && failPay) { a.state = 'failed'; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'failed', amount_shannons: a.cap_shannons}]; }
         else if (a.kind === 'resource') { a.state = 'finished'; a.spent_shannons = a.cap_shannons; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'settled', amount_shannons: a.cap_shannons, actual_fee_shannons: '0', payment_hash: '0x5b…fixture', provider_receipt: true, delivery: {markdown: doc}}]; }
         else { a.state = 'active'; a.units = [{id: crypto.randomUUID(), sequence: 1, state: 'held', amount_shannons: a.cap_shannons, input: body, outcome_deadline: new Date(Date.now() + 90000).toISOString()}]; }

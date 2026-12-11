@@ -224,8 +224,7 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     consenting.current = true; setMedia(token); await refresh();
   });
   const stop = () => act(async () => { stopped.current = true; consenting.current = false; setMedia(null); await api(S + '/commerce/agreements/' + id + '/stop', 'POST', {}); await refresh(); });
-  // Once a session has been entered, coming back is a rejoin whatever the server's state is after the 5 s consent lapses.
-  const joined = a.state === 'active' || (a.units ?? []).length > 0 || BigInt(a.spent_shannons ?? 0) > 0n;
+  const joined = Boolean(a.sessionEnteredAt);
   const late = unit?.outcome_deadline && !unit.delivery && !terminal && Date.parse(unit.outcome_deadline) < Date.now();
   const secs = unit?.outcome_deadline ? Math.max(0, Math.ceil((Date.parse(unit.outcome_deadline) - Date.now()) / 1000)) : 0;
   const decide = (decision: 'settle' | 'cancel') => act(async () => { await api(S + '/commerce/units/' + unit.id + '/decision', 'POST', {decision}); await refresh(); });

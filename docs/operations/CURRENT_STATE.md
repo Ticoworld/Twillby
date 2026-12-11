@@ -5,20 +5,23 @@
 | Component | Public SHA | Schema |
 | --- | --- | --- |
 | Twillby | 8bf30cd | 048 |
-| Relay | 551cb47 | Uses the existing public scoped trial integration |
+| Relay | 551cb47 | Uses the public scoped trial integration |
 
-Public CKB and direct SUSD commerce use distinct signer routes. The retained CKB recovery baseline is cecc0d2. The canonical ledger and signer archives are the basis for recovery. Historical qualification and release evidence through WO-010B is retained in [release history](RELEASE_HISTORY_THROUGH_WO010B.md).
+The public asset registry and Relay home both returned HTTP 200 on December 11. Public CKB and direct SUSD commerce use distinct signer routes. The retained CKB recovery baseline is cecc0d2. The canonical ledger and signer archives are the basis for recovery. Earlier qualification and public Pudge evidence are in [release history](RELEASE_HISTORY_THROUGH_WO010B.md).
 
-## WO-010C candidate
+## WO-010C release candidate
 
-The candidate starts from c8eaac68ea17fb76b98055b2b2721774900f08fa and expects migration 049. Outcomes groups all sponsored agreements by offer and programme asset on the server. PostgreSQL qualification covered 130 agreements each in a CKB programme and a test-token programme. Scoped LiveKit join checks microphone permission before renewing billing consent. The browser expiry hold is separate from both public routes.
+The candidate integrates Claude's 054f7f7 into the f516334 checkpoint and requires migration 050. Outcomes aggregates the complete sponsored agreement history on the server and groups spend by offer and settlement asset. PostgreSQL qualification covered 130 agreements each in CKB and a test-token programme.
 
-The isolated Pudge hold ending b9fb2b remained Inflight and Received when checked by its original payment identity. The isolated fee-bearing route ending 1c43ea remains native qualification evidence. Commercial routing stays on the direct path.
+Migration 050 records first LiveKit entry on the existing agreement. The customer can reload before the first charge and receive the Rejoin action for the same agreement. Only explicit consent can renew a lapsed lease within the 90-second reconnect window. Scoped HTTP and PostgreSQL checks covered first entry, heartbeat rejection after consent lapses, fresh consent, and reconnect expiry.
 
-Release gates still in progress include browser-first funding and provider onboarding, paired LiveKit reconnect, the full accessibility rerun, and migration and Relay rollback rehearsal.
+- Build and TypeScript checks passed. The application unit suite passed 86 tests, and the Relay unit suite passed one.
+- All 76 browser fixture flows passed against fixed source. The accessibility scan reported zero findings and zero incomplete scans.
+- The integration-database run passed 37 tests and skipped 14 requiring other named harnesses or credentials. The dedicated legacy provider integration also passed on its own migrated database. The simulated reward payout fixture now supplies the required receiver-side invoice confirmation.
+- In an isolated restore of the public backup, the migration runner applied 049 and 050 with prior checksum verification. The production application role executed the resource-only enrollment statement after 049. The restored application and candidate Relay issued and exchanged a registration-free handoff using real sponsor endpoints and isolated trial state. Rolling both processes back to Twillby 8bf30cd and Relay 551cb47 on schema 050 reopened the same case. Financial transports were disabled for this rehearsal.
 
-Migration 049 was applied through the guarded runner to a restore of the retained public backup. The runner verified 48 prior checksums, then verified all 49 on a second pass. Counts stayed at seven programmes and 53 dispatch claims. The production app role could execute the resource-only enrollment statement. Review and session approval columns remained outside its insert grant. Relay's candidate and previous release both read the same isolated trial state during rollback testing.
+## Outstanding release gates
 
-The integrated browser denied microphone permission before starting the original SUSD authorization. It displayed recovery guidance, retained the agreement and recorded zero payment units. Paired reconnect on the complete candidate stack remains a separate release gate.
+Fresh browser-driven business funding and provider admission, paired LiveKit reconnect through actual Pudge settlement, and post-deployment settlement and accounting verification remain open. The existing public releases are still serving traffic. WO-010A proved direct Pudge resource and review settlement with the funded pair through application domain functions, and earlier browser checks covered permission denial before a charge. Full paired browser continuity on the merged candidate still needs qualification.
 
-The final full fixture accessibility scan completed with zero findings and zero incomplete scans. The final build and type check passed. The application fallback smoke served its shell and CKB asset registry over the restored schema 049 using the production database role with financial transports disabled. The Relay rollback rehearsal preserved trial issuance and handoff identities using a simulated sponsor endpoint. A paired candidate browser settlement and a Relay rehearsal against a live restored application remain pending.
+The original natural expiry payment ending b9fb2b was queried by hash on December 11. The payer reported Inflight and both ends of the original channel reported committed TLCs. The direct qualification pair still carries that hold. The separate fee-bearing SUSD route ending 1c43ea remains native qualification evidence. The candidate continues to use direct commercial settlement.
