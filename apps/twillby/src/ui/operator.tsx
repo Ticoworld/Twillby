@@ -63,7 +63,7 @@ export function Operator({tab}: {tab: OpTab}) {
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 15000); return () => clearInterval(t); }, []);
   const forbidden = /operator access/i.test(q.error ?? '');
   if (forbidden) return <div className="page"><Empty spot="offline" title="You do not have operator access"><p>This area is for the people who run this Twillby deployment. Your own businesses and services are in the other workspaces.</p><a className="btn soft" href="/app">Back home</a></Empty></div>;
-  if (!q.value) return <div className="page">{q.error ? <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>The operator overview could not be loaded. <button className="link" onClick={() => void q.reload()}>Retry</button></span></p> : <><div className="skel" style={{height: 40, width: 260}} /><div className="skel" style={{height: 220, marginTop: 16}} /></>}</div>;
+  if (!q.value) return <div className="page"><h1>Operator console</h1>{q.error ? <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>The operator overview could not be loaded. <button className="link" onClick={() => void q.reload()}>Retry</button></span></p> : <div role="status" aria-label="Loading operator overview" aria-busy="true"><div className="skel" style={{height: 220, marginTop: 16}} /></div>}</div>;
   const o = q.value, items = attention(o);
   const title = OP_NAV.find(([k]) => k === tab)![1];
   return <div className="page operator">

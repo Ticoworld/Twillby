@@ -48,7 +48,7 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
     {tour ? <div className="fixture-bar tour-bar" role="note">Sample tour · made-up data, no real funds · <a href="/?exit-tour=1">Exit the tour</a></div> : fixture && <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div>}
     <header className="sp-top"><Logo size={24} /><span className="grow" /><span className="tag"><i style={{background: 'var(--mint)'}} />Test funds only</span></header>
     <main className="sp-main">
-      {gate === 'loading' && <div className="sp-card" role="status" aria-label="Opening your help"><div className="skel" style={{height: 120}} /></div>}
+      {gate === 'loading' && <div className="sp-card" role="status" aria-busy="true"><h1>Opening your help</h1><div className="skel" style={{height: 120}} /></div>}
       {gate === 'link' && <Ended title="This link has been used or has expired" body="For your security each link works once and only for a few minutes. Go back to the product you came from and ask for help again." />}
       {gate === 'ended' && benefitSponsor() ? <Ended title="This benefit has ended" body={'The time to use it is over, so nothing more can be started. Anything you already used stays with you. Go back to ' + (benefitSponsor() === '1' ? 'the product you came from' : benefitSponsor()) + ' to see what is available now.'} /> : gate === 'ended' && <Ended title="Your help session has ended" body="Sessions last at most eight hours. Go back to the product you came from and open help again. Your task and anything already delivered will be waiting." />}
       {gate === 'ready' && c && <Case c={c} reload={load} run={run} notice={notice} back={back} onLogout={async () => { await api(S + '/logout', 'POST', {}).catch(() => {}); try { sessionStorage.removeItem('twillby:sponsored:benefit'); } catch { /* private mode */ } setGate('ended'); }} />}
@@ -190,6 +190,7 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
 function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload: () => Promise<Case>}) {
   const money = useAssetMoney(c.settlementAssetId), asset = money.asset;
   const [a, setA] = useState<any>(null), [media, setMedia] = useState<any>(null), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
+  const [microphoneError, setMicrophoneError] = useState(false);
   const stopped = useRef(false), consenting = useRef(false), cur = useRef<any>(null);
   const get = async () => { const r = await api<any>(S + '/commerce/agreements/' + id); cur.current = r; setA(r); if (['stopping', 'finished', 'failed'].includes(r.state)) { consenting.current = false; setMedia(null); } return r; };
   useEffect(() => {
@@ -207,6 +208,16 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
   const act = async (fn: () => Promise<unknown>) => { setBusy(true); await run(fn); setBusy(false); };
   const refresh = async () => { await get(); await reload(); };
   const join = () => act(async () => {
+    setMicrophoneError(false);
+    if (!consenting.current) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+        stream.getTracks().forEach(track => track.stop());
+      } catch {
+        setMicrophoneError(true);
+        return;
+      }
+    }
     stopped.current = false;
     const token = await api(S + '/commerce/agreements/' + id + '/media-token', 'POST', {});
     await api(S + '/commerce/agreements/' + id + '/start', 'POST', {});
@@ -224,7 +235,8 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
       {terminal ? <span className={'tag ' + (a.state === 'failed' ? 'rose' : 'mint')}>{a.state === 'failed' ? 'Not completed' : 'Finished'}</span> : kind === 'session' && a.state === 'active' ? <span className="tag rose live"><i />Live</span> : <span className="tag sun">In progress</span>}</div>
 
     {kind === 'session' && !terminal && <>
-      <p className="sp-state">{a.state === 'active' ? 'Your session is running. You are charged only while you and the expert are both connected.' : a.state === 'stopping' ? 'Stopped. Confirming the last payments. Nothing new is charged.' : 'Ready when you are. Nothing is charged until you and the expert are both connected.'}</p>
+      <p className="sp-state">{a.state === 'active' ? (media ? 'You are charged only while you and the expert are both connected.' : 'Rejoin to continue. No new charges start without your consent.') : a.state === 'stopping' ? 'Stopped. Confirming the last payments. Nothing new is charged.' : 'Ready when you are. Nothing is charged until you and the expert are both connected.'}</p>
+      {microphoneError && <p className="notice warn" role="alert">Allow microphone access in your browser, then try joining again.</p>}
       <div className="sp-stats"><span><small>Used so far</small><b className="num">{money(a.spent_shannons)}</b>{(a.units ?? []).some((u: any) => !['settled', 'failed'].includes(u.state)) && <small>plus a block being confirmed</small>}</span><span><small>Most it can cost</small><b className="num">{money(a.cap_shannons)}</b></span></div>
       <div className="row wrap">{a.state !== 'stopping' && <Button tone={media ? 'line' : 'primary'} busy={busy} onClick={() => void join()}>{media ? 'Reconnect audio' : a.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
         {a.state !== 'stopping' && <Button tone="danger" busy={busy} onClick={() => void stop()}><Icon name="stop" size={18} fill={false} />End session</Button>}</div>

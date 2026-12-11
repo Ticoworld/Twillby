@@ -53,28 +53,19 @@ function CaseSheet({view, blocker, who, milestone, onClose, reload}: {view: Prog
 
 /** What the sponsor paid for and what actually got fixed. Spend, customer reports, sponsor confirmation and activation are four separate facts. */
 /** Where the budget went, from the programme's own payment records: each service, who delivered it, how often it ran and what it cost. Nothing here is estimated. */
-function SpendLedger({view}: {view: ProgrammeView}) {
+function SpendLedger({view, metrics}: {view: ProgrammeView; metrics: Metrics | undefined}) {
   const money = useAssetMoney(view.programme.settlementAssetId);
-  const hostOf = new Map(view.offers.map(o => [o.id, o.host]));
-  const groups = new Map<string, {title: string; kind: string; host: string; runs: number; paid: bigint; open: number}>();
-  for (const a of view.activity) {
-    if (a.funding !== 'sponsored') continue;
-    const g = groups.get(a.offer_id) ?? {title: a.title, kind: (a as {kind?: string}).kind ?? '', host: hostOf.get(a.offer_id) ?? 'Expert', runs: 0, paid: 0n, open: 0};
-    g.runs++; try { g.paid += BigInt(a.spent_shannons); } catch { /* an unreadable amount adds nothing */ }
-    if (['authorized', 'active', 'stopping'].includes(a.state)) g.open++;
-    groups.set(a.offer_id, g);
-  }
-  const rows = [...groups.values()].sort((x, y) => (y.paid > x.paid ? 1 : y.paid < x.paid ? -1 : y.runs - x.runs));
-  if (!rows.length) return null;
-  const total = rows.reduce((t, r) => t + r.paid, 0n);
+  const rows = metrics?.sponsoredSpendByService;
+  if (!metrics || !rows?.length || metrics.settlementAssetId !== (view.programme.settlementAssetId ?? 'CKB')) return null;
+  const total = metrics.sponsored_commerce_spent_shannons;
   return <section className="panel" aria-label="Where your budget went">
-    <div className="row between wrap"><h2 style={{margin: 0}}>Where your budget went</h2><span className="num"><b>{money(String(total))}</b> <span className="muted small">paid to experts</span></span></div>
-    <p className="small muted" style={{margin: '4px 0 10px'}}>Experts are paid only for work that was delivered. Each line is a service your customers used.{view.activity.length >= 100 ? ' Showing the latest 100 uses.' : ''}</p>
+    <div className="row between wrap"><h2 style={{margin: 0}}>Where your budget went</h2><span className="num"><b>{money(String(total))}</b> <span className="muted small">in sponsored service spend</span></span></div>
+    <p className="small muted" style={{margin: '4px 0 10px'}}>Settled sponsor expenditure across all service agreements in this programme.</p>
     <div className="olist" role="table" aria-label="Spend by service">
-      {rows.map(r => <div className="spend-row" role="row" key={r.title + r.host}>
+      {rows.map(r => <div className="spend-row" role="row" key={r.offerId}>
         <span role="cell"><b>{r.title}</b><small className="muted" style={{display: 'block'}}>{r.kind ? (kindInfo[r.kind as keyof typeof kindInfo]?.label ?? r.kind) + ' · ' : ''}{r.host}</small></span>
-        <span role="cell" className="muted small">{r.runs} {r.runs === 1 ? 'use' : 'uses'}{r.open ? ' · ' + r.open + ' in progress' : ''}</span>
-        <span role="cell" className="num"><b>{money(String(r.paid))}</b></span></div>)}
+        <span role="cell" className="muted small">{r.runs} {r.runs === '1' ? 'use' : 'uses'}{r.open !== '0' ? ' · ' + r.open + ' in progress' : ''}</span>
+        <span role="cell" className="num"><b>{money(r.spentUnits)}</b></span></div>)}
     </div>
   </section>;
 }
@@ -128,7 +119,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
       <div><b className="num">{confirmed.length}</b><span>Sponsor confirmed</span></div>
       <div className="key"><b className="num">{verifiedN ?? 0}</b><span>Product-verified</span></div>
       <p>Three separate checks. Only product-verified comes from your own system, not from anyone&apos;s say-so.</p></section>}
-    <SpendLedger view={view} />
+    <SpendLedger view={view} metrics={m} />
     {m && <p className="rp-line"><span><b className="num">{money(m.blocker_linked_spent_shannons)}</b> spent on customer requests</span>
       <span>{m.cost_per_confirmed_resolution_shannons ? <><b className="num">{money(whole(m.cost_per_confirmed_resolution_shannons))}</b> per sponsor-confirmed resolution</> : 'Cost per resolution appears once you confirm one'}</span>
       <span>Goal: <b>{milestone ?? 'not set'}</b></span></p>}

@@ -25,7 +25,7 @@ const scan = p => p.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2
 async function scanPage(ctx, label, run) {
   console.log('START '+label);
   const p = await ctx.newPage();
-  p.setDefaultTimeout(12000);
+  p.setDefaultTimeout(20000);
   let timer;
   try {
     await Promise.race([run(p), new Promise((_, reject) => {
@@ -44,11 +44,12 @@ for (const scheme of ['light', 'dark']) for (const [size, vp] of [['desktop', {w
   const ctx = await browser.newContext({viewport: vp, colorScheme: scheme, reducedMotion: 'reduce'});
   for (const [name, url, tab] of pages) {
     await scanPage(ctx, `${scheme}/${size}/${name}`, async p => {
-    await p.goto(origin + url, {waitUntil: 'domcontentloaded'}); await p.waitForTimeout(1000);
+    await p.goto(origin + url, {waitUntil: 'commit'});
+    await p.getByRole('main').first().waitFor();
     if (name.startsWith('landing')) { for (let y = 0; y < 9000; y += 600) { await p.evaluate(v => scrollTo(0, v), y); await p.waitForTimeout(120); } await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500); }
     if (tab) await p.getByRole('link', {name: tab, exact: true}).click().then(() => p.waitForTimeout(600)).catch(() => {});
     // Settle first: loading placeholders gone and finite animations finished, so fades are not scanned half-way.
-    await retry(p, () => p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, {timeout: 20000})).catch(() => {});
+    await retry(p, () => p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, {timeout: 12000}));
     // Paused animations can leave their finished promises pending indefinitely.
     await retry(p, () => p.evaluate(() => Promise.race([
       Promise.allSettled(document.getAnimations().filter(a => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)).map(a => a.finished)),

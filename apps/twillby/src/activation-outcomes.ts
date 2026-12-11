@@ -120,8 +120,22 @@ export async function activationMetrics(pool:Pool,user:string,programme:string){
      COALESCE(sum(a.spent_shannons) FILTER (WHERE l.agreement_id IS NOT NULL),0) AS linked
    FROM campaign p JOIN commerce_agreements a ON a.programme_id=p.id AND a.funding='sponsored'
    LEFT JOIN activation_blocker_agreements l ON l.agreement_id=a.id
+  ), spend_by_service AS (
+   SELECT o.id, o.title, o.kind, host.display_name AS host,
+     count(*)::text AS runs,
+     count(*) FILTER (WHERE a.state IN ('authorized','active','stopping'))::text AS open,
+     sum(a.spent_shannons) AS paid
+   FROM campaign p JOIN commerce_agreements a ON a.programme_id=p.id
+   JOIN commerce_offers o ON o.id=a.offer_id
+   JOIN users host ON host.id=o.host_id
+   WHERE a.funding='sponsored' AND a.settlement_asset_id=p.settlement_asset_id
+   GROUP BY o.id,host.display_name
   )
-  SELECT p.spent::text AS programme_spent_shannons, e.sponsored::text AS sponsored_commerce_spent_shannons,
+  SELECT p.settlement_asset_id AS "settlementAssetId",
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('offerId',id,'title',title,'kind',kind,
+     'host',host,'runs',runs,'open',open,'spentUnits',paid::text) ORDER BY paid DESC,id)
+     FROM spend_by_service),'[]'::jsonb) AS "sponsoredSpendByService",
+   p.spent::text AS programme_spent_shannons, e.sponsored::text AS sponsored_commerce_spent_shannons,
    e.linked::text AS blocker_linked_spent_shannons, c.resolved::text AS confirmed_resolved_blockers,
    c.achieved::text AS blockers_with_achieved_milestone,
    v.count::text AS verified_milestones,
