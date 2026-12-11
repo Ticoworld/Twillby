@@ -1,0 +1,83 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdtemp, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {referenceApp} from './server.mjs';
+
+test('public trial bounds issuance and preserves isolated scoped cases across restart', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'relay-trial-'));
+  const origin = 'https://relay.example.test';
+  const twillby = 'https://twillby.example.test';
+  const trialSecret = 't'.repeat(43);
+  const privateCode = 'p'.repeat(43);
+  const config = {
+    origin, twillby, sponsorSecret: 's'.repeat(43), cookieKey: 'k'.repeat(43),
+    accessCodes: [privateCode], publicTrial: {
+      secret: trialSecret, directory, slots: 2, endsAt: new Date(Date.now() + 60_000).toISOString(),
+    },
+  };
+  const cases = new Map();
+  const fetchLocal = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers.authorization, 'Bearer ' + trialSecret);
+    const body = JSON.parse(options.body);
+    if (url.endsWith('/handoff/status')) {
+      return cases.has(body.requestKey) ? Response.json({accepted: true}) : new Response(null, {status: 404});
+    }
+    assert.equal(url, twillby + '/api/sponsor-integrations/session');
+    const previous = cases.get(body.requestKey);
+    if (previous) assert.equal(previous, body.subject);
+    cases.set(body.requestKey, body.subject);
+    return Response.json({url: twillby + '/app/sponsored#handoff=' + 'a'.repeat(43)});
+  };
+  let server;
+  async function start() {
+    server = referenceApp(config).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+  }
+  async function stop() {
+    if (server?.listening) {
+      server.close();
+      await once(server, 'close');
+    }
+  }
+  const request = (path, address, cookie, requestOrigin = origin) => fetchLocal(
+    'http://127.0.0.1:' + server.address().port + path,
+    {method: 'POST', redirect: 'manual', headers: {
+      origin: requestOrigin, 'cf-connecting-ip': address, ...(cookie ? {cookie} : {}),
+    }, body: path === '/access' ? new URLSearchParams({code: privateCode}) : ''},
+  );
+  const cookie = response => response.headers.get('set-cookie')?.split(';')[0];
+
+  try {
+    await start();
+    assert.equal((await request('/trial', '192.0.2.1', null, twillby)).status, 403);
+    const first = await request('/trial', '192.0.2.1');
+    assert.equal(first.status, 303);
+    assert.ok(cookie(first));
+    assert.equal((await request('/trial', '192.0.2.1')).status, 409);
+    const second = await request('/trial', '192.0.2.2');
+    assert.equal(second.status, 303);
+    assert.notEqual(cookie(first), cookie(second));
+    assert.equal((await request('/trial', '192.0.2.3')).status, 409);
+    const handoff = await request('/help', '192.0.2.1', cookie(first));
+    assert.equal(handoff.status, 303);
+    assert.match(handoff.headers.get('location'), /\/app\/sponsored#handoff=/);
+    assert.equal((await request('/help', '192.0.2.2', cookie(second))).status, 303);
+    assert.equal(cases.size, 2);
+    assert.equal(new Set(cases.values()).size, 2);
+    await stop();
+    await start();
+    assert.equal((await request('/trial', '192.0.2.3')).status, 409);
+    assert.equal((await request('/help', '192.0.2.1', cookie(first))).status, 303);
+    assert.equal(cases.size, 2);
+    assert.ok(cookie(await request('/access', '192.0.2.3')));
+  } finally {
+    await stop();
+    globalThis.fetch = fetchLocal;
+    await rm(directory, {force: true, recursive: true});
+  }
+});
+

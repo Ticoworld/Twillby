@@ -1,7 +1,8 @@
 import {createServer} from 'node:http';
-import {createHmac,timingSafeEqual} from 'node:crypto';
+import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {isIP} from 'node:net';
-import {readFileSync} from 'node:fs';
+import {closeSync,fsyncSync,openSync,readFileSync,writeFileSync} from 'node:fs';
+import {isAbsolute,join} from 'node:path';
 
 const escape = value => String(value).replace(/[&<>"']/g, character =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
@@ -69,6 +70,43 @@ export function referenceApp(config, readiness) {
       !/^[0-9a-f-]{36}$/i.test(benefit.cycleId) || cases.has(mac('access:' + benefit.code)))) throw Error('Invalid benefit configuration');
   if (benefitKey) cases.set(mac('access:' + benefit.code), benefitKey);
   const allowed = new Set(cases.values());
+  const trial = config.publicTrial;
+  if (trial && (!/^[A-Za-z0-9_-]{43}$/.test(trial.secret) || !isAbsolute(trial.directory) ||
+      !Number.isInteger(trial.slots) || trial.slots < 1 || trial.slots > 100 ||
+      !Number.isFinite(Date.parse(trial.endsAt)))) throw Error('Invalid public trial configuration');
+  const trialClaims = () => {
+    const rows = [];
+    for (let slot = 0; slot < (trial?.slots ?? 0); slot++) {
+      try {
+        const claim = JSON.parse(readFileSync(join(trial.directory, String(slot)), 'utf8'));
+        rows.push(claim);
+      } catch (error) {
+        // An interrupted claim permanently consumes the slot, even without a usable cookie.
+        if (error.code !== 'ENOENT') rows.push(null);
+      }
+    }
+    return rows;
+  };
+  const isTrial = key => trialClaims().some(claim => claim?.key === key);
+  const claimTrial = client => {
+    const address = mac('trial-ip:' + client);
+    if (trialClaims().some(claim => claim?.address === address)) return;
+    for (let slot = 0; slot < trial.slots; slot++) {
+      let fd;
+      try { fd = openSync(join(trial.directory, String(slot)), 'wx', 0o600); }
+      catch (error) { if (error.code === 'EEXIST') continue; throw error; }
+      try {
+        const key = randomBytes(32).toString('base64url');
+        writeFileSync(fd, JSON.stringify({key, address}));
+        fsyncSync(fd);
+        if (process.platform !== 'win32') {
+          const directory = openSync(trial.directory, 'r');
+          try { fsyncSync(directory); } finally { closeSync(directory); }
+        }
+        return key;
+      } finally { closeSync(fd); }
+    }
+  };
   const equal = (left,right) => left.length===right.length && timingSafeEqual(Buffer.from(left),Buffer.from(right));
   async function sponsor(path,body,credential=config.sponsorSecret) {
     const endpoint=path.startsWith('/incentives/')?path.slice(1):path==='/session'?'session':'handoff'+path;
@@ -88,6 +126,7 @@ export function referenceApp(config, readiness) {
 
   async function supportStatus(requestKey) {
     const body={requestKey};
+    if(isTrial(requestKey))return {progress:await sponsor('/status',body,trial.secret),credential:trial.secret};
     if(qualificationKey===requestKey)return {progress:await sponsor('/status',body,qualification.secret),credential:qualification.secret};
     if (judgeKeys.has(requestKey)) {
       return {progress:await sponsor('/status',body,judge.secret),credential:judge.secret};
@@ -124,7 +163,7 @@ export function referenceApp(config, readiness) {
       return res.end(ready ? 'ok' : 'unavailable');
     }
     const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-relay=([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})(?:;|$)/);
-    let key = cookie && allowed.has(cookie[1]) && equal(cookie[2],mac('cookie:'+cookie[1])) ? cookie[1] : undefined;
+    let key = cookie && equal(cookie[2],mac('cookie:'+cookie[1])) && (allowed.has(cookie[1]) || isTrial(cookie[1])) ? cookie[1] : undefined;
     let notice = '', result = null, progress = null, benefitProgress = null;
     try {
       if (req.method === 'POST') {
@@ -132,7 +171,7 @@ export function referenceApp(config, readiness) {
         const remote=req.socket.remoteAddress??'';
         const forwarded=req.headers['cf-connecting-ip'];
         const client=remote==='127.0.0.1'&&typeof forwarded==='string'&&isIP(forwarded)?forwarded:remote;
-        const limited=path==='/access'?!allowedAttempt('access:'+client,10)
+        const limited=path==='/trial'?!allowedAttempt('trial:'+client,3):path==='/access'?!allowedAttempt('access:'+client,10)
           :path==='/help'&&key?!allowedAttempt('help:'+key,8):false;
         if(limited){res.writeHead(429,{'Retry-After':'60'});return res.end('Wait a minute before trying again.');}
         let body='';
@@ -141,7 +180,16 @@ export function referenceApp(config, readiness) {
           if(body.length>2048){res.writeHead(413);return res.end();}
         }
         const fields=new URLSearchParams(body);
-        if(path==='/access'){
+        if(path==='/trial' && trial){
+          if(Date.now()>=Date.parse(trial.endsAt)){res.writeHead(410);return res.end('Public trial access has ended.');}
+          if(!key){
+            key=claimTrial(client);
+            if(!key){res.writeHead(409);return res.end('A trial is already claimed from this connection or all slots have been taken.');}
+            res.setHeader('Set-Cookie','__Host-relay='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
+          }
+          res.writeHead(303,{Location:'/resume'});
+          return res.end();
+        }else if(path==='/access'){
           key=cases.get(mac('access:'+fields.get('code')));
           if(key)res.setHeader('Set-Cookie','__Host-relay='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
           notice=key?'Your sponsored test access is ready.':'This tester code is unavailable.';
@@ -162,7 +210,8 @@ export function referenceApp(config, readiness) {
             res.writeHead(410);
             return res.end('Judge access has ended');
           }
-          const scoped=prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
+          if(isTrial(key)&&!prior&&Date.now()>=Date.parse(trial.endsAt)){res.writeHead(410);return res.end('Public trial access has ended.');}
+          const scoped=isTrial(key)||prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
           const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:ISSUE},credential)
             :await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
               ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
@@ -213,11 +262,12 @@ ${notice?`<p class="state" role="status">${escape(notice)}</p>`:''}
 <button>Replay deliveries</button></form>
 ${result?(()=>{const want=[['Inventory A',result.stockA,9],['Inventory B',result.stockB,3],['Writes',result.writes,3],['Duplicates caught',result.duplicates,2],['Stale updates skipped',result.stale,2],['Unrelated events ignored',result.ignored,1]];const good=result.passed===true;return `<div class="state" role="status"><b>${good?'Every check passes. Inventory is correct.':'Not yet. '+want.filter(([,got,exp])=>got!==exp).length+' of 6 checks differ from what the retailer needs.'}</b><ul>${want.map(([name,got,exp])=>`<li>${got===exp?'Pass':'Needs work'}: ${name} is ${got ?? 'unset'}${got===exp?'':', expected '+exp}</li>`).join('')}</ul></div>`;})():''}
 <details><summary>Delivery log and acceptance checks</summary><p>The final inventory must be A=9 and B=3, with exactly three writes, two duplicate deliveries, two stale revisions and one unrelated event.</p><pre>${deliveries.map(event=>escape(JSON.stringify(event))).join('\n')}</pre></details></section>
-${key && key===benefitKey ? `<section><h2>Your benefit progress</h2>${benefitProgress ? `<p>${benefitProgress.progress} of ${benefitProgress.threshold} activities verified.</p><progress aria-label="Verified activities" value="${benefitProgress.progress}" max="${benefitProgress.threshold}"></progress>${benefitProgress.state==='unlocked' ? '<p>Your funded benefit is available.</p><form action="/help" method="post"><button>Use benefit in Twillby</button></form>' : benefitProgress.state==='expired' ? '<p>This benefit has expired.</p>' : benefitProgress.state==='capacity_exhausted' ? '<p>All funded benefits have been allocated.</p>' : '<p>Relay counts a successful verification once.</p>'}` : '<p>Progress is temporarily unavailable.</p>'}</section>` : `<section><h2>Stuck? Get sponsored help</h2><p>${key && judgeKeys.has(key) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet.</p>${status?`<p class="state">${escape(status)}</p>`:''}
+${key && key===benefitKey ? `<section><h2>Your benefit progress</h2>${benefitProgress ? `<p>${benefitProgress.progress} of ${benefitProgress.threshold} activities verified.</p><progress aria-label="Verified activities" value="${benefitProgress.progress}" max="${benefitProgress.threshold}"></progress>${benefitProgress.state==='unlocked' ? '<p>Your funded benefit is available.</p><form action="/help" method="post"><button>Use benefit in Twillby</button></form>' : benefitProgress.state==='expired' ? '<p>This benefit has expired.</p>' : benefitProgress.state==='capacity_exhausted' ? '<p>All funded benefits have been allocated.</p>' : '<p>Relay counts a successful verification once.</p>'}` : '<p>Progress is temporarily unavailable.</p>'}</section>` : `<section><h2>Stuck? Get sponsored help</h2><p>${key && (judgeKeys.has(key) || isTrial(key)) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet.</p>${status?`<p class="state">${escape(status)}</p>`:''}
 ${progress?.case_id?`<ul><li>Customer reported resolution: ${progress.customer_reported_resolution?'yes':'no'}</li><li>Sponsor confirmed resolution: ${progress.confirmed_resolution?'yes':'no'}</li><li>Relay verified inventory sync: ${progress.verified_at?'yes · '+Number(progress.time_to_milestone_seconds)+' seconds from request':'pending'}</li><li>Reconciled sponsor expenditure: ${escape(progress.spent_shannons)} shannons</li></ul>`:''}
+${!key && trial && Date.now()<Date.parse(trial.endsAt) ? '<form action="/trial" method="post"><button>Start a sponsored testnet trial</button><p>Limited places. Relay funds one recovery guide on Fiber testnet.</p></form>' : ''}
 ${key?`<form action="/help" method="post"><button>${progress?'Reopen Twillby':'Request sponsored help'}</button></form>`:
-'<form action="/access" method="post"><label for="code">Tester access code</label><input id="code" name="code" type="password" required maxlength="128"><button>Unlock sponsored help</button><p><small>Access is by private tester code while this is in testing. Ask whoever sent you this link.</small></p></form>'}
-${key && judgeKeys.has(key)?'<p>Your pass covers the Inventory Webhook Recovery Guide. Open it in Twillby, then apply its recovery steps here.</p>':''}
+'<form action="/access" method="post"><label for="code">Tester access code</label><input id="code" name="code" type="password" required maxlength="128"><button>Unlock sponsored help</button><p><small>Private tester passes remain available.</small></p></form>'}
+${key && (judgeKeys.has(key) || isTrial(key))?'<p>Your pass covers the Inventory Webhook Recovery Guide. Open it in Twillby, then apply its recovery steps here.</p>':''}
 <p>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB.</p></section>`}</main></html>`);
   });
 }
