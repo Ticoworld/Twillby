@@ -15,3 +15,5 @@ List responses include `auditId`, `items` and `nextCursor`. Send the cursor as `
 
 `GET /api/commerce/merchant-benefits` now returns `businessName` from the owning community. Organizer-only `GET /api/commerce/programmes/:id/activation/incentive-cycles/:cycle/passes` returns an opaque pass ID, join time, progress and unlock state for each holder without customer contact details. Results use a 50-row UUID cursor with `?after=...`. Merchant confirmation returns `eventStatus` with `counted`, `duplicate`, `closed` or `complete`, alongside `alreadyCounted` for exact replays. A receipt used for another pass is a conflict.
 
+Provider enrollment can omit `transportId` when exactly one admitted transport matches the verified `accountId`. Discovery returns only transports matched to the caller's verified accounts and includes the matching `accountId`. An explicit transport ID still works for accounts with multiple matches. An operator admits the network endpoint once. The provider discovers and claims that assignment independently.
+
