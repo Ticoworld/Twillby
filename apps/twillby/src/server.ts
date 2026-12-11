@@ -1,3 +1,4 @@
+import {platformAdmin} from './platform-admin.js';
 import {consumerPath} from './consumer-routes.js';
 import {testNetwork} from './test-network.js';
 import {ExternalFiberAccountObserver} from './member-account-observer.js';
@@ -155,6 +156,14 @@ app.get('/api/public-readiness',async(_req,res)=>{
  }
  return res.json({publicAccess:runtimeVerified,runtimeVerified,origin:process.env.TWILLBY_ORIGIN,network:live?.networkCode,genesis:live?.genesis,remoteOwnerApproval:false});
 });
+if(process.env.TWILLBY_PLATFORM_ADMIN_ALLOWLIST_FILE){
+ app.use('/api/platform-admin',platformAdmin(pool,{
+  allowlistFile:process.env.TWILLBY_PLATFORM_ADMIN_ALLOWLIST_FILE,
+  authenticate:async req=>(await auth.api.getSession({headers:fromNodeHeaders(req.headers),query:{disableCookieCache:true,disableRefresh:true}}))?.user.id,
+  health:()=>({network:live?.networkCode??null,commerceWorker:Boolean(commercialQueue),paymentWorker:Boolean(reconciliationQueue)}),
+  trialConfigFile:process.env.TWILLBY_PLATFORM_ADMIN_TRIAL_CONFIG_FILE,
+ }));
+}
 app.get('/api/commerce-status',requireAuth,(_req,res)=>res.json({network:live?.networkCode,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',enabled:Boolean(commercialEnabled),recoveryReady:Boolean(commercialQueue),personalFundingReady:Boolean(ownerEndpoints.length),personalFundingReason:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only'?(browserWalletConfig?.ownerEndpoint?'Approve personal services in your independent browser wallet. Keep it open and unlocked during a service.':'Personal approval requires an independently controlled reachable owner authority. Your browser localhost is not the operator account.'):undefined,maxFeeShannons:live?.fee??'0'}));
 let ensureCommercialWorker:()=>Promise<void>=async()=>{};
 if(commercialEnabled){
