@@ -22,12 +22,21 @@ Non-CKB requests and responses use base-unit strings. Existing CKB shannon field
 
 ## Combined review environment
 
-The loopback launcher at http://127.0.0.1:18966 opens the combined review application on port 18963. Use separate browser profiles for founder, customer, provider and operator. The CKB merchant fixture uses simulated settlement. The SUSD review programme is bounded to a single test token of allocation and its resource payments use a dedicated Pudge route. The launcher links a fresh earning pass and the corresponding merchant confirmation screen.
+The loopback launcher at http://127.0.0.1:18966 opens the combined review application on port 18963. Use separate browser profiles for founder, customer, provider and operator. The CKB merchant fixture uses simulated settlement. The SUSD review programme has a 1.2 SUSD allocation. Resources, reviews and metered sessions use the dedicated Pudge route. The launcher links a fresh earning pass and the corresponding merchant confirmation screen.
 
-The registry is /api/settlement-assets. Domain rows expose settlementAssetId. The nested monetary type uses assetId and units. Cycle and pass amounts use awardUnits, offer rates use rateUnits, and scoped checkout uses capUnits and maxFeeUnits. Award shannon aliases are emitted for CKB. Legacy commerce fields are being removed from UDT consumers as those consumers adopt the explicit unit fields. Single amounts and commitments are bounded by signed PostgreSQL bigint. Direct sponsored fixed-price resource payment is the supported SUSD product mode in this candidate.
+The registry is /api/settlement-assets. Domain rows expose settlementAssetId. The nested monetary type uses assetId and units. Cycle and pass amounts use awardUnits, offer rates use rateUnits, and scoped checkout uses capUnits and maxFeeUnits. Award shannon aliases are emitted for CKB. Legacy commerce fields are being removed from UDT consumers as those consumers adopt the explicit unit fields. Single amounts and commitments are bounded by signed PostgreSQL bigint. Direct sponsored SUSD payment supports fixed-price resources, reviews and metered sessions in the combined review environment. Public admission is operator-controlled.
 
 The first browser run confirmed two mock merchant activities, displayed 0.1 SUSD, and redeemed the guide through the separately running gateway and provider. The durable claim for payment 0xd64e56938b9215258c2d26da94198f98f2f1616f315ec7d4e6b9758c84dfd4d3 settled with zero routing fee.
 
 ## Opt-in commerce modes
 
 The isolated modes candidate adds explicit provider support for review and session settlement, per approved asset. The provider reports supportedModes and the app also requires the corresponding ledger approval. Metered sessions require observed media readiness. Existing resource providers retain resource-only behavior. Review and session payment terms use rateUnits and capUnits on input, with equal legacy equivalents accepted. Agreement responses include settlementAssetId, capUnits, reservedUnits, spentUnits and maxFeeUnits. Each unit also carries amountUnits and routingFeeUnits, with a null fee until observed. [Qualification](../operations/ASSET_COMMERCE_MODES.md)
+
+
+## Integrated candidate
+
+The deployed application build is 8bf30cd. The combined review app at port 18963 has both assets. The launcher at port 18966 provides the current founder, customer, provider and operator scenarios. The fresh SUSD earning pass includes a resource, review and live assistance offer. CKB review fixtures retain simulated settlement. SUSD review traffic uses the dedicated native Pudge gateway.
+
+Funding reports exact-asset available, reserved and settled units. If separate CKB collateral has not been observed, chainCapacity is null. Receiving providers require both operator approval and a reachable profile reporting the programme asset. The operator displays business and provider balances grouped by settlementAssetId. A customer's cancellation request keeps its pending state until the payment becomes terminal.
+
+The combined browser run delivered an SUSD guide, settled review 0x1b9afb1f6273b275736de24e4884cf045da5e64c49563850e8f0a9e0adc262dd, and metered paired LiveKit audio against payment 0xfb9af77edcb71a04f498c1028cfb5e69fa3635774e48500e9fd45b5e1b0bdb2b. The canonical deployment currently advertises CKB.
