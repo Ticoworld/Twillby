@@ -28,7 +28,6 @@ const status=await C.evaluate(async c=>(await fetch('/api/commerce/merchant-bene
 // merchant confirms by pasting the link the QR carries
 const confirmUrl=ui+'/app/organizer?tab=benefits&cycle='+cycle+'&pass='+passId;
 const confirm=async(ref)=>{await F.getByRole('button',{name:'Confirm a visit'}).first().click().catch(()=>{});await F.getByLabel('Customer’s pass').fill(confirmUrl);if(ref){await F.locator('summary',{hasText:'Receipt or order number'}).click();await F.getByLabel('Optional').fill(ref);}await F.getByRole('button',{name:'Confirm',exact:true}).click();};
-await F.getByRole('button',{name:'Confirm a visit'}).first().click();
 await confirm();await F.getByText('is at 1 of 3').waitFor({timeout:20000});await shot(F,'4-confirmed');
 await C.getByText('2 more times to unlock').first().waitFor({timeout:15000});console.log('customer saw progress live');await shot(C,'5-progress');
 await F.getByLabel('Customer’s pass').fill(confirmUrl);await F.getByRole('button',{name:'Confirm',exact:true}).click();await F.getByText('is at 2 of 3').waitFor();

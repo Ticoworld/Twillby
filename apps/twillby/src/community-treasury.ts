@@ -140,9 +140,18 @@ export class CommunityTreasuries{
     !Number.isFinite(age)||age>15000||age< -2000||
     !/^\d+$/.test(view.available)||!/^\d+$/.test(view.reserved))
    throw new DedicatedFundingUnavailable('Dedicated treasury capacity unavailable');
+  const ledger=(await this.pool.query(`SELECT COUNT(*)::int AS "programmeCount",
+    COALESCE(SUM(p.allocation),0)::text AS "allocatedShannons",
+    COALESCE(SUM(p.reserved),0)::text AS "checkoutReservedShannons",
+    COALESCE(SUM(p.task_reserved),0)::text AS "benefitAndRewardReservedShannons",
+    COALESCE(SUM(p.spent),0)::text AS "settledShannons",
+    COALESCE(SUM(GREATEST(p.allocation::numeric-p.reserved-p.task_reserved-p.spent,0)),0)::text AS "unusedProgrammeShannons"
+   FROM programmes p JOIN memberships m ON m.community_id=p.community_id
+   WHERE p.treasury_id=$1 AND p.community_id=$2 AND m.user_id=$3 AND m.role='organizer'`,
+   [treasuryId,community,user])).rows[0];
   return {network:'pudge',asset:'CKB',pudgeDepositAddress:route.pudgeDepositAddress,
    custodyDescription:route.custody,availableShannons:view.available,reservedShannons:view.reserved,
-   observedAt:view.observedAt};
+   observedAt:view.observedAt,programmeLedger:ledger};
  }
  async enroll(user:string,community:string,routeId:string,code:string){
   const route=this.routes.find(r=>r.id===routeId);

@@ -84,13 +84,17 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
   const [error, setError] = useState('');
   const [busy, act] = useAction(run);
   const input = useRef<HTMLInputElement>(null);
+  const pendingVisit = useRef<{cycleId: string; passId: string; reference: string} | null>(null);
   const cycle = cycles.find(c => c.id === cycleId);
   const parsed = readPass(pass);
   const take = (text: string) => { const r = readPass(text); setScan(false); if (!r) { setError('That code is not a Twillby pass.'); return; } setError(''); setPass(r.pass); if (r.cycle && cycles.some(c => c.id === r.cycle)) setCycleId(r.cycle); };
   const submit = () => act(async () => {
     setError('');
     if (!parsed || !cycle) return;
-    const reference = ref.trim() || refId();
+    if (parsed.cycle && parsed.cycle !== cycle.id) { setError('This pass belongs to another programme.'); return; }
+    const pending = pendingVisit.current;
+    const reference = ref.trim() || (pending?.cycleId === cycle.id && pending.passId === parsed.pass ? pending.reference : refId());
+    pendingVisit.current = {cycleId: cycle.id, passId: parsed.pass, reference};
     const key = 'twillby:confirmed:' + cycle.id + ':' + parsed.pass;
     const seen: string[] = JSON.parse(localStorage.getItem(key) || '[]');
     try {
@@ -99,6 +103,7 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
       const repeat = seen.includes(reference.toLowerCase()) || (ref.trim() !== '' && r.progress === before && before >= 0);
       localStorage.setItem(key, JSON.stringify([...new Set([...seen, reference.toLowerCase()])].slice(-50))); localStorage.setItem(key + ':n', String(r.progress));
       setDone(d => [{at: Date.now(), cycle: cycle.id, pass: parsed.pass, progress: r.progress, threshold: r.threshold, state: r.state, repeat}, ...d].slice(0, 6));
+      pendingVisit.current = null;
       setPass(''); setRef(''); input.current?.focus();
     } catch (e) { setError(friendlyConfirm((e as Error).message)); }
   });
@@ -110,7 +115,7 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
     <form className="confirm-box" onSubmit={e => { e.preventDefault(); void submit(); }}>
       {cycles.length > 1 && <label className="field">Programme<select value={cycleId} onChange={e => setCycleId(e.target.value)}>{cycles.map(c => <option key={c.id} value={c.id}>{c.label ?? c.activity}</option>)}</select></label>}
       <label className="field">Customer’s pass
-        <span className="row" style={{gap: 8}}><input ref={input} value={pass} onChange={e => { setPass(e.target.value); setError(''); }} placeholder="Paste code or link" autoComplete="off" spellCheck={false} aria-invalid={!!pass && !parsed} style={{flex: 1}} />
+        <span className="row" style={{gap: 8}}><input ref={input} value={pass} onChange={e => { const text = e.target.value; if (readPass(text)) take(text); else { setPass(text); setError(''); } }} placeholder="Paste code or link" autoComplete="off" spellCheck={false} aria-invalid={!!pass && !parsed} style={{flex: 1}} />
           <Button tone="soft" type="button" onClick={() => setScan(s => !s)}><Icon name="explore" size={18} fill={false} />Scan</Button></span></label>
       {scan && <Scanner onCode={take} onClose={() => setScan(false)} />}
       <details className="more"><summary>Receipt or order number</summary>

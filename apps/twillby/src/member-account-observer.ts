@@ -6,16 +6,23 @@ type Rpc=(method:string,params:unknown[])=>Promise<any>;
 /** Operator-configured read-only RPC only; member input can never select an endpoint. */
 export class ExternalFiberAccountObserver implements MemberAccountObserver {
   constructor(private rpc:Rpc,private network:'isolated-devnet'|'pudge-testnet',private chainRpc?:Rpc){}
-  async exit(publicKey:string){
+  async exit(publicKey:string){ return this.verifyClosedChannels(publicKey); }
+  async channelExit(publicKey:string,channelId:string){
+    if(!/^0x[0-9a-f]{64}$/.test(channelId))throw Error('Invalid channel identity');
+    return this.verifyClosedChannels(publicKey,channelId);
+  }
+  private async verifyClosedChannels(publicKey:string,channelId?:string){
     await this.observe(publicKey);
     if(!this.chainRpc)throw Error('Independent closure verification is unavailable');
     const expectedChain=this.network==='isolated-devnet'?'0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19':'0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606';
     if(await this.chainRpc('get_block_hash',['0x0'])!==expectedChain)throw Error('Independent closure network mismatch');
     const info=await this.rpc('node_info',[]),result=await this.rpc('list_channels',[{include_closed:true}]);
-    if(!result.channels?.length||result.channels.some((c:any)=>c.state?.state_name!=='Closed'||!c.shutdown_transaction_hash||(c.pending_tlcs||[]).length))throw Error('All account channels must finish closing first');
+    const channels=Array.isArray(result?.channels)?result.channels.filter((c:any)=>!channelId||c.channel_id===channelId):[];
+    if(!channels.length||channels.some((c:any)=>c.state?.state_name!=='Closed'||!c.shutdown_transaction_hash||(c.pending_tlcs||[]).length))
+      throw Error(channelId?'Channel closure is not independently confirmed yet':'All account channels must finish closing first');
     const outputs:unknown[]=[];let returned=0n;
     const sameScript=(left:any,right:any)=>left?.code_hash===right?.code_hash&&left?.hash_type===right?.hash_type&&left?.args===right?.args;
-    for(const channel of result.channels){
+    for(const channel of channels){
       const closed=await this.chainRpc('get_transaction',[channel.shutdown_transaction_hash,'0x2']);
       if(closed?.tx_status?.status!=='committed'||!closed.transaction)throw Error('Account closure is not committed');
       const tx=closed.transaction,point=channel.channel_outpoint;

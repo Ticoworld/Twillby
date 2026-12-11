@@ -52,11 +52,12 @@ for(const receiver of receiverRoutes){
  const network=testNetwork(live.networkCode==='pudge-testnet'?'explicit-pudge-only':'explicit-devnet-only');
  if(receiver.genesis!==network.genesis||receiver.currency!==network.currency)throw Error('Reward receiver network mismatch');
 }
-async function memberObserverFor(memberId:string){
- const account=(await pool.query("SELECT fiber_public_key,account_kind FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND superseded_at IS NULL AND control_verified_at IS NOT NULL AND state<>'closed'",[memberId,live?.networkCode])).rows[0];
+async function memberObserverFor(memberId:string,includeClosed=false){
+ const account=(await pool.query("SELECT fiber_public_key,account_kind FROM member_payment_accounts WHERE member_id=$1 AND network=$2 AND superseded_at IS NULL AND control_verified_at IS NOT NULL AND ($3::boolean OR state<>'closed')",[memberId,live?.networkCode,includeClosed])).rows[0];
  if(account?.account_kind==='hosted_browser')return hostedObserverFor(memberId,account.fiber_public_key);
  const route=receiverRoutes.find(r=>r.destination===account?.fiber_public_key);
- if(route&&live)return new ExternalFiberAccountObserver(route.rpc,live.networkCode);
+ if(route&&live)return new ExternalFiberAccountObserver(route.rpc,live.networkCode,
+  process.env.TWILLBY_EXTERNAL_MEMBER_CKB_RPC?fiberRpc(process.env.TWILLBY_EXTERNAL_MEMBER_CKB_RPC,'independent-read-only-chain'):undefined);
  if(!live?.memberObserver)throw Error('Independent member observer unavailable');return live.memberObserver;
 }
 async function programmeRewardTreasury(programmeId:string){
@@ -271,6 +272,21 @@ app.get('/api/member/purchases',requireAuth,route(async(req,res)=>res.json((awai
 app.post('/api/member/account/confirm-closure',requireAuth,route(async(req,res)=>{
  if(!live?.memberObserver)return res.status(503).json({error:'Independent account closure verification is unavailable'});
  try{return res.json(await confirmExternalClosure(pool,live.memberObserver,req.userId!,live.networkCode));}catch{return res.status(409).json({error:'Account closure is not independently confirmed yet'});}
+}));
+app.post('/api/member/account/verify-channel-closure',requireAuth,route(async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const channelId=String(req.body?.channelId??'');
+ if(!/^0x[0-9a-f]{64}$/.test(channelId))return res.status(400).json({error:'Invalid channel identity'});
+ if(!live)return res.status(503).json({error:'Account network unavailable'});
+ const account=(await pool.query(`SELECT fiber_public_key FROM member_payment_accounts
+  WHERE member_id=$1 AND network=$2 AND account_kind='external_fiber'
+  AND superseded_at IS NULL AND control_verified_at IS NOT NULL`,[req.userId!,live.networkCode])).rows[0];
+ if(!account)return res.status(404).json({error:'Verified external account unavailable'});
+ try{
+  const observer=await memberObserverFor(req.userId!,true);
+  if(!(observer instanceof ExternalFiberAccountObserver))return res.status(409).json({error:'Independent closure verification unavailable'});
+  return res.json(await observer.channelExit(account.fiber_public_key,channelId));
+ }catch{return res.status(409).json({error:'Channel closure is not independently confirmed yet'});}
 }));
 app.post('/api/member/account/refresh',requireAuth,route(async(req,res)=>{
  if(!live)return res.status(503).json({error:'Account network unavailable'});
