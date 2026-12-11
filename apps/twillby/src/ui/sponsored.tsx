@@ -1,3 +1,4 @@
+import {TourBar} from './tour.js';
 import React, {Suspense, lazy, useCallback, useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {Icon, Logo} from './art.js';
@@ -45,7 +46,7 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
   const back = c?.returnUrl ? {url: c.returnUrl, host: hostOf(c.returnUrl)} : null;
 
   return <div className="sp">
-    {tour ? <div className="fixture-bar tour-bar" role="note">Sample tour · made-up data, no real funds · <a href="/?exit-tour=1">Exit the tour</a></div> : fixture && <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div>}
+    {tour ? <TourBar /> : fixture && <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div>}
     <header className="sp-top"><Logo size={24} /><span className="grow" /><span className="tag"><i style={{background: 'var(--mint)'}} />Test funds only</span></header>
     <main className="sp-main">
       {gate === 'loading' && <div className="sp-card" role="status" aria-busy="true"><h1>Opening your help</h1><div className="skel" style={{height: 120}} /></div>}

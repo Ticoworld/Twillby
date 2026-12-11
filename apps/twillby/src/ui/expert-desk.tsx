@@ -99,6 +99,6 @@ function EarningsLedger() {
   return <section className="panel" aria-label="Settled earnings" style={{padding: '12px 16px'}}>
     <h3 aria-level={2} style={{margin: '0 0 6px'}}>Settled earnings</h3>
     <div className="list">{rows.map(r => { const a = get(r.settlementAssetId), f = fmt(r.settlementAssetId);
-      return <div className="item" key={r.sponsor_id + r.settlementAssetId + r.network}><span className="grow"><b>{r.sponsor_name}</b><small>{r.settled_units} paid {r.settled_units === 1 ? 'payment' : 'payments'} in {a?.symbol ?? 'an unknown asset'}{a?.testnet ? ' (test asset)' : ''}</small></span>
-        <span style={{textAlign: 'right'}}><b className="num">{f(r.provider_principal_units)}</b><small className="muted"> you received</small><br /><small className="muted num">{f(r.routing_fee_units)} routing fee, paid by the sponsor</small></span></div>; })}</div></section>;
+      return <div className="item earn-item" key={r.sponsor_id + r.settlementAssetId + r.network}><span className="grow"><b>{r.sponsor_name}</b><small>{r.settled_units} paid {r.settled_units === 1 ? 'payment' : 'payments'} in {a?.symbol ?? 'an unknown asset'}{a?.testnet ? ' (test asset)' : ''}</small></span>
+        <span className="earn-amt"><b className="num">{f(r.provider_principal_units)}</b><small className="muted"> you received</small><br /><small className="muted num">{f(r.routing_fee_units)} routing fee, paid by the sponsor</small></span></div>; })}</div></section>;
 }

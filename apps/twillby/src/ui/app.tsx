@@ -11,6 +11,7 @@ import {Landing} from './landing.js';
 import {Communities, ContributionPage, Explore, Home, ServicePage} from './member-pages.js';
 import {Money} from './money-page.js';
 import {PassPage, PassesPage} from './passes.js';
+import {TourBar} from './tour.js';
 import {AssetScope} from './assets.js';
 import {OP_NAV, Operator, opTab, useOperatorAccess} from './operator.js';
 import {ORG_NAV, Organizer, Provider, orgTab} from './workspaces.js';
@@ -31,11 +32,6 @@ export default function Twillby({fixture, tour}: {fixture?: string; tour?: boole
   if (member === undefined) return <>{bar}<div className="boot" role="status" aria-label="Opening Twillby"><Mark size={54} animate /></div></>;
   if (!member) return <>{bar}<Landing path={path} onAuth={m => { setMember(m); if (location.pathname === '/') history.replaceState(null, '', '/app'); }} /></>;
   return <>{bar}<AppProvider member={member} onSignOut={() => setMember(null)}>{() => <Shell member={member} />}</AppProvider></>;
-}
-
-/** The public sample tour is always labelled: nothing here is real, and the way out is one click. */
-export function TourBar() {
-  return <div className="fixture-bar tour-bar" role="note">Sample tour · made-up data, no real funds · <a href="/?exit-tour=1">Exit the tour</a></div>;
 }
 
 /** Which workspace the person is in decides what the rail offers: a founder runs a campaign, an expert works cases, a customer finds help. */

@@ -3,6 +3,7 @@ import {api} from '../api.js';
 import {Art, Icon, Logo, Mark} from './art.js';
 import {useAssets} from './assets.js';
 import {Button, Sheet, kindInfo, money, type Member} from './core.js';
+import {CHAPTERS} from './tour.js';
 import {invitePreview, type InvitePreview} from './activation.js';
 import {HeroScene, Layers, Limits, OutcomeSample, Reveal, RoleArt, StepArt} from './landing-visuals.js';
 import './landing.css';
@@ -128,9 +129,9 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
       <p className="lede" style={{['--d' as string]: 1}}>Pay for the expert help, guides and benefits that welcome new customers, get them to their first result and bring them back. You set the limits. Your product reports what worked.</p>
       <div className="row wrap lp-cta" style={{['--d' as string]: 2}}>
         <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Start a campaign'}</Button>
-        <a className="btn line" href="/app/organizer?tour=organizer">Take the sample tour</a>
+        <a className="btn line" href={CHAPTERS[0].path}>Take the sample tour</a>
       </div>
-      <p className="small muted lp-tourline" style={{['--d' as string]: 2, margin: '2px 0 0'}}>No sign-up needed: <a className="link" href="/app/organizer?tour=organizer">see it as a business</a>, <a className="link" href="/app?tour=member">as a customer</a> or <a className="link" href="/app/provider?tour=provider">as an expert</a>. Or <a className="link" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">try the live developer demo</a>.</p>
+      <p className="small muted lp-tourline" style={{['--d' as string]: 2, margin: '2px 0 0'}}>No sign-up needed. Four real screens on sample data: <a className="link" href={CHAPTERS[0].path}>a customer rescued</a>, <a className="link" href={CHAPTERS[1].path}>an expert paid</a>, <a className="link" href={CHAPTERS[2].path}>a customer returning</a> and <a className="link" href={CHAPTERS[3].path}>what the sponsor sees</a>. Or <a className="link" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">try the live developer demo</a>.</p>
       <ul className="lp-trust" style={{['--d' as string]: 3}}>
         {['Customers pay nothing', 'Providers paid for delivered work', 'Results reported by your product'].map(t => <li key={t}><Icon name="check" size={16} fill={false} />{t}</li>)}
       </ul>
@@ -162,6 +163,15 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
         {([['Attract', 'Give new customers a funded start. A private link carries an allowance for the services you choose.', 'dots'], ['Activate', 'When a customer stalls on the way to their first result, fund the help they need. Your product reports whether they got there.', 'plus'], ['Retain', 'Reward visits, repeat purchases or renewals. Customers keep a pass, you confirm each visit with a scan, and they unlock benefits you fund.', 'rings']] as const).map(([h, t], i) => (
           <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
         ))}
+      </ol>
+    </section>
+
+    <section id="tour" className="lp-sec" aria-labelledby="lp-tour">
+      <Reveal className="lp-head"><h2 id="lp-tour">Walk the whole loop, screen by screen.</h2><p className="lede">The same screens the product runs, with made-up data so nothing real is at risk. Each step says what is sample and how to do it for real.</p></Reveal>
+      <ol className="lp-steps lp-tour">
+        {CHAPTERS.map(ch => <li className="lp-step" key={ch.key}><span className="lp-sn">0{ch.n}</span><h3>{ch.short}</h3><p>{ch.title}.</p>
+          <p className="small muted">{ch.live.note}</p>
+          <div className="row wrap"><a className="btn primary small" href={ch.path}>See it with sample data</a><a className="btn line small" href={ch.live.href.startsWith('/?exit-tour') ? new URLSearchParams(ch.live.href.split('?')[1]).get('next')! : ch.live.href} {...(ch.live.href.startsWith('http') ? {rel: 'noreferrer'} : {})}>{ch.live.label}</a></div></li>)}
       </ol>
     </section>
 
