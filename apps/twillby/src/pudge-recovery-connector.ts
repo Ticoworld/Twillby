@@ -103,4 +103,3 @@ if(process.env.TWILLBY_OWNER_RECOVERY_CONFIG_FILE){
  await mkdir(c.directory,{recursive:true,mode:0o700});
  app.listen(18416,'127.0.0.1');
 }
-

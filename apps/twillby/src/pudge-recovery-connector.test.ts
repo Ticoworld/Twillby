@@ -50,4 +50,3 @@ test('owner recovery fences other channels and preserves a single shutdown claim
   assert.equal(requests,1);
  }finally{await stop();await rm(directory,{force:true,recursive:true});}
 });
-
