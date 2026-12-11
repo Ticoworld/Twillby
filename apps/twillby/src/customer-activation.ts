@@ -369,7 +369,7 @@ export function issueSponsoredSession(pool:Pool,secret:string,input:any,revoke:b
      [integration.programme_id])).rows[0].amount;
     const extra=+existing.expires_at<=Date.now()?BigInt(policy.spending_limit):0n;
     if(BigInt(promised)+extra>BigInt(campaign.available))throw Error('Programme allocation exceeded');
-    await client.query('UPDATE invitations SET expires_at=LEAST($2,$3) WHERE id=$1',
+    await client.query('UPDATE invitations SET expires_at=LEAST($2::timestamptz,$3::timestamptz) WHERE id=$1',
      [existing.invitation_id,new Date(now+1800000),policy.expires_at]);
    }
   }else{
