@@ -10,6 +10,21 @@ The founder deployment runs on the existing Twillby VM using its own Cloudflare 
 
 The private access pack contains the founder customer code, five individual tester codes and the two staff credentials. Share one customer code per tester. Each code provides one scoped case with a 0.01 SUSD allowance and requires no email or wallet. The 0.07 SUSD initial allocation covers the founder, the five testers and the completed smoke test. The sponsor integration expires January 11, 2027 at 13:51 UTC. Each funded review has a five-minute delivery and verification window.
 
+## Timing the human walkthrough
+
+Allow 15–20 minutes for a scheduled walkthrough. Before the paid request, both participants sign in where needed, open their browser profiles, and read the incident trace together. The customer can run the failing replay and inspect the diagnostics before starting the review. Give the expert time to investigate the trace and draft findings, a candidate patch and verification steps. Keep the customer at the keyboard for the live replay and invite both people to take notes on how much untimed preparation they needed.
+
+Start the sponsored request when the expert is ready to pick up the case. The five-minute clock begins when the provider receives the Fiber hold. It covers delivery, applying the patch and Relay verification. Use the deadline shown on the agreement. For a timeout exercise, pick a separate qualification invitation, let the deadline pass and check the terminal receipt and zero reservation before starting another case. If an ordinary session needs more time, stop and agree on a fresh test slot after the current hold reconciles.
+
+Five minutes is workable for the live part of this prepared, paired exercise. It is too short for first-time diagnosis and asynchronous expert review. The current release caps the application window at 300 seconds. It sets a 600-second invoice expiry and ends the review at least 60 seconds before the effective native expiry. Pudge RC2 requires a 9,600,000 ms minimum final TLC delta. A longer native hold does not extend the agreed review window. Verify terminal payer and receiver state before reusing the route. Use the first human sessions to measure preparation and live time separately.
+
+## Claude qualification
+
+Use [Qualification Relay](https://twillby-qualification-relay.getmatterkeep.com/) and the separate qualification access pack referenced in the private handoff. It contains a scoped organizer login and two customer codes. The **Warehouse cutover qualification** programme has a 0.02 SUSD allocation, capped at 0.01 SUSD per case. The integration expires December 19, 2026 at 15:18 UTC. The operator covers Expert Desk with the existing verified receiving account. Schedule each native review with the operator because the two programmes share the same pinned qualification channel, which admits one unresolved hold at a time. Use the first invite for a verified delivery and the second for timeout or cancellation.
+
+The browser verified organizer sign-in, the 0.02 SUSD budget and entry to the Relay scenario. This check stopped before opening a sponsored case. The six human codes remain available. The qualification Relay runs in the separate `twillby-claude-qualification-relay.service` and `twillby-claude-qualification-tunnel.service` units. Stop the qualification tunnel to close external access while the existing product worker reconciles any open holds.
+
+
 ## Hosted qualification
 
 Chromium used distinct customer, expert and business sessions through the HTTPS founder endpoints. The customer loaded a failing Relay replay and requested assistance. The expert signed in and submitted the rendered delivery form. Relay verified the repaired configuration and updated to settled without a manual refresh. The customer reopened the receipt. Both staff sign-ins succeeded.
