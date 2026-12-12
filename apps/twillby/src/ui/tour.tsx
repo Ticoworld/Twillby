@@ -17,17 +17,17 @@ export const CHAPTERS: Chapter[] = [
     sees: 'The expert’s desk: the customer’s written problem, delivery progress, what was paid and the receipt. Payment shows delivered work, not a solved problem.',
     why: 'Experts are paid to their own account for delivered work, so a business can rely on people being willing to help.',
     live: {label: 'Become an expert', href: leave('/app/provider'), note: 'Needs a free account and a Fiber test payout account that you prove you control. Test funds have no monetary value.'}},
-  {key: 'return', n: 3, short: 'Returning customer', title: 'A confirmed visit brings the customer back', path: '/app/benefits?tour=member',
+  {key: 'outcomes', n: 3, short: 'What the business sees', title: 'The business sees what the money bought', path: '/app/organizer?tab=outcomes&tour=organizer',
+    sees: 'Outcomes: every sponsored payment and who received it, next to the results the sponsor’s own product verified. Only recorded payments and reports appear.',
+    why: 'Each stuck customer and each renewal cycle is another case under the same budget, so the record of spend and verified results keeps growing.',
+    live: {label: 'Fund customer help', href: leave('/app/organizer'), note: 'Your Outcomes tab fills from your payment records and the results your product reports. Nothing is estimated.'}},
+  {key: 'return', n: 4, short: 'Customer returns', title: 'The same relationship continues when the customer comes back', path: '/app/benefits?tour=member',
     sees: 'A customer’s passes: progress toward a benefit, one that has unlocked, and one that ended. Each step is confirmed by the business, never claimed by the customer.',
     why: 'The same budget that welcomes a customer also rewards them for coming back, so one programme covers the whole relationship.',
     live: {label: 'Sign in as a customer', href: leave('/app/benefits'), note: 'Customers sign up free. The business confirms each visit by scanning the pass, or its own system reports it.'}},
-  {key: 'outcomes', n: 4, short: 'Sponsor outcomes', title: 'The sponsor sees what the money bought', path: '/app/organizer?tab=outcomes&tour=organizer',
-    sees: 'Outcomes: every sponsored payment and who received it, next to the results the sponsor’s own product verified. Only recorded payments and reports appear.',
-    why: 'Each stuck customer and each renewal cycle is another case under the same budget, so the record of spend and verified results keeps growing.',
-    live: {label: 'Start a campaign', href: leave('/app/organizer'), note: 'Your Outcomes tab fills from your payment records and the results your product reports. Nothing is estimated.'}},
 ];
 
-const current = (path: string) => path.startsWith('/app/sponsored') ? 0 : path.startsWith('/app/provider') ? 1 : path.startsWith('/app/benefits') || path.startsWith('/app/benefit') ? 2 : path.startsWith('/app/organizer') ? 3 : -1;
+const current = (path: string) => path.startsWith('/app/sponsored') ? 0 : path.startsWith('/app/provider') ? 1 : path.startsWith('/app/benefits') || path.startsWith('/app/benefit') ? 3 : path.startsWith('/app/organizer') ? 2 : -1;
 
 /** The tour's top bar: the sample-data label, the four chapters, and what is sample versus live for the one on screen. */
 export function TourBar() {

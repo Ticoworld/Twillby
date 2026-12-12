@@ -13,36 +13,36 @@ const shannons = (ckb: number) => String(BigInt(Math.round(ckb * 1e8)));
 export function installFixtures(requested: string) {
   const isOperator = requested === 'operator' || requested === 'operator-empty' || requested === 'operator-denied';
   const scenario = requested === 'sponsored' ? 'member' : isOperator ? 'organizer' : requested, sponsoredPage = requested === 'sponsored';
-  const me = {id: uuid(1), display_name: scenario === 'public' ? 'Public' : 'Ada Okafor'};
+  const me = {id: uuid(1), display_name: scenario === 'public' ? 'Public' : 'Ada Bello'};
   let signedIn = scenario !== 'signedout';
   const roleFor = (c: string) => (scenario === 'organizer' && c === uuid(10) ? 'organizer' : 'member');
   let granted = false;
   const fresh = scenario === 'new' || scenario === 'campaign' || scenario === 'invite';
   let joined = !fresh;
-  const communities: Json[] = fresh ? [] : [{id: uuid(10), name: 'Builders Guild', role: roleFor(uuid(10))}, {id: uuid(11), name: 'Open Design Circle', role: 'member'}];
+  const communities: Json[] = fresh ? [] : [{id: uuid(10), name: 'Relay', role: roleFor(uuid(10))}, {id: uuid(11), name: 'Open Design Circle', role: 'member'}];
   const programmes: Json = {
-    [uuid(10)]: [{id: uuid(20), name: 'Workshop Commons', status: 'published'}, {id: uuid(22), name: 'Spring cohort', status: scenario === 'organizer' ? 'draft' : 'published'}],
+    [uuid(10)]: [{id: uuid(20), name: 'Customer Rescue', status: 'published'}, {id: uuid(22), name: 'Spring cohort', status: scenario === 'organizer' ? 'draft' : 'published'}],
     [uuid(11)]: [{id: uuid(21), name: 'Critique Fund', status: 'published'}],
   };
-  const doc = '# Workshop planning kit\n\nA 45-minute structure you can reuse.\n\n1. **Frame the outcome** (5 min)\n2. **Diverge** (15 min)\n3. **Converge** (15 min)\n4. **Commit to next steps** (10 min)\n\n| Block | Owner |\n|---|---|\n| Frame | Facilitator |\n| Diverge | Everyone |\n';
+  const doc = '# Inventory webhook recovery guide\n\nFix stale and duplicate deliveries in four steps.\n\n1. **Deduplicate** by delivery event ID\n2. **Order** updates by increasing revision per SKU\n3. **Filter** to stock updates only\n4. **Replay** the deliveries and check the totals\n\n| Check | Expected |\n|---|---|\n| Inventory A | 9 |\n| Inventory B | 3 |\n';
   const base = {state: 'published', requirements: [] as string[]};
   const offers: Json = {
     [uuid(20)]: [
-      {...base, id: uuid(30), title: 'Turn an idea into a workshop', brief: 'A live working session: bring a rough idea and leave with an agenda, timings and facilitation notes.', host: 'Northlight Studio', host_id: uuid(2), kind: 'session', rate_shannons: '100000', unit_seconds: 30, max_units: 12, review_seconds: 0, outcome_authority: 'requester'},
-      {...base, id: uuid(31), title: 'Feedback on your workshop outline', brief: 'Send your outline and get a structured review with strengths, risks and concrete next steps.', host: 'Northlight Studio', host_id: uuid(2), kind: 'review', rate_shannons: '200000', unit_seconds: 0, max_units: 1, review_seconds: 90, outcome_authority: 'requester', requirements: ['Name the strongest part of the outline', 'List the biggest risk with a mitigation']},
-      {...base, id: uuid(32), title: 'The 45-minute workshop planning kit', brief: 'A ready-to-run planning kit with agenda blocks, prompts and a debrief template.', host: 'Northlight Studio', host_id: uuid(2), kind: 'resource', rate_shannons: '150000', unit_seconds: 0, max_units: 1, review_seconds: 0, outcome_authority: 'requester'},
+      {...base, id: uuid(30), title: 'Live debugging session', brief: 'A live working session: share your screen and fix the failing integration together.', host: 'Maya Okafor', host_id: uuid(2), kind: 'session', rate_shannons: '100000', unit_seconds: 30, max_units: 12, review_seconds: 0, outcome_authority: 'requester'},
+      {...base, id: uuid(31), title: 'Review of your replay fix', brief: 'Send your handler policy and get a structured review with the likely cause and concrete next steps.', host: 'Maya Okafor', host_id: uuid(2), kind: 'review', rate_shannons: '200000', unit_seconds: 0, max_units: 1, review_seconds: 90, outcome_authority: 'requester', requirements: ['Name the setting that causes the overwrite', 'List the one check to re-run after the fix']},
+      {...base, id: uuid(32), title: 'Inventory webhook recovery guide', brief: 'A step-by-step fix for stale and duplicate webhook deliveries, with a replay checklist.', host: 'Maya Okafor', host_id: uuid(2), kind: 'resource', rate_shannons: '150000', unit_seconds: 0, max_units: 1, review_seconds: 0, outcome_authority: 'requester'},
       {...base, id: uuid(33), title: 'Qualification test listing 7', brief: 'test fixture listing', host: 'Qualifier', host_id: uuid(3), kind: 'resource', rate_shannons: '100000', unit_seconds: 0, max_units: 1, review_seconds: 0, outcome_authority: 'requester'},
-      ...(scenario === 'organizer' ? [{...base, state: 'draft', id: uuid(34), title: 'Pairing hour', brief: 'One hour of pairing on your project.', host: 'Northlight Studio', host_id: uuid(2), kind: 'session', rate_shannons: '100000', unit_seconds: 60, max_units: 6, review_seconds: 0, outcome_authority: 'requester'}] : []),
+      ...(scenario === 'organizer' ? [{...base, state: 'draft', id: uuid(34), title: 'Pairing hour', brief: 'One hour of pairing on your project.', host: 'Maya Okafor', host_id: uuid(2), kind: 'session', rate_shannons: '100000', unit_seconds: 60, max_units: 6, review_seconds: 0, outcome_authority: 'requester'}] : []),
     ],
     [uuid(22)]: [],
     [uuid(21)]: [
-      {...base, id: uuid(35), title: 'The 45-minute workshop planning kit', brief: 'A ready-to-run planning kit with agenda blocks, prompts and a debrief template.', host: 'Northlight Studio', host_id: uuid(2), kind: 'resource', rate_shannons: '150000', unit_seconds: 0, max_units: 1, review_seconds: 0, outcome_authority: 'requester'},
+      {...base, id: uuid(35), title: 'Inventory webhook recovery guide', brief: 'A step-by-step fix for stale and duplicate webhook deliveries, with a replay checklist.', host: 'Maya Okafor', host_id: uuid(2), kind: 'resource', rate_shannons: '150000', unit_seconds: 0, max_units: 1, review_seconds: 0, outcome_authority: 'requester'},
       {...base, id: uuid(36), title: 'Design critique, live', brief: 'Bring a screen or a sketch. We walk through it together and you leave with a prioritized list.', host: 'Grain & Line', host_id: uuid(4), kind: 'session', rate_shannons: '300000', unit_seconds: 60, max_units: 8, review_seconds: 0, outcome_authority: 'requester'},
     ],
   };
   const tasks: Json = {
     [uuid(20)]: [{id: uuid(40), title: 'Accessibility checklist for the planner', description: 'Walk through the planner with a keyboard and a screen reader. List every blocker you find and how you would fix it.', reward_each: '5000000', max_awards: 5, approved_awards: 1, state: 'published', closes_at: null, submission_count: '2', my_submission_state: null, my_reward_state: null, my_reward_amount: null},
-      {id: uuid(41), title: 'Translate the kit into your language', description: 'Translate and sanity-check the planning kit for your community.', reward_each: '8000000', max_awards: 3, approved_awards: 0, state: 'published', closes_at: null, submission_count: '0', my_submission_state: 'submitted', my_reward_state: null, my_reward_amount: null}],
+      {id: uuid(41), title: 'Translate the kit into your language', description: 'Translate and sanity-check the recovery guide for your community.', reward_each: '8000000', max_awards: 3, approved_awards: 0, state: 'published', closes_at: null, submission_count: '0', my_submission_state: 'submitted', my_reward_state: null, my_reward_amount: null}],
     [uuid(22)]: [], [uuid(21)]: [],
   };
   const cycles: Json[] = [];
@@ -50,20 +50,20 @@ export function installFixtures(requested: string) {
   /** Passes this customer holds across businesses, in the states a returning customer meets: earning, unlocked, ended. */
   const passes: Json[] = scenario === 'member' ? [
     {passId: uuid(700), cycleId: uuid(800), label: 'Get a haircut', name: 'Harbour Barbers · Get a haircut', threshold: 5, progress: 2, redeemBy: day(21), award: '2000000', refs: [], ended: false},
-    {passId: uuid(701), cycleId: uuid(801), label: 'Renew your plan', name: 'Builders Guild · Renew your plan', threshold: 3, progress: 3, redeemBy: day(9), award: '1500000', refs: [], ended: false},
-    {passId: uuid(702), cycleId: uuid(802), label: 'Leave a review', name: 'Northlight Studio · Leave a review', threshold: 2, progress: 1, redeemBy: day(-2), award: '800000', refs: [], ended: true},
+    {passId: uuid(701), cycleId: uuid(801), label: 'Renew your plan', name: 'Relay · Renew your plan', threshold: 3, progress: 3, redeemBy: day(9), award: '1500000', refs: [], ended: false},
+    {passId: uuid(702), cycleId: uuid(802), label: 'Leave a review', name: 'Lumen Auth · Leave a review', threshold: 2, progress: 1, redeemBy: day(-2), award: '800000', refs: [], ended: true},
   ] : [];
   const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
   const agreements: Json = {};
   const activity: Json = {[uuid(20)]: [] as Json[], [uuid(21)]: [], [uuid(22)]: []};
   if (scenario === 'member' || scenario === 'organizer') {
-    agreements[uuid(50)] = {id: uuid(50), programme_id: uuid(20), offer_id: uuid(32), kind: 'resource', state: 'finished', title: 'The 45-minute workshop planning kit', funding: 'sponsored', member_id: me.id, host_id: uuid(2), cap_shannons: '150000', spent_shannons: '150000', reserved_shannons: '0', network: 'pudge-testnet', requirements: [], units: [{id: uuid(60), sequence: 1, state: 'settled', amount_shannons: '150000', actual_fee_shannons: '0', payment_hash: '0x9f2c…fixture', provider_receipt: true, delivery: {markdown: doc}}]};
-    activity[uuid(20)].push({id: uuid(50), title: 'The 45-minute workshop planning kit', member_id: me.id, host_id: uuid(2), offer_id: uuid(32), state: 'finished', funding: 'sponsored', spent_shannons: '150000', created_at: new Date(Date.now() - 86400000).toISOString(), idempotency_key: 'k0'});
+    agreements[uuid(50)] = {id: uuid(50), programme_id: uuid(20), offer_id: uuid(32), kind: 'resource', state: 'finished', title: 'Inventory webhook recovery guide', funding: 'sponsored', member_id: me.id, host_id: uuid(2), cap_shannons: '150000', spent_shannons: '150000', reserved_shannons: '0', network: 'pudge-testnet', requirements: [], units: [{id: uuid(60), sequence: 1, state: 'settled', amount_shannons: '150000', actual_fee_shannons: '0', payment_hash: '0x9f2c…fixture', provider_receipt: true, delivery: {markdown: doc}}]};
+    activity[uuid(20)].push({id: uuid(50), title: 'Inventory webhook recovery guide', member_id: me.id, host_id: uuid(2), offer_id: uuid(32), state: 'finished', funding: 'sponsored', spent_shannons: '150000', created_at: new Date(Date.now() - 86400000).toISOString(), idempotency_key: 'k0'});
   }
   const sync = (a: Json) => { const list = activity[a.programme_id]; const row = list.find((x: Json) => x.id === a.id); const next = {id: a.id, title: a.title, member_id: a.member_id, host_id: a.host_id, offer_id: a.offer_id, state: a.state, funding: a.funding, spent_shannons: a.spent_shannons, created_at: a.created_at ?? new Date().toISOString(), idempotency_key: a.key}; if (row) Object.assign(row, next); else list.unshift(next); };
 
   /* ── customer activation state (mirrors docs/architecture/CUSTOMER_ACTIVATION_API.md) ── */
-  const milestones: Record<string, Json | null> = {[uuid(20)]: scenario === 'new' || scenario === 'campaign' ? null : {id: uuid(900), definition: 'A successful first request in production'}, [uuid(21)]: {id: uuid(901), definition: 'A first critique applied to a live design'}, [uuid(22)]: null};
+  const milestones: Record<string, Json | null> = {[uuid(20)]: scenario === 'new' || scenario === 'campaign' ? null : {id: uuid(900), definition: 'Inventory sync passes every delivery check'}, [uuid(21)]: {id: uuid(901), definition: 'A first critique applied to a live design'}, [uuid(22)]: null};
   const allowances: Json[] = [];
   const invitations: Json[] = [];
   const integrations: Json[] = [];
@@ -97,20 +97,20 @@ export function installFixtures(requested: string) {
   const mk = (n: number, o: Json) => { const a: Json = {id: uuid(n), programme_id: uuid(20), kind: 'session', state: 'finished', funding: 'sponsored', member_id: uuid(5), host_id: uuid(2), network: 'pudge-testnet', requirements: [], units: [], created_at: new Date(Date.now() - n * 3600e3).toISOString(), reserved_shannons: '0', ...o}; delete a.outcome; delete a.sponsor; delete a.blocker; agreements[a.id] = a; sync(a); if (o.blocker) { const b = addBlocker(a.member_id, a.programme_id, o.blocker.issue, o.blocker.ticket, n); link(a, b); if (o.outcome) addEvent(b, a.member_id, 'customer_report', o.outcome, o.outcome === 'resolved' ? 'The original problem no longer happens.' : 'It still fails after the session.'); if (o.sponsor) addEvent(b, me.id, 'resolution', o.sponsor, o.sponsor === 'resolved' ? 'Reproduced the fix on a clean environment.' : 'The regression is still reproducible.'); } return a; };
   const brief = (title: string, detail: string, ..._legacy: string[]) => ({issue: title + String.fromCharCode(10) + detail, ticket: title.startsWith('Webhook') ? 'SUP-1042' : ''});
   if (scenario === 'organizer') {
-    mk(80, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '600000', outcome: 'resolved', sponsor: 'resolved', blocker: brief('Sign-in loops after redirect', 'Callback URL returns to login.')});
-    mk(81, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '400000', outcome: 'resolved', member_id: uuid(6), blocker: brief('API key rejected in production', 'Works locally, 401 in prod.', 'API keys')});
-    mk(82, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', sponsor: 'unresolved', blocker: brief('Webhook signature mismatch', 'Signature check fails intermittently.', 'Webhooks')});
-    mk(83, {title: 'Auth setup help', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '300000', outcome: null, member_id: uuid(6), blocker: brief('Deploy fails on build step', 'Out-of-memory on the build container.', 'Deploy')});
+    mk(80, {title: 'Live debugging session', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '600000', outcome: 'resolved', sponsor: 'resolved', blocker: brief('Stock sync overwrites newer inventory', 'Callback URL returns to login.')});
+    mk(81, {title: 'Live debugging session', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '400000', outcome: 'resolved', member_id: uuid(6), blocker: brief('API key rejected in production', 'Works locally, 401 in prod.', 'API keys')});
+    mk(82, {title: 'Live debugging session', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', sponsor: 'unresolved', blocker: brief('Webhook signature mismatch', 'Signature check fails intermittently.', 'Webhooks')});
+    mk(83, {title: 'Live debugging session', offer_id: uuid(30), cap_shannons: '1200000', spent_shannons: '300000', outcome: null, member_id: uuid(6), blocker: brief('Deploy fails on build step', 'Out-of-memory on the build container.', 'Deploy')});
   }
   if (scenario === 'organizer') { const vb = blockers.find(b => /API key rejected/.test(b.issue)); if (vb) vb.verified_milestone = {observed_at: iso(-3600e3), evidence: 'Replay passed: final stock A=9, B=3.', time_to_milestone_seconds: 5400}; }
   if (scenario === 'provider') {
     for (const o of offers[uuid(20)] as Json[]) if (o.host_id === uuid(2)) o.host_id = me.id;
-    mk(90, {title: 'Turn an idea into a workshop', offer_id: uuid(30), host_id: me.id, state: 'active', cap_shannons: '1200000', spent_shannons: '300000', blocker: brief('Sign-in loops after redirect', 'After the OAuth callback the app returns to /login. Cookies are set but the session is not read.')});
-    mk(91, {title: 'Turn an idea into a workshop', offer_id: uuid(30), host_id: me.id, state: 'authorized', cap_shannons: '600000', spent_shannons: '0', member_id: uuid(6), blocker: brief('Deploy fails on build step', 'Build container runs out of memory during bundling.', 'Deploy', 'Can wait a day')});
-    mk(92, {title: 'Turn an idea into a workshop', offer_id: uuid(30), host_id: me.id, cap_shannons: '1200000', spent_shannons: '600000', outcome: 'resolved', blocker: brief('API key rejected in production', 'Key works locally and fails in prod.', 'API keys')});
-    mk(93, {title: 'Turn an idea into a workshop', offer_id: uuid(30), host_id: me.id, cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', member_id: uuid(6), blocker: brief('Webhook signature mismatch', 'Intermittent signature failures.', 'Webhooks')});
+    mk(90, {title: 'Live debugging session', offer_id: uuid(30), host_id: me.id, state: 'active', cap_shannons: '1200000', spent_shannons: '300000', blocker: brief('Stock sync overwrites newer inventory', 'Older webhook deliveries replace newer stock counts, and the same event is written twice.')});
+    mk(91, {title: 'Live debugging session', offer_id: uuid(30), host_id: me.id, state: 'authorized', cap_shannons: '600000', spent_shannons: '0', member_id: uuid(6), blocker: brief('Deploy fails on build step', 'Build container runs out of memory during bundling.', 'Deploy', 'Can wait a day')});
+    mk(92, {title: 'Live debugging session', offer_id: uuid(30), host_id: me.id, cap_shannons: '1200000', spent_shannons: '600000', outcome: 'resolved', blocker: brief('API key rejected in production', 'Key works locally and fails in prod.', 'API keys')});
+    mk(93, {title: 'Live debugging session', offer_id: uuid(30), host_id: me.id, cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', member_id: uuid(6), blocker: brief('Webhook signature mismatch', 'Intermittent signature failures.', 'Webhooks')});
   }
-  if (scenario === 'member' && !sponsoredPage) mk(94, {title: 'Turn an idea into a workshop', offer_id: uuid(30), member_id: me.id, cap_shannons: '600000', spent_shannons: '300000', outcome: null, blocker: brief('Sign-in loops after redirect', 'Callback returns to login.')});
+  if (scenario === 'member' && !sponsoredPage) mk(94, {title: 'Live debugging session', offer_id: uuid(30), member_id: me.id, cap_shannons: '600000', spent_shannons: '300000', outcome: null, blocker: brief('Stock sync overwrites newer inventory', 'Callback returns to login.')});
   if (scenario === 'member') { addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); addAllowance(me.id, uuid(21), 450000, {[uuid(35)]: '150000', [uuid(36)]: '300000'}); }
   if (scenario === 'organizer') { addAllowance(uuid(5), uuid(20), 3000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); addAllowance(uuid(6), uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
     invitations.push({id: uuid(950), programme_id: uuid(20), token: 'seed-1', expires_at: iso(3 * 86400e3), used_by: null, spending_limit: '1500000', allowance_expires_at: iso(14 * 86400e3), recipient_id: null, revoked_at: null, offers: [{offerId: uuid(30)}]}); }
@@ -150,14 +150,14 @@ export function installFixtures(requested: string) {
       if (p === '/sponsored/receipt') return reply({caseId: uuid(310), settlementAssetId: programmeAsset(uuid(20)) ?? 'CKB', sponsorExpenditureUnits: '160000', providerPrincipalUnits: '160000', routingFeeUnits: '0', settledPayments: state === 'check' ? 1 : 0, pendingPayments: 0, failedPayments: 0, payoutStatus: state === 'check' ? 'settled' : 'not_started', productOutcome: {status: state === 'verified' ? 'verified' : 'pending', verifiedAt: state === 'verified' ? iso(-3600e3) : null}});
       if (p === '/sponsored/case') {
         const reward = state === 'reward' || state === 'reward-gone';
-        const b: Json = reward ? (blockers.find(x => x.member_id === me.id && x.issue.startsWith('Redeem the sponsored')) ?? addBlocker(me.id, uuid(20), 'Redeem the sponsored benefit earned for order.completed.', undefined, 10)) : blockers.find(x => x.member_id === me.id) ?? addBlocker(me.id, uuid(20), 'Sign-in loops after redirect' + String.fromCharCode(10) + 'After the OAuth callback the app returns to /login. Cookies are set but the session is not read.', undefined, 10);
+        const b: Json = reward ? (blockers.find(x => x.member_id === me.id && x.issue.startsWith('Redeem the sponsored')) ?? addBlocker(me.id, uuid(20), 'Redeem the sponsored benefit earned for order.completed.', undefined, 10)) : blockers.find(x => x.member_id === me.id) ?? addBlocker(me.id, uuid(20), 'Stock sync overwrites newer inventory' + String.fromCharCode(10) + 'Older webhook deliveries replace newer stock counts, and the same event is written twice.', undefined, 10);
         const al = mineAllowance(uuid(20)) ?? addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
         if ((state === 'check' || state === 'check-noreceipt') && agreements[uuid(50)]) link(agreements[uuid(50)], b);
         if (state === 'funds') al.spending_limit = '100000';
         if (state === 'reward-gone') al.expires_at = iso(-3600e3);
         const incentive = reward ? {name: 'Benefit', activity: 'order.completed', progress: 3, threshold: 3, redeemBy: al.expires_at} : null;
         const av = view(al), covered = (offers[uuid(20)] as Json[]).filter(o => !/test/i.test(o.title));
-        return reply({settlementAssetId: programmeAsset(uuid(20)) ?? 'CKB', caseId: uuid(310), programmeId: uuid(20), sponsorName: 'Builders Guild', programmeName: 'Workshop Commons', returnUrl: state === 'noreturn' ? null : 'https://app.example-sponsor.test/tasks/42', expiresAt: iso(7 * 3600e3), blocker: blockerRow(b), allowance: av, offers: state === 'none' ? [] : covered, verifiedAt: b.verified_milestone?.observed_at ?? null, maxFeeShannons: '10000', incentive});
+        return reply({settlementAssetId: programmeAsset(uuid(20)) ?? 'CKB', caseId: uuid(310), programmeId: uuid(20), sponsorName: 'Relay', programmeName: 'Customer Rescue', returnUrl: state === 'noreturn' ? null : 'https://app.example-sponsor.test/tasks/42', expiresAt: iso(7 * 3600e3), blocker: blockerRow(b), allowance: av, offers: state === 'none' ? [] : covered, verifiedAt: b.verified_milestone?.observed_at ?? null, maxFeeShannons: '10000', incentive});
       }
       p = p.slice('/sponsored'.length);
     }
@@ -165,7 +165,7 @@ export function installFixtures(requested: string) {
     if (p.startsWith('/auth/sign-')) { signedIn = true; return reply({ok: true}); }
     if (p === '/auth/sign-out') { signedIn = false; return reply({ok: true}); }
     if (!signedIn && p !== '/preview') return reply({error: 'Not signed in'}, 401);
-    if (p === '/preview') return reply({name: 'Workshop Commons · sample', offers: (offers[uuid(20)] as Json[]).filter(o => !/test/i.test(o.title)).map(o => ({title: o.title, brief: o.brief, kind: o.kind, amount: o.rate_shannons, unitSeconds: o.unit_seconds}))});
+    if (p === '/preview') return reply({name: 'Customer Rescue · sample', offers: (offers[uuid(20)] as Json[]).filter(o => !/test/i.test(o.title)).map(o => ({title: o.title, brief: o.brief, kind: o.kind, amount: o.rate_shannons, unitSeconds: o.unit_seconds}))});
     if (p === '/communities') return method === 'POST' ? (() => { const c = {id: crypto.randomUUID(), name: body.name, role: 'organizer'}; communities.push(c); programmes[c.id] = []; joined = true; return reply(c, 201); })() : reply(communities);
     if (p === '/commerce/sponsorships') return reply(allowances.filter(a => a.member_id === me.id && !a.revoked_at).flatMap(a => view(a).offers.map(o => ({id: 's-' + o.offer_id, offer_id: o.offer_id, member_id: me.id, spending_limit: o.spending_limit, reserved: o.reserved, spent: o.spent, expires_at: a.expires_at, revoked_at: null}))));
     if ((m = p.match(/^\/communities\/([^/]+)\/programmes$/))) {
@@ -224,7 +224,7 @@ export function installFixtures(requested: string) {
       const all = sponsored.reduce((n, a) => n + BigInt(a.spent_shannons), 0n);
       const sponsoredSpendByService = [...new Set(sponsored.map(a => a.offer_id))].map(offerId => {
         const uses = sponsored.filter(a => a.offer_id === offerId);
-        return {offerId, title: uses[0].title, kind: uses[0].kind, host: 'Expert', runs: String(uses.length),
+        return {offerId, title: uses[0].title, kind: uses[0].kind, host: 'Maya Okafor', runs: String(uses.length),
           open: String(uses.filter(a => ['authorized', 'active', 'stopping'].includes(a.state)).length),
           spentUnits: String(uses.reduce((sum, a) => sum + BigInt(a.spent_shannons), 0n))};
       });
@@ -250,10 +250,10 @@ export function installFixtures(requested: string) {
         businesses: empty ? [] : [
           {id: 'b1', name: 'Lumen Auth', programmes: 2, state: 'live', allocated: '5000000000', reserved: '900000000', spent: '1800000000', customers: 41, incentiveCommitted: '1200000000', lastActivityAt: ago(12)},
           {id: 'b2', ...(tokenFixture ? {byAsset: [{settlementAssetId: TOKEN, allocated: '1000000000', reserved: '400000000', spent: '520000000', incentiveCommitted: '900000000'}]} : {}), name: 'Harbour Barbers', programmes: 1, state: 'live', allocated: '1000000000', reserved: '400000000', spent: '520000000', customers: 86, incentiveCommitted: '900000000', lastActivityAt: ago(95)},
-          {id: 'b3', name: 'Builders Guild', programmes: 1, state: 'paused', allocated: '3000000000', reserved: '200000000', spent: '280000000', customers: 7, incentiveCommitted: '0', lastActivityAt: ago(60 * 30)},
+          {id: 'b3', name: 'Relay', programmes: 1, state: 'paused', allocated: '3000000000', reserved: '200000000', spent: '280000000', customers: 7, incentiveCommitted: '0', lastActivityAt: ago(60 * 30)},
         ],
         providers: empty ? [] : [
-          {id: 'p1', ...(tokenFixture ? {byAsset: [{settlementAssetId: 'CKB', settled: '1900000000', pending: '100000000'}, {settlementAssetId: TOKEN, settled: '120000000', pending: '0'}]} : {}), name: 'Northlight Studio', receiving: 'ready', liveReady: true, services: 3, settled: '1900000000', pending: '100000000', lastSettledAt: ago(25)},
+          {id: 'p1', ...(tokenFixture ? {byAsset: [{settlementAssetId: 'CKB', settled: '1900000000', pending: '100000000'}, {settlementAssetId: TOKEN, settled: '120000000', pending: '0'}]} : {}), name: 'Maya Okafor', receiving: 'ready', liveReady: true, services: 3, settled: '1900000000', pending: '100000000', lastSettledAt: ago(25)},
           {id: 'p2', name: 'Grain & Line', receiving: 'control_verified', liveReady: false, services: 1, settled: '0', pending: '0', lastSettledAt: null},
           {id: 'p3', name: 'Commerce provider', receiving: 'ready', liveReady: true, services: 2, settled: '700000000', pending: '0', lastSettledAt: ago(60 * 5)},
         ],
@@ -262,7 +262,7 @@ export function installFixtures(requested: string) {
           {cycleId: 'c2', business: 'Lumen Auth', label: 'Complete a purchase', mode: 'integration', awarded: 5, maxAwards: 5, committed: '100000000', reserved: '0', spent: '100000000', redeemBy: iso(-86400e3), phase: 'ended'},
         ],
         reconciliation: {settled: empty ? 0 : 38, failed: empty ? 0 : 2, inflight: 0, ambiguous: empty ? 0 : 1, openAgreements: 0, lastBackupAt: ago(41), attention: empty ? [] : [
-          {agreement: '49ca0c1d', state: 'ambiguous', amount: '100000', business: 'Lumen Auth', provider: 'Northlight Studio', updatedAt: ago(60 * 20), note: 'Sender reports Inflight, receiver reports Cancelled. Status-only; it is not retried.'}]},
+          {agreement: '49ca0c1d', state: 'ambiguous', amount: '100000', business: 'Lumen Auth', provider: 'Maya Okafor', updatedAt: ago(60 * 20), note: 'Sender reports Inflight, receiver reports Cancelled. Status-only; it is not retried.'}]},
         trial: {places: 5, claimed: empty ? 0 : 4, remaining: empty ? 5 : 1, claimsEndAt: iso(8 * 86400e3), perCaseCap: '110000', combinedCap: '550000', spent: empty ? '0' : '300000'},
       });
     }
@@ -274,7 +274,7 @@ export function installFixtures(requested: string) {
     if (apiFail && /^\/commerce\/programmes\/[^/]+\/activity$/.test(p)) return reply({error: 'Upstream unavailable'}, 500);
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activity$/))) return reply(activity[m[1]] ?? []);
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/budget$/))) return reply({settlementAssetId: programmeAsset(m[1]) ?? 'CKB', allocation: shannons(0.5), allocated: shannons(0.5), settled: shannons(0.0032), reserved_total: shannons(0.2001), uncommitted_allocation: shannons(0.2967), unreserved_permissions: shannons(0.01), funded_liquidity: shannons(0.4), funded_liquidity_observed_at: new Date().toISOString(), spent: shannons(0.0032), reserved: shannons(0.0001), task_reserved: shannons(0.2), outstanding_reward_shannons: '5000000', observedAt: new Date().toISOString(), recent: [{id: 'r1', label: 'Resource purchase · sponsored', at: new Date().toISOString(), amount: '150000'}]});
-    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/sponsorships$/))) return reply([{id: 's1', title: 'Turn an idea into a workshop', display_name: 'Chidi', spending_limit: '1200000', reserved: '0', spent: '300000', revoked_at: null, expires_at: new Date(Date.now() + 3600000).toISOString()}]);
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/sponsorships$/))) return reply([{id: 's1', title: 'Live debugging session', display_name: 'Chidi', spending_limit: '1200000', reserved: '0', spent: '300000', revoked_at: null, expires_at: new Date(Date.now() + 3600000).toISOString()}]);
     if ((m = p.match(/^\/programmes\/([^/]+)\/tasks$/))) return reply(tasks[m[1]] ?? []);
     if (p === '/member/account') return reply({rewardPayoutEnabled: true, accounts: scenario === 'member' ? [{state: 'ready', network: 'pudge-testnet', accountKind: 'external_fiber', observedLocalShannons: '48200000', inboundCapacityShannons: '90000000', verifiedAt: new Date().toISOString()}] : [], rewards: {settled_lifetime_shannons: scenario === 'new' || scenario === 'public' ? '0' : '2500000', approved_unpaid_shannons: rewards.some(r => r.state === 'approved_unpaid') ? '5000000' : '0', payout_pending_shannons: '0', needs_reconciliation_shannons: '0'}});
     if (p === '/member/account/verify-channel-closure') return reply({outputs: [{}], returnedShannons: '2399999472'});
@@ -287,9 +287,9 @@ export function installFixtures(requested: string) {
     if (/^\/communities\/[^/]+\/funding-grants$/.test(p) && method === 'POST') { granted = true; return reply({treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture', network_genesis: 'sample'}, 201); }
     if (/^\/communities\/[^/]+\/treasury-routes$/.test(p)) { const r = new URLSearchParams(location.search).get('routes'); return reply(r === 'signer' ? [{id: 'route-signer', custodyDescription: 'Your verified Pudge account', settlementAssetId: TOKEN, enrollmentCodeRequired: false}, {id: 'route-code', custodyDescription: 'Twillby shared test funds', settlementAssetId: 'CKB', enrollmentCodeRequired: true}] : []); }
     if (/^\/communities\/[^/]+\/treasuries$/.test(p)) return reply(scenario === 'organizer' || (scenario === 'campaign' && (granted || !new URLSearchParams(location.search).has('grant'))) ? [{treasury_id: 't1', custody_description: 'Operator-held testnet treasury (sample)', node_public_key: '03cd…fixture', settlementAssetId: tokenFixture ? TOKEN : 'CKB'}] : []);
-    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/receiving-providers$/))) { const id = programmeAsset(m[1]) ?? 'CKB'; return reply({settlementAssetId: id, providers: [{id: 'pf1', name: 'Northlight Studio', canReceive: id === 'CKB' || fixtureAsset === 'susd', hasPublishedService: true}, {id: 'pf2', name: 'Grain & Line', canReceive: id === 'CKB', hasPublishedService: false}]}); }
-    if (p === '/commerce/provider-earnings') return reply(scenario === 'provider' ? [{sponsor_id: uuid(10), sponsor_name: 'Builders Guild', network: 'pudge-testnet', settlementAssetId: 'CKB', paid_agreements: 3, settled_units: 9, provider_principal_units: '450000', provider_principal_shannons: '450000', routing_fee_units: '900', network_fee_shannons: '900', sponsor_debit_units: '450900', sponsor_debit_shannons: '450900'}, ...(tokenFixture ? [{sponsor_id: uuid(11), sponsor_name: 'Harbour Barbers', network: 'pudge-testnet', settlementAssetId: TOKEN, paid_agreements: 2, settled_units: 4, provider_principal_units: '120000000', routing_fee_units: '0', sponsor_debit_units: '120000000'}] : [])] : []);
-    if (p === '/commerce/profiles') return reply(scenario === 'provider' ? [{id: 'pf1', name: 'Northlight Studio', host_account_id: 'h1', assets: [{settlementAssetId: 'CKB', state: 'reachable'}, ...(fixtureAsset === 'susd' ? [{settlementAssetId: TOKEN, state: 'reachable'}] : fixtureAsset === 'down' ? [{settlementAssetId: TOKEN, state: 'unavailable'}] : [])]}] : enrolledProvider ? [{id: 'pf9', name: 'Fixture Studio', host_account_id: 'h9', assets: [{settlementAssetId: 'CKB', state: 'reachable'}]}] : []);
+    if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/receiving-providers$/))) { const id = programmeAsset(m[1]) ?? 'CKB'; return reply({settlementAssetId: id, providers: [{id: 'pf1', name: 'Maya Okafor', canReceive: id === 'CKB' || fixtureAsset === 'susd', hasPublishedService: true}, {id: 'pf2', name: 'Grain & Line', canReceive: id === 'CKB', hasPublishedService: false}]}); }
+    if (p === '/commerce/provider-earnings') return reply(scenario === 'provider' ? [{sponsor_id: uuid(10), sponsor_name: 'Relay', network: 'pudge-testnet', settlementAssetId: 'CKB', paid_agreements: 3, settled_units: 9, provider_principal_units: '450000', provider_principal_shannons: '450000', routing_fee_units: '900', network_fee_shannons: '900', sponsor_debit_units: '450900', sponsor_debit_shannons: '450900'}, ...(tokenFixture ? [{sponsor_id: uuid(11), sponsor_name: 'Harbour Barbers', network: 'pudge-testnet', settlementAssetId: TOKEN, paid_agreements: 2, settled_units: 4, provider_principal_units: '120000000', routing_fee_units: '0', sponsor_debit_units: '120000000'}] : [])] : []);
+    if (p === '/commerce/profiles') return reply(scenario === 'provider' ? [{id: 'pf1', name: 'Maya Okafor', host_account_id: 'h1', assets: [{settlementAssetId: 'CKB', state: 'reachable'}, ...(fixtureAsset === 'susd' ? [{settlementAssetId: TOKEN, state: 'reachable'}] : fixtureAsset === 'down' ? [{settlementAssetId: TOKEN, state: 'unavailable'}] : [])]}] : enrolledProvider ? [{id: 'pf9', name: 'Fixture Studio', host_account_id: 'h9', assets: [{settlementAssetId: 'CKB', state: 'reachable'}]}] : []);
     if (p === '/commerce/provider-accounts') return reply(scenario === 'new' ? [{id: uuid(600), fiber_public_key: '02' + 'ab'.repeat(32), network: 'pudge-testnet'}] : []);
     if (p === '/commerce/provider-transports') return reply(scenario === 'new' && !enrolledProvider ? [{id: 'pudge-gateway', destination: '02' + 'ab'.repeat(32), network: 'pudge-testnet', accountId: uuid(600)}] : []);
     if (p === '/commerce/provider-enrollments' && method === 'POST') { if (body.transportId !== undefined || !body.accountId) return reply({error: 'Verified provider membership required'}, 400); enrolledProvider = true; return reply({id: 'pf9', name: body.name}, 201); }
@@ -322,7 +322,7 @@ export function installFixtures(requested: string) {
       if (!inv && scenario !== 'invite') return reply({error: 'Invitation preview unavailable'}, 404);
       if (inv && (inv.revoked_at || inv.used_by || Date.parse(inv.expires_at) <= Date.now())) return reply({error: 'Invitation preview unavailable'}, 404);
       const pid = inv?.programme_id ?? uuid(20);
-      return reply({settlementAssetId: programmeAsset(uuid(20)) ?? 'CKB', sponsor_name: 'Builders Guild', programme_name: 'Workshop Commons', spending_limit: inv?.spending_limit ?? '1200000', milestone_definition: milestones[pid]?.definition ?? null, expires_at: inv?.expires_at ?? iso(3 * 86400e3), allowance_expires_at: inv?.allowance_expires_at ?? iso(14 * 86400e3)});
+      return reply({settlementAssetId: programmeAsset(uuid(20)) ?? 'CKB', sponsor_name: 'Relay', programme_name: 'Customer Rescue', spending_limit: inv?.spending_limit ?? '1200000', milestone_definition: milestones[pid]?.definition ?? null, expires_at: inv?.expires_at ?? iso(3 * 86400e3), allowance_expires_at: inv?.allowance_expires_at ?? iso(14 * 86400e3)});
     }
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activation\/incentive-cycles$/))) {
       if (method === 'GET') return reply(cycles);
@@ -377,11 +377,11 @@ export function installFixtures(requested: string) {
     if (p === '/commerce/external-checkout/context' && method === 'POST') return body.plannerRequest === 'bad' ? reply({error: 'External checkout context unavailable'}, 404) : reply({external_app: {name: 'Workshop Planner', origin: 'https://planner.example.test'}, offer_id: body.offerId, expires_at: iso(600000)});
     if ((m = p.match(/^\/invitations\/([^/]+)\/join$/))) {
       let inv = invitations.find(x => x.token === m![1]);
-      if (!inv && scenario === 'invite') { const al0 = mineAllowance(uuid(20)); if (!al0) { const a2 = addAllowance(me.id, uuid(20), 1200000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); joined = true; if (!communities.length) communities.push({id: uuid(10), name: 'Builders Guild', role: 'member'}); return reply({communityId: uuid(10), programmeId: uuid(20), allowanceId: a2.id}); } }
+      if (!inv && scenario === 'invite') { const al0 = mineAllowance(uuid(20)); if (!al0) { const a2 = addAllowance(me.id, uuid(20), 1200000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); joined = true; if (!communities.length) communities.push({id: uuid(10), name: 'Relay', role: 'member'}); return reply({communityId: uuid(10), programmeId: uuid(20), allowanceId: a2.id}); } }
       if (!inv || inv.revoked_at || (inv.used_by && inv.used_by !== me.id) || Date.parse(inv.expires_at) <= Date.now() || (inv.recipient_id && inv.recipient_id !== me.id)) return reply({error: 'Invitation invalid or used'}, 400);
       let al = mineAllowance(inv.programme_id);
       if (!al) { const caps: Record<string, string> = {}; for (const o of inv.offers) caps[o.offerId] = o.spendingLimit ?? inv.spending_limit; al = addAllowance(me.id, inv.programme_id, Number(inv.spending_limit), caps); al.expires_at = inv.allowance_expires_at; inv.used_by = me.id; }
-      joined = true; if (!communities.some(c => (programmes[c.id] as Json[] ?? []).some(x => x.id === inv.programme_id))) communities.push({id: uuid(10), name: 'Builders Guild', role: 'member'});
+      joined = true; if (!communities.some(c => (programmes[c.id] as Json[] ?? []).some(x => x.id === inv.programme_id))) communities.push({id: uuid(10), name: 'Relay', role: 'member'});
       const cid = communities.find(c => (programmes[c.id] as Json[] ?? []).some(x => x.id === inv.programme_id))?.id ?? uuid(10);
       return reply({communityId: cid, programmeId: inv.programme_id, allowanceId: al.id});
     }

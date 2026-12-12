@@ -103,36 +103,36 @@ const flows = {
   },
   async 'invite-preview'(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
-    await p.getByRole('heading', {name: /Builders Guild will pay an expert to help you/}).waitFor(); await s('preview');
+    await p.getByRole('heading', {name: /Relay will pay an expert to help you/}).waitFor(); await s('preview');
   },
   async invite(p, s) {
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite`);
     await p.getByRole('heading', {name: /will pay an expert to help you/}).waitFor(); await s('preview');
     await p.getByRole('button', {name: 'Accept and describe my problem'}).click();
     await p.getByRole('heading', {name: 'What are you stuck on?'}).waitFor(); await s('arrived');
-    await p.getByLabel('What is blocking you?').fill('Sign-in loops after redirect. After the OAuth callback the app returns to the login page.');
+    await p.getByLabel('What is blocking you?').fill('Stock sync overwrites newer inventory. After the OAuth callback the app returns to the login page.');
     await p.getByLabel(/Ticket or reference/).fill('SUP-2001');
     await s('brief');
     await p.getByRole('button', {name: /Choose session length|Request help/}).click();
     if (!/activity/.test(p.url())) { await p.getByRole('button', {name: /Join session|Start/}).first().click(); await p.getByRole('button', {name: /Start session|Request help/}).click(); }
-    await p.waitForURL(/activity/); await p.getByText('Sign-in loops after redirect').first().waitFor();
+    await p.waitForURL(/activity/); await p.getByText('Stock sync overwrites newer inventory').first().waitFor();
     await p.getByText('SUP-2001').first().waitFor(); await s('session');
   },
   async expert(p, s, size) {
     await p.goto(`${origin}/app/provider?fixture=provider`);
-    await p.getByRole('button', {name: /Turn an idea into a workshop/}).first().waitFor();
-    if (size === 'mobile') await p.getByRole('button', {name: /Turn an idea into a workshop/}).first().click();
+    await p.getByRole('button', {name: /Live debugging session/}).first().waitFor();
+    if (size === 'mobile') await p.getByRole('button', {name: /Live debugging session/}).first().click();
     await p.getByText('Their problem').first().waitFor(); await s('active-case');
     if (size === 'mobile') await p.keyboard.press('Escape');
-    await p.getByRole('button', {name: /Turn an idea into a workshop/}).nth(1).click();
+    await p.getByRole('button', {name: /Live debugging session/}).nth(1).click();
     await p.getByText('Their problem').first().waitFor(); await s('requested-case');
     if (size === 'mobile') await p.keyboard.press('Escape');
-    await p.getByRole('button', {name: /Turn an idea into a workshop/}).nth(2).click();
+    await p.getByRole('button', {name: /Live debugging session/}).nth(2).click();
     await p.getByText(/Payment shows delivered work/).first().waitFor(); await s('finished-case');
   },
   async resolution(p, s) {
     await p.goto(`${origin}/app?fixture=member`);
-    await p.getByRole('heading', {name: 'Sign-in loops after redirect'}).waitFor(); await s('task');
+    await p.getByRole('heading', {name: 'Stock sync overwrites newer inventory'}).waitFor(); await s('task');
     await p.getByRole('button', {name: 'Did this solve it?'}).click();
     await p.getByLabel('What now works?').fill('The first request now returns 200.');
     await s('report-form');
@@ -190,7 +190,7 @@ const flows = {
   async sponsored(p, s) {
     // Arrival from the sponsor's product: no sign-up, no navigation to the rest of Twillby. Two interactions to a started request.
     await p.goto(`${origin}/app/sponsored?fixture=sponsored#handoff=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG`);
-    await p.getByRole('heading', {name: 'Sign-in loops after redirect'}).waitFor();
+    await p.getByRole('heading', {name: 'Stock sync overwrites newer inventory'}).waitFor();
     if (p.url().includes('handoff')) throw Error('handoff code left in the address bar');
     if (await p.getByRole('navigation').count()) throw Error('application navigation shown to a case-scoped customer');
     await p.getByText('You pay 0 CKB').waitFor(); await s('arrive');
@@ -226,7 +226,7 @@ const flows = {
   },
   async 'sponsored-funds'(p, s) {
     await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=funds`);
-    await p.getByText(/Ask Builders Guild for more/).first().waitFor(); await s('underfunded');
+    await p.getByText(/Ask Relay for more/).first().waitFor(); await s('underfunded');
   },
   async 'sponsored-none'(p, s) {
     await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=none`);
@@ -234,7 +234,7 @@ const flows = {
   },
   async 'benefit-redeem'(p, s) {
     await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=reward`);
-    await p.getByRole('heading', {name: /You unlocked help paid for by Builders Guild/}).waitFor();
+    await p.getByRole('heading', {name: /You unlocked help paid for by Relay/}).waitFor();
     await p.getByText('order completed').first().waitFor(); await s('benefit');
     await p.getByRole('button', {name: 'Use'}).first().waitFor();
   },
@@ -253,7 +253,7 @@ const flows = {
     await p.getByLabel('Customers who can unlock').fill('5');
     await p.getByText('set aside when you publish').waitFor(); await s('form');
     await p.getByRole('button', {name: 'Publish benefit'}).click();
-    await p.getByText('Your benefit is live.').waitFor(); await p.getByRole('img', {name: 'Join Builders Guild benefit'}).waitFor(); await s('share');
+    await p.getByText('Your benefit is live.').waitFor(); await p.getByRole('img', {name: 'Join Relay benefit'}).waitFor(); await s('share');
     await p.getByRole('button', {name: 'Done'}).click();
     await p.getByRole('button', {name: 'Confirm a visit'}).first().click();
     const pass = '11111111-2222-4333-8444-555555555555';
@@ -393,7 +393,7 @@ const flows = {
     await p.goto(`${origin}/app/organizer?fixture=organizer&asset=susd&funding=dedicated`);
     await p.getByText('Paid in SUSD').first().waitFor(); await p.getByText('7.65 SUSD').waitFor(); await p.getByText('Channel collateral').waitFor();
     await p.getByText('Not observed yet').first().waitFor(); await p.getByText('Who can be paid in SUSD').waitFor();
-    await p.getByText(/Northlight Studio can receive it/).waitFor(); await p.getByText(/Not enabled yet: Grain & Line/).waitFor(); await s('funds-susd');
+    await p.getByText(/Maya Okafor can receive it/).waitFor(); await p.getByText(/Not enabled yet: Grain & Line/).waitFor(); await s('funds-susd');
     // Mixed: a CKB campaign and a token campaign side by side keep their own denominations.
     await p.goto(`${origin}/app/organizer?fixture=organizer&asset=mixed&funding=dedicated`);
     await p.getByText('Funding').first().waitFor(); await s('funds-mixed');

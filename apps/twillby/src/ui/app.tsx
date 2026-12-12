@@ -65,7 +65,7 @@ function Shell({member}: {member: Member}) {
   const customerNav = seasoned ? NAV : NAV.slice(0, 2);
   const items: readonly (readonly [string, string, string])[] = mode === 'operator' ? OP_NAV.map(([k, label, icon]) => [label, '/app/operator' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'campaigns' ? ORG_NAV.map(([k, label, icon]) => [label, '/app/organizer' + (k === 'overview' ? '' : '?tab=' + k), icon] as const) : mode === 'expert' ? EXPERT_NAV : customerNav;
   const active = mode === 'operator' ? OP_NAV.findIndex(([k]) => k === opTab(search)) : mode === 'campaigns' ? ORG_NAV.findIndex(([k]) => k === tab) : mode === 'expert' ? (payout ? 1 : 0) : section === 'explore' || (section === 'communities' && seg[6] === 'services') ? 1 : section === 'communities' && (seg[6] === 'activity') ? 0 : (section === 'communities' || section === 'join') && seasoned ? 2 : section === 'wallet' && seasoned ? 3 : (section === 'communities' || section === 'join' || section === 'wallet') ? -1 : 0;
-  const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', benefit: 'Pass', benefits: 'Passes', wallet: 'Funds', organizer: 'Campaigns', provider: 'Expert desk', operator: 'Operator'} as Record<string, string>)[section] ?? 'Home';
+  const pageName = ({explore: 'Find help', communities: 'Sponsors', join: 'Invitation', benefit: 'Pass', benefits: 'Passes', wallet: 'Funds', organizer: 'Business', provider: 'Expert desk', operator: 'Operator'} as Record<string, string>)[section] ?? 'Home';
   useEffect(() => { document.title = pageName + ' · Twillby'; }, [pageName]);
   const home = mode === 'operator' ? '/app/operator' : mode === 'campaigns' ? '/app/organizer' : mode === 'expert' ? '/app/provider' : '/app';
   const chooseCustomer = () => { try { sessionStorage.setItem(CUSTOMER_VIEW, '1'); } catch { /* private mode */ } };
@@ -73,7 +73,7 @@ function Shell({member}: {member: Member}) {
     <span className="pill" style={{['--py' as string]: Math.max(active, 0) * 62 + 'px', ['--px' as string]: Math.max(active, 0) * 100 + '%', opacity: active < 0 ? 0 : 1} as React.CSSProperties} />
     {items.map(([label, url, icon], i) => <a key={url} href={url} aria-current={i === active ? 'page' : undefined}><Icon name={icon as never} size={22} fill={i === active} /><span>{label}</span></a>)}
   </nav>;
-  const spaces: readonly (readonly [string, string, string])[] = [['Campaigns', '/app/organizer', 'campaigns'], ['Expert desk', '/app/provider', 'expert'], ...(operator ? [['Operator', '/app/operator', 'operator'] as const] : []), ['Customer view', '/app', 'customer']];
+  const spaces: readonly (readonly [string, string, string])[] = [['Business', '/app/organizer', 'campaigns'], ['Expert desk', '/app/provider', 'expert'], ...(operator ? [['Operator', '/app/operator', 'operator'] as const] : []), ['Customer view', '/app', 'customer']];
   return <div className={'shell mode-' + mode}>
     <aside className="rail" aria-label="Twillby"><a href={home} aria-label="Twillby home" className="brand"><Mark size={34} /></a>{nav('nav')}<div className="spacer" />
       {multi && <div className="roles" role="group" aria-label="Switch workspace"><span className="roles-h">Workspace</span>{spaces.map(([label, url, m]) => <a key={url} href={url} aria-current={m === mode ? 'page' : undefined} onClick={m === 'customer' ? chooseCustomer : undefined}>{label}</a>)}</div>}</aside>
@@ -129,7 +129,7 @@ function Profile({member, onSignOut}: {member: Member; onSignOut: () => void}) {
     <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" onClick={() => setOpen(!open)} style={{border: 0, cursor: 'pointer'}}>{(member.display_name || '?').slice(0, 1).toUpperCase()}</button>
     {open && <div className="menu" role="menu">
       <div style={{padding: '8px 12px'}}><b>{member.display_name}</b></div><hr />
-      <a role="menuitem" href="/app/organizer"><Icon name="store" size={20} />Campaigns</a>
+      <a role="menuitem" href="/app/organizer"><Icon name="store" size={20} />Business</a>
       <a role="menuitem" href="/app/provider"><Icon name="bolt" size={20} />Expert desk</a><hr />
       <button role="menuitem" onClick={() => setTheme(next)}><Icon name={theme === 'dark' ? 'moon' : 'sun'} size={20} />Appearance: {theme}</button>
       <button role="menuitem" onClick={onSignOut}><Icon name="logout" size={20} />Sign out</button>

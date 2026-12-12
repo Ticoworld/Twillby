@@ -70,7 +70,7 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
     assert.match(await refused.text(), /No trial place available[\s\S]*Back to the Relay sandbox/);
     const entry = await fetchLocal('http://127.0.0.1:' + server.address().port + '/', {headers: {'cf-connecting-ip': '192.0.2.9'}});
     const html = await entry.text();
-    assert.match(html, /places left/); assert.match(html, /no monetary value/); assert.match(html, /\/\?evidence"/); assert.match(html, /<details class="pass"><summary>I have a private tester pass/);
+    assert.match(html, /places left/); assert.match(html, /no monetary value/); assert.match(html, /\/\?evidence"/); assert.match(html, /<details class="pass"><summary>Were you given an invitation code?/);
     assert.equal(refused.status, 409);
 
     assert.equal((await request('/trial', '192.0.2.1')).status, 429);
@@ -139,6 +139,9 @@ test('practice awards only a passing replay and resumes the same qualifying part
   const post=(path,cookie,body)=>request(base+path,{method:'POST',redirect:'manual',
     headers:{origin,...(cookie?{cookie}:{})},body});
   try {
+    const landing=await (await request(base+'/')).text();
+    assert.doesNotMatch(landing,/trial has ended/,'an open practice trial must never read as ended');
+    assert.match(landing,/Join the practice business/);
     const join=await post('/trial');
     assert.equal(join.status,303);
     const session=join.headers.get('set-cookie').split(';')[0];

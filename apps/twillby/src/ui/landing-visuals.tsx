@@ -214,9 +214,9 @@ export function RoleArt({role}: {role: 'team' | 'customer' | 'expert'}) {
 export function Limits() {
   const [ref, seen] = useInView<HTMLOListElement>('0px 0px -15% 0px');
   const nodes: [string, string, string][] = [
-    ['store', 'Campaign budget', 'The most you will spend.'],
-    ['people', 'Customer allowance', 'What one customer can use.'],
-    ['shield', 'Expert cap', 'Optional, per expert.'],
+    ['store', 'Total limit', 'The most you will spend.'],
+    ['people', 'Per customer', 'What one customer can use.'],
+    ['shield', 'Per expert', 'Optional limit for one expert.'],
     ['money', 'Expert account', 'Paid directly, on delivery.'],
   ];
   return <ol ref={ref} className={'lim' + (seen ? ' in' : '')} aria-label="Every payment passes three limits before reaching the expert">
