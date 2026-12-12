@@ -2,9 +2,9 @@
 
 Twillby is a business-funded customer-success product on Fiber. A business pays only when a verified outcome happens. Three people take part: a **customer** who is stuck, an **expert** who helps, and the **business** that funds the help.
 
-Hosted candidate (build 34faa78):
+Hosted candidate (build to be confirmed by Codex after the Relay redesign is deployed; previously 34faa78):
 - Twillby: https://twillby-founder.getmatterkeep.com/
-- Relay, the demo product the customer is stuck in: https://twillby-founder-relay.getmatterkeep.com/
+- Relay, the demo product the customer is stuck in: https://twillby-founder-relay.getmatterkeep.com/ (the funded cutover case opens its repair page)
 
 All payments use Pudge test CKB, which has no monetary value.
 
@@ -23,18 +23,19 @@ Invitation codes and expert and business logins are given out separately and are
 ## Founder walkthrough (about 15 minutes, once on a laptop and once on a phone)
 
 **1. Customer (no sign-in)**
-1. Open the Relay link and press **Replay deliveries**. It should say "Not yet" with several failing checks.
-2. In **Stuck? Get expert help**, start the free trial (enter the invitation code if asked) and open Twillby from Relay.
-3. Twillby should show "You pay 0 CKB", the problem and the services the business approved. Choose **Request** for the replay review, then wait for the expert.
+1. Open the Relay link. The top of the page is a replay: the warehouse's real stock on the left, what shoppers see on the right, and a timeline of the deliveries. It should play on its own and end with a wrong count, with the page saying what that costs.
+2. Under **1 Fix it yourself**, change a setting. The storefront in the replay should change straight away. Press **Replay deliveries**; **3 What Relay checks** should say "Not yet" with several failing checks.
+3. Under **2 Stuck? Get expert help, paid for by Relay**, start the free trial (enter the invitation code if asked) and open Twillby from Relay.
+4. Twillby should show "You pay 0 CKB", the problem and the services the business approved. Choose **Request** for the review, then wait for the expert.
 
 **2. Expert (provisioned account, second profile)**
 1. Sign in at Twillby and open the **Expert desk**. The expert should be available before the customer asks.
 2. Open the case, read the problem and write the cause and fix. Accept the terms and publish within the time shown on the request.
 
 **3. Back to the customer**
-1. The delivery appears without a reload.
-2. Apply it in Relay and press **Replay deliveries**. Every check should pass.
-3. Relay's status line moves to a settled payment on its own. Nothing is paid before Relay's check passes.
+1. The delivery appears in Twillby without a reload.
+2. The funded warehouse-cutover case opens Relay's repair page (the same replay, with the full cutover problem). Choose the settings with the buttons, or paste the expert's configuration into the box, then press **Replay and verify**. The replay should end with every shelf in sync and every check should pass.
+3. Under **Or bring in an expert**, Relay's status moves to a settled payment on its own. Nothing is paid before Relay's check passes.
 
 **4. Business (provisioned account, third profile)**
 1. Sign in and open **Business**, then **Outcomes**.
@@ -45,7 +46,7 @@ Invitation codes and expert and business logins are given out separately and are
 - **Cancel the review** after delivery: nothing is paid.
 - Close the tab midway and return: the case is where you left it.
 
-Reviews have a short delivery and verification window (up to five minutes), so have the expert ready before you start. If it runs out, the review ends unpaid and the trial place is used.
+**The review window.** A review has a short delivery and verification window, and its length is set by the business on each service. Twillby's request screen states the exact time the expert has for that service, so treat that figure as the one that counts (the qualification setup allows up to five minutes). Have the expert ready before you press **Request**, because the clock starts when the review is accepted. If it runs out, the review ends unpaid and the trial place is used. Please tell us if the time shown felt too short for a first-time user.
 
 ## Independent tester instructions
 
