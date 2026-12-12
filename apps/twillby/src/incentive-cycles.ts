@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
-import {activationId,activationTransaction,authenticatedIntegration,createSponsorIntegrationInTransaction,issueInvite,issueSponsoredSessionForIntegration,organizer,sponsorRequestKey} from './customer-activation.js';
+import {activationId,activationTransaction,authenticatedIntegration,createSponsorIntegrationInTransaction,issueInvite,issueSponsoredSessionForIntegration,organizer,recordSponsorMilestone,sponsorRequestKey} from './customer-activation.js';
 
 import {activeSponsoredAgreement} from './sponsored-session-store.js';
 
@@ -162,13 +162,23 @@ export async function sponsorIncentive(pool:Pool,secret:string,input:any,action:
  const cycleId=activationId(input?.cycleId);
  const subject=sponsorRequestKey(input?.subject),subjectHash=digest(subject);
  const eventHash=action==='events'?digest(sponsorRequestKey(input?.eventId)):null;
- return activationTransaction(pool,async client=>{
+ const result=await activationTransaction(pool,async client=>{
   const integration=await authenticatedIntegration(client,secret);
   const cycle=(await client.query(`SELECT * FROM incentive_cycles WHERE id=$1 AND integration_id=$2`,
    [cycleId,integration.id])).rows[0];
   if(!cycle||cycle.confirmation_mode!=='integration')throw Error('Incentive cycle unavailable');
   return applyIncentiveActivity(client,integration,cycle,subjectHash,action,eventHash,input.activity);
  });
+ if(action==='events'&&input?.confirmOutcome===true){
+  const outcome=await activationTransaction(pool,async client=>{
+   const integration=await authenticatedIntegration(client,secret);
+   return (await client.query(`SELECT p.case_id,p.request_key FROM incentive_participants p
+    JOIN incentive_cycles c ON c.id=p.cycle_id JOIN sponsor_activation_cases a ON a.id=p.case_id
+    WHERE p.cycle_id=$1 AND p.subject_hash=$2 AND c.integration_id=$3 AND a.blocker_id IS NOT NULL`,[cycleId,subjectHash,integration.id])).rows[0];
+  });
+  if(outcome)await recordSponsorMilestone(pool,secret,{caseId:outcome.case_id,requestKey:outcome.request_key,eventId:input.eventId,evidence:input.outcomeEvidence});
+ }
+ return result;
 }
 
 async function applyIncentiveActivity(client:PoolClient,integration:any,cycle:any,subjectHash:string,

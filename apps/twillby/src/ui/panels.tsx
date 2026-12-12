@@ -168,6 +168,11 @@ export function TreasuryPanel({communityId, run, refresh, compact}: {communityId
   const treasuries = t.value ?? [];
   const eligible = useFetch(() => api<Route[]>('/communities/' + communityId + '/treasury-routes'), [communityId]);
   const routes = eligible.value ?? [];
+  useEffect(() => {
+    const refreshRoutes = () => { void eligible.reload().catch(() => {}); };
+    window.addEventListener('focus', refreshRoutes);
+    return () => window.removeEventListener('focus', refreshRoutes);
+  }, [eligible.reload]);
   const [busy, act] = useAction(run);
   const {get} = useAssets(), treasuryAsset = useTreasuryAssetId();
   const [tid, setTid] = useState(''), [routeId, setRouteId] = useState('');
@@ -177,7 +182,7 @@ export function TreasuryPanel({communityId, run, refresh, compact}: {communityId
   return <div className="col">
     <details className="more" open={compact ? undefined : !treasuries.length && !t.loading}><summary>{treasuries.length ? 'Funding account connected' : compact ? 'Connect a funding account' : 'Connect a funding account'}</summary>
       <ol className="small muted" style={{margin: '8px 0 0', paddingLeft: 20, display: 'grid', gap: 4}}>
-        <li><b>Prove the account is yours.</b> {routes.some(r => r.enrollmentCodeRequired === false) ? 'Your Pudge account is verified, so the routes below are claimed without a code.' : <> <a href="/app/wallet?for=payout" target="_blank" rel="noreferrer">Verify your Pudge account in Funds (opens a new tab)</a>, then return here and reload to see your approved routes. If you were issued a route ID and code, enter them below.</>}</li>
+        <li><b>Prove the account is yours.</b> {routes.some(r => r.enrollmentCodeRequired === false) ? 'Your Pudge account is verified, so the routes below are claimed without a code.' : <> <a href="/app/wallet?for=payout" target="_blank" rel="noreferrer">Verify your Pudge account in Funds (opens a new tab)</a>, then return here to see your approved routes. If you were issued a route ID and code, enter them below.</>}</li>
         <li><b>Choose an approved route.</b> A route is a funding account the Twillby team has checked and admitted. It fixes the currency your campaign is paid in.</li>
         <li><b>Add funds, then wait.</b> A deposit only counts once the payment network shows spendable capacity. That can take a few minutes, and the Funding panel says when it is ready.</li>
         <li><b>Make sure an expert can be paid.</b> Services in this currency need a provider who has enabled it. The Funding panel lists who can.</li>
@@ -210,12 +215,17 @@ export function ProviderEnroll({run, refresh, open, label = 'Enroll as a provide
   const f = useFetch(async () => { const [t, a] = await Promise.all([api<{id: string; destination: string; accountId: string}[]>('/commerce/provider-transports'), api<{id: string; fiber_public_key: string; network: string}[]>('/commerce/provider-accounts')]); return {t, a}; }, []);
   const [busy, act] = useAction(run);
   const [accountId, setAccountId] = useState('');
+  useEffect(() => {
+    const refreshAccounts = () => { void f.reload().catch(() => {}); };
+    window.addEventListener('focus', refreshAccounts);
+    return () => window.removeEventListener('focus', refreshAccounts);
+  }, [f.reload]);
   const t = f.value?.t ?? [], a = f.value?.a ?? [];
   const account = a.find(x => x.id === accountId) ?? a[0];
   // The server returns only service connections that match the caller's own verified accounts. One match needs no choice from the person.
   const mine = t.filter(x => x.accountId === account?.id);
   return <details className="more" open={open}><summary>{label}</summary>
-    {!a.length ? <p className="notice" style={{marginTop: 10}}>You need a verified receiving account first. <a href="/app/wallet?for=payout">Verify one in Funds</a>, then come back here.</p> :
+    {!a.length ? <p className="notice" style={{marginTop: 10}}>You need a verified receiving account first. <a href="/app/wallet?for=payout" target="_blank" rel="noreferrer">Verify one in Funds (opens a new tab)</a>, then return here.</p> :
       <form className="form" style={{marginTop: 10}} onSubmit={e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; void act(async () => { await api('/commerce/provider-enrollments', 'POST', {name: d.name, accountId: account!.id, ...(mine.length > 1 ? {transportId: d.transportId} : {})}); await refresh(); await f.reload(); }); }}>
         <label className="field">Provider name<input name="name" maxLength={120} required /><small>Shown to sponsors and customers.</small></label>
         {a.length > 1 && <label className="field">Your verified receiving account<select value={account!.id} onChange={e => setAccountId(e.target.value)}>{a.map(x => <option key={x.id} value={x.id}>{x.network} · …{x.fiber_public_key.slice(-8)}</option>)}</select></label>}

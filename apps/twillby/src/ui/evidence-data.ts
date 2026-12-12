@@ -28,6 +28,8 @@ const HISTORY = 'docs/operations/RELEASE_HISTORY_THROUGH_WO010B.md';
 const ISO: Source = {doc: HISTORY, section: 'TW-WO-010A commercial checkpoint'};
 
 export const PAYMENTS: Payment[] = [
+  {cls:'public',date:'2026-12-12',where:'Relay Practice Store',service:'Verified-activity benefit redemption',amount:'0.01 SUSD',fee:'0',hash:'0x518a00803d76f09ef4d94e5bd109c1e253a7ed12e2a3395b6127a86b81d86581',result:'Sender Success, provider invoice Paid',src:{doc:'docs/operations/CURRENT_STATE.md',section:'WO-013A commercial independence'}},
+  {cls:'isolated',date:'2026-12-12',where:'Twillby checkout with a pinned two-hop SUSD route',service:'Routed practice resource',amount:'0.01 SUSD principal',fee:'1,000 SUSD base units',hash:'0xcfcc6680a073872102635444d3d24d304693260fae3ff55ff5de53cdcc8784d6',result:'Sender Success, provider invoice Paid. Channel balances confirmed the relay fee.',src:{doc:'docs/operations/CURRENT_STATE.md',section:'WO-013A commercial independence'}},
   {cls: 'public', date: '2026-12-11', where: 'Public Relay trial, build f0a216d', service: 'Inventory Webhook Recovery Guide', amount: '100,000 shannons', fee: '0',
     hash: '0xf06244bdcad69dfa0bc4e106fe0803d7959a62ac823f715dd1b6a223df92ffee', result: 'Sender Success, recipient invoice Paid', src: WO010C},
   {cls: 'public', date: '2026-12-11', where: 'Public merchant practice programme, build f0a216d', service: 'Practice checklist', amount: '0.01 SUSD', fee: '0',
@@ -69,6 +71,7 @@ export const PAYMENTS: Payment[] = [
 export type Reconciliation = {cls: EvidenceClass; date: string; title: string; lines: string[]; caveat?: string; src: Source};
 
 export const RECONCILIATIONS: Reconciliation[] = [
+  {cls:'isolated',date:'2026-12-12',title:'Fee-bearing Twillby checkout',src:{doc:'docs/operations/CURRENT_STATE.md',section:'WO-013A commercial independence'},lines:['Sponsor expenditure was 1,001,000 SUSD base units. Provider principal was 1,000,000 and the forwarding node earned 1,000.', 'The allowance released its remaining reservation. After the replay report, sponsor status recorded a cost of 1,001,000 base units per verified outcome.']},
   {cls: 'isolated', date: '2026-12-11', title: 'Paired LiveKit reconnect', src: WO010C,
     lines: ['The customer reloaded before the first charge and again after settlement. Both rejoins used fresh consent on the same agreement.', 'Two distinct charges totalled 0.02 SUSD with zero fee. The expired reconnect window left zero reserved.']},
   {cls: 'public', date: '2026-12-11', title: 'Public release f0a216d', src: WO010C,
@@ -109,7 +112,7 @@ export const MULTIHOP = {
   success: {hash: '0xbb97ba709c6b71198c87f521439b3124fe4e3485ec90ccb1888ae7771c1c43ea', ms: 394, sender: '1,001,000', receiver: '1,000,000', relay: '1,000'},
   firstAttempt: 'A first attempt failed: the explicit route’s upstream expiry did not cover the downstream channel’s observed forwarding delta. Its claim was preserved and confirmed terminal before a new invoice was issued.',
   expiry: {hash: '0x212d2431dd2f6b01fdd3b73a47ed561e90bcce07231e064b3e908947bdb9fb2b', note: 'A separate natural-expiry test payment shows committed TLCs after the invoice window elapsed. The native expiry time decodes to December 18, 01:44:21 UTC. It was still Inflight and Received when last recorded.'},
-  notIntegrated: 'The commercial routed-payment path and the product’s outcome ledger for routed fees are not integrated. In the product, public payments settle at zero routing fee.',
+  notIntegrated: 'The native experiment was followed by an isolated product checkout with a reconciled forwarding fee. Public payments use the direct route.',
   src: {doc: HISTORY, section: 'WO-010A and WO-010B integration'},
 };
 
@@ -125,7 +128,7 @@ export const HUMAN = {
 
 export const OPEN_ITEMS: {title: string; body: string; src: Source}[] = [
   {title: 'An earlier transfer is still in flight', body: 'The original treasury-receiving transfer, hash 0x1919d13a1bae0fcc87a636f3398be94dc74a08070c85fdf545518142ccaf19ca, still reported Inflight at the sender on December 11. Its claims are retained and only its status is being read. The source receipt and sender probe establish the suffix as 19ca. Earlier handoff notes contained a transcription error.', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Original transfer and ledger'}},
-  {title: 'Fee-bearing routed commerce is unqualified', body: 'The routed payment above was an operator-assisted native experiment. Routed fees are not yet in the product’s settlement or outcome ledger.', src: MULTIHOP.src},
+  {title: 'Fee-bearing routed commerce is unqualified', body: 'The native route and isolated product checkout both settled with a measured relay fee. A separate public route is still awaiting admission.', src: MULTIHOP.src},
 ];
 
 export const LIMITS = [

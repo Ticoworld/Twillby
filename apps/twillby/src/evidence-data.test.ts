@@ -22,7 +22,7 @@ test('no record carries a credential, an email address or a customer identifier'
 });
 
 test('the routed experiment is never presented as production commerce, and human validation is not claimed', () => {
-  assert.match(MULTIHOP.notIntegrated, /not integrated/i);
+  assert.match(MULTIHOP.notIntegrated, /Public payments use the direct route/i);
   assert.match(HUMAN.recorded, /No independent human validation/);
   assert.ok(PAYMENTS.every(p => p.cls !== 'operator'), 'routed payments live in the experiment section, not the settlements list');
 });

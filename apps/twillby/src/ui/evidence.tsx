@@ -86,6 +86,7 @@ export default function EvidencePage() {
 
       <section aria-labelledby="ev-check" className="ev-check"><h2 id="ev-check">Check it yourself</h2>
         <ul className="ev-lines">
+          <li><a className="link" href={RELAY_URL + 'practice/'} rel="noreferrer">Relay Practice Store</a> offers a capped SUSD benefit after a passing inventory replay.</li>
           <li><a className="link" href={RELAY_URL} rel="noreferrer">Relay</a>: a live sponsored-help trial on the test network. Places are limited, and a live session needs an expert connected at that moment.</li>
           <li><a className="link" href={EARNING_PASS}>The public earning pass</a>: sign-up is required. A merchant confirms your activity before benefits unlock.</li>
           <li>On-chain funding transactions, such as the one above, can be opened on the <a className="link" href="https://pudge.explorer.nervos.org/" rel="noreferrer">Pudge explorer</a>.</li>
