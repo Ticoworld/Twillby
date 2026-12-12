@@ -4,7 +4,7 @@
 
 | Component | Public release | Schema |
 | --- | --- | --- |
-| Twillby | 7de707e | 050 |
+| Twillby | fd4021b | 050 |
 | Relay | 7de707e | Separate CKB trial and SUSD practice campaign |
 
 WO-010C build f0a216d is the qualified fallback and dc82fe6 is its consolidated engineering baseline. Both public services were verified after the WO-010C cutover. The migration runner verified all 48 prior checksums and added 049 and 050. The pre-cutover dump restored successfully into a separate database. A protected post-settlement dump and the previous service configurations were retained. Code rollback leaves the canonical ledger and additive migrations in place. The retained CKB recovery baseline is cecc0d2. [Release history](RELEASE_HISTORY_THROUGH_WO010B.md)
@@ -29,9 +29,11 @@ Three distinct Pudge nodes were funded from verified live change outputs 5 and 6
 
 The dedicated route native preflight payment 0xfd44db583d97f7dd868eeffb5a5997def197a0a3999db02fdddfac05e90e5717 reported Success and the invoice Paid. Independent channel balance deltas were 1,001,000 SUSD base units debited from the sender, 1,000,000 delivered to the receiver and 1,000 earned by the relay. The public build still restricts the routed commerce option to the isolated qualification ledger. The new network preflight and the earlier isolated product checkout are distinct evidence. Public route admission and checkout qualification remain pending.
 
-The dedicated sender and receiver now require distinct, scoped Biscuit credentials on their loopback RPCs. Both authenticated channel probes reported ChannelReady with zero pending TLCs. Anonymous requests and requests signed for the other node were rejected. The application build and 11 targeted native treasury tests passed. Canonical treasury and provider registration, public checkout and ledger verification remain pending.
+The dedicated sender and receiver require distinct, scoped Biscuit credentials on their loopback RPCs. Both authenticated channel probes reported ChannelReady with zero pending TLCs. Anonymous requests and requests signed for the other node were rejected. The canonical registry admits the dedicated SUSD treasury. The enrolled provider and its gateway each run under an enabled user service. This route serves resource checkout with a 1,000 SUSD base-unit fee cap.
 
-Claude pushed 0df0d19. Its qualification record confirms closed-tab recovery through the review launcher, and identifies real Relay return and recovery as pending. Final frontend integration is pending that check.
+Claude's `0df0d19` is integrated. An operator prepared a separately funded qualification programme using the public APIs and ran Relay's inventory verifier. Automated Chromium redeemed the benefit through the public app. Pudge payment `0xda41db5a932e5ba375f52ebe499f843c764df04e35bb5542dcb66d8616916652` reported Success and the receiving invoice Paid. The sender lost 1,001,000 SUSD base units, the receiver gained 1,000,000 and the relay earned 1,000. The public provider earnings and sponsored receipt matched. The programme recorded 1,001,000 units spent and zero reserved. A repeat of the verified inventory event recorded one product observation after the case was opened. Chromium recovered the original verified receipt in a fresh context and after reload. No second settlement was needed.
+
+Release `fd4021b` corrects the sponsor incentive status response to use the programme's settlement asset. The public SUSD status and payout records were rechecked after deployment. The build and all 90 unit tests passed. The `7de707e` application and its deployment configuration remain available for code rollback with the current ledger.
 
 ## WO-012A independent trial
 
