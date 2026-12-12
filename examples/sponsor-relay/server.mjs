@@ -3,7 +3,7 @@ import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {isIP} from 'node:net';
 import {closeSync,fsyncSync,openSync,readFileSync,writeFileSync} from 'node:fs';
 import {isAbsolute,join} from 'node:path';
-import {repairEvidence,repairIssue,repairPage,verifyRepair} from './repair.mjs';
+import {repairEvidence,repairIssue,repairPage,repairStatusBody,verifyRepair} from './repair.mjs';
 
 const escape = value => String(value).replace(/[&<>"']/g, character =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
@@ -86,6 +86,14 @@ export function referenceApp(config, readiness) {
   if(repairEnabled && config.sponsoredSessions!==true)throw Error('The inventory repair requires scoped sponsored sessions');
   const qualificationKey=qualification?mac((repairEnabled?'repair-qualification:':'qualification:')+qualification.code):undefined;
   const isRepair = key => repairEnabled && key===qualificationKey;
+  const repairReplay=new Map(),repairIssues=new Map();
+  const repairIssueFor=key=>{
+    if(!repairIssues.has(key)){
+      const last=repairReplay.get(key);
+      repairIssues.set(key,last?repairIssue+'\n\nMy current consumer configuration:\n'+last.input+'\n\nRelay replay result:\n'+last.lines:repairIssue);
+    }
+    return repairIssues.get(key);
+  };
   if(qualification&&(!opaque.test(qualification.code)||!opaque.test(qualification.secret)||
       cases.has(mac('access:'+qualification.code))))throw Error('Invalid qualification configuration');
   if(qualificationKey)cases.set(mac('access:'+qualification.code),qualificationKey);
@@ -216,7 +224,19 @@ export function referenceApp(config, readiness) {
     let key = cookie && equal(cookie[2],mac('cookie:'+cookie[1])) && (allowed.has(cookie[1]) || isTrial(cookie[1])) ? cookie[1] : undefined;
     let notice = '', result = null, progress = null, benefitProgress = null;
     let policy = null, repairInput;
-    if(path==='/repair' && !isRepair(key)){res.writeHead(404);return res.end();}
+    if((path==='/repair'||path==='/repair/status') && !isRepair(key)){res.writeHead(404);return res.end();}
+    let repairNonce;
+    if(path==='/repair'){
+      repairNonce=randomBytes(16).toString('base64url');
+      res.setHeader('Content-Security-Policy',`default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${repairNonce}'; connect-src 'self'; form-action 'self' ${twillby}; frame-ancestors 'none'; base-uri 'none'`);
+    }
+    if(path==='/repair/status' && req.method==='GET'){
+      try{
+        const {progress:current}=await supportStatus(key);
+        res.writeHead(200,{'Content-Type':'application/json'});
+        return res.end(JSON.stringify(repairStatusBody(!!current?.verified_at,current?.product_review_status)));
+      }catch{res.writeHead(503);return res.end('{}');}
+    }
     if(req.method==='GET' && path==='/resume' && isRepair(key)){
       res.writeHead(303,{Location:'/repair'});
       return res.end();
@@ -289,7 +309,7 @@ export function referenceApp(config, readiness) {
           }
           if(isTrial(key)&&!prior&&Date.now()>=Date.parse(trial.endsAt)){const d=page(410,'The public trial has ended','The free sponsored trial closed before help was opened, so nothing was charged. You can still replay the webhook deliveries on the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(linkLocal(d.html));}
           const scoped=isRepair(key)||isTrial(key)||prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
-          const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:isRepair(key)?repairIssue:ISSUE},credential)
+          const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:isRepair(key)?repairIssueFor(key):ISSUE},credential)
             :await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
               ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
           const target=new URL(handoff.url);
@@ -305,6 +325,7 @@ export function referenceApp(config, readiness) {
             res.writeHead(400,{'Content-Type':'text/html; charset=utf-8'});
             return res.end(repairPage({raw:repairInput,notice:error.message}));
           }
+          repairReplay.set(key,{input:repairInput.slice(0,1200),lines:'North '+(result.north??'missing')+', South '+(result.south??'missing')+'\n'+result.checks.map(check=>(check.passed?'Pass':'Fail')+': '+check.name).join('\n')});
           if(result.passed){
             const support=await supportStatus(key);
             if(support.progress?.accepted && support.progress.case_id){
@@ -352,7 +373,7 @@ export function referenceApp(config, readiness) {
       try { ({progress}=await supportStatus(key)); }
       catch { notice=notice ? notice+' Review status is temporarily unavailable.' : 'Review status is temporarily unavailable.'; }
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
-      return res.end(repairPage({raw:repairInput,result,notice,progress}));
+      return res.end(repairPage({raw:repairInput,result,notice,progress,nonce:repairNonce}));
     }
     if(key && (key===benefitKey || practiceVisitor) && !benefitProgress){
       try{benefitProgress=await incentive('status',key);}catch{notice='Benefit progress is temporarily unavailable.';}

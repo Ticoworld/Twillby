@@ -22,7 +22,7 @@ const home=async()=>{await p.goto(R+'/');};
 try{
 await home();await shot('1-relay-entry');
 await p.locator('details.pass summary').click();await p.locator('#code').fill(pass);
-await p.getByRole('button',{name:'Unlock sponsored help'}).click();
+await p.getByRole('button',{name:'Use invitation'}).click();
 await p.getByText(/sponsored test access is ready/i).waitFor();ok(true,'private pass unlocked');await shot('2-unlocked');
 await (await need(p.getByRole('button',{name:'Request sponsored help'}),'Request sponsored help')).click();
 const t0=Date.now();await p.waitForURL(u=>u.href!==R+'/access',{timeout:150000}).catch(()=>{});console.log('  after click',Date.now()-t0,'ms at',p.url().replace(/[#?].*/,''));

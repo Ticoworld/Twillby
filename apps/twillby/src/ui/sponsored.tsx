@@ -78,7 +78,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
   const left = BigInt(c.allowance.remaining);
   const fee = BigInt(c.maxFeeUnits ?? c.maxFeeShannons ?? '0');
   const gone = !!c.allowance.revoked_at || Date.parse(c.allowance.expires_at) <= Date.now();
-  useEffect(() => { const id = setInterval(() => void reload().catch(() => {}), 8000); return () => clearInterval(id); }, [reload]);
+  useEffect(() => { const id = setInterval(() => void reload().catch(() => {}), 3000); return () => clearInterval(id); }, [reload]);
 
   const reward = rewardOf(c);
   const spentAll = !gone && left <= 0n;
@@ -108,7 +108,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
       <span className="eyebrow">{c.incentive ? 'Benefit unlocked' : 'Your task'} · covered by {c.sponsorName}</span>
       <h1>{c.incentive?.name ?? issueTitle(b.issue)}</h1>
       {c.incentive && <p>{c.incentive.progress} of {c.incentive.threshold} activities verified. Use your benefit by {new Date(c.incentive.redeemBy).toLocaleString()}.</p>}
-      {b.issue.trim().includes('\n') && <details className="sp-more"><summary>What you told the expert</summary><p>{b.issue}</p></details>}
+      {b.issue.trim().includes('\n') && <details className="sp-more" open={!c.verifiedAt}><summary>What the expert sees</summary><p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{b.issue}</p></details>}
       {!c.incentive && b.milestone_definition && <p className="sp-goal"><b>Goal</b> {b.milestone_definition}</p>}
       {!c.incentive && <ol className="taskprog" aria-label="Progress">{STEPS.map(([k, label], i) => <li key={k} className={i < at || phase === 'done' ? 'done' : i === at ? 'now' : ''} aria-current={i === at && phase !== 'done' ? 'step' : undefined}><span className="n">{i < at || phase === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>{label}</li>)}</ol>}
       {c.verifiedAt && <p className="sp-ok"><Icon name="check" size={16} />{c.sponsorName}'s product confirmed this on {new Date(c.verifiedAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'})}.</p>}
