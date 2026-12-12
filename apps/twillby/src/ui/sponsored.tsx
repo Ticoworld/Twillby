@@ -3,7 +3,7 @@ import React, {Suspense, lazy, useCallback, useEffect, useRef, useState} from 'r
 import {api} from '../api.js';
 import {Icon, Logo} from './art.js';
 import {Button, kindInfo} from './core.js';
-import {AssetNote, useAssetMoney} from './assets.js';
+import {AssetNote, useAssetMoney, useAssets} from './assets.js';
 import {issueTitle, EVIDENCE_MAX, type Blocker} from './activation.js';
 import {taskPhase} from './problems.js';
 import type {Offer} from '../consumer-data.js';
@@ -43,6 +43,7 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
     })();
   }, []);
   const run = useCallback(async (fn: () => Promise<unknown>) => { setNotice(''); try { await fn(); } catch (e) { const s = (e as {status?: number}).status; if (s === 401) setGate('ended'); else setNotice(explain((e as Error).message) || 'Something went wrong. Nothing was charged without your action.'); } }, []);
+  const assetsLoaded = useAssets().loaded;
   const back = c?.returnUrl ? {url: c.returnUrl, host: hostOf(c.returnUrl)} : null;
 
   return <div className="sp">
@@ -52,7 +53,8 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
       {gate === 'loading' && <div className="sp-card" role="status" aria-busy="true"><h1>Opening your help</h1><div className="skel" style={{height: 120}} /></div>}
       {gate === 'link' && <Ended title="This link has been used or has expired" body="For your security each link works once and only for a few minutes. Go back to the product you came from and ask for help again." />}
       {gate === 'ended' && benefitSponsor() ? <Ended title="This benefit has ended" body={'The time to use it is over, so nothing more can be started. Anything you already used stays with you. Go back to ' + (benefitSponsor() === '1' ? 'the product you came from' : benefitSponsor()) + ' to see what is available now.'} /> : gate === 'ended' && <Ended title="Your help session has ended" body="Sessions last at most eight hours. Go back to the product you came from and open help again. Your task and anything already delivered will be waiting." />}
-      {gate === 'ready' && c && <Case c={c} reload={load} run={run} notice={notice} back={back} onLogout={async () => { await api(S + '/logout', 'POST', {}).catch(() => {}); try { sessionStorage.removeItem('twillby:sponsored:benefit'); } catch { /* private mode */ } setGate('ended'); }} />}
+      {gate === 'ready' && c && !assetsLoaded && <div className="sp-card" role="status" aria-label="Opening your help"><div className="skel" style={{height: 120}} /></div>}
+      {gate === 'ready' && c && assetsLoaded && <Case c={c} reload={load} run={run} notice={notice} back={back} onLogout={async () => { await api(S + '/logout', 'POST', {}).catch(() => {}); try { sessionStorage.removeItem('twillby:sponsored:benefit'); } catch { /* private mode */ } setGate('ended'); }} />}
     </main>
     <footer className="sp-foot">Twillby · Pudge testnet. Test funds only, nothing here is real money.</footer>
   </div>;
@@ -68,8 +70,8 @@ const STEPS = [['describe', 'Described'], ['help', 'Get help'], ['check', 'Check
 function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => Promise<Case>; run: Run; notice: string; back: {url: string; host: string} | null; onLogout: () => void}) {
   const money = useAssetMoney(c.settlementAssetId), asset = money.asset;
   const b = c.blocker, t = taskPhase(b);
-  // Resolved means the sponsor's product (or the sponsor) confirmed it. The customer's own answer is feedback and never moves this step.
-  const verified = !!c.verifiedAt || [...b.outcomes].reverse().find(o => o.kind === 'resolution')?.status === 'resolved';
+  // Resolved means the sponsor's PRODUCT verified it. A customer's answer or a sponsor's manual note is recorded separately and never moves this step.
+  const verified = !!c.verifiedAt;
   const phase = t.phase === 'working' ? 'help' : t.phase === 'done' && !verified ? 'check' : t.phase;
   const at = STEPS.findIndex(([k]) => k === phase);
   const focus = (c.activeAgreement && b.assistance.find(a => a.id === c.activeAgreement?.id)) || t.active || t.delivered || b.assistance.filter(a => a.state !== 'failed').at(-1);
@@ -205,17 +207,18 @@ function Receipt({c}: {c: Case}) {
   useEffect(() => { if (!settling) return; const id = setTimeout(() => setTick(n => n + 1), 3000); return () => clearTimeout(id); }, [settling, tick]);
   const delivered = c.blocker.assistance.filter(a => a.has_delivery);
   if (!delivered.length && !(r && r.settledPayments + r.pendingPayments > 0)) return null;
-  if (!r && !err) return <section className="sp-card sp-receipt" role="status" aria-label="Loading your receipt"><div className="skel" style={{height: 120}} /></section>;
+  if (!r && err) return <section className="sp-card sp-receipt" aria-label="Receipt unavailable"><h2>Receipt unavailable</h2><p className="notice warn" role="status"><Icon name="alert" size={20} /><span>We could not load your receipt right now. This does not mean the result is unverified or that anything failed. Your help above is not affected. We will keep trying.</span></p><Button tone="line" small onClick={() => setTick(n => n + 1)}>Try again</Button></section>;
+  if (!r) return <section className="sp-card sp-receipt" role="status" aria-label="Loading your receipt"><div className="skel" style={{height: 120}} /></section>;
   const said = [...c.blocker.outcomes].reverse().find(o => o.kind === 'customer_report');
-  const verified = r?.productOutcome.status === 'verified';
+  const verified = r.productOutcome.status === 'verified', sponsorNote = [...c.blocker.outcomes].reverse().find(o => o.kind === 'resolution');
   return <section className="sp-card sp-receipt" aria-label="Receipt">
     <h2>{verified ? 'Resolved. Here is what happened.' : 'What happened so far'}</h2>
-    {err && !r && <p className="notice warn" role="status"><Icon name="alert" size={20} /><span>The receipt is temporarily unavailable. Your help above is not affected; reload to try again.</span></p>}
     <dl className="sp-sum">
       <div><dt>Your problem</dt><dd>{issueTitle(c.blocker.issue)}</dd></div>
       <div><dt>1 · Delivered</dt><dd>{delivered.length ? delivered.map(a => a.title).join(', ') : 'Nothing delivered yet.'}</dd></div>
-      {r && <div><dt>2 · Payment</dt><dd>{PAYOUT[r.payoutStatus]} You paid 0. {c.sponsorName} {r.payoutStatus === 'settled' || r.settledPayments ? 'paid' : 'is charged'} <b className="num">{money(r.sponsorExpenditureUnits)}</b>{BigInt(r.routingFeeUnits) > 0n ? ' (' + money(r.providerPrincipalUnits) + ' to the provider plus ' + money(r.routingFeeUnits) + ' network fee)' : ' to the provider, with no network fee'}.{r.pendingPayments ? ' ' + r.pendingPayments + ' payment' + (r.pendingPayments > 1 ? 's' : '') + ' pending.' : ''}{r.failedPayments ? ' ' + r.failedPayments + ' failed.' : ''}</dd></div>}
-      <div><dt>3 · Verified result</dt><dd>{verified ? c.sponsorName + '’s product confirmed it on ' + new Date(r!.productOutcome.verifiedAt!).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.' : 'Not verified yet. It counts as resolved only when ' + c.sponsorName + '’s product confirms it.'}</dd></div>
+      <div><dt>2 · Payment</dt><dd>{PAYOUT[r.payoutStatus]} You paid 0. {c.sponsorName} {r.payoutStatus === 'settled' || r.settledPayments ? 'paid' : 'is charged'} <b className="num">{money(r.sponsorExpenditureUnits)}</b>{BigInt(r.routingFeeUnits) > 0n ? ' (' + money(r.providerPrincipalUnits) + ' to the provider plus ' + money(r.routingFeeUnits) + ' network fee)' : ' to the provider, with no network fee'}.{r.pendingPayments ? ' ' + r.pendingPayments + ' payment' + (r.pendingPayments > 1 ? 's' : '') + ' pending.' : ''}{r.failedPayments ? ' ' + r.failedPayments + ' failed.' : ''}</dd></div>
+      <div><dt>3 · Verified result</dt><dd>{verified ? c.sponsorName + '’s product confirmed it on ' + new Date(r.productOutcome.verifiedAt!).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.' : 'Not verified yet. It counts as resolved only when ' + c.sponsorName + '’s product confirms it.'}</dd></div>
+      {sponsorNote && <div><dt>Sponsor’s own note</dt><dd>{c.sponsorName} marked this {sponsorNote.status === 'resolved' ? 'resolved' : 'unresolved'} by hand. This is not a product verification.</dd></div>}
       {said && <div><dt>Your own answer</dt><dd>{said.status === 'resolved' ? 'You said it worked.' : 'You said it is not resolved yet.'} Recorded separately; it does not change the verified result.</dd></div>}
     </dl>
     <p className="small muted">{asset?.kind === 'native' || !asset ? 'These are test funds with no monetary value. ' : ''}<a className="link" href="/?evidence">See how Twillby’s payments are recorded and what is still unvalidated</a>.</p>

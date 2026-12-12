@@ -209,6 +209,13 @@ const flows = {
     await p.getByRole('button', {name: 'Save my answer'}).click();
     await p.getByText('You said this is resolved').waitFor(); await s('answered');
   },
+  async 'sponsored-receipt-outage'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=check-noreceipt`);
+    await p.getByRole('heading', {name: 'Receipt unavailable'}).waitFor(); await s('receipt-unavailable');
+    const t = await p.locator('body').innerText();
+    if (/Not verified yet/.test(t) || /Resolved\. Here/.test(t)) throw Error('an unavailable receipt was shown as a verification result');
+    if (/Unavailable/.test(t.replace('Receipt unavailable', '').replace('temporarily unavailable', ''))) throw Error('Unavailable amount shown');
+  },
   async 'sponsored-ended'(p, s) {
     await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=ended`);
     await p.getByRole('heading', {name: 'Your help session has ended'}).waitFor(); await s('session-ended');
