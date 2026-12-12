@@ -39,3 +39,24 @@ To suspend external access, stop `twillby-founder-tunnel.service` and keep the a
 
 Keep `verifier.key` at mode 0600 outside the release tree and retain a protected backup with the associated ledger identity and runtime configuration. Preserve the same key, provider vault, Relay cookie key and integration credential across restarts. Use protected database backups and preserve the original Fiber signer stores. Roll back the founder runtime separately. When reverting code, use a compatible verifier release against the current founder ledger and record the outstanding hashes before any service restart. Retain older provider-custody agreements on their original runtimes. Use the dedicated tunnel as the first rollback control so the public hosts stay available.
 
+
+## Accepted WO-014 hosted candidate
+
+The isolated founder and qualification environments serve `8c307b5`. This build includes the Relay redesign, the case recovery and SUSD receipt correction from `9827be9`, and the Business Outcomes fixes. Claude's [hosted walkthrough observations](../evidence/HOSTED_QUALIFICATION_FRONTEND.md) record the earlier behavior. The original settled case reopened successfully on this build.
+
+### Business Outcomes verification
+
+An authenticated Chromium session measured navigation to the visible Verified outcomes card. The cold run disabled the browser cache. The warm runs enabled it.
+
+| Load | Before | After |
+| --- | ---: | ---: |
+| Cold | 7.27 s | 5.03 s |
+| Warm | 7.29 s | 3.03 s |
+| Second warm | 6.49 s | 3.40 s |
+
+The baseline did not reproduce Claude's 25-second sample. Its network trace showed a serialized workspace bootstrap before Outcomes could fetch its own data. The updated route loads the organizer's campaign list and one report request. The critical path fell from 15 observed API responses to 5. The report request took 0.79–1.12 s after the change.
+
+The case timeline records invitation issuance, the first linked sponsored assistance request, product verification, and the latest reconciled payment separately. The two verified cases took 20 and 21 whole seconds from the assistance request to product verification. Payment reconciliation followed verification by 1.91 and 2.80 seconds. The report showed two verified cases, 0.02 SUSD settled spend and 0.01 SUSD cost per activation. Both case rows showed Product verified, and the case detail no longer prompted for a manual decision. Manual confirmation forms remain available on cases that lack product verification.
+
+The existing qualification codes reopened historical cases without creating a new payment. Human invitations and public deployments were preserved.
+
