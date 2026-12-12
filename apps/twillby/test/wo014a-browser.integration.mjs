@@ -66,7 +66,7 @@ async function nativeRoute() {
   assert.equal(process.env.TWILLBY_TEST_DATABASE, '1');
   assert.equal(process.env.PGHOST, loopback);
   assert.equal(process.env.PGPORT, '55449');
-  assert.equal(process.env.PGDATABASE, pudge ? 'twillby_asset_candidate_test' : 'twillby_activation_test');
+  assert.equal(process.env.PGDATABASE, pudge ? 'twillby_cutover_review_test' : 'twillby_activation_test');
   const genesis = pudge ? pudgeGenesis : devnetGenesis;
   const channelId = pudge ? pudgeChannelId : devnetChannelId;
   if (!pudge) assert.equal(await rpc(19441)('get_block_hash', ['0x0']), genesis);
@@ -223,8 +223,23 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
       if (auth === 'Bearer '+sponsorToken) req.userId=f.organizer;
       next();
     },routes);
+    app.use('/api', async (req, res, next) => {
+      if (req.get('authorization') !== 'Bearer '+hostToken) return next();
+      if (req.path === '/me') return res.json({id:f.host, display_name:'Warehouse expert'});
+      if (req.path === '/commerce-status') return res.json({enabled:true, personalFundingReady:false, maxFeeShannons:'0'});
+      if (req.path === '/communities') {
+        const {rows} = await f.pool.query('SELECT id,name FROM communities WHERE id=$1',[f.community]);
+        return res.json(rows);
+      }
+      if (req.path === '/communities/'+f.community+'/programmes') {
+        const {rows} = await f.pool.query('SELECT id,name,status,settlement_asset_id AS "settlementAssetId" FROM programmes WHERE id=$1',[f.programme]);
+        return res.json(rows);
+      }
+      if (req.path === '/programmes/'+f.programme+'/tasks') return res.json([]);
+      next();
+    });
     app.use(express.static(staticDirectory,{dotfiles:"allow"}));
-    app.get('/app/sponsored',(_req,res) => res.sendFile('index.html',{root:staticDirectory,dotfiles:'allow'}));
+    app.get(['/app/sponsored','/app/provider','/app/communities/{*path}'],(_req,res) => res.sendFile('index.html',{root:staticDirectory,dotfiles:'allow'}));
     browser = await chromium.launch({executablePath:process.env.TWILLBY_CHROMIUM_EXECUTABLE});
     const openRepair = async(integration,viewport) => {
       const context = await browser.newContext({ignoreHTTPSErrors:true, viewport});
@@ -260,8 +275,25 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
       assert.deepEqual(custody.rows,[{payment_hash:held.payment_hash,encrypted_preimage:null}]);
       assert.equal((await liabilities())[0].decision,null);
       stage = outcome + ' provider delivery';
-      const delivered = await host.request.post(product.origin+'/api/commerce/units/'+held.unit_id+'/delivery',{data:{delivery}});
+      const expert = await host.newPage();
+      await expert.goto(product.origin+'/app/provider');
+      await expert.getByText('Open and deliver').first().click({timeout:15000});
+      await expert.getByLabel('Main findings').fill(delivery.summary);
+      await expert.getByLabel('What works well').fill(delivery.strengths);
+      await expert.getByLabel(/The fix to apply|Next steps and verification/).fill(delivery.actions);
+      for (const [i, criterion] of delivery.criteria.entries()) {
+        await expert.getByLabel('Supporting explanation').nth(i).fill(criterion.note);
+        await expert.getByLabel('Requirement addressed').nth(i).check();
+      }
+      const publish = expert.getByRole('button',{name:'Publish delivery'});
+      await publish.click();
+      assert.equal((await liabilities())[0].delivery,null);
+      await expert.getByLabel(/I accept/).check();
+      const response = expert.waitForResponse(reply => reply.request().method()==='POST' && reply.url().endsWith('/delivery'));
+      await publish.click();
+      const delivered = await response;
       assert.ok(delivered.ok(),await delivered.text());
+      await expert.close();
       await pump(agreement.id,a => a?.delivery);
       const receiptUrl = product.origin+'/api/sponsored/receipt';
       stage = outcome + ' decision';
@@ -307,7 +339,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
         }finally{await restartedWorker.stop();restartedWorker=undefined;}
       }else final=await pump(agreement.id,a=>a?.unit_state==='failed');
       await recovered.goto(product.origin+'/app/sponsored');
-      await recovered.getByRole('heading',{name:/Relay sandbox cutover|inventory snapshots/i}).first().waitFor();
+      await recovered.getByRole('heading',{name:/Resolved\. Here is what happened|What happened so far/i}).first().waitFor();
       const receipt = await getJson(context,receiptUrl);
       await recovered.reload();
       assert.deepEqual(await getJson(context,receiptUrl),receipt);

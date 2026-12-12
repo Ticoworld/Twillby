@@ -60,3 +60,10 @@ The compiled Chromium journey verified failure, success, two identical product r
 - [Pudge settlement and accounting](../evidence/TW-WO-014A-verifier-pudge-settle.json)
 - [Pudge cancellation and accounting](../evidence/TW-WO-014A-verifier-pudge-cancel.json)
 - [Devnet worker restart and original-payment recovery](../evidence/TW-WO-014A-verifier-worker-restart.json)
+
+## Consolidated browser qualification
+
+The merge at 823daeb incorporates frontend checkpoint 96e64eb and the verifier implementation at 7ed81c1. The browser qualified the rendered Expert Desk on the dedicated Pudge route with fixture identities. Chromium filled the findings, verification steps and checklist, confirmed the form required acceptance of the exact compensation terms, and submitted through the rendered form. The customer used the Relay handoff, applied the delivered configuration, reported a passing replay, and recovered the reconciled receipt. A separate browser run cancelled the review and reconciled zero spend and reservation.
+
+- [Consolidated native settlement](../evidence/TW-WO-014A-consolidated-pudge-settle.json)
+- [Consolidated native cancellation](../evidence/TW-WO-014A-consolidated-pudge-cancel.json)
