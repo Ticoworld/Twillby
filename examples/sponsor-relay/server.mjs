@@ -3,6 +3,7 @@ import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {isIP} from 'node:net';
 import {closeSync,fsyncSync,openSync,readFileSync,writeFileSync} from 'node:fs';
 import {isAbsolute,join} from 'node:path';
+import {repairEvidence,repairIssue,repairPage,verifyRepair} from './repair.mjs';
 
 const escape = value => String(value).replace(/[&<>"']/g, character =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
@@ -81,7 +82,10 @@ export function referenceApp(config, readiness) {
     judgeKeys.add(key);
   }
   const qualification=config.qualification;
-  const qualificationKey=qualification?mac('qualification:'+qualification.code):undefined;
+  const repairEnabled=qualification?.repair===true && !prefix;
+  if(repairEnabled && config.sponsoredSessions!==true)throw Error('The inventory repair requires scoped sponsored sessions');
+  const qualificationKey=qualification?mac((repairEnabled?'repair-qualification:':'qualification:')+qualification.code):undefined;
+  const isRepair = key => repairEnabled && key===qualificationKey;
   if(qualification&&(!opaque.test(qualification.code)||!opaque.test(qualification.secret)||
       cases.has(mac('access:'+qualification.code))))throw Error('Invalid qualification configuration');
   if(qualificationKey)cases.set(mac('access:'+qualification.code),qualificationKey);
@@ -148,6 +152,10 @@ export function referenceApp(config, readiness) {
       body:JSON.stringify(body),
     });
     if(path==='/status' && response.status===404)return null;
+    if(path==='/milestone' && body.purpose==='product_review' && response.status===409){
+      const conflict=await response.json().catch(()=>null);
+      if(conflict?.error==='Product review is awaiting delivery')return null;
+    }
     if(!response.ok)throw Error('Sponsored help is temporarily unavailable');
     return response.json();
   }
@@ -207,7 +215,12 @@ export function referenceApp(config, readiness) {
     const cookie = req.headers.cookie?.match(new RegExp('(?:^|;\\s*)'+cookieName+'=([A-Za-z0-9_-]{43})\\.([A-Za-z0-9_-]{43})(?:;|$)'));
     let key = cookie && equal(cookie[2],mac('cookie:'+cookie[1])) && (allowed.has(cookie[1]) || isTrial(cookie[1])) ? cookie[1] : undefined;
     let notice = '', result = null, progress = null, benefitProgress = null;
-    let policy = null;
+    let policy = null, repairInput;
+    if(path==='/repair' && !isRepair(key)){res.writeHead(404);return res.end();}
+    if(req.method==='GET' && path==='/resume' && isRepair(key)){
+      res.writeHead(303,{Location:'/repair'});
+      return res.end();
+    }
     const practiceVisitor = isPractice(key);
     const publicTrial = Boolean(key && isTrial(key) && !practiceVisitor);
     if (req.method === 'GET' && path === '/receipt') {
@@ -231,7 +244,8 @@ export function referenceApp(config, readiness) {
         const forwarded=req.headers['cf-connecting-ip'];
         const client=remote==='127.0.0.1'&&typeof forwarded==='string'&&isIP(forwarded)?forwarded:remote;
         const limited=path==='/trial'?!allowedAttempt('trial:'+client,3):path==='/access'?!allowedAttempt('access:'+client,10)
-          :path==='/help'&&key?!allowedAttempt('help:'+key,8):false;
+          :path==='/help'&&key?!allowedAttempt('help:'+key,8)
+          :path==='/repair'?!allowedAttempt('repair:'+key,20):false;
         if(limited){res.writeHead(429,{'Retry-After':'60'});return res.end('Wait a minute before trying again.');}
         let body='';
         for await (const chunk of req) {
@@ -251,6 +265,10 @@ export function referenceApp(config, readiness) {
         }else if(path==='/access'){
           key=cases.get(mac('access:'+fields.get('code')));
           if(key)res.setHeader('Set-Cookie',cookieName+'='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
+          if(isRepair(key)){
+            res.writeHead(303,{Location:'/repair'});
+            return res.end();
+          }
           notice=key?'Your sponsored test access is ready.':'This tester code is unavailable.';
         }else if(path==='/help' && key){
           if (key===benefitKey || practiceVisitor) {
@@ -270,8 +288,8 @@ export function referenceApp(config, readiness) {
             return res.end('Judge access has ended');
           }
           if(isTrial(key)&&!prior&&Date.now()>=Date.parse(trial.endsAt)){const d=page(410,'The public trial has ended','The free sponsored trial closed before help was opened, so nothing was charged. You can still replay the webhook deliveries on the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(linkLocal(d.html));}
-          const scoped=isTrial(key)||prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
-          const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:ISSUE},credential)
+          const scoped=isRepair(key)||isTrial(key)||prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
+          const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:isRepair(key)?repairIssue:ISSUE},credential)
             :await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
               ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
           const target=new URL(handoff.url);
@@ -280,7 +298,34 @@ export function referenceApp(config, readiness) {
           if(target.origin!==twillby||!valid)throw Error('Unexpected handoff URL');
           res.writeHead(303,{Location:target.href});
           return res.end();
+        }else if(path==='/repair'){
+          repairInput=fields.get('configuration')??'';
+          try { result=verifyRepair(repairInput); }
+          catch (error) {
+            res.writeHead(400,{'Content-Type':'text/html; charset=utf-8'});
+            return res.end(repairPage({raw:repairInput,notice:error.message}));
+          }
+          if(result.passed){
+            const support=await supportStatus(key);
+            if(support.progress?.accepted && support.progress.case_id){
+              const observation=await sponsor('/milestone',{
+                purpose:'product_review',
+                requestKey:key,
+                caseId:support.progress.case_id,
+                eventId:mac('inventory-repair-v2:'+key),
+                evidence:repairEvidence,
+              },support.credential);
+              notice=observation
+                ? 'All replay checks passed and Relay reported the result to Twillby.'
+                : 'All replay checks passed. Wait for the expert’s delivery, then replay again to report the result.';
+            }else{
+              notice='All replay checks passed. Open the sponsored case in Twillby before reporting the result.';
+            }
+          }else{
+            notice='Some replay checks failed. Review the delivery trace and try again.';
+          }
         }else if(path==='/verify'){
+          if(isRepair(key)){res.writeHead(303,{Location:'/repair'});return res.end();}
           policy=Object.fromEntries(['deduplicate','ordering','eventFilter'].map(name=>[name,fields.get(name)]));
           if (!['none','sku','event'].includes(policy.deduplicate) ||
               !['arrival','revision'].includes(policy.ordering) || !['all','updates'].includes(policy.eventFilter)) {
@@ -301,8 +346,14 @@ export function referenceApp(config, readiness) {
             }
           }
         }else{res.writeHead(404);return res.end();}
-      }else if(req.method!=='GET'|| !['/','/resume'].includes(path)){res.writeHead(404);return res.end();}
+      }else if(req.method!=='GET'|| !['/','/resume','/repair'].includes(path)){res.writeHead(404);return res.end();}
     }catch{notice='Twillby is temporarily unavailable. Retry this action to recover the same request.';}
+    if(path==='/repair'){
+      try { ({progress}=await supportStatus(key)); }
+      catch { notice=notice ? notice+' Review status is temporarily unavailable.' : 'Review status is temporarily unavailable.'; }
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+      return res.end(repairPage({raw:repairInput,result,notice,progress}));
+    }
     if(key && (key===benefitKey || practiceVisitor) && !benefitProgress){
       try{benefitProgress=await incentive('status',key);}catch{notice='Benefit progress is temporarily unavailable.';}
     }else if(key && req.method==='GET') {

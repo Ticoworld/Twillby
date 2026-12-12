@@ -276,7 +276,7 @@ function ExpertStart() {
     <p className="muted" style={{margin: '0 0 18px'}}>Organizations fund your help for their customers, from a first success to getting unstuck. You are paid to your own payout account for delivered work.</p>
     <ol className="setup">
       <li><div className="setup-n">1</div><div className="setup-b"><h3>Add where you get paid</h3><p className="small muted">Link the Fiber account that receives your earnings. To prove it is yours you sign a small test invoice in Payouts. You never pay it.</p><a className="btn primary small" href="/app/wallet?for=payout">Add payout account</a></div></li>
-      <li><div className="setup-n">2</div><div className="setup-b"><h3>Describe what you offer</h3><p className="small muted">A live session, a written review or a guide. Say what the customer receives and set your price. Available once your payout account is verified.</p></div></li>
+      <li><div className="setup-n">2</div><div className="setup-b"><h3>Describe what you offer</h3><p className="small muted">A live session, a written review or a guide. Say what the customer receives and set your price. Available once your payout account is verified and its service connection is approved.</p></div></li>
       <li><div className="setup-n">3</div><div className="setup-b"><h3>A sponsor approves it</h3><p className="small muted">Approved services are offered to the sponsor&apos;s customers, and their problems arrive here. If a sponsor invited you, open their invitation link first.</p></div></li>
     </ol>
   </section>;
@@ -311,7 +311,7 @@ function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose:
       <label className="field">{kind === 'session' ? `Price per block (${asset!.symbol})` : `Price (${asset!.symbol})`}<input name="rate" inputMode="decimal" required placeholder="e.g. 15" /><small>This campaign pays in {asset!.symbol}. Prices are exact to {asset!.decimals} decimal places.</small></label>
       <AssetNote asset={asset} who="provider" />
       {kind === 'session' && <div className="two"><label className="field">Block length (s)<input name="unitSeconds" type="number" min="5" max="300" defaultValue="30" required /></label><label className="field">Max blocks<input name="maxUnits" type="number" min="1" max="240" defaultValue="12" required /></label></div>}
-      {kind === 'review' && <><div className="two"><label className="field">Time to deliver (seconds)<input name="reviewSeconds" type="number" min="15" max="300" defaultValue="90" required /></label><label className="field">Accepted by<select name="authority"><option value="requester">The customer</option><option value="organizer">The sponsor</option></select></label></div>
+      {kind === 'review' && <><div className="two"><label className="field">Delivery and decision window (seconds)<input name="reviewSeconds" type="number" min="15" max="300" defaultValue="90" required /></label><label className="field">Accepted by<select name="authority"><option value="requester">The customer</option><option value="organizer">The sponsor</option><option value="product_verifier">The sponsor’s product verifies the result</option></select></label></div>
         <label className="field">Deliverables (one per line)<textarea name="requirements" required rows={3} defaultValue={'Explain the main finding with a concrete example\nProvide actionable next steps and a verification plan'} /></label></>}
       <Button tone="primary" busy={busy}>Send for approval</Button></form>}
   </Sheet>;

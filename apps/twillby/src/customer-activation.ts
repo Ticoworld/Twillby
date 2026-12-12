@@ -173,15 +173,16 @@ export async function authenticatedIntegration(client:PoolClient,secret:string){
  return row;
 }
 
-export function recordSponsorMilestone(pool:Pool,secret:string,input:any){
+export function recordSponsorMilestone(pool:Pool,secret:string,input:any,queue?:import('./commerce-engine.js').CommerceQueue){
  const requestKey=sponsorRequestKey(input?.requestKey);
  const eventId=sponsorRequestKey(input?.eventId);
  const evidence=description(input?.evidence,4000);
  const caseId=activationId(input?.caseId);
+ if(input?.purpose!==undefined&&input.purpose!=='product_review')throw Error('Invalid activation input');
  return activationTransaction(pool,async client=>{
   const integration=await authenticatedIntegration(client,secret);
   const activation=(await client.query(`SELECT id,blocker_id FROM sponsor_activation_cases
-   WHERE id=$1 AND integration_id=$2 AND request_hash=$3`,[caseId,integration.id,digest(requestKey)])).rows[0];
+   WHERE id=$1 AND integration_id=$2 AND request_hash=$3 FOR UPDATE`,[caseId,integration.id,digest(requestKey)])).rows[0];
   if(!activation)throw Error('Sponsor handoff unavailable');
   if(!activation.blocker_id)throw Error('Sponsor case has not been accepted');
   const existing=(await client.query(`SELECT o.case_id,o.event_id,o.evidence,o.observed_at,
@@ -193,6 +194,24 @@ export function recordSponsorMilestone(pool:Pool,secret:string,input:any){
    if(previous.case_id!==caseId||previous.event_id!==eventId||previous.evidence!==evidence)
     throw Error('Sponsor milestone already recorded or event ID reused');
    return previous;
+  }
+  const agreement=(await client.query(`SELECT a.id,a.state FROM product_verified_reviews r
+    JOIN commerce_agreements a ON a.id=r.agreement_id WHERE r.case_id=$1 FOR UPDATE OF a`,[caseId])).rows[0];
+  if(input.purpose==='product_review'&&!agreement)throw Error('Product review is awaiting delivery');
+  if(agreement&&input.purpose!=='product_review')throw Error('Product review milestone requires explicit purpose');
+  if(agreement && ['authorized','active'].includes(agreement.state)){
+   const unit=(await client.query(`SELECT id,state,delivery,decision,
+     outcome_deadline>clock_timestamp()+interval '5 seconds' AS ready_before_deadline
+     FROM commerce_units WHERE agreement_id=$1 FOR UPDATE`,[agreement.id])).rows[0];
+   if(unit?.decision!=='cancel'){
+    if(agreement.state!=='active'||unit?.state!=='held'||!unit.delivery)
+     throw Error('Product review is awaiting delivery');
+    if(unit.ready_before_deadline){
+     if(!queue)throw Error('Product review reconciliation unavailable');
+     await client.query("UPDATE commerce_units SET decision='settle',decision_at=clock_timestamp() WHERE id=$1 AND decision IS NULL",[unit.id]);
+     await queue.enqueueCommerce(client,agreement.id);
+    }
+   }
   }
   return (await client.query(`WITH observed AS (
     INSERT INTO sponsor_milestone_observations(case_id,integration_id,event_id,evidence)
@@ -243,8 +262,18 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
      LEFT JOIN activation_blocker_agreements l ON l.blocker_id=c.blocker_id
      LEFT JOIN commerce_agreements a ON a.id=l.agreement_id AND a.funding='sponsored'
      WHERE c.id=$1 GROUP BY c.id,o.observed_at`,[existing.caseId])).rows[0];
+    const productReview=(await client.query(`SELECT CASE
+      WHEN u.state='settled' THEN 'settled'
+      WHEN u.state='failed' OR (u.id IS NULL AND a.state IN ('finished','failed')) THEN 'unpaid'
+      WHEN u.decision='settle' THEN 'settling'
+      WHEN u.decision='cancel' THEN 'cancelling'
+      WHEN u.delivery IS NOT NULL THEN 'awaiting_verification'
+      ELSE 'awaiting_delivery' END AS status
+     FROM product_verified_reviews r JOIN commerce_agreements a ON a.id=r.agreement_id
+     LEFT JOIN commerce_units u ON u.agreement_id=a.id WHERE r.case_id=$1`,[existing.caseId])).rows[0];
     return {accepted:existing.accepted,closed:existing.revoked||existing.scoped_revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,
      cost_per_verified_milestone_shannons:progress.verified_at?progress.spent_shannons:null,
+     ...(productReview?{product_review_status:productReview.status}:{}),
      ...(existing.scoped?{sponsored_session:true}:{})};
    }
    const progress=(await client.query(`SELECT

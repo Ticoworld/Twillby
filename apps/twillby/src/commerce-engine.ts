@@ -35,10 +35,10 @@ export async function publishCommerceOffer(pool:Pool,user:string,id:string){
   return (await client.query("UPDATE commerce_offers SET state='published' WHERE id=$1 RETURNING *",[id])).rows[0];
  });
 }
-export async function createCommerceOffer(pool:Pool,user:string,input:{programmeId:string;profileId:string;hostAccountId:string;kind:'session'|'review'|'resource';resourceId?:string;title:string;brief:string;rate:string;unitSeconds:number;maxUnits:number;reviewSeconds:number;authority:'requester'|'organizer'|'provider_checker';requirements:string[]}){
+export async function createCommerceOffer(pool:Pool,user:string,input:{programmeId:string;profileId:string;hostAccountId:string;kind:'session'|'review'|'resource';resourceId?:string;title:string;brief:string;rate:string;unitSeconds:number;maxUnits:number;reviewSeconds:number;authority:'requester'|'organizer'|'provider_checker'|'product_verifier';requirements:string[]}){
  positive(input.rate);
  if(input.kind==='resource'&&!/^[0-9a-f-]{36}$/.test(input.resourceId??''))throw Error('Invalid commercial offer');
- if(!['requester','organizer'].includes(input.authority)||!['session','review','resource'].includes(input.kind)||input.title.trim().length<3||input.title.length>120||input.brief.trim().length<20||input.brief.length>12000||!Array.isArray(input.requirements)||input.requirements.length>12||input.requirements.some(x=>typeof x!=='string'||x.length<3||x.length>500))throw Error('Invalid commercial offer');
+ if((!['requester','organizer'].includes(input.authority)&&!(input.authority==='product_verifier'&&input.kind==='review'&&input.requirements?.length))||!['session','review','resource'].includes(input.kind)||input.title.trim().length<3||input.title.length>120||input.brief.trim().length<20||input.brief.length>12000||!Array.isArray(input.requirements)||input.requirements.length>12||input.requirements.some(x=>typeof x!=='string'||x.length<3||x.length>500))throw Error('Invalid commercial offer');
  const allowed=await pool.query(`SELECT 1 FROM programmes p JOIN memberships m ON m.community_id=p.community_id JOIN commerce_provider_profiles pr ON pr.id=$3 JOIN member_payment_accounts a ON a.id=$4 AND a.member_id=$2 AND a.network=pr.network AND a.fiber_public_key=pr.destination WHERE p.id=$1 AND m.user_id=$2 AND a.control_verified_at IS NOT NULL AND a.state<>'closed' AND pr.enabled`,[input.programmeId,user,input.profileId,input.hostAccountId]);
  if(!allowed.rowCount)throw Error('Verified provider membership required');
  return (await pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements,resource_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,[randomUUID(),input.programmeId,input.profileId,user,input.hostAccountId,input.kind,input.title.trim(),input.brief.trim(),input.rate,input.unitSeconds,input.kind!=='session'?1:input.maxUnits,input.reviewSeconds,input.authority,JSON.stringify(input.requirements),input.kind==='resource'?input.resourceId:null])).rows[0];
@@ -64,6 +64,19 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
         [row.profile_id,row.settlement_asset_id,row.kind])).rowCount)throw Error('Commercial settlement asset unavailable');
   }
   if(row.host_id===user)throw Error('Choose a service hosted by another member');
+  let productReviewCaseId:string|undefined;
+  if(row.outcome_authority==='product_verifier'){
+   if(input.funding!=='sponsored'||!input.blockerId)throw Error('Product verification requires a sponsored product case');
+   const productCase=(await client.query(`SELECT c.id FROM sponsor_activation_cases c
+    JOIN activation_blockers b ON b.id=c.blocker_id JOIN sponsor_integrations i ON i.id=c.integration_id
+    WHERE b.id=$1 AND b.member_id=$2 AND b.programme_id=$3 AND i.revoked_at IS NULL FOR UPDATE OF c`,
+    [input.blockerId,user,row.programme_id])).rows[0];
+   if(!productCase)throw Error('Product verification requires a sponsored product case');
+   const already=(await client.query(`SELECT 1 FROM product_verified_reviews WHERE case_id=$1
+    UNION ALL SELECT 1 FROM sponsor_milestone_observations WHERE case_id=$1`,[productCase.id])).rowCount;
+   if(already)throw Error('Product review or milestone already exists for this case');
+   productReviewCaseId=productCase.id;
+  }
   if(input.funding==='sponsored'&&input.blockerId&&row.kind==='session'){
    const inProgress=await client.query(`SELECT 1 FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id
     JOIN activation_blocker_agreements l ON l.agreement_id=a.id JOIN sponsored_sessions s ON s.member_id=a.member_id
@@ -103,6 +116,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$9,$14,$15,$16) RETURNING *`,
     [randomUUID(),row.id,row.programme_id,user,input.funding,accountId,input.funding==='sponsored'?row.physical_account_id:null,input.key,cap.toString(),fee.toString(),row.rate_shannons,row.unit_seconds,maxUnits,sponsorshipId,allowanceId,row.settlement_asset_id])).rows[0];
   if(input.blockerId)await linkActivationAgreement(client,user,input.blockerId,result.id);
+  if(productReviewCaseId)await client.query('INSERT INTO product_verified_reviews(case_id,agreement_id) VALUES($1,$2)',[productReviewCaseId,result.id]);
   if(queue)await queue.enqueueCommerce(client,result.id);return result;
  });
 }
@@ -112,8 +126,8 @@ export async function getCommerceAgreement(pool:Pool,user:string,id:string){
  if(!agreement)throw Error('Commercial agreement not found');
  if(agreement.funding==='personal')agreement.owner_grant_bound=Boolean((await pool.query('SELECT 1 FROM commerce_owner_grants WHERE agreement_id=$1',[id])).rowCount);
  const units=(await pool.query('SELECT id,sequence,input,amount_shannons,max_fee_shannons,state,payment_hash,received_at,outcome_deadline,decision,delivery,provider_receipt,actual_fee_shannons,created_at,finalized_at FROM commerce_units WHERE agreement_id=$1 ORDER BY sequence',[id])).rows;
- const blocker=(await pool.query(`SELECT b.id,b.issue,b.ticket_reference FROM activation_blocker_agreements l
-  JOIN activation_blockers b ON b.id=l.blocker_id WHERE l.agreement_id=$1`,[id])).rows[0];
+ const blocker=(await pool.query(`SELECT b.id,b.issue,b.ticket_reference,m.definition AS milestone_definition FROM activation_blocker_agreements l
+  JOIN activation_blockers b ON b.id=l.blocker_id LEFT JOIN activation_milestones m ON m.id=b.milestone_id WHERE l.agreement_id=$1`,[id])).rows[0];
  return {...agreement,units:units.map(unit=>({...unit,settlementAssetId:agreement.settlementAssetId,
   amountUnits:unit.amount_shannons,maxFeeUnits:unit.max_fee_shannons,routingFeeUnits:unit.actual_fee_shannons})),...(blocker?{blocker}:{})};
 }
@@ -268,7 +282,7 @@ export async function decideReview(pool:Pool,user:string,unitId:string,decision:
   if(decision==='cancel'){if(user!==unit.member_id)await organizer(client,user,unit.programme_id);}
   else if(unit.outcome_authority==='organizer')await organizer(client,user,unit.programme_id);
   else if(unit.outcome_authority==='requester'){if(user!==unit.member_id)throw Error('Outcome authority required');}
-  else throw Error('Provider checker must verify this outcome');
+  else throw Error('Only the configured verifier can release this payment');
   if(unit.decision){if(unit.decision!==decision)throw Error('Review outcome already decided');return unit;}
   if(decision==='settle'&&(unit.state!=='held'||!unit.delivery||Date.now()>=Date.parse(unit.outcome_deadline)))throw Error('Review delivery is not eligible for acceptance');
   const result=(await client.query('UPDATE commerce_units SET decision=$2,decision_by=$3,decision_at=now() WHERE id=$1 RETURNING *',[unitId,decision,user])).rows[0];await queue.enqueueCommerce(client,unit.agreement_id);return result;

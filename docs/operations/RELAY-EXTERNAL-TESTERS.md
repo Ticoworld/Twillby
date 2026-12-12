@@ -2,7 +2,11 @@
 
 The [Relay sandbox](https://twillby-relay.getmatterkeep.com/) demonstrates reliable inventory sync. The replay can be tried anonymously. A private one-use tester code opens sponsored assistance. Share codes individually from the protected operator record.
 
-## Current tester task
+## Current public guest journey
+
+Open Relay and use **Start the free sponsored trial** when capacity is available. Follow the link to the scoped Twillby help page, open the recovery guide, then return to Relay and replay the corrected consumer policy. This public CKB testnet journey requires neither Twillby registration nor a wallet. Private passes can target other paths. Ask the operator which pass was issued before using the historical instructions below.
+
+## Historical account-based tester task
 
 1. Replay the initial inventory policy. Look for repeated writes, an older update replacing a newer one, and the unrelated metadata event.
 2. Enter your tester code and request sponsored help. Accept the invitation while signed into your own Twillby account. Open **Inventory webhook replay review** and keep it attached to the imported blocker.

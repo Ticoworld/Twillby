@@ -12,7 +12,7 @@ In Twillby, publish a funded campaign, set a measurable activation goal, and app
 
 1. In Twillby, publish a campaign, set the activation goal and approve at least one expert.
 2. Open the **Product** tab, name a key, set the per-request allowance and your return address, then copy the key once. It is shown a single time; rotate it if lost.
-3. Run the `curl` below from your server (set `TWILLBY_KEY` to the key you copied) with a made-up request key. You get back a `url`. Open it in a private window to see exactly what your customer sees.
+3. Run the `curl` below from your server (set `TWILLBY_KEY` to the key you copied) with a new opaque request key and a stable opaque subject for your test customer. You get back a `url`. Open it in a private window to see exactly what your customer sees.
 4. Redirect real customers to the `url` when they get stuck. When your product verifies the task, send the milestone call.
 
 Keep the key on your server only. Never put it in browser code, a mobile app or a support macro.
@@ -24,13 +24,13 @@ Authenticate your customer in your own application. Store a random, stable reque
 ```sh
 export TWILLBY_ORIGIN=https://twillby.getmatterkeep.com
 export TWILLBY_KEY=...   # the key shown once in the Product tab
-curl --fail-with-body "$TWILLBY_ORIGIN/api/sponsor-integrations/handoff" \
+curl --fail-with-body "$TWILLBY_ORIGIN/api/sponsor-integrations/session" \
   -H "Authorization: Bearer $TWILLBY_KEY" \
   -H "Content-Type: application/json" \
-  --data '{"requestKey":"ticket-f35044b6-017b-4dac","issue":"Stock webhook retries overwrite current inventory."}'
+  --data '{"requestKey":"ticket-f35044b6-017b-4dac","subject":"customer-2af8d127-ab77","issue":"Stock webhook retries overwrite current inventory."}'
 ```
 
-The response includes `caseId`, `url`, `expiresAt`, and `allowanceExpiresAt`. The customer signs in to Twillby and accepts the invitation. The invitation creates the case's problem record and makes approved services available without a personal wallet. Returning customers can start a distinct case by submitting a fresh request key with `previousRequestKey` from an accepted case under the same integration. Twillby binds the new link to that customer and reuses their active allowance and offer grants. A depleted, expired, or revoked allowance returns 409. Renew or top up eligible allowances in the campaign before retrying.
+The response includes `caseId`, `url`, and `expiresAt`. The five-minute single-use link opens the scoped help page without Twillby sign-in or a wallet. To recover the same case, authenticate the customer in your own product and request a new link with the identical subject, request key and issue. Use a new request key for a distinct case. The legacy `/handoff` endpoint issues an account-based invitation and has separate repeat-case terms.
 
 Keep the request key and payload identical across retries. The invitation URL is a credential. Keep it out of logs and send it only to the intended customer. A sponsor integration has access to its own cases. It cannot record customer reports or organizer confirmations.
 
@@ -47,7 +47,13 @@ curl --fail-with-body "$TWILLBY_ORIGIN/api/sponsor-integrations/handoff/mileston
 
 The response contains `observed_at` and `time_to_milestone_seconds`. Time starts when the request is created and ends when Twillby receives the first accepted observation. Retry the identical event after a timeout. An identical retry returns the existing receipt, including its original timestamp. A reused event ID, changed evidence, or second event for the same milestone returns 409. An unaccepted case returns 409. Unknown requests and cases outside the caller's integration return 404. Browser Origin headers and cookies are rejected. Request and event keys use 16–128 ASCII letters, numbers, underscores or hyphens.
 
-POST `/api/sponsor-integrations/handoff/status` with the request key to check acceptance, the two resolution reports, verification time, and attributed settled expenditure. Amounts are in the smallest unit of the campaign's asset (shannons for CKB), and the campaign's asset is shown in your Outcomes tab; amounts in different assets are never added together. Cost per verified milestone includes reconciled expenditure from sponsored agreements attached to verified cases, including actual fees. Unresolved commitments are excluded until settlement. The sponsor's product attests to the task result. Payment and verification establish separate facts and do not establish causation.
+POST `/api/sponsor-integrations/handoff/status` with the request key to check acceptance, the two resolution reports, verification time, and attributed settled expenditure. Amounts are in the smallest unit of the campaign's asset (shannons for CKB), and the campaign's asset is shown in your Outcomes tab; amounts in different assets are never added together. Cost per verified milestone includes reconciled expenditure from sponsored agreements attached to verified cases, including actual fees. Unresolved commitments are excluded until settlement. The sponsor's product attests to the task result. Review payment status and product verification are reported separately.
+
+### Product-verified review (WO-014A candidate)
+
+Use a review offer whose acceptance authority is **The sponsor’s product verifies the result**. Publish explicit requirements and a narrow, objective check. The provider agrees to the fixed fee, acceptance condition and deadline when submitting the review. Use an ordinary paid review for substantial work or checks the expert cannot reasonably influence.
+
+Send the milestone payload above with `"purpose":"product_review"`. Relay waits for the held review and its delivery before the product submits a passing check. A premature report returns 409 and can be retried with the same event ID. Status exposes `product_review_status` for this agreement, including `settling`, `settled`, `cancelling`, and `unpaid`. Late verification can be recorded after the payment window closes. The originating product controls the check and sends the scoped report. Twillby authorizes the release and the provider endpoint controls the invoice preimage. Fiber establishes settlement.
 
 Keys work for 30 days. Rotation replaces the old key immediately and preserves case IDs, new-style handoff links and observations. Invitation links issued by older releases still redeem during their original validity. For pre-case integrations, use original credentials to read legacy status before rotating. Revocation blocks subsequent partner calls. Existing invitations and allowances retain their issued terms.
 

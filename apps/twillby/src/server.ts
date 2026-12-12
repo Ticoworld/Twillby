@@ -125,7 +125,7 @@ app.post(sponsorPaths,route(async(req,res)=>{
    const {code,...terms}=result;
    return res.json({...terms,url:new URL('/app/sponsored#handoff='+code,origin).href});
   }
-  if(req.path===milestonePath)return res.json(await recordSponsorMilestone(pool,credential,req.body));
+  if(req.path===milestonePath)return res.json(await recordSponsorMilestone(pool,credential,req.body,commercialQueue));
   const readStatus=req.path===handoffStatusPath;
   const result=await sponsorHandoff(pool,credential,req.body?.requestKey,readStatus,readStatus?undefined:req.body?.issue,readStatus?undefined:req.body?.previousRequestKey,readStatus?undefined:req.body?.inviteThrough);
   if(readStatus)return res.json(result);
@@ -134,10 +134,11 @@ app.post(sponsorPaths,route(async(req,res)=>{
  }catch(error){
   const message=error instanceof Error?error.message:'';
   if(message==='Sponsor credential unavailable'||message==='Organizer access required')return res.status(401).json({error:'Sponsor credential unavailable'});
+  if(message==='Product review reconciliation unavailable')return res.status(503).json({error:message});
   if(message==='Invalid activation input')return res.status(400).json({error:message});
   if(['Sponsor handoff unavailable','Sponsored handoff unavailable','Incentive cycle unavailable'].includes(message))return res.status(404).json({error:message});
   if(['Incentive award required','Incentive event conflict','Programme allocation exceeded','Activation offers unavailable','Activation campaign unavailable',
-   'Sponsor case has not been accepted','Sponsor repeat request unavailable','Sponsor milestone already recorded or event ID reused','Sponsor request key reused with a different issue','Sponsor request key unavailable'].includes(message))
+   'Sponsor case has not been accepted','Product review is awaiting delivery','Product review milestone requires explicit purpose','Sponsor repeat request unavailable','Sponsor milestone already recorded or event ID reused','Sponsor request key reused with a different issue','Sponsor request key unavailable'].includes(message))
    return res.status(409).json({error:message});
   throw error;
  }

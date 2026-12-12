@@ -8,6 +8,10 @@ import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,
 import {authorizeCommerce,commitCommerceUnit,consentCommerce,decideReview,expireCommerceSponsorship,getCommerceAgreement,revokeCommerceSponsorship,stopCommerce} from '../build/commerce-engine.js';
 import {startCommerceWorker,tickCommerce} from '../build/commerce-worker.js';
 import {commerceRoutes} from '../build/commerce-routes.js';
+import {NativeFiberTreasury} from '../build/native-treasury.js';
+import {issueSponsoredSession} from '../build/customer-activation.js';
+import {exchangeSponsoredCode,getSponsoredAccess,sponsoredCustomerReceipt} from '../build/sponsored-session-store.js';
+import {verifyRepair,repairEvidence} from '../../../examples/sponsor-relay/repair.mjs';
 
 process.env.TWILLBY_HANDOFF_SIGNING_KEY ??= randomUUID();
 const skip=process.env.TWILLBY_TEST_DATABASE!=='1'||!['twillby_activation_test','twillby_wo009_activation_test'].includes(process.env.PGDATABASE);
@@ -28,6 +32,100 @@ const addOffer=async(f,kind)=>{
   [id,f.programme,f.profile,f.host,f.account,kind]);
  return id;
 };
+// Native mode is restricted to the isolated WO-014A loopback nodes and disposable ledger.
+const qualifyNative=process.env.TWILLBY_WO014A_NATIVE==='1';
+const fixtureRpc=port=>async(method,params)=>{
+ const response=await fetch('http://127.0.0.1:'+port,{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(10000)});
+ const result=await response.json();
+ assert.ok(response.ok&&!result.error,result.error?.message??method);
+ return result.result;
+};
+async function nativeReviewRoute(){
+ assert.equal(process.env.PGPORT,'55449');
+ const payerRpc=fixtureRpc(19443),providerRpc=fixtureRpc(19444);
+ const genesis=await fixtureRpc(19441)('get_block_hash',['0x0']);
+ assert.equal(genesis,'0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19');
+ const {channels}=await payerRpc('list_channels',[{only_pending:false}]);
+ assert.equal(channels.length,1);
+ const [channel]=channels;
+ assert.equal(channel.channel_id,'0xb785449b7fea02c23653a39f41aa24ba16c511c0b3e99f9a0e99e64bfa7e2f38');
+ const destination=channel.pubkey.replace(/^0x/,'');
+ const treasury=new NativeFiberTreasury(payerRpc,channel.channel_id,destination,async()=>'0','Fibd');
+ await treasury.capacity();
+ return {destination,treasury,providerRpc,payerRpc};
+}
+async function observeReview(f,id,done){
+ for(let attempt=0;attempt<50;attempt++){
+  await tick(f,id);
+  const agreement=await getCommerceAgreement(f.pool,f.member,id);
+  if(done(agreement.units[0]))return agreement;
+  await new Promise(resolve=>setTimeout(resolve,250));
+ }
+ throw Error('The original review payment is still pending');
+}
+for(const outcome of ['settle','cancel']){
+ test('product verification review '+outcome+' reconciles once', {skip}, async()=>{
+  const nativeRoute=qualifyNative?await nativeReviewRoute():undefined;
+  const rate=qualifyNative?'100000':'100', cap=(BigInt(rate)+5n).toString();
+  const f=await commerceFixture('review','isolated-devnet',{authority:'product_verifier',nativeRoute,rate,capacity:qualifyNative?'1000000':'1000'});
+  try{
+   await define(f);
+   const terms={name:'Inventory replay',spendingLimit:qualifyNative?'600000':'600',offers:[{offerId:f.offer}]};
+   const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,terms);
+   const outsider=await createSponsorIntegration(f.pool,f.organizer,f.programme,{...terms,name:'Other product'});
+   const requestKey=randomUUID();
+   const first=await issueSponsoredSession(f.pool,integration.secret,{requestKey,subject:randomUUID(),issue:'Repair inventory replay.'});
+   const guest=await exchangeSponsoredCode(f.pool,first.code);
+   const scope=await getSponsoredAccess(f.pool,guest.token);
+   assert.equal(scope.caseId,first.caseId);
+   const {blockerId,userId}=scope;
+   const guestFixture={...f,member:userId};
+   assert.equal((await f.pool.query('SELECT 1 FROM member_payment_accounts WHERE member_id=$1',[userId])).rowCount,0);
+   const policy={inventoryKey:['shop','warehouse','sku'],receiptKey:['shop','warehouse','id'],eventTypes:['inventory.snapshot'],revision:'increasing'};
+   assert.ok(verifyRepair(JSON.stringify(policy)).passed);
+   const event={purpose:'product_review',requestKey,caseId:first.caseId,eventId:randomUUID(),evidence:repairEvidence};
+   const report=()=>recordSponsorMilestone(f.pool,integration.secret,event,f.queue);
+   await assert.rejects(report(),/awaiting delivery/);
+   await assert.rejects(authorize(guestFixture,f.offer,cap),/requires a sponsored product case/);
+   const agreement=await authorize(guestFixture,f.offer,cap,{blockerId});
+   await assert.rejects(authorize(guestFixture,f.offer,cap,{blockerId}),/already exists for this case/);
+   const unit=await start(guestFixture,agreement,reviewInput);
+   await observeReview(guestFixture,agreement.id,unit=>unit.state==='held');
+   await assert.rejects(report(),/awaiting delivery/);
+   await assert.rejects(f.service.deliver(unit.id,f.host,reviewDelivery),/Accept the outcome payment terms/);
+   await f.service.deliver(unit.id,f.host,{...reviewDelivery,acceptsOutcomeTerms:true});
+   await tick(f,agreement.id);
+   await assert.rejects(decideReview(f.pool,userId,unit.id,'settle',f.queue),/configured verifier/);
+   await assert.rejects(recordSponsorMilestone(f.pool,outsider.secret,event,f.queue),/handoff unavailable/);
+   if(outcome==='cancel')await decideReview(f.pool,userId,unit.id,'cancel',f.queue);
+   else await assert.rejects(recordSponsorMilestone(f.pool,integration.secret,event),/reconciliation unavailable/);
+   const [verification,replay]=await Promise.all([report(),report()]);
+   assert.deepEqual(verification,replay);
+   const final=await observeReview(guestFixture,agreement.id,unit=>['settled','failed'].includes(unit.state));
+   assert.equal(final.reserved_shannons,'0');
+   assert.equal(final.spent_shannons,outcome==='settle'?(qualifyNative?rate:'102'):'0');
+   assert.equal(final.units[0].state,outcome==='settle'?'settled':'failed');
+   const receipt=await sponsoredCustomerReceipt(f.pool,scope);
+   assert.equal(receipt.sponsorExpenditureUnits,final.spent_shannons);
+   assert.equal(receipt.productOutcome.status,'verified');
+   const status=await sponsorHandoff(f.pool,integration.secret,requestKey,true);
+   assert.equal(status.product_review_status,outcome==='settle'?'settled':'unpaid');
+   if(nativeRoute){
+    const paymentHash=final.units[0].payment_hash;
+    const sender=await nativeRoute.payerRpc('get_payment',[{payment_hash:paymentHash}]);
+    const receiver=await nativeRoute.providerRpc('get_invoice',[{payment_hash:paymentHash}]);
+    assert.equal(sender.status,outcome==='settle'?'Success':'Failed');
+    assert.equal(receiver.status,outcome==='settle'?'Paid':'Cancelled');
+    console.log(JSON.stringify({network:'isolated-devnet',caseId:first.caseId,agreementId:agreement.id,paymentHash,
+     sender:sender.status,receiver:receiver.status,spent:final.spent_shannons,reserved:final.reserved_shannons}));
+   }else assert.deepEqual(f.metrics(),{sends:1,settlements:outcome==='settle'?1:0,cancellations:outcome==='cancel'?1:0});
+  }finally{
+   await f.pool.query('DELETE FROM product_verified_reviews WHERE case_id IN (SELECT c.id FROM sponsor_activation_cases c JOIN sponsor_integrations i ON i.id=c.integration_id WHERE i.programme_id=$1)',[f.programme]);
+   await f.cleanup();
+  }
+ });
+}
 const reviewInput={title:'Check the first request',body:'Reproduce the failed first HTTP request and identify the misconfigured header.'};
 const reviewDelivery={
  summary:'The request failed because the header selected the wrong test environment.',

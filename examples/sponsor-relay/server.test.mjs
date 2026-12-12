@@ -159,3 +159,85 @@ test('practice awards only a passing replay and resumes the same qualifying part
     await rm(directory,{recursive:true,force:true});
   }
 });
+
+
+test('private cutover verifies a real policy patch with stable, delivery-gated observations', async () => {
+  const origin = 'https://relay.example.test';
+  const twillby = 'https://twillby.example.test';
+  const secret = 'r'.repeat(43), code = 'q'.repeat(43);
+  const config = {origin, twillby, sponsorSecret:'s'.repeat(43), cookieKey:'k'.repeat(43),
+    accessCodes:['a'.repeat(43)], sponsoredSessions:true, qualification:{repair:true, code, secret}};
+  const fetchLocal = globalThis.fetch;
+  let requestKey, delivered = false, verified = false, paid = false, canReadStatus = true;
+  const events = [];
+  globalThis.fetch = async (url, {body:raw, headers}) => {
+    const body = JSON.parse(raw);
+    assert.equal(headers.authorization, 'Bearer ' + secret);
+    if (url.endsWith('/handoff/status')) {
+      if (!canReadStatus) return new Response(null, {status:503});
+      return requestKey ? Response.json({case_id:'repair-case', accepted:true, paid_agreements:1, product_review_status:paid?'settled':'settling',
+        verified_at:verified ? '2026-12-12T10:00:00Z' : null}) : new Response(null, {status:404});
+    }
+    if (url.endsWith('/session')) {
+      requestKey = body.requestKey;
+      assert.match(body.issue, /warehouse boundaries/);
+      return Response.json({url:twillby + '/app/sponsored#handoff=' + 'g'.repeat(43)});
+    }
+    assert.match(url, /\/handoff\/milestone$/);
+    assert.equal(body.caseId, 'repair-case');
+    assert.equal(body.requestKey, requestKey);
+    assert.equal(body.purpose, 'product_review');
+    assert.match(body.evidence, /reordered warehouse replays/);
+    events.push(body);
+    if (!delivered) return Response.json({error:'Product review is awaiting delivery'}, {status:409});
+    verified = true;
+    return Response.json({observed_at:'2026-12-12T10:00:00Z'});
+  };
+  const good = {inventoryKey:['shop','warehouse','sku'],receiptKey:['shop','warehouse','id'],
+    eventTypes:['inventory.snapshot'], revision:'increasing'};
+  const server = referenceApp(config).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const local = 'http://127.0.0.1:' + server.address().port;
+  let cookie;
+  const request = (path, values) => fetchLocal(local + path, {redirect:'manual',
+    headers:{origin,...(cookie ? {cookie} : {})}, ...(values ? {method:'POST',body:new URLSearchParams(values)} : {})});
+  const repair = value => request('/repair',{configuration:JSON.stringify(value)});
+  try {
+    assert.equal((await request('/repair')).status,404);
+    const access = await request('/access',{code});
+    assert.equal(access.status,303);
+    assert.equal(access.headers.get('location'),'/repair');
+    cookie = access.headers.get('set-cookie').split(';')[0];
+    assert.equal((await request('/resume')).headers.get('location'),'/repair');
+    assert.match(await (await request('/repair')).text(), /Repair a multi-warehouse inventory cutover/);
+    assert.equal((await request('/help',{})).status,303);
+
+    const baseline = {inventoryKey:['sku'],receiptKey:['id'],eventTypes:['inventory.snapshot','catalog.updated'],revision:'arrival'};
+    assert.match(await (await repair(baseline)).text(), /Some replay checks failed/);
+    assert.match(await (await repair({...good,receiptKey:['warehouse','id']})).text(), /Some replay checks failed/);
+    assert.equal((await repair({...good, script:'throw new Error()'})).status,400);
+    assert.equal(events.length,0);
+    assert.equal((await request('/verify',{deduplicate:'event',ordering:'revision',eventFilter:'updates'})).status,303);
+    assert.equal(events.length,0);
+
+    const early = await (await repair(good)).text();
+    assert.match(early,/Wait for the expert’s delivery/);
+    assert.doesNotMatch(early,/Twillby reports a settled payment/);
+    delivered = true;
+    const success = await (await repair(good)).text();
+    assert.match(success,/Relay verified the repair and Twillby recorded the outcome/);
+    assert.doesNotMatch(success,/Twillby reports a settled payment/);
+    await repair(good);
+    assert.deepEqual(events,[events[0],events[0],events[0]]);
+    paid = true;
+    assert.match(await (await request('/repair')).text(), /Twillby reports a settled payment/);
+    canReadStatus = false;
+    const unavailable = await (await request('/repair')).text();
+    assert.match(unavailable,/Review status is temporarily unavailable/);
+    assert.doesNotMatch(unavailable,/Twillby reports a settled payment/);
+  } finally {
+    globalThis.fetch = fetchLocal;
+    server.close();
+    await once(server,'close');
+  }
+});
