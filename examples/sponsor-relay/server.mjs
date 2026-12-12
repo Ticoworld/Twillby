@@ -84,8 +84,18 @@ export function referenceApp(config, readiness) {
   const qualification=config.qualification;
   const repairEnabled=qualification?.repair===true && !prefix;
   if(repairEnabled && config.sponsoredSessions!==true)throw Error('The inventory repair requires scoped sponsored sessions');
-  const qualificationKey=qualification?mac((repairEnabled?'repair-qualification:':'qualification:')+qualification.code):undefined;
-  const isRepair = key => repairEnabled && key===qualificationKey;
+  const qualificationCodes = qualification?.codes ?? (qualification ? [qualification.code] : []);
+  if (qualification && (!Array.isArray(qualificationCodes) || qualificationCodes.length < 1 ||
+      qualificationCodes.length > 20 || new Set(qualificationCodes).size !== qualificationCodes.length ||
+      !opaque.test(qualification.secret) || qualificationCodes.some(code => !opaque.test(code) || cases.has(mac('access:'+code)))))
+    throw Error('Invalid qualification configuration');
+  const qualificationKeys = new Set();
+  for (const code of qualificationCodes) {
+    const key = mac((repairEnabled?'repair-qualification:':'qualification:')+code);
+    cases.set(mac('access:'+code),key);
+    qualificationKeys.add(key);
+  }
+  const isRepair = key => repairEnabled && qualificationKeys.has(key);
   const repairReplay=new Map(),repairIssues=new Map();
   const repairIssueFor=key=>{
     if(!repairIssues.has(key)){
@@ -94,9 +104,6 @@ export function referenceApp(config, readiness) {
     }
     return repairIssues.get(key);
   };
-  if(qualification&&(!opaque.test(qualification.code)||!opaque.test(qualification.secret)||
-      cases.has(mac('access:'+qualification.code))))throw Error('Invalid qualification configuration');
-  if(qualificationKey)cases.set(mac('access:'+qualification.code),qualificationKey);
   const benefit = config.incentive;
   const benefitKey = benefit ? mac('incentive:' + benefit.code) : undefined;
   if (benefit && (!opaque.test(benefit.code) || !opaque.test(benefit.secret) ||
@@ -179,7 +186,7 @@ export function referenceApp(config, readiness) {
   async function supportStatus(requestKey) {
     const body={requestKey};
     if(isTrial(requestKey))return {progress:await sponsor('/status',body,trial.secret),credential:trial.secret};
-    if(qualificationKey===requestKey)return {progress:await sponsor('/status',body,qualification.secret),credential:qualification.secret};
+    if(qualificationKeys.has(requestKey))return {progress:await sponsor('/status',body,qualification.secret),credential:qualification.secret};
     if (judgeKeys.has(requestKey)) {
       return {progress:await sponsor('/status',body,judge.secret),credential:judge.secret};
     }
