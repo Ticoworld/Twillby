@@ -7,7 +7,7 @@ const initialPolicy = {
 };
 
 export const repairIssue = [
-  'Relay sandbox cutover: inventory snapshots are crossing warehouse boundaries.',
+  'Inventory sync broke after the warehouse cutover.',
   'North and South both stock BOOT-41. A North retry rolled stock back, a South delivery was ignored, and a later catalog event changed live inventory.',
   'Review the trace and propose a JSON consumer configuration that keeps each shop, warehouse and SKU independent, handles retries and applies inventory snapshots only. Relay will replay to verify the patch.',
 ].join('\n');
@@ -96,9 +96,26 @@ export function verifyRepair(raw) {
   return {passed:checks.every(check => check.passed), checks, north:current.stock('ridge', 'north'), south:current.stock('ridge', 'south')};
 }
 
-export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result, notice, progress}) {
+const lines = {
+  verified: ok => ok ? 'Relay verified the repair and Twillby recorded the outcome.' : 'Awaiting an accepted verification from Relay.',
+  paid: review => review === 'settled' ? 'Twillby reports a settled payment for this case.'
+    : review === 'settling' ? 'Relay verified the repair. Twillby is settling the expert’s payment.'
+    : review === 'unpaid' ? 'The review ended without payment. Nothing was paid.'
+    : review === 'cancelling' ? 'The review was cancelled. Twillby is releasing the held funds.'
+    : review === 'paid_without_verification' ? 'Twillby reports payment without recorded product approval. Contact the sponsor.'
+    : 'Twillby has not reported a settled payment.',
+};
+const statusLines = (ok, review) => ({verified: lines.verified(ok), paid: lines.paid(review)});
+const pollScript = `(function(){function tick(){fetch('/repair/status',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;
+document.getElementById('rv').textContent=d.verified;document.getElementById('rp').textContent=d.paid;
+if(d.done){document.getElementById('rs').textContent='';return}
+setTimeout(tick,3000)}).catch(function(){setTimeout(tick,6000)})}
+setTimeout(tick,3000)})();`;
+export const repairStatusBody = (ok, review) => ({...statusLines(ok, review), done: ['settled', 'unpaid'].includes(review)});
+export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result, notice, progress, nonce}) {
   const outcome = progress?.verified_at;
-  const paid = progress?.product_review_status === 'settled';
+  const review = progress?.product_review_status;
+  const live = !!nonce && !['settled','unpaid'].includes(review);
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inventory cutover | Relay sandbox</title><style>
 body{margin:0;background:#eff5f5;color:#153741;font:16px/1.55 system-ui,sans-serif}main{max-width:52rem;margin:auto;padding:2rem 1rem}section{background:white;border:1px solid #c7d9db;border-radius:12px;padding:1.25rem;margin:1rem 0}h1,h2{line-height:1.2}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:.25rem .5rem;border-bottom:1px solid #d6e4e4}th{background:#f1f7f7}.table{overflow-x:auto}textarea{box-sizing:border-box;width:100%;min-height:14rem;padding:.7rem;border:1px solid #78989b;border-radius:6px;font:1rem ui-monospace,monospace}button{font:inherit;font-weight:650;background:#005d65;color:white;border:0;border-radius:6px;padding:.55rem .85rem;cursor:pointer}a{color:#075f69}.status{padding:.8rem;border-left:4px solid #005d65;background:#e2f1f0}code{overflow-wrap:anywhere}
@@ -115,8 +132,9 @@ ${baseline.map(row => `<tr><td>${row.id}</td><td>${row.warehouse}</td><td>${row.
 ${notice ? `<p class="status" role="status">${escape(notice)}</p>` : ''}
 ${result ? `<p>Ridge North <strong>${result.north ?? 'missing'}</strong> · Ridge South <strong>${result.south ?? 'missing'}</strong></p><ul>${result.checks.map(check => `<li><strong>${check.passed ? 'Pass' : 'Fail'}</strong> · ${check.name}</li>`).join('')}</ul>` : ''}
 </section>
-<section><h2>Sponsored review status</h2><p>${outcome ? 'Relay verified the repair and Twillby recorded the outcome.' : 'Awaiting an accepted verification from Relay.'}</p>
-<p>${paid ? 'Twillby reports a settled payment for this case.' : progress?.product_review_status === 'paid_without_verification' ? 'Twillby reports payment without recorded product approval. Contact the sponsor.' : 'Twillby has not reported a settled payment.'}</p>
-<p><a href="/repair">Refresh review status</a></p></section><p><a href="/">Back to the Relay sandbox</a></p>
+<section><h2>Sponsored review status</h2><div aria-live="polite"><p id="rv">${statusLines(outcome, review).verified}</p>
+<p id="rp">${statusLines(outcome, review).paid}</p></div>
+<p><small id="rs">${live ? 'This page checks automatically.' : ''}</small> <a href="/repair">Refresh review status</a></p></section><p><a href="/">Back to the Relay sandbox</a></p>
+${nonce ? `<script nonce="${nonce}">${pollScript}</script>` : ''}
 </main></html>`;
 }

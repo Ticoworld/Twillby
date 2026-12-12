@@ -145,7 +145,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
       <p>Three separate checks. Only product-verified comes from your own system, not from anyone&apos;s say-so.</p></section>}
     <SpendLedger view={view} metrics={m} />
     {m && <p className="rp-line"><span><b className="num">{money(m.blocker_linked_spent_shannons)}</b> spent on customer requests</span>
-      <span>{m.cost_per_confirmed_resolution_shannons ? <><b className="num">{money(whole(m.cost_per_confirmed_resolution_shannons))}</b> per sponsor-confirmed resolution</> : 'Cost per resolution appears once you confirm one'}</span>
+      <span>{m.cost_per_confirmed_resolution_shannons ? <><b className="num">{money(whole(m.cost_per_confirmed_resolution_shannons))}</b> per sponsor-confirmed resolution</> : 'Cost per resolution appears once a customer or you confirm one. Product-verified cost is shown above.'}</span>
       <span>Goal: <b>{milestone ?? 'not set'}</b></span></p>}
     {!m && <p className="notice">Metrics are unavailable right now.</p>}
     {rows.length === 0 ? <Empty spot="activity" title="No customer requests yet"><p>When a customer asks for help, the request appears here with every payment, the expert&apos;s answer and the result.</p><a className="btn primary" href="/app/organizer?tab=customers">Invite a customer</a></Empty> : <>
