@@ -31,6 +31,8 @@ Two Chromium contexts created distinct fresh cases and received separate allowan
 
 ## Real Relay recovery
 
-Open https://localhost:19033/ in a review Chromium context with the localhost certificate accepted. Open **I have a private tester pass**, then use an unused line from the protected .runtime/review-relay/review-passes.txt in the asset qualification worktree. Lines 1 and 2 were used in qualification. The other six passes belong to the dedicated review programme. Keep the same Relay cookie across the return and reopen steps.
+Open https://localhost:19033/ in a review Chromium context with the localhost certificate accepted. Open **I have a private tester pass**, then use an unused line from the protected .runtime/review-relay/review-passes.txt in the asset qualification worktree. Lines 1–3 were used in qualification. Lines 4–8 belong to the dedicated review programme and were available at handoff. Keep the same Relay cookie across the return and reopen steps.
+
+Relay's `/health` checks the private upstream path through Twillby, PostgreSQL and the dedicated signer channel. It returns HTTP 503 when that path is unavailable. After the IAP repair, a fresh Chromium context exchanged pass 3 for sponsored case `323d85bb-04fa-496e-8dfd-dd19131202f0` and verified the configured return destination. No purchase was made in that check.
 
 Request sponsored help, obtain the review guide, follow **Back to localhost**, configure deduplication by event ID, revision ordering and stock updates only, and replay. Use **Reopen Twillby** to recover the settled receipt. Chromium exercised the paid guide, real browser return from Twillby, Relay replay and original-case exchange. The scoped receipt recorded 1,000,000 SUSD base units of sponsor expenditure and provider principal, zero routing fee, and product verification. The prior launcher integration remains available for its existing cases.
