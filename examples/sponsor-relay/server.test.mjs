@@ -267,3 +267,15 @@ test('the replay display agrees with the real verifiers for every policy', async
     assert.equal(last.shelf.south, r.south ?? null, JSON.stringify(policy));
   }
 });
+
+test('returning to an already verified repair shows the repaired shelves and passing checks', async () => {
+  const {repairPage} = await import('./repair.mjs');
+  const back = repairPage({progress: {verified_at: '2026-12-12T18:42:30Z', product_review_status: 'settled'}});
+  assert.match(back, /Fixed, verified and paid/);
+  assert.match(back, /Relay verified the repair earlier in this case/);
+  assert.doesNotMatch(back, /Not run yet/);
+  assert.match(back, /<strong>Pass<\/strong>/);
+  const fresh = repairPage({});
+  assert.match(fresh, /Not run yet/);
+  assert.match(fresh, /Shoppers see the wrong stock/);
+});

@@ -10,6 +10,7 @@ import {Ring} from './widgets.js';
 const Room = lazy(() => import('./room.js'));
 const Doc = lazy(() => import('./doc.js'));
 const readForm = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
+const hasTime = (iso: string) => Date.parse(iso) > Date.now();
 const timeLeft = (iso: string) => { const t = Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000)); return t >= 60 ? Math.floor(t / 60) + ' min ' + String(t % 60).padStart(2, '0') + ' s' : t + ' s'; };
 const unitState = (s: string) => s === 'settled' ? 'Paid' : s === 'failed' ? 'Not charged' : s === 'held' ? 'Funds held' : 'Being checked';
 
@@ -124,7 +125,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     if (unit.delivery && agreement.outcome_authority === 'product_verifier') return {tone: 'good', icon: 'check', title: 'The review is ready.', body: 'Apply the advice in the sponsor’s product so it can check the result before the deadline.'};
     if (unit.delivery) return {tone: 'good', icon: 'check', title: 'Your review is ready.', body: 'Read it, then accept it to pay the expert, or cancel to release the funds.'};
     if (unit.outcome_deadline && !terminal && Date.parse(unit.outcome_deadline) < Date.now()) return {tone: 'warn', icon: 'clock', title: 'Past the delivery time.', body: 'The expert has not delivered in time. Cancel to release the funds, or keep waiting.'};
-    return {tone: 'warn', icon: 'clock', title: 'The expert is working on it.', body: (unit.outcome_deadline && !terminal ? timeLeft(unit.outcome_deadline) + ' left to deliver. ' : '') + 'If it is not delivered in time you can cancel and release the funds.'};
+    return {tone: 'warn', icon: 'clock', title: 'The expert is working on it.', body: (unit.outcome_deadline && !terminal && hasTime(unit.outcome_deadline) ? timeLeft(unit.outcome_deadline) + ' left to deliver. ' : '') + 'If it is not delivered in time you can cancel and release the funds.'};
   })();
   const statusTag = terminal ? (agreement.state === 'failed' ? <span className="tag rose">Not completed</span> : unused ? <span className="tag">Ended, not started</span> : <span className="tag mint">Finished</span>)
     : agreement.state === 'stopping' ? <span className="tag sun">Checking payments</span> : agreement.state === 'authorized' ? <span className="tag">Ready</span> : (kind === 'session' ? <span className="tag rose live"><i />Live</span> : <span className="tag sun">In progress</span>);
@@ -184,7 +185,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         {kind === 'review' && unit && <div className="panel col">
           <ol className="steps" style={{margin: 0, padding: 0}}>
             <li className={['held', 'settled'].includes(unit.state) ? 'done' : unit.state === 'failed' ? 'bad' : 'now'}>{unit.state === 'failed' ? 'Cancelled or not completed' : 'Funds held'}<small>Held, not spent</small></li>
-            <li className={unit.delivery ? 'done' : unit.state === 'held' ? 'now' : ''}>Provider delivers<small>{unit.outcome_deadline && !terminal ? `${timeLeft(unit.outcome_deadline)} left for the expert to deliver` : 'Review of your work'}</small></li>
+            <li className={unit.delivery ? 'done' : unit.state === 'held' ? 'now' : ''}>Provider delivers<small>{unit.outcome_deadline && !terminal && hasTime(unit.outcome_deadline) ? `${timeLeft(unit.outcome_deadline)} left for the expert to deliver` : 'Review of your work'}</small></li>
             <li className={unit.state === 'settled' ? 'done' : unit.decision === 'cancel' ? 'bad' : ''}>{unit.state === 'settled' ? (agreement.outcome_authority === 'product_verifier' && unit.decision !== 'settle' ? 'Paid without recorded product approval' : 'Accepted and paid') : 'Decision'}<small>{agreement.outcome_authority === 'requester' ? (isMember ? 'You decide whether the review is good enough to pay' : 'The customer decides whether to accept it') : agreement.outcome_authority === 'product_verifier' ? 'The sponsor’s product verifies the agreed result' : 'The sponsor decides whether to accept it'}</small></li>
           </ol>
           {host && unit.input && <div className="panel flat">{agreement.blocker ? <h3 style={{marginBottom: 8}}>What the customer sent</h3> : <><h3>{unit.input.title}</h3><p className="muted" style={{margin: '4px 0 10px'}}>{unit.input.question}</p></>}<Suspense fallback={<Skeletons rows={1} h={80} />}><Doc body={unit.input.kind === 'code' ? '```\n' + unit.input.body + '\n```' : unit.input.body} /></Suspense></div>}

@@ -126,19 +126,23 @@ function shownPolicy(raw) {
   return initialPolicy;
 }
 
+const REPAIRED = {inventoryKey: ['shop', 'warehouse', 'sku'], receiptKey: ['shop', 'warehouse', 'id'], eventTypes: ['inventory.snapshot'], revision: 'increasing'};
 export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result, notice, progress, nonce}) {
   const outcome = progress?.verified_at;
   const review = progress?.product_review_status;
   const live = !!nonce && !['settled', 'unpaid'].includes(review);
+  const fixed = result?.passed === true || !!outcome;
+  // Coming back to a case Relay has already verified: show the repaired shelves, not the original fault.
+  const restored = fixed && !result;
+  if (restored) raw = JSON.stringify(REPAIRED, null, 2);
   const policy = shownPolicy(raw);
   const steps = repairSteps(baseline, policy);
-  const fixed = result?.passed === true || !!outcome;
   const pill = review === 'settled' ? ['good', 'Fixed, verified and paid'] : fixed ? ['good', 'Fix verified'] : ['bad', 'Shoppers see the wrong stock'];
   const has = (g, v) => policy[g].includes(v);
   const status = statusLines(outcome, review);
   const checks = result ? result.checks.map(c => `<li class="${c.passed ? 'ok' : 'bad'}"><span class="ic" aria-hidden="true">${c.passed ? '✓' : '✕'}</span><span><strong>${c.passed ? 'Pass' : 'Fail'}</strong> · ${esc(c.name)}</span></li>`).join('')
-    : SCOPE.map(n => `<li><span class="ic" aria-hidden="true">○</span><span>${esc(n)}</span></li>`).join('');
-  const verdict = !result ? ['', 'Not run yet. Replay and verify to see where you stand.'] : result.passed ? ['good', 'Relay verified the repair.'] : ['bad', 'Not ready: ' + result.checks.filter(c => !c.passed).length + ' of ' + result.checks.length + ' checks fail.'];
+    : SCOPE.map(n => restored ? `<li class="ok"><span class="ic" aria-hidden="true">✓</span><span><strong>Pass</strong> · ${esc(n)}</span></li>` : `<li><span class="ic" aria-hidden="true">○</span><span>${esc(n)}</span></li>`).join('');
+  const verdict = restored ? ['good', 'Relay verified the repair earlier in this case.'] : !result ? ['', 'Not run yet. Replay and verify to see where you stand.'] : result.passed ? ['good', 'Relay verified the repair.'] : ['bad', 'Not ready: ' + result.checks.filter(c => !c.passed).length + ' of ' + result.checks.length + ' checks fail.'];
   const policyJs = `var cfg=document.getElementById('config'),bd=document.getElementById('builder');bd.hidden=false;
 function read(){var p={inventoryKey:[],receiptKey:[],eventTypes:[],revision:'arrival'};bd.querySelectorAll('input[type=checkbox]:checked').forEach(function(i){p[i.dataset.g].push(i.value)});var r=bd.querySelector('input[type=radio]:checked');if(r)p.revision=r.value;return p}
 function ok(p){return p&&p.inventoryKey&&p.inventoryKey.length&&p.receiptKey&&p.receiptKey.length&&p.eventTypes&&p.eventTypes.length&&(p.revision==='arrival'||p.revision==='increasing')}

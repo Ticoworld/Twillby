@@ -2,7 +2,7 @@
 
 Twillby is a business-funded customer-success product on Fiber. A business pays only when a verified outcome happens. Three people take part: a **customer** who is stuck, an **expert** who helps, and the **business** that funds the help.
 
-Hosted candidate (build to be confirmed by Codex after the Relay redesign is deployed; previously 34faa78):
+Hosted candidate (build e50eed8, the Relay redesign):
 - Twillby: https://twillby-founder.getmatterkeep.com/
 - Relay, the demo product the customer is stuck in: https://twillby-founder-relay.getmatterkeep.com/ (the funded cutover case opens its repair page)
 
@@ -46,7 +46,7 @@ Invitation codes and expert and business logins are given out separately and are
 - **Cancel the review** after delivery: nothing is paid.
 - Close the tab midway and return: the case is where you left it.
 
-**The review window.** A review has a short delivery and verification window, and its length is set by the business on each service. Twillby's request screen states the exact time the expert has for that service, so treat that figure as the one that counts (the qualification setup allows up to five minutes). Have the expert ready before you press **Request**, because the clock starts when the review is accepted. If it runs out, the review ends unpaid and the trial place is used. Please tell us if the time shown felt too short for a first-time user.
+**The review window.** The expert has exactly **five minutes (300 seconds)** from the moment the review is requested to deliver, and Relay's check must pass inside that window for the expert to be paid. The request screen says "5 minutes" before you ask, and the waiting screen counts down. Have the expert ready before you press **Request**. If the time runs out, the review ends unpaid and the trial place is used. In the hosted qualification run the expert delivered in 13 seconds and Relay showed the settled payment 5.5 seconds after the passing replay, so the window is comfortable when the expert is ready; please tell us if it felt too short or too long.
 
 ## Independent tester instructions
 

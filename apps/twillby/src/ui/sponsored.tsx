@@ -112,7 +112,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
       {!c.incentive && b.milestone_definition && <p className="sp-goal"><b>Goal</b> {b.milestone_definition}</p>}
       {!c.incentive && <ol className="taskprog" aria-label="Progress">{STEPS.map(([k, label], i) => <li key={k} className={i < at || phase === 'done' ? 'done' : i === at ? 'now' : ''} aria-current={i === at && phase !== 'done' ? 'step' : undefined}><span className="n">{i < at || phase === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>{label}</li>)}</ol>}
       {c.verifiedAt && <p className="sp-ok"><Icon name="check" size={16} />{c.sponsorName}'s product confirmed this on {new Date(c.verifiedAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'})}.</p>}
-      <p className="sp-pay">You pay <b>0 {asset?.symbol ?? ''}</b>. {gone ? c.sponsorName + ' is no longer covering new help.' : left <= 0n ? c.sponsorName + "'s funding for this " + (c.incentive ? 'benefit' : 'task') + ' is used up.' : c.sponsorName + ' covers up to ' + money(String(left)) + ' more.'} {(!asset || asset.kind === 'native') && <span className="muted">These are test funds with no monetary value.</span>}</p>
+      <p className="sp-pay">You pay <b>0 {asset?.symbol ?? ''}</b>. {gone ? c.sponsorName + ' is no longer covering new help.' : left <= 0n ? c.sponsorName + "'s funding for this " + (c.incentive ? 'benefit' : 'task') + ' is fully committed.' : c.sponsorName + ' covers up to ' + money(String(left)) + ' more.'} {(!asset || asset.kind === 'native') && <span className="muted">These are test funds with no monetary value.</span>}</p>
     </section>
 
     {notice && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>{notice}</span></p>}
