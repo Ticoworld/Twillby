@@ -235,5 +235,5 @@ async function applyIncentiveActivity(client:PoolClient,integration:any,cycle:an
    return issueSponsoredSessionForIntegration(client,integration,digest(participant.request_key),subjectHash,issueFor(cycle.activity));
   }
   return {cycleId,confirmationMode:cycle.confirmation_mode,activity:cycle.activity,label:cycle.label??cycle.activity.replace(/[._:-]+/g,' '),progress:participant?.progress??0,threshold:cycle.threshold,
-   state,redeemBy:cycle.redeem_by,settlementAssetId:integration.settlement_asset_id??'CKB',awardUnits:cycle.award_shannons,...((integration.settlement_asset_id??'CKB')==='CKB'?{awardShannons:cycle.award_shannons}:{}),...(confirmedBy&&eventStatus?{eventStatus,alreadyCounted:eventStatus==='duplicate'}:{})};
+   state,redeemBy:cycle.redeem_by,settlementAssetId:integration.settlement_asset_id,awardUnits:cycle.award_shannons,...(integration.settlement_asset_id==='CKB'?{awardShannons:cycle.award_shannons}:{}),...(confirmedBy&&eventStatus?{eventStatus,alreadyCounted:eventStatus==='duplicate'}:{})};
 }

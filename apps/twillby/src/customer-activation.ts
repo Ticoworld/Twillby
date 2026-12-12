@@ -164,8 +164,10 @@ export function sponsorRequestKey(value:unknown){
 }
 
 export async function authenticatedIntegration(client:PoolClient,secret:string){
- const row=(await client.query(`SELECT * FROM sponsor_integrations WHERE secret_hash=$1
-   AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE`,[digest(secret)])).rows[0];
+ const row=(await client.query(`SELECT i.*,p.settlement_asset_id
+   FROM sponsor_integrations i JOIN programmes p ON p.id=i.programme_id
+   WHERE i.secret_hash=$1 AND i.revoked_at IS NULL AND i.expires_at>clock_timestamp()
+   FOR UPDATE OF i`,[digest(secret)])).rows[0];
  if(!row)throw Error('Sponsor credential unavailable');
  await organizer(client,row.organizer_id,row.programme_id);
  return row;
