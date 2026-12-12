@@ -4,7 +4,7 @@
 
 | Component | Public release | Schema |
 | --- | --- | --- |
-| Twillby | fd4021b | 050 |
+| Twillby | 1e14ed2 | 050 |
 | Relay | 7de707e | Separate CKB trial and SUSD practice campaign |
 
 WO-010C build f0a216d is the qualified fallback and dc82fe6 is its consolidated engineering baseline. Both public services were verified after the WO-010C cutover. The migration runner verified all 48 prior checksums and added 049 and 050. The pre-cutover dump restored successfully into a separate database. A protected post-settlement dump and the previous service configurations were retained. Code rollback leaves the canonical ledger and additive migrations in place. The retained CKB recovery baseline is cecc0d2. [Release history](RELEASE_HISTORY_THROUGH_WO010B.md)
@@ -34,6 +34,8 @@ The dedicated sender and receiver require distinct, scoped Biscuit credentials o
 Claude's `0df0d19` is integrated. An operator prepared a separately funded qualification programme using the public APIs and ran Relay's inventory verifier. Automated Chromium redeemed the benefit through the public app. Pudge payment `0xda41db5a932e5ba375f52ebe499f843c764df04e35bb5542dcb66d8616916652` reported Success and the receiving invoice Paid. The sender lost 1,001,000 SUSD base units, the receiver gained 1,000,000 and the relay earned 1,000. The public provider earnings and sponsored receipt matched. The programme recorded 1,001,000 units spent and zero reserved. A repeat of the verified inventory event recorded one product observation after the case was opened. Chromium recovered the original verified receipt in a fresh context and after reload. No second settlement was needed.
 
 Release `fd4021b` corrects the sponsor incentive status response to use the programme's settlement asset. The public SUSD status and payout records were rechecked after deployment. The build and all 90 unit tests passed. The `7de707e` application and its deployment configuration remain available for code rollback with the current ledger.
+
+Evidence release `1e14ed2` adds the routed settlement to the public evidence page and downloadable JSON. Chromium verified both on the public origin. The `fd4021b` artifact and rollout configuration are retained. The private Relay browser trace found a form-policy mismatch in the loopback review wrapper. After correcting it, mobile Chromium bought the guide, returned to Relay, passed replay and recovered the original case. The scoped receipt confirmed one settled payment and one verified outcome after fresh-context recovery and reload. [Claude review handoff](../design/CLAUDE_REVIEW_WO013A.md)
 
 ## WO-012A independent trial
 
