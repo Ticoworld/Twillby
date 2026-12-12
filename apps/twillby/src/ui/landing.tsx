@@ -160,7 +160,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
   return <div className="lp">
     <section id="journey" className="lp-sec lp-how" aria-labelledby="lp-journey">
       <Reveal className="lp-head"><h2 id="lp-journey">Start with the customer who is stuck. Keep them with the same budget.</h2></Reveal>
-      <ol className="lp-steps">
+      <ol className="lp-steps lp-steps-3">
         {([['Activate', 'A customer stalls before their first result. You fund an expert to help, and your own product reports whether they got there. This is where Twillby starts.', 'plus'], ['Keep', 'The relationship continues. Customers who come back, renew or buy again unlock more help you fund, confirmed by your product or by a scan at your counter.', 'rings'], ['Welcome', 'Invite a new customer with a funded first step. A private link covers the services you choose, up to a limit you set.', 'dots']] as const).map(([h, t], i) => (
           <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
         ))}

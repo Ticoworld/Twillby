@@ -183,6 +183,7 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     }
     if (url.endsWith('/session')) {
       requestKey = body.requestKey;
+      assert.match(body.issue, /after the warehouse cutover/);
       assert.match(body.issue, /Relay replay result/);
       return Response.json({url:twillby + '/app/sponsored#handoff=' + 'g'.repeat(43)});
     }
@@ -242,5 +243,27 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     globalThis.fetch = fetchLocal;
     server.close();
     await once(server,'close');
+  }
+});
+
+test('the replay display agrees with the real verifiers for every policy', async () => {
+  const {replaySteps, repairSteps} = await import('./theatre.mjs');
+  const {verifyInventory} = await import('./server.mjs');
+  const {verifyRepair, baseline} = await import('./repair.mjs');
+  const deliveries = [
+    {id:'e1',sku:'A',type:'stock.updated',revision:1,quantity:4},{id:'e3',sku:'A',type:'stock.updated',revision:3,quantity:9},
+    {id:'e2',sku:'A',type:'stock.updated',revision:2,quantity:7},{id:'e2',sku:'A',type:'stock.updated',revision:2,quantity:7},
+    {id:'e4',sku:'B',type:'stock.updated',revision:1,quantity:3},{id:'e5',sku:'A',type:'stock.metadata',revision:4,quantity:50},
+    {id:'e3',sku:'A',type:'stock.updated',revision:3,quantity:9},{id:'e6',sku:'A',type:'stock.updated',revision:3,quantity:5}];
+  for (const deduplicate of ['none','sku','event']) for (const ordering of ['arrival','revision']) for (const eventFilter of ['all','updates']) {
+    const policy = {deduplicate, ordering, eventFilter}, last = replaySteps(deliveries, policy).at(-1), r = verifyInventory(policy);
+    assert.equal(last.shelf.A, r.stockA, JSON.stringify(policy));
+    assert.equal(last.shelf.B, r.stockB, JSON.stringify(policy));
+  }
+  const sets = f => { const out = []; for (let m = 1; m < 2 ** f.length; m++) out.push(f.filter((_, i) => m & 1 << i)); return out; };
+  for (const inventoryKey of sets(['shop','warehouse','sku'])) for (const receiptKey of sets(['shop','warehouse','id','sku'])) for (const eventTypes of sets(['inventory.snapshot','catalog.updated'])) for (const revision of ['arrival','increasing']) {
+    const policy = {inventoryKey, receiptKey, eventTypes, revision}, last = repairSteps(baseline, policy).at(-1), r = verifyRepair(JSON.stringify(policy));
+    assert.equal(last.shelf.north, r.north ?? null, JSON.stringify(policy));
+    assert.equal(last.shelf.south, r.south ?? null, JSON.stringify(policy));
   }
 });
