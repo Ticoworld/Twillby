@@ -146,11 +146,13 @@ export function installFixtures(requested: string) {
       if (p === '/sponsored/exchange') return state === 'link' ? reply({error: 'Sponsored handoff unavailable'}, 404) : reply({caseId: uuid(310)});
       if (p === '/sponsored/logout') { sessionStorage.setItem('twillby:sponsored-state', 'ended'); return reply({}, 200); }
       if (state === 'ended') return reply({error: 'Sponsored session required'}, 401);
+      if (p === '/sponsored/receipt' && state === 'check-noreceipt') return reply({error: 'Receipt unavailable'}, 503);
+      if (p === '/sponsored/receipt') return reply({caseId: uuid(310), settlementAssetId: programmeAsset(uuid(20)) ?? 'CKB', sponsorExpenditureUnits: '160000', providerPrincipalUnits: '160000', routingFeeUnits: '0', settledPayments: state === 'check' ? 1 : 0, pendingPayments: 0, failedPayments: 0, payoutStatus: state === 'check' ? 'settled' : 'not_started', productOutcome: {status: state === 'verified' ? 'verified' : 'pending', verifiedAt: state === 'verified' ? iso(-3600e3) : null}});
       if (p === '/sponsored/case') {
         const reward = state === 'reward' || state === 'reward-gone';
         const b: Json = reward ? (blockers.find(x => x.member_id === me.id && x.issue.startsWith('Redeem the sponsored')) ?? addBlocker(me.id, uuid(20), 'Redeem the sponsored benefit earned for order.completed.', undefined, 10)) : blockers.find(x => x.member_id === me.id) ?? addBlocker(me.id, uuid(20), 'Sign-in loops after redirect' + String.fromCharCode(10) + 'After the OAuth callback the app returns to /login. Cookies are set but the session is not read.', undefined, 10);
         const al = mineAllowance(uuid(20)) ?? addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
-        if (state === 'check' && agreements[uuid(50)]) link(agreements[uuid(50)], b);
+        if ((state === 'check' || state === 'check-noreceipt') && agreements[uuid(50)]) link(agreements[uuid(50)], b);
         if (state === 'funds') al.spending_limit = '100000';
         if (state === 'reward-gone') al.expires_at = iso(-3600e3);
         const incentive = reward ? {name: 'Benefit', activity: 'order.completed', progress: 3, threshold: 3, redeemBy: al.expires_at} : null;

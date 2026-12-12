@@ -99,7 +99,7 @@ for (const size of only) {
     await cu.reload();
     await cu.getByRole('button', {name: 'Accept and release payment'}).waitFor({timeout: 30000}); await cu.shot('delivery');
     await cu.getByRole('button', {name: 'Accept and release payment'}).click();
-    await cu.getByText('Did this get you unstuck?').waitFor({timeout: 60000}); await cu.shot('settled');
+    await cu.getByText('Your feedback (optional)').waitFor({timeout: 60000}); await cu.shot('settled');
     await cu.getByLabel('What now works?').fill('Sign-in now lands on the dashboard.');
     await cu.getByRole('button', {name: 'Save my answer'}).click();
     await cu.getByText('You reported it resolved').waitFor(); await cu.shot('reported');

@@ -203,10 +203,18 @@ const flows = {
   async 'sponsored-check'(p, s) {
     await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=check`);
     await p.getByRole('heading', {name: 'Your guide'}).waitFor();
-    await p.getByRole('heading', {name: 'Did this get you unstuck?'}).waitFor(); await s('delivered');
-    await p.getByLabel('What now works?').fill('The first request now returns 200');
+    await p.getByRole('heading', {name: 'Your feedback (optional)'}).waitFor(); await s('delivered');
+    await p.getByRole('heading', {name: /Apply it in/}).waitFor(); await p.getByRole('heading', {name: /What happened so far/}).waitFor();
+    await p.getByLabel('Add a note (optional)').fill('The first request now returns 200');
     await p.getByRole('button', {name: 'Save my answer'}).click();
     await p.getByText('You said this is resolved').waitFor(); await s('answered');
+  },
+  async 'sponsored-receipt-outage'(p, s) {
+    await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=check-noreceipt`);
+    await p.getByRole('heading', {name: 'Receipt unavailable'}).waitFor(); await s('receipt-unavailable');
+    const t = await p.locator('body').innerText();
+    if (/Not verified yet/.test(t) || /Resolved\. Here/.test(t)) throw Error('an unavailable receipt was shown as a verification result');
+    if (/Unavailable/.test(t.replace('Receipt unavailable', '').replace('temporarily unavailable', ''))) throw Error('Unavailable amount shown');
   },
   async 'sponsored-ended'(p, s) {
     await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=ended`);
