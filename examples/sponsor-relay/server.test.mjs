@@ -171,7 +171,7 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
   const config = {origin, twillby, sponsorSecret:'s'.repeat(43), cookieKey:'k'.repeat(43),
     accessCodes:['a'.repeat(43)], sponsoredSessions:true, qualification:{repair:true, code, secret}};
   const fetchLocal = globalThis.fetch;
-  let requestKey, delivered = false, verified = false, paid = false, canReadStatus = true;
+  let requestKey, savedEvidence, delivered = false, verified = false, paid = false, canReadStatus = true;
   const events = [];
   globalThis.fetch = async (url, {body:raw, headers}) => {
     const body = JSON.parse(raw);
@@ -179,7 +179,7 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     if (url.endsWith('/handoff/status')) {
       if (!canReadStatus) return new Response(null, {status:503});
       return requestKey ? Response.json({case_id:'repair-case', accepted:true, paid_agreements:1, product_review_status:paid?'settled':'settling',
-        verified_at:verified ? '2026-12-12T10:00:00Z' : null}) : new Response(null, {status:404});
+        verification_evidence:savedEvidence,spent_shannons:paid?'1000001':'0',settlement_asset:{symbol:'SUSD',decimals:8},verified_at:verified ? '2026-12-12T10:00:00Z' : null}) : new Response(null, {status:404});
     }
     if (url.endsWith('/session')) {
       requestKey = body.requestKey;
@@ -195,6 +195,7 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     events.push(body);
     if (!delivered) return Response.json({error:'Product review is awaiting delivery'}, {status:409});
     verified = true;
+    savedEvidence = body.evidence;
     return Response.json({observed_at:'2026-12-12T10:00:00Z'});
   };
   const good = {inventoryKey:['shop','warehouse','sku'],receiptKey:['shop','warehouse','id'],
@@ -232,9 +233,17 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     assert.match(success,/All replay checks passed and Relay reported the result to Twillby/);
     assert.doesNotMatch(success,/Twillby reports a settled payment/);
     await repair(good);
-    assert.deepEqual(events,[events[0],events[0],events[0]]);
+    assert.deepEqual(events,[events[0],events[0]]);
     paid = true;
-    assert.match(await (await request('/repair')).text(), /Twillby reports a settled payment/);
+    const restored = await (await request('/repair')).text();
+    assert.match(restored, /Twillby reports a settled payment/);
+    assert.match(restored, /Showing the configuration and check results from the verified replay/);
+    assert.match(restored, /Reconciled sponsor expenditure: 0\.01000001 SUSD/);
+    assert.equal(JSON.parse(savedEvidence).configuration, JSON.stringify(good));
+    savedEvidence = 'Legacy replay verified';
+    const historical = await (await request('/repair')).text();
+    assert.match(historical, /original configuration and check details are unavailable/);
+    assert.doesNotMatch(historical, /<textarea id="config"|<strong>Pass<\/strong>/);
     canReadStatus = false;
     const unavailable = await (await request('/repair')).text();
     assert.match(unavailable,/Review status is temporarily unavailable/);
