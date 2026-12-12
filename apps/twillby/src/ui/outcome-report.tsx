@@ -70,6 +70,29 @@ function SpendLedger({view, metrics}: {view: ProgrammeView; metrics: Metrics | u
   </section>;
 }
 
+/** The six questions a business asks of a funded programme, each answered only from records Twillby already holds. */
+function BusinessAnswers({rows, people, metrics, benefits, money, verifiedN}: {rows: {b: Blocker; r: ReturnType<typeof resolution>}[]; people: Map<string, string>; metrics: Metrics | undefined; benefits: {unlocked: number; redeemed: number} | undefined; money: (v: string) => string; verifiedN: number | null}) {
+  const who = (b: Blocker) => people.get(b.member_id ?? '') ?? 'Customer';
+  const names = (list: Blocker[]) => { const n = [...new Set(list.map(who))]; return n.length === 0 ? '' : n.slice(0, 3).join(', ') + (n.length > 3 ? ' and ' + (n.length - 3) + ' more' : ''); };
+  const helped = rows.filter(x => x.b.assistance.length > 0).map(x => x.b);
+  const reached = rows.filter(x => x.b.verified_milestone).map(x => x.b);
+  const services = metrics?.sponsoredSpendByService ?? [];
+  const experts = [...new Map(services.filter(x => x.spentUnits !== '0').map(x => [x.host, x])).values()];
+  const item = (q: string, a: React.ReactNode, note?: string) => <div className="ba-item"><dt>{q}</dt><dd><span className="ba-a">{a}</span>{note && <small className="muted">{note}</small>}</dd></div>;
+  if (rows.length === 0 && !services.length) return null;
+  return <section className="panel ba" aria-label="What this programme did">
+    <h2 style={{margin: 0}}>What this programme did</h2>
+    <dl className="ba-grid">
+      {item('Which customers needed help?', <><b className="num">{rows.length}</b> {rows.length === 1 ? 'customer' : 'customers'}</>, names(rows.map(x => x.b)))}
+      {item('What help was funded?', <><b className="num">{helped.reduce((n, b) => n + b.assistance.length, 0)}</b> funded {helped.reduce((n, b) => n + b.assistance.length, 0) === 1 ? 'service' : 'services'}</>, services.length ? services.slice(0, 3).map(x => x.title).join(', ') : undefined)}
+      {item('What did it cost?', metrics ? <b className="num">{money(metrics.blocker_linked_spent_shannons)}</b> : 'Not available', 'Settled spend on customer requests. Held payments are not counted until settled.')}
+      {item('Who reached the goal?', verifiedN != null ? <><b className="num">{reached.length}</b> of {rows.length} confirmed by your product</> : 'Your product has not reported results yet', reached.length ? names(reached) + '. A verified result shows the customer reached the goal. It does not prove the help caused it.' : 'A verified result shows the customer reached the goal. It does not prove the help caused it.')}
+      {item('Who was paid?', experts.length ? <><b className="num">{experts.length}</b> {experts.length === 1 ? 'expert' : 'experts'}</> : 'No one yet', experts.map(x => x.host + ' ' + money(x.spentUnits)).slice(0, 3).join(' · ') || undefined)}
+      {item('Who came back?', benefits ? <><b className="num">{benefits.unlocked}</b> unlocked a benefit, <b className="num">{benefits.redeemed}</b> used it</> : 'No returning-customer benefit is set up', benefits ? 'From your confirmed visits and purchases.' : undefined)}
+    </dl>
+  </section>;
+}
+
 export function OutcomeReport({view}: {view: ProgrammeView}) {
   const pid = view.programme.id;
   const money = useAssetMoney(view.programme.settlementAssetId);
@@ -103,6 +126,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
     reserved: total.reserved + BigInt(cycle.reserved), spent: total.spent + BigInt(cycle.spent),
   }), {unlocked: 0, redeemed: 0, reserved: 0n, spent: 0n});
   return <div className="report">
+    <BusinessAnswers rows={rows} people={people} metrics={m} benefits={benefitTotals} money={money} verifiedN={verifiedN} />
     {benefitTotals && !!benefits.value?.length && <section className="panel" aria-label="Customer benefit outcomes">
       <h2>Customer benefits</h2><p>{benefitTotals.unlocked} unlocked · {benefitTotals.redeemed} redeemed · {money(String(benefitTotals.reserved))} reserved · {money(String(benefitTotals.spent))} spent</p>
     </section>}

@@ -1092,3 +1092,6 @@ section.passes{margin-bottom:22px}
 .sp-sum{margin:8px 0 12px;display:grid;gap:8px}.sp-sum div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px}.sp-sum dt{color:var(--ink-3);font-size:.85rem}.sp-sum dd{margin:0}
 @media (max-width:520px){.sp-sum div{grid-template-columns:1fr;gap:2px}}
 .sp-rcpt{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}.sp-rcpt li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-top:1px solid var(--line);padding-top:8px}.sp-rcpt small{display:block;color:var(--ink-3)}
+
+.ba-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 22px;margin:12px 0 0}.ba-item dt{font-size:.8rem;font-weight:700;letter-spacing:.02em;color:var(--ink-3);margin:0 0 3px}.ba-item dd{margin:0;display:flex;flex-direction:column;gap:3px}.ba-item dd>small{line-height:1.4}
+.sp-terms b{color:var(--ink-1,inherit)}

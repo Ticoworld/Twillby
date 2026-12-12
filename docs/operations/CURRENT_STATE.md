@@ -7,7 +7,7 @@
 | Twillby | 1e14ed2 | 050 |
 | Relay | 7de707e | Separate CKB trial and SUSD practice campaign |
 
-Consolidated source `20e5fe4` records these releases. `1e14ed2` is the Twillby evidence release and `7de707e` is the Relay release. WO-014A is a separate candidate with migration 051.
+Consolidated source `20e5fe4` records these releases. `1e14ed2` is the Twillby evidence release and `7de707e` is the Relay release. WO-014A is a separate candidate with migration 051. Its [review contract and native devnet evidence](../architecture/PRODUCT_VERIFIED_REVIEW.md) describe the current candidate.
 
 WO-010C build f0a216d is the qualified fallback and dc82fe6 is its consolidated engineering baseline. Both public services were verified after the WO-010C cutover. The migration runner verified all 48 prior checksums and added 049 and 050. The pre-cutover dump restored successfully into a separate database. A protected post-settlement dump and the previous service configurations were retained. Code rollback leaves the canonical ledger and additive migrations in place. The retained CKB recovery baseline is cecc0d2. [Release history](RELEASE_HISTORY_THROUGH_WO010B.md)
 

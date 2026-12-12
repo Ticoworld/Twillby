@@ -32,7 +32,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
   return (
     <div className="landing" id="top">
       <div className="wash" />
-      <header className={'bar-top' + (site ? ' lp-nav' : '') + (scrolled ? ' scrolled' : '')}><a href={site ? '#top' : '/app'} className="lp-logo" aria-label="Twillby"><Logo /></a>{site && <nav className="mk-nav" aria-label="Sections"><a href="#journey">What you can fund</a><a href="#how">How it works</a><a href="#roles">Who it is for</a><a href="#proof">Results</a><a href="/?evidence">Evidence</a><a href="#faq">FAQ</a></nav>}<span className="lp-nav-act">{site && <Button tone="primary" small className="lp-nav-cta" onClick={() => start(false)}>Start a campaign</Button>}<Button tone="soft" small onClick={() => start(true)}>Sign in</Button></span></header>
+      <header className={'bar-top' + (site ? ' lp-nav' : '') + (scrolled ? ' scrolled' : '')}><a href={site ? '#top' : '/app'} className="lp-logo" aria-label="Twillby"><Logo /></a>{site && <nav className="mk-nav" aria-label="Sections"><a href="#journey">What you can fund</a><a href="#how">How it works</a><a href="#roles">Who it is for</a><a href="#proof">Results</a><a href="/?evidence">Evidence</a><a href="#faq">FAQ</a></nav>}<span className="lp-nav-act">{site && <Button tone="primary" small className="lp-nav-cta" onClick={() => start(false)}>Fund customer help</Button>}<Button tone="soft" small onClick={() => start(true)}>Sign in</Button></span></header>
       <main>
       {site ? <SiteHero founder={founderDesk} start={start} /> : <section className="hero">
         <div>
@@ -48,7 +48,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
           <h1>Fund what your customers need to <em>succeed.</em></h1>
           <p className="lede">Pay for the help, guides and benefits that welcome customers, get them to their first result and bring them back. They pay nothing, and your own product reports the result.</p></>}
           <div className="row wrap">
-            <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : pass ? 'Create my account' : invited ? 'Accept and describe my problem' : desk ? 'Create an expert account' : founderDesk ? 'Create an account to start' : 'Start a campaign'}</Button>
+            <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : pass ? 'Create my account' : invited ? 'Accept and describe my problem' : desk ? 'Create an expert account' : founderDesk ? 'Create an account to start' : 'Fund customer help'}</Button>
             {invited || pass ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try the Relay demo</a>}
           </div>
           {!invited && !pass && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Customers never need a wallet.</p>}
@@ -126,14 +126,14 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
     <P k="weave" c="hero" />
     <div className="lp-copy">
       <h1 id="lp-h1"><>Fund what your customers need to <em>succeed.</em></></h1>
-      <p className="lede" style={{['--d' as string]: 1}}>Pay for the expert help, guides and benefits that welcome new customers, get them to their first result and bring them back. You set the limits. Your product reports what worked.</p>
+      <p className="lede" style={{['--d' as string]: 1}}>When a customer gets stuck in your product, Twillby pays an independent expert to help them. The expert is paid for delivered work, your product confirms whether the customer reached their goal, and you see what it cost.</p>
       <div className="row wrap lp-cta" style={{['--d' as string]: 2}}>
-        <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Start a campaign'}</Button>
-        <a className="btn line" href={CHAPTERS[0].path}>Take the sample tour</a>
+        <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
+        <a className="btn line" href={CHAPTERS[0].path}>Follow one rescue, start to finish</a>
       </div>
-      <p className="small muted lp-tourline" style={{['--d' as string]: 2, margin: '2px 0 0'}}>No sign-up needed. Four real screens on sample data: <a className="link" href={CHAPTERS[0].path}>a customer rescued</a>, <a className="link" href={CHAPTERS[1].path}>an expert paid</a>, <a className="link" href={CHAPTERS[2].path}>a customer returning</a> and <a className="link" href={CHAPTERS[3].path}>what the sponsor sees</a>. Or <a className="link" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">try the live developer demo</a>.</p>
+      <p className="small muted lp-tourline" style={{['--d' as string]: 2, margin: '2px 0 0'}}>No sign-up needed. Four screens on sample data: <a className="link" href={CHAPTERS[0].path}>the customer</a>, <a className="link" href={CHAPTERS[1].path}>the expert</a>, <a className="link" href={CHAPTERS[2].path}>the business</a> and <a className="link" href={CHAPTERS[3].path}>the customer coming back</a>. Or <a className="link" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">try it live in a demo product</a>.</p>
       <ul className="lp-trust" style={{['--d' as string]: 3}}>
-        {['Customers pay nothing', 'Providers paid for delivered work', 'Results reported by your product'].map(t => <li key={t}><Icon name="check" size={16} fill={false} />{t}</li>)}
+        {['Customers pay nothing', 'Experts paid for delivered work', 'Your product confirms the result', 'You cap what you spend'].map(t => <li key={t}><Icon name="check" size={16} fill={false} />{t}</li>)}
       </ul>
     </div>
     <HeroScene />
@@ -144,12 +144,13 @@ const FAQ: [string, string][] = [
   ['Is this only for software products?', 'It started with software teams helping customers through technical blockers, and that is where the verified-result loop is most mature. Benefits work for any activity your own systems can confirm, such as repeat purchases, renewals or referrals. The services themselves today are live sessions, written reviews and guides.'],
   ['What can I reward customers for?', 'A purchase, a visit, a renewal, a referral or anything else you can check. You decide how many times it counts and the most each customer can use. Either you confirm each one yourself by scanning the customer’s pass, or your product reports it automatically. Each receipt counts once, and nothing is paid until the customer approves a service.'],
   ['Does my customer need a wallet?', 'No. A customer who opens your help link needs no account at all. A customer who keeps a benefit pass signs up for a free Twillby account. Neither needs a wallet, and your allowance covers the help.'],
-  ['How much can I lose?', 'Only what you set. Every payment is checked against your budget, allowance and expert caps.'],
-  ['When is an expert paid?', 'When the work is delivered or accepted, depending on the service, to the expert’s own payout account. Verifying the customer’s result is separate from payment.'],
+  ['How much can I lose?', 'Only what you set. Every payment is checked against your total limit, the per-customer limit and, if you set one, a per-expert limit.'],
+  ['When is an expert paid?', 'A guide is paid when it is delivered. A live session is paid by the half-minute while both people are connected, up to the limit. A written review holds the payment until the agreed decision. Some reviews pay when the customer or sponsor accepts. For a product-verified review, your product reports the agreed result and Twillby releases the payment. A cancelled review pays nothing.'],
+  ['What does Fiber do here?', 'It lets small amounts move straight from the business to the expert’s own account with no middleman holding the money, in tiny steps for live sessions, and with payment held until delivery for reviews. Card payments carry a fixed fee plus a percentage, which makes payments this small impractical.'],
   ['How do I know it worked?', 'Your product reports it. That result is kept apart from what the customer or you say.'],
   ['What does it take to connect?', 'One key and one server call. The guide has copy-paste examples.'],
   ['Is this real money?', 'Not yet. Twillby runs on the Pudge test network with test funds.'],
-  ['Which currency are campaigns paid in?', 'Each campaign is paid in a single currency, chosen when it is funded, and every amount you see is in that currency. Twillby currently supports CKB and SUSD test funds, and a campaign never mixes the two.'],
+  ['Which currency are campaigns paid in?', 'Each funded programme uses a single currency, chosen when it is funded, and every amount you see is in that currency. Twillby currently supports CKB and SUSD test funds, and a programme never mixes the two.'],
 ];
 
 const P = ({k, c = ''}: {k: string; c?: string}) => <i className={`pt pt-${k} ${c}`} aria-hidden="true" />;
@@ -158,9 +159,9 @@ const P = ({k, c = ''}: {k: string; c?: string}) => <i className={`pt pt-${k} ${
 function Marketing({start}: {start: (signIn: boolean) => void}) {
   return <div className="lp">
     <section id="journey" className="lp-sec lp-how" aria-labelledby="lp-journey">
-      <Reveal className="lp-head"><h2 id="lp-journey">One budget for the whole customer journey.</h2></Reveal>
+      <Reveal className="lp-head"><h2 id="lp-journey">Start with the customer who is stuck. Keep them with the same budget.</h2></Reveal>
       <ol className="lp-steps">
-        {([['Attract', 'Give new customers a funded start. A private link carries an allowance for the services you choose.', 'dots'], ['Activate', 'When a customer stalls on the way to their first result, fund the help they need. Your product reports whether they got there.', 'plus'], ['Retain', 'Reward visits, repeat purchases or renewals. Customers keep a pass, you confirm each visit with a scan, and they unlock benefits you fund.', 'rings']] as const).map(([h, t], i) => (
+        {([['Activate', 'A customer stalls before their first result. You fund an expert to help, and your own product reports whether they got there. This is where Twillby starts.', 'plus'], ['Keep', 'The relationship continues. Customers who come back, renew or buy again unlock more help you fund, confirmed by your product or by a scan at your counter.', 'rings'], ['Welcome', 'Invite a new customer with a funded first step. A private link covers the services you choose, up to a limit you set.', 'dots']] as const).map(([h, t], i) => (
           <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
         ))}
       </ol>
@@ -179,7 +180,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     <section id="how" className="lp-sec lp-how" aria-labelledby="lp-how">
       <Reveal className="lp-head"><h2 id="lp-how">How a funded service reaches a customer.</h2></Reveal>
       <ol className="lp-steps">
-        {([['Fund', 'Set a budget and an allowance per customer.', 'dots'], ['Invite', 'Send a link, or offer help inside your product.', 'hatch'], ['Help', 'A live session, a written review or a guide.', 'plus'], ['Verify', 'Your server confirms the goal was reached.', 'rings']] as const).map(([h, t, pat], i) => (
+        {([['Fund', 'Set what you will spend in total and per customer.', 'dots'], ['Offer', 'Show help inside your product, or send a link.', 'hatch'], ['Help', 'A live session, a written review or a guide. Reviews are held until the customer accepts.', 'plus'], ['Verify', 'Your server confirms the customer reached their goal.', 'rings']] as const).map(([h, t, pat], i) => (
           <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
         ))}
       </ol>
@@ -196,10 +197,10 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     <section className="lp-dark" aria-labelledby="lp-lim">
       <P k="rings" c="a" />
       <div className="lp-dark-in">
-        <Reveal className="lp-head"><h2 id="lp-lim">Every payment passes three limits.</h2></Reveal>
+        <Reveal className="lp-head"><h2 id="lp-lim">Every payment stays inside your limits.</h2></Reveal>
         <Limits />
         <Reveal as="ul" className="lp-facts" d={1}>
-          <li><Icon name="lock" size={18} fill={false} />Shared testnet grants are held by the operator; dedicated funding stays in your own treasury.</li>
+          <li><Icon name="lock" size={18} fill={false} />On the shared trial, Twillby holds the test funds. With your own funding, the money stays in your account.</li>
           <li><Icon name="people" size={18} fill={false} />Customers never need a wallet.</li>
           <li><Icon name="bolt" size={18} fill={false} />Testnet today, so you can try it risk free.</li>
         </Reveal>
@@ -209,9 +210,9 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     <section id="roles" className="lp-sec" aria-labelledby="lp-roles">
       <Reveal className="lp-head"><h2 id="lp-roles">Three sides. One loop.</h2></Reveal>
       <div className="lp-roles">
-        <Reveal as="article" className="lp-role t1"><span className="lp-art"><RoleArt role="team" /></span><h3>Businesses</h3><p>Attract, activate and keep customers with funded services and benefits.</p><Button tone="primary" onClick={() => start(false)}>Start a campaign</Button></Reveal>
-        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Get the help and benefits your sponsor covers. Pay nothing for them.</p><a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try it as a customer</a></Reveal>
-        <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><RoleArt role="expert" /></span><h3>Experts and providers</h3><p>Earn from the organizations whose customers you help.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
+        <Reveal as="article" className="lp-role t1"><span className="lp-art"><RoleArt role="team" /></span><h3>Businesses</h3><p>Rescue stuck customers, then keep them with benefits you fund. You see what it cost and what it achieved.</p><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button></Reveal>
+        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Get unstuck with help the business pays for. You pay nothing and need no wallet.</p><a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try it as a customer</a></Reveal>
+        <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><RoleArt role="expert" /></span><h3>Experts and providers</h3><p>Get paid for the work you deliver by the businesses whose customers you help.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
       </div>
     </section>
 
@@ -223,7 +224,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     <Reveal as="section" className="lp-end" aria-label="Get started">
       <Mark size={44} />
       <h2>Fund your customers' next success.</h2>
-      <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => start(false)}>Start a campaign</Button><a className="btn line" href="/sponsor-integration.md">Read the integration guide</a></div>
+      <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button><a className="btn line" href="/sponsor-integration.md">Read the integration guide</a></div>
     </Reveal>
   </div>;
 }
