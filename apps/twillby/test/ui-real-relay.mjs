@@ -55,6 +55,11 @@ await q.waitForURL(u=>u.origin===UI||u.origin===APP,{timeout:60000}).catch(()=>{
 await q.getByText(/Your guide/).first().waitFor();await q.waitForTimeout(3500);t=await txt(q);
 ok(/Your guide/.test(t),'reopened case keeps the paid guide');ok(/Payment/.test(t)&&/settled/i.test(t),'reopened receipt shows settled payment');ok(!/Unavailable/.test(t),'no "Unavailable" after reopen');
 console.log('REOPENED',t.slice(0,900));await q.screenshot({path:out+'7-reopened-'+vn+'.png',fullPage:true});
+const rc=async()=>q.evaluate(async()=>{const r=await fetch('/api/sponsored/receipt',{credentials:'include'});return {s:r.status,j:await r.json().catch(()=>null)}});
+const chk=async w=>{const {s,j}=await rc();console.log('  receipt',w,s,JSON.stringify(j&&{settled:j.settledPayments,pending:j.pendingPayments,failed:j.failedPayments,payout:j.payoutStatus,units:j.providerPrincipalUnits,spend:j.sponsorExpenditureUnits,outcome:j.productOutcome?.status}));
+ok(s===200&&j?.settledPayments===1&&j?.pendingPayments===0&&j?.failedPayments===0&&j?.payoutStatus==='settled'&&j?.productOutcome?.status==='verified','authoritative receipt ('+w+'): exactly one settled payment, no pending/failed, verified outcome')};
+await chk('after reopen');
 await q.reload();await q.waitForTimeout(3500);t=await txt(q);ok(/Your guide/.test(t)&&/Payment/.test(t),'reload after reopen keeps guide and receipt');
+await chk('after reload');
 }catch(e){console.log('ERROR',e.message.split('\n')[0]);f++;try{await p.screenshot({path:out+'FAIL-'+vn+'.png'});console.log('PAGE',(await txt()).slice(0,500))}catch{}}
 await b.close();console.log(f?`FAILED ${f}`:'ALL PASS');process.exit(f?1:0);
