@@ -68,7 +68,9 @@ const STEPS = [['describe', 'Described'], ['help', 'Get help'], ['check', 'Check
 function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => Promise<Case>; run: Run; notice: string; back: {url: string; host: string} | null; onLogout: () => void}) {
   const money = useAssetMoney(c.settlementAssetId), asset = money.asset;
   const b = c.blocker, t = taskPhase(b);
-  const phase = t.phase === 'working' ? 'help' : t.phase;
+  // Resolved means the sponsor's product (or the sponsor) confirmed it. The customer's own answer is feedback and never moves this step.
+  const verified = !!c.verifiedAt || [...b.outcomes].reverse().find(o => o.kind === 'resolution')?.status === 'resolved';
+  const phase = t.phase === 'working' ? 'help' : t.phase === 'done' && !verified ? 'check' : t.phase;
   const at = STEPS.findIndex(([k]) => k === phase);
   const focus = (c.activeAgreement && b.assistance.find(a => a.id === c.activeAgreement?.id)) || t.active || t.delivered || b.assistance.filter(a => a.state !== 'failed').at(-1);
   const left = BigInt(c.allowance.remaining);
@@ -118,7 +120,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
     {focus && <Agreement key={focus.id} id={focus.id} c={c} run={run} reload={reload} />}
 
     {phase === 'help' && !t.active && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} retry={b.assistance.some(a => a.state === 'failed')} />}
-    {phase === 'check' && <NextStep c={c} back={back} />}
+    {phase === 'check' && !verified && c.blocker.assistance.some(a => a.has_delivery) && <NextStep c={c} back={back} />}
     {(phase === 'check' || phase === 'done') && !c.incentive && <Receipt c={c} />}
     {!c.incentive && (phase === 'check' || phase === 'done') && <Report c={c} run={run} reload={reload} phase={phase} />}
     {phase === 'check' && !c.incentive && <p className="sp-small">Need more help? You can start another service below.</p>}
@@ -190,24 +192,33 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
 }
 
 /** What happened, in the customer's terms: what was paid, by whom and to whom. Built only from the case's own payment records. */
+type ReceiptData = {caseId: string; settlementAssetId: string; sponsorExpenditureUnits: string; providerPrincipalUnits: string; routingFeeUnits: string; settledPayments: number; pendingPayments: number; failedPayments: number; payoutStatus: 'pending' | 'settled' | 'failed' | 'not_started'; productOutcome: {status: 'verified' | 'pending'; verifiedAt: string | null}};
+const PAYOUT: Record<ReceiptData['payoutStatus'], string> = {pending: 'Payment to the provider is still settling.', settled: 'Payment to the provider has settled.', failed: 'The payment to the provider did not settle. Nothing was charged for it.', not_started: 'No payment has been made yet.'};
+
+/** Server-authoritative receipt (GET /sponsored/receipt). Delivery, payment settlement and the product's verification are three separate facts. */
 function Receipt({c}: {c: Case}) {
-  const money = useAssetMoney(c.settlementAssetId), asset = money.asset;
-  const rows = c.blocker.assistance.filter(a => a.state === 'finished' && BigInt(a.spent_shannons) > 0n);
-  if (!rows.length) return null;
-  const total = rows.reduce((n, a) => n + BigInt(a.spent_shannons), 0n);
+  const [r, setR] = useState<ReceiptData | null>(null), [err, setErr] = useState(false);
+  const money = useAssetMoney(r?.settlementAssetId ?? c.settlementAssetId), asset = money.asset;
+  const key = c.blocker.assistance.map(a => a.id + a.state + a.spent_shannons).join() + (c.verifiedAt ?? '');
+  const [tick, setTick] = useState(0), settling = !r || r.payoutStatus === 'pending' || (r.settledPayments === 0 && r.failedPayments === 0 && c.blocker.assistance.some(a => a.has_delivery));
+  useEffect(() => { let live = true; api<ReceiptData>(S + '/receipt').then(x => { if (live) { setR(x); setErr(false); } }).catch(() => { if (live) setErr(true); }); return () => { live = false; }; }, [key, tick]);
+  useEffect(() => { if (!settling) return; const id = setTimeout(() => setTick(n => n + 1), 3000); return () => clearTimeout(id); }, [settling, tick]);
+  const delivered = c.blocker.assistance.filter(a => a.has_delivery);
+  if (!delivered.length && !(r && r.settledPayments + r.pendingPayments > 0)) return null;
+  if (!r && !err) return <section className="sp-card sp-receipt" role="status" aria-label="Loading your receipt"><div className="skel" style={{height: 120}} /></section>;
   const said = [...c.blocker.outcomes].reverse().find(o => o.kind === 'customer_report');
-  // Three separate facts. Charged amounts come from the sponsor's agreement; they say nothing about what the provider received.
+  const verified = r?.productOutcome.status === 'verified';
   return <section className="sp-card sp-receipt" aria-label="Receipt">
-    <h2>{c.verifiedAt ? 'Resolved. Here is what happened.' : 'What happened so far'}</h2>
+    <h2>{verified ? 'Resolved. Here is what happened.' : 'What happened so far'}</h2>
+    {err && !r && <p className="notice warn" role="status"><Icon name="alert" size={20} /><span>The receipt is temporarily unavailable. Your help above is not affected; reload to try again.</span></p>}
     <dl className="sp-sum">
       <div><dt>Your problem</dt><dd>{issueTitle(c.blocker.issue)}</dd></div>
-      <div><dt>1 · Delivered</dt><dd>{rows.map(a => a.title).join(', ')}</dd></div>
-      <div><dt>2 · Charged to {c.sponsorName}</dt><dd><b className="num">{money(String(total))}</b>. You paid 0. This is the sponsor’s recorded spend; provider payout is not shown here.</dd></div>
-      <div><dt>3 · Verified result</dt><dd>{c.verifiedAt ? c.sponsorName + '’s product confirmed it on ' + new Date(c.verifiedAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.' : 'Not verified yet. It counts as resolved only when ' + c.sponsorName + '’s product confirms it.'}</dd></div>
+      <div><dt>1 · Delivered</dt><dd>{delivered.length ? delivered.map(a => a.title).join(', ') : 'Nothing delivered yet.'}</dd></div>
+      {r && <div><dt>2 · Payment</dt><dd>{PAYOUT[r.payoutStatus]} You paid 0. {c.sponsorName} {r.payoutStatus === 'settled' || r.settledPayments ? 'paid' : 'is charged'} <b className="num">{money(r.sponsorExpenditureUnits)}</b>{BigInt(r.routingFeeUnits) > 0n ? ' (' + money(r.providerPrincipalUnits) + ' to the provider plus ' + money(r.routingFeeUnits) + ' network fee)' : ' to the provider, with no network fee'}.{r.pendingPayments ? ' ' + r.pendingPayments + ' payment' + (r.pendingPayments > 1 ? 's' : '') + ' pending.' : ''}{r.failedPayments ? ' ' + r.failedPayments + ' failed.' : ''}</dd></div>}
+      <div><dt>3 · Verified result</dt><dd>{verified ? c.sponsorName + '’s product confirmed it on ' + new Date(r!.productOutcome.verifiedAt!).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.' : 'Not verified yet. It counts as resolved only when ' + c.sponsorName + '’s product confirms it.'}</dd></div>
       {said && <div><dt>Your own answer</dt><dd>{said.status === 'resolved' ? 'You said it worked.' : 'You said it is not resolved yet.'} Recorded separately; it does not change the verified result.</dd></div>}
     </dl>
-    <ul className="sp-rcpt">{rows.map(a => { const o = c.offers.find(x => x.id === a.offer_id); return <li key={a.id}><span><b>{a.title}</b><small>{kindInfo[a.kind].label}{o?.host ? ' · ' + o.host : ''} · Delivered</small></span><span className="num">{money(a.spent_shannons)}</span></li>; })}</ul>
-    <p className="small muted">{asset?.testnet !== false ? 'These are test funds with no monetary value. ' : ''}<a className="link" href="/?evidence">See how Twillby’s payments are recorded and what is still unvalidated</a>.</p>
+    <p className="small muted">{asset?.kind === 'native' || !asset ? 'These are test funds with no monetary value. ' : ''}<a className="link" href="/?evidence">See how Twillby’s payments are recorded and what is still unvalidated</a>.</p>
   </section>;
 }
 

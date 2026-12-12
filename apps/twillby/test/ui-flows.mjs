@@ -204,7 +204,7 @@ const flows = {
     await p.goto(`${origin}/app/sponsored?fixture=sponsored&state=check`);
     await p.getByRole('heading', {name: 'Your guide'}).waitFor();
     await p.getByRole('heading', {name: 'Your feedback (optional)'}).waitFor(); await s('delivered');
-    await p.getByRole('heading', {name: /Apply it in/}).waitFor(); await p.getByRole('heading', {name: /What happened so far|Resolved/}).waitFor();
+    await p.getByRole('heading', {name: /Apply it in/}).waitFor(); await p.getByRole('heading', {name: /What happened so far/}).waitFor();
     await p.getByLabel('Add a note (optional)').fill('The first request now returns 200');
     await p.getByRole('button', {name: 'Save my answer'}).click();
     await p.getByText('You said this is resolved').waitFor(); await s('answered');
