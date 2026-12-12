@@ -59,3 +59,4 @@ The compiled Chromium journey verified failure, success, two identical product r
 - [Devnet settlement and cancellation](../evidence/TW-WO-014A-verifier-devnet.json)
 - [Pudge settlement and accounting](../evidence/TW-WO-014A-verifier-pudge-settle.json)
 - [Pudge cancellation and accounting](../evidence/TW-WO-014A-verifier-pudge-cancel.json)
+- [Devnet worker restart and original-payment recovery](../evidence/TW-WO-014A-verifier-worker-restart.json)

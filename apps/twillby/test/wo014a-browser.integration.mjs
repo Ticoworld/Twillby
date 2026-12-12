@@ -10,7 +10,7 @@ import {chromium} from 'playwright-core';
 import {referenceApp} from '../../../examples/sponsor-relay/server.mjs';
 import {defineMilestone, activationMetrics} from '../build/activation-outcomes.js';
 import {commerceRoutes} from '../build/commerce-routes.js';
-import {tickCommerce} from '../build/commerce-worker.js';
+import {startCommerceWorker,tickCommerce} from '../build/commerce-worker.js';
 import {createSponsorIntegration, issueSponsoredSession, recordSponsorMilestone, sponsorHandoff} from '../build/customer-activation.js';
 import {NativeFiberTreasury} from '../build/native-treasury.js';
 import {udtSettlementAsset} from '../build/settlement-assets.js';
@@ -147,7 +147,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
     },
   };
   const app = express();
-  let product, relay, browser;
+  let product, relay, browser, restartedWorker;
   let stage = 'fixture setup';
   const previousOrigin = process.env.TWILLBY_ORIGIN;
   process.env.TWILLBY_HANDOFF_SIGNING_KEY ??= accessCode();
@@ -294,7 +294,18 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
       stage = outcome + ' receipt recovery';
       await page.close();
       const recovered = await context.newPage();
-      const final=await pump(agreement.id,a => a?.unit_state===(outcome==='settle'?'settled':'failed'));
+      let final;
+      if(outcome==='settle'){
+        restartedWorker=await startCommerceWorker(f.pool,{verifierKey:Buffer.from(f.verifierKey),treasury:f.treasury,provider:()=>provider});
+        try{
+          for(let attempt=0;attempt<80&&!final;attempt++){
+            const record=(await liabilities()).find(a=>a.id===agreement.id);
+            if(record?.unit_state==='settled')final=record;
+            else await new Promise(resolveTick=>setTimeout(resolveTick,250));
+          }
+          assert.ok(final,'Restarted worker did not reconcile the original hash');
+        }finally{await restartedWorker.stop();restartedWorker=undefined;}
+      }else final=await pump(agreement.id,a=>a?.unit_state==='failed');
       await recovered.goto(product.origin+'/app/sponsored');
       await recovered.getByRole('heading',{name:/Relay sandbox cutover|inventory snapshots/i}).first().waitFor();
       const receipt = await getJson(context,receiptUrl);
@@ -339,7 +350,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
     assert.equal(budget.spent,expectedSpend);
     assert.equal(budget.reserved,'0');
     const record = {network,genesis:native.genesis,channelId:native.channelId,outcomes:evidence,
-      duplicateReports:milestoneReplies.length,interruptedBeforeRelease,settlementAcknowledgementLost,
+      duplicateReports:milestoneReplies.length,interruptedBeforeRelease,settlementAcknowledgementLost,workerRestartRecovery:!cancellationOnly,
       providerPrincipal:providerEarnings?.provider_principal_units??'0',campaignSpent:budget.spent,campaignReserved:budget.reserved};
     if (process.env.TWILLBY_WO014A_BROWSER_EVIDENCE) {
       writeFileSync(process.env.TWILLBY_WO014A_BROWSER_EVIDENCE,JSON.stringify(record,null,2)+'\n',{flag:'wx'});
@@ -350,6 +361,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
     console.error(JSON.stringify({stage,states}));
     throw error;
   } finally {
+    await restartedWorker?.stop();
     await browser?.close();
     await closeServer(relay?.server);
     await closeServer(product?.server);
