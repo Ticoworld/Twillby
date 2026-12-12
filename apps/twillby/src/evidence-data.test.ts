@@ -22,9 +22,10 @@ test('no record carries a credential, an email address or a customer identifier'
 });
 
 test('the routed experiment is never presented as production commerce, and human validation is not claimed', () => {
-  assert.match(MULTIHOP.notIntegrated, /Public payments use the direct route/i);
+  assert.match(MULTIHOP.followThrough, /public Twillby deployment/i);
   assert.match(HUMAN.recorded, /No independent human validation/);
-  assert.ok(PAYMENTS.every(p => p.cls !== 'operator'), 'routed payments live in the experiment section, not the settlements list');
+  assert.ok(PAYMENTS.every(p => p.hash !== MULTIHOP.success.hash));
+  assert.ok(PAYMENTS.some(p => p.cls === 'public' && p.service === 'Routed inventory reliability guide' && p.fee === '1,000 SUSD base units'));
 });
 
 test('the tour and evidence entry points are served paths on a deployment that allowlists routes', () => {

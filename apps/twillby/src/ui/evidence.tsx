@@ -72,7 +72,7 @@ export default function EvidencePage() {
           <li>{MULTIHOP.firstAttempt}</li>
           <li>{MULTIHOP.expiry.note} (<Hash value={MULTIHOP.expiry.hash} />)</li>
         </ul>
-        <p className="ev-caveat">{MULTIHOP.notIntegrated}</p><Src s={MULTIHOP.src} /></section>
+        <p className="ev-caveat">{MULTIHOP.followThrough}</p><Src s={MULTIHOP.src} /></section>
 
       <section id="human" aria-labelledby="ev-hu"><h2 id="ev-hu">Human validation <Chip cls="human" /></h2>
         <div className="ev-none ev-strong"><b>{HUMAN.recorded}</b><ul className="ev-lines">{HUMAN.lines.map(l => <li key={l}>{l}</li>)}</ul><Src s={HUMAN.src} /></div>
