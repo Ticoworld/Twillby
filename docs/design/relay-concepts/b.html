@@ -1,0 +1,21 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=base.css><style>
+body{background:#0e1218;color:#e9edf3}.wrap{max-width:1180px;margin:auto;padding:22px 20px 60px}
+.top{display:flex;gap:10px;align-items:center;margin-bottom:18px}.logo{width:26px;height:26px;border-radius:8px;background:#ff6a3d}.badge{margin-left:auto;background:#3a1a1f;color:#ff8d95;font-weight:700;padding:5px 12px;border-radius:99px;font-size:13px}
+h1{font-size:clamp(28px,4vw,46px);line-height:1.02;max-width:20ch}
+.theatre{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:22px 0 0;background:#252c38;border-radius:24px;overflow:hidden}
+.pane{background:#151a23;padding:22px}.pane h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8d97a8}
+.shelf{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.cell{background:#1c2330;border-radius:16px;padding:16px}.cell b{display:block;font-size:50px;line-height:1;letter-spacing:-.05em}.cell small{color:#8d97a8}
+.pane.store .cell.bad{background:#34171d;outline:2px solid #ff5a67}.pane.store .cell.bad b{color:#ff8d95}
+.track{background:#151a23;border-radius:20px;margin-top:12px;padding:18px 22px}.rail{position:relative;height:6px;background:#2a3242;border-radius:9px;margin:34px 0 26px}
+.dot{position:absolute;top:-11px;width:28px;height:28px;border-radius:50%;background:#2a3242;display:grid;place-items:center;font-size:12px;font-weight:800;margin-left:-14px}
+.dot.ok{background:#12805c}.dot.bad{background:#d63a48}.dot.now{outline:3px solid #fff}
+.cap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:#c4ccd9}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.o{background:#151a23;border-radius:18px;padding:18px}
+@media(max-width:800px){.theatre,.opts{grid-template-columns:1fr}}
+</style><div class=wrap><div class=top><i class=logo></i><b>Relay</b><span class=badge>Shoppers see the wrong stock</span></div>
+<h1>Boot stock broke after the cutover. Watch how.</h1>
+<div class=theatre><div class=pane><h3>Warehouse · the truth</h3><div class=shelf><div class=cell><small>North</small><b>12</b></div><div class=cell><small>South</small><b>25</b></div></div></div>
+<div class="pane store"><h3>Storefront · what shoppers see</h3><div class=shelf><div class="cell bad"><small>North</small><b>99</b></div><div class="cell bad"><small>South</small><b>–</b></div></div></div></div>
+<div class=track><div class=cap><b>Delivery 4 of 5 · North · rev 4 → set 18</b><span class=bad>Replaced a newer count</span></div>
+<div class=rail><span class="dot ok" style="left:10%">1</span><span class="dot bad" style="left:30%">2</span><span class="dot bad now" style="left:50%">3</span><span class="dot ok" style="left:70%">4</span><span class="dot bad" style="left:90%">5</span></div></div>
+<div class=opts><div class=o><h3>Try it yourself</h3><p>Change how deliveries are read, then replay.</p></div><div class=o><h3>Bring in an expert</h3><p>Relay pays. You pay nothing.</p><span class="btn hot">Ask for help</span></div></div></div>

@@ -1,0 +1,19 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=base.css><style>
+.wrap{max-width:1180px;margin:auto;padding:24px 20px 60px}
+.top{display:flex;gap:10px;align-items:center;margin-bottom:22px}.logo{width:26px;height:26px;border-radius:8px;background:#e8532b}
+.badge{margin-left:auto;background:#fde9e4;color:#b23a1c;font-weight:700;padding:5px 12px;border-radius:99px;font-size:13px}
+h1{font-size:clamp(30px,4.5vw,54px);max-width:18ch;line-height:1}
+.pipe{display:grid;grid-template-columns:1fr 90px 1fr 90px 1fr;align-items:center;margin:30px 0}
+.node{background:#fff;border-radius:22px;padding:20px;border:1px solid #e3ded2;min-height:220px}
+.node h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6b6f78}
+.big{font-size:44px;font-weight:800;letter-spacing:-.04em}.node.bad{border-color:#f0b3ba;background:#fff8f8}
+.wire{height:3px;background:repeating-linear-gradient(90deg,#14181f 0 8px,transparent 8px 14px)}
+.loc{display:flex;justify-content:space-between;border-top:1px solid #eee;padding:10px 0}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:#fff;border:1px solid #e3ded2;border-radius:18px;padding:18px}
+@media(max-width:800px){.pipe{grid-template-columns:1fr}.wire{width:3px;height:30px;margin:auto;background:repeating-linear-gradient(#14181f 0 8px,transparent 8px 14px)}.steps{grid-template-columns:1fr}}
+</style><div class=wrap><div class=top><i class=logo></i><b>Relay</b><span class=badge>Stock is wrong</span></div>
+<h1>Boot stock broke after the warehouse cutover</h1>
+<div class=pipe><div class=node><h3>Warehouses</h3><div class=loc><span>North</span><b class=big>12</b></div><div class=loc><span>South</span><b class=big>25</b></div></div><div class=wire></div>
+<div class=node><h3>Relay sync · 5 deliveries</h3><p>Merged both warehouses into one record, rolled back, accepted a catalog note.</p><span class="btn hot">Replay</span></div><div class=wire></div>
+<div class="node bad"><h3>Storefront</h3><div class=loc><span>North</span><b class="big bad">99</b></div><div class=loc><span>South</span><b class="big bad">none</b></div></div></div>
+<div class=steps><div class=card><h3>1 · Inspect</h3><p>Click a station to see its deliveries.</p></div><div class=card><h3>2 · Fix</h3><p>Change how the sync reads deliveries.</p></div><div class=card><h3>3 · Ask an expert</h3><p>Relay pays.</p></div></div></div>

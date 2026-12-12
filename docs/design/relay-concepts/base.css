@@ -1,0 +1,4 @@
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#14181f;background:#f3f0e9}
+h1,h2,h3{margin:0;letter-spacing:-.03em}.mono{font-family:ui-monospace,Consolas,monospace}
+.btn{display:inline-block;background:#14181f;color:#fff;border-radius:10px;padding:11px 16px;font-weight:700;border:0}
+.btn.hot{background:#e8532b}.bad{color:#c62d3a}.good{color:#12805c}
