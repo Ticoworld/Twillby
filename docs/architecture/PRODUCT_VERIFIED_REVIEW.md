@@ -25,8 +25,21 @@ The replay test checks that an early observation is declined, another integratio
 
 ## Verification and settlement trust
 
-The current review provider service generates the SHA-256 preimage and stores it in its own encrypted vault. Its normal Twillby interface waits for the product report. A provider that controls the vault and receiving node can fulfill the hold before the report exists. The protocol enforces possession of the matching preimage. The product check and the decision to release remain application rules. Reconciliation records actual native spend even when a payout has no recorded release decision. The review status then reads `paid_without_verification`.
+The current review provider service generates the SHA-256 preimage and stores it in its own encrypted vault. Its normal Twillby interface waits for the product report. A provider that controls the vault and receiving node can fulfill the hold before the report exists. The protocol enforces possession of the matching preimage. The product check and the decision to release remain application rules. When native spend reconciles with the required provider delivery receipt and the application has no recorded release decision, the review status reads `paid_without_verification`. A native payout without the required delivery record remains an unresolved discrepancy for investigation.
 
 Fiber also supports a hash-only invoice with the preimage retained by a separate verifier. The sponsor needs to pin the verifier's hash before dispatch and check it against the signed receiving invoice. After the agreed check, the verifier releases only the original review's secret to the receiving node through a narrowly scoped authenticated interface. The provider can reject or cancel the hold but cannot fulfill it before disclosure. The verifier still decides whether the product result qualifies and can withhold payment. Expiry and cancellation still need native reconciliation.
 
 For a product integration, use a separate release service or verifier-owned key store rather than the provider vault. Bind each secret to the case, acceptance version, agreement, payee, asset, amount and deadline. Persist the protected secret and terminal decision before external calls, recover by the original hash, and keep plaintext out of browser state, logs and receipts. The currently pushed candidate still uses provider custody. See https://www.fiber.world/docs/concept/payments/hold-invoice#trust-model.
+
+## Browser qualification, December 12, 2026
+
+The warehouse cutover passed in Chromium on the isolated CKB devnet. It covered the Relay failure and repair, the scoped guest handoff, two identical outcome reports, a lost settlement acknowledgement, customer cancellation, and receipt recovery after closing and reopening the tab. The provider delivery used the authenticated route from a browser context. The fixture supplied sponsor and provider identities and controlled worker ticks.
+
+| Branch | Payment hash | Payer and provider | Spend and principal | Fee | Reserved |
+| --- | --- | --- | --- | --- | --- |
+| Verified repair | `0x2f35b6709a0a83c7cdd4141ddea36a866b49fa99028ac9e7b8d26601f25e1dd1` | Success / Paid | 100,000 shannons each | 0 | 0 |
+| Customer cancellation | `0x5b8a1daca37db9087e9702d4dc0866def4b63be343e986160332055149c12653` | Failed / Cancelled | 0 | 0 | 0 |
+
+Provider earnings and the campaign budget each reflected the single successful payment. See [the Chromium qualification harness](../../apps/twillby/test/wo014a-browser.integration.mjs).
+
+The separately run [external preimage test](../../apps/twillby/test/wo014a-external-preimage.mjs) exercised hash-only invoice creation with the release secret retained by the qualification process. The original hash `0x716a4c1490e129f6c6a621d216647ea9bf15fa603b87ae5dea46cf03ccd0daa8` remained Inflight / Received until disclosure. It then reached Success / Paid for 100,000 shannons with zero fee. This establishes native support for a separately held release secret. It does not qualify the Twillby verifier as a production custodian.
