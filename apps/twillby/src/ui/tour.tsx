@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react';
 /** The public sample tour is the real screens on made-up data. These four chapters walk one loop through them, so a visitor sees how rescue, delivery, return and outcomes belong together. */
 export type Chapter = {key: string; n: number; short: string; title: string; path: string; sees: string; why: string; live: {label: string; href: string; note: string}};
 
-export const RELAY = 'https://twillby-relay.getmatterkeep.com/';
+export const RELAY = import.meta.env.VITE_TWILLBY_RELAY_DEMO_URL || 'https://twillby-relay.getmatterkeep.com/';
 /** Leave the sample for a real route: clears sample mode first, then lands on `path`. */
 export const leave = (path: string) => '/?exit-tour=1&next=' + encodeURIComponent(path);
 const clearTour = () => { try { sessionStorage.removeItem('twillby:tour'); } catch { /* private mode */ } };
