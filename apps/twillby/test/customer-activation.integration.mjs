@@ -20,8 +20,8 @@ const terms=(offers,spendingLimit='330')=>({spendingLimit,expiresAt:time(60000),
 const issue=(f,input)=>issueActivationInvite(f.pool,f.organizer,f.programme,input);
 const define=f=>defineMilestone(f.pool,f.organizer,f.programme,'Verify a successful first API request in the test environment.');
 const authorize=async(f,offerId,cap='105',extra={})=>authorizeCommerce(f.pool,f.member,
- {offerId,cap,maxFee:'5',key:randomUUID(),funding:'sponsored',...extra},await f.treasury.capacity(),f.queue);
-const tick=(f,id)=>tickCommerce(f.pool,id,{treasury:f.treasury,provider:()=>f.provider},f.queue);
+ {verificationReviewEnabled:true,offerId,cap,maxFee:'5',key:randomUUID(),funding:'sponsored',...extra},await f.treasury.capacity(),f.queue);
+const tick=(f,id)=>tickCommerce(f.pool,id,{verifierKey:f.verifierKey,treasury:f.treasury,provider:()=>f.provider},f.queue);
 const allowance=async f=>(await activationAccess(f.pool,f.member,f.programme)).allowances[0];
 const addOffer=async(f,kind)=>{
  const id=randomUUID();

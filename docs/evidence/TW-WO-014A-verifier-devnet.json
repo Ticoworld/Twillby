@@ -1,0 +1,61 @@
+{
+  "network": "isolated-devnet",
+  "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+  "channelId": "0xb785449b7fea02c23653a39f41aa24ba16c511c0b3e99f9a0e99e64bfa7e2f38",
+  "outcomes": [
+    {
+      "outcome": "settle",
+      "caseId": "f1011b8b-cc36-48e8-bb4a-dfdb321cc598",
+      "agreementId": "455dcd1b-702e-4425-ab95-996d865946aa",
+      "hash": "0x57dc0048a78f4273c51ac8af3cddc58c31dcdb5de825e1d233c9e2ed27878f4f",
+      "payer": "Success",
+      "receiver": "Paid",
+      "reserved": "0",
+      "receipt": {
+        "caseId": "f1011b8b-cc36-48e8-bb4a-dfdb321cc598",
+        "settlementAssetId": "CKB",
+        "providerPrincipalUnits": "100000",
+        "routingFeeUnits": "0",
+        "sponsorExpenditureUnits": "100000",
+        "settledPayments": 1,
+        "pendingPayments": 0,
+        "failedPayments": 0,
+        "payoutStatus": "settled",
+        "productOutcome": {
+          "status": "verified",
+          "verifiedAt": "2026-12-12T11:35:15.902Z"
+        }
+      }
+    },
+    {
+      "outcome": "cancel",
+      "caseId": "a6c18af2-3f7f-402c-b5da-564496cc571c",
+      "agreementId": "591a9972-9bc1-4f29-a4c5-b8a672b018d2",
+      "hash": "0x9444f9b25a4e27d1f77fa36cfae0c4b2cb62e6c10afa052b123a779ec51d3a20",
+      "payer": "Failed",
+      "receiver": "Cancelled",
+      "reserved": "0",
+      "receipt": {
+        "caseId": "a6c18af2-3f7f-402c-b5da-564496cc571c",
+        "settlementAssetId": "CKB",
+        "providerPrincipalUnits": "0",
+        "routingFeeUnits": "0",
+        "sponsorExpenditureUnits": "0",
+        "settledPayments": 0,
+        "pendingPayments": 0,
+        "failedPayments": 1,
+        "payoutStatus": "failed",
+        "productOutcome": {
+          "status": "pending",
+          "verifiedAt": null
+        }
+      }
+    }
+  ],
+  "duplicateReports": 2,
+  "interruptedBeforeRelease": true,
+  "settlementAcknowledgementLost": true,
+  "providerPrincipal": "100000",
+  "campaignSpent": "100000",
+  "campaignReserved": "0"
+}

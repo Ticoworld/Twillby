@@ -123,10 +123,10 @@ body{margin:0;background:#eff5f5;color:#153741;font:16px/1.55 system-ui,sans-ser
 <p>Ridge expects 12 pairs of BOOT-41 at North and 25 at South. The current consumer mixes warehouse stock, skips valid deliveries and accepts a catalog update as inventory. Replay the incident to see which checks fail.</p></header>
 <section><h2>Incident trace</h2><div class="table"><table><thead><tr><th>Delivery</th><th>Warehouse</th><th>Event</th><th>Revision</th><th>Quantity</th></tr></thead><tbody>
 ${baseline.map(row => `<tr><td>${row.id}</td><td>${row.warehouse}</td><td>${row.type}</td><td>${row.revision}</td><td>${row.quantity}</td></tr>`).join('')}
-</tbody></table></div><p>Delivery IDs are unique within a shop and warehouse. Revision numbers apply to the stock record in that location.</p>
+</tbody></table></div><p>Delivery IDs are unique within a shop and warehouse. Revision numbers apply to the stock record in that location. The replay also tests an out-of-order batch containing a second shop and repeats both batches to detect extra writes.</p>
 <form action="/help" method="post"><button>Open sponsored expert help in Twillby</button></form>
-<p>Relay covers the test-network payment. You can open the request without a wallet. Ask the expert to diagnose the trace and send a configuration patch, then return here to test it.</p></section>
-<section><h2>Test the consumer configuration</h2><p>Format: <code>inventoryKey</code> and <code>receiptKey</code> are lists of delivery fields; <code>eventTypes</code> lists the event types that change stock; <code>revision</code> is <code>arrival</code> or <code>increasing</code>. Working out the values is the expert's job.</p>
+<p>Relay covers the test-network payment. You can replay and repair on your own or ask an expert for a diagnosis, a configuration patch, and a checklist to confirm the cutover. No wallet is required.</p></section>
+<section><h2>Test the consumer configuration</h2><p>Set <code>inventoryKey</code> from <code>shop</code>, <code>warehouse</code> and <code>sku</code>. Set <code>receiptKey</code> from those fields and <code>id</code>. Choose which <code>eventTypes</code> update inventory and set <code>revision</code> to <code>arrival</code> or <code>increasing</code>.</p>
 <form action="/repair" method="post"><label for="config"><strong>Consumer configuration (JSON)</strong></label>
 <textarea id="config" name="configuration" maxlength="1200" spellcheck="false" required>${escape(raw)}</textarea><button>Replay and verify</button></form>
 ${notice ? `<p class="status" role="status">${escape(notice)}</p>` : ''}

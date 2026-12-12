@@ -148,6 +148,9 @@ if(process.env.TWILLBY_BROWSER_WALLET_CONFIG_FILE){
  app.use('/api/member/browser-wallet',requireAuth,browserWalletProduct(pool,browserWalletConfig!,process.env.TWILLBY_ORIGIN!,live.networkCode,live.treasury));
 }else app.get('/api/member/browser-wallet/settings',requireAuth,(_req,res)=>res.json({enabled:false}));
 const commercialEnabled=process.env.TWILLBY_ENABLE_COMMERCIAL_SERVICES;
+const verifierKeyFile=process.env.TWILLBY_PRODUCT_VERIFIER_KEY_FILE;
+const verifierKey=verifierKeyFile?Buffer.from(readFileSync(verifierKeyFile,'utf8').trim(),'base64'):undefined;
+if(verifierKey&&verifierKey.length!==32)throw Error('Invalid product verifier release key');
 const configuredOwnerEndpoints:string[]=process.env.TWILLBY_OWNER_ENDPOINTS_FILE?JSON.parse(readFileSync(process.env.TWILLBY_OWNER_ENDPOINTS_FILE,'utf8')):[];
 if(!Array.isArray(configuredOwnerEndpoints)||configuredOwnerEndpoints.some(value=>typeof value!=='string'||!/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(value)))throw Error('Approved local owner authority endpoints required');
 const ownerEndpoints=process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only'?(browserWalletConfig?.ownerEndpoint?[browserWalletConfig.ownerEndpoint]:[]):[...configuredOwnerEndpoints,...(browserWalletConfig?.ownerEndpoint?[browserWalletConfig.ownerEndpoint]:[])];
@@ -204,12 +207,12 @@ if(commercialEnabled){
  const relayPolicy=relayConfig||admittedRelay;
  const qualificationRelay=relayPolicy?JSON.parse(relayPolicy):undefined;
  if(qualificationRelay&&(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(qualificationRelay.physicalAccountId)||typeof qualificationRelay.feeUnits!=='string'||!/^[1-9][0-9]{0,17}$/.test(qualificationRelay.feeUnits)))throw Error('Invalid relay authority');
- const commerce=commerceRoutes(pool,{qualificationRelay,planner:planner?plannerConfig({...planner,key:Buffer.from(readFileSync(planner.keyFile,'utf8').trim(),'base64')}):undefined,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:transports.map(item=>({...item,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,programmeCapacity,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT o.programme_id, p.destination FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity(String(o.destination).replace(/^0x/, '').toLowerCase());},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop});
+ const commerce=commerceRoutes(pool,{verificationReviewEnabled:Boolean(verifierKey),qualificationRelay,planner:planner?plannerConfig({...planner,key:Buffer.from(readFileSync(planner.keyFile,'utf8').trim(),'base64')}):undefined,publicPreview:process.env.TWILLBY_PUBLIC_ACCESS==='explicit-testnet-only',transports:transports.map(item=>({...item,client:clients.get(item.endpoint)!.client})),network:commercialNetwork.code,queue:()=>commercialQueue,programmeCapacity,capacity:async(offerId:string)=>{const o=(await pool.query('SELECT o.programme_id, p.destination FROM commerce_offers o JOIN commerce_provider_profiles p ON p.id=o.profile_id WHERE o.id=$1',[offerId])).rows[0];if(!o)throw Error('Commercial offer unavailable');return (await programmeTreasury(o.programme_id)).capacity(String(o.destination).replace(/^0x/, '').toLowerCase());},fee:live.fee,provider,ownerEndpoints,browserOwnerEndpoint:browserWalletConfig?.ownerEndpoint,browserWalletOrigin:browserWalletConfig?.walletOrigin,decoder:live.treasury,origin:ownerOrigin,genesis:ownerGenesis,personalStop});
  app.use('/api/commerce',requireAuth,commerce);
  app.use('/api/sponsored',sponsoredSessionRoutes(pool,commerce,commerce.programmeOffers,live?.fee??'0',commerce.qualificationFee));
  ensureCommercialWorker=async()=>{
   if(commercialQueue)return;
-  try{commercialQueue=await startCommerceWorker(pool,{treasury:live.treasury,treasuryFor:programmeTreasury,provider,personalTreasury,personalStop});console.info('Commercial reconciliation ready');}
+  try{commercialQueue=await startCommerceWorker(pool,{verifierKey,treasury:live.treasury,treasuryFor:programmeTreasury,provider,personalTreasury,personalStop});console.info('Commercial reconciliation ready');}
   catch{console.error('Commercial reconciliation unavailable');const retry=setTimeout(()=>void ensureCommercialWorker(),5000);retry.unref();}
  };
 }

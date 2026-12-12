@@ -1,11 +1,20 @@
+import {createHash,createHmac} from 'node:crypto';
 import {PgBoss} from 'pg-boss';
 import type {Pool,PoolClient} from 'pg';
 import {queueDatabase} from './queue-database.js';
 import type {TreasuryAdapter,PaymentResult} from './treasury.js';
 import {expireCommerceSponsorship,expireSessionConsent,retainSponsoredSession,bindCommerceInvoice,commitCommerceUnit,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,type CommerceProvider,type CommerceQueue} from './commerce-engine.js';
 
-export type CommerceDependencies={treasury:TreasuryAdapter;treasuryFor?:(programmeId:string)=>Promise<TreasuryAdapter>;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
+export type CommerceDependencies={verifierKey?:Buffer;treasury:TreasuryAdapter;treasuryFor?:(programmeId:string)=>Promise<TreasuryAdapter>;provider:(profile:{endpoint:string;destination:string;network:string})=>CommerceProvider;personalTreasury?:(agreement:any,unit:any)=>Promise<TreasuryAdapter>;personalStop?:(agreement:any)=>Promise<void>;personalStatus?:(agreement:any,unit:any)=>Promise<PaymentResult>};
 const QUEUE='twillby-commercial-reconciliation';
+
+function reviewSecret(key:Buffer,agreement:{id:string;destination:string;settlement_asset_id:string},unit:{id:string;amount_shannons:string}){
+ if(key.length!==32)throw Error('Invalid verifier release key');
+ return createHmac('sha256',key).update(JSON.stringify([
+  'twillby-product-review-v1',agreement.id,unit.id,agreement.destination,agreement.settlement_asset_id,unit.amount_shannons,
+ ])).digest('hex');
+}
+const reviewHash=(secret:string)=>'0x'+createHash('sha256').update(Buffer.from(secret,'hex')).digest('hex');
 
 export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDependencies,queue:CommerceQueue){
  let agreement=(await pool.query(`SELECT a.*,o.kind,o.host_id,o.review_seconds,o.outcome_authority,o.requirements,o.resource_id,pr.endpoint,pr.destination,pr.network FROM commerce_agreements a JOIN commerce_offers o ON o.id=a.offer_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id WHERE a.id=$1`,[id])).rows[0];
@@ -30,16 +39,27 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
    // claim, so stopping this unit cannot leave an unobserved payment.
    await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;
   }
+  const verificationReview=agreement.outcome_authority==='product_verifier';
   if(unit.state==='creating'){
    if(Date.now()>new Date(unit.dispatch_before).getTime()){
     // No invoice binding and no dispatch transaction means no payment was sent.
     await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;
    }
-   const invoice=await provider.prepare(agreement,unit,agreement);unit=await bindCommerceInvoice(pool,sponsoredTreasury,unit.id,invoice.invoice,invoice.paymentHash);
+   let expectedHash:string|undefined;
+   if(verificationReview){
+    if(!dependencies.verifierKey)throw Error('Product verifier release unavailable');
+    expectedHash=reviewHash(reviewSecret(dependencies.verifierKey,agreement,unit));
+   }
+   const invoice=await provider.prepare(agreement,unit,agreement,expectedHash);
+   if(expectedHash&&invoice.paymentHash!==expectedHash)throw Error('Provider invoice does not use the verifier hash');
+   unit=await bindCommerceInvoice(pool,sponsoredTreasury,unit.id,invoice.invoice,invoice.paymentHash);
   }
   const payer=agreement.funding==='sponsored'?sponsoredTreasury:await dependencies.personalTreasury?.(agreement,{...unit,destination:agreement.destination});
   if(unit.state==='bound'&&payer){
    if(Date.now()>=new Date(unit.dispatch_before).getTime()){await finalizeCommerceUnit(pool,unit.id,{state:'failed'});continue;}
+   if(verificationReview&&(!dependencies.verifierKey||
+      unit.payment_hash!==reviewHash(reviewSecret(dependencies.verifierKey,agreement,unit))))
+    throw Error('Bound review invoice does not use the verifier hash');
    await dispatchCommerceUnit(pool,payer,unit.id,queue,agreement.funding);
    unit=(await pool.query('SELECT * FROM commerce_units WHERE id=$1',[unit.id])).rows[0];
    if(unit.state==='failed')continue;
@@ -53,7 +73,19 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
     await pool.query("UPDATE commerce_units SET decision='cancel',decision_at=now() WHERE id=$1 AND decision IS NULL",[unit.id]);
     unit=(await pool.query('SELECT * FROM commerce_units WHERE id=$1',[unit.id])).rows[0];
    }
-   if(unit.decision)await provider.decide(unit.id,unit.decision,agreement.outcome_authority+':'+(unit.decision_by??'deadline'));
+   if(unit.decision){
+    let release:string|undefined;
+    if(verificationReview&&unit.decision==='settle'){
+     const verification=await pool.query(`SELECT 1 FROM product_verified_reviews r
+      JOIN sponsor_milestone_observations m ON m.case_id=r.case_id
+      WHERE r.agreement_id=$1`,[id]);
+     if(!verification.rowCount||!dependencies.verifierKey)throw Error('Product verifier release unavailable');
+     const secret=reviewSecret(dependencies.verifierKey,agreement,unit);
+     if(reviewHash(secret)!==unit.payment_hash)throw Error('Held review does not use the verifier hash');
+     release='0x'+secret;
+    }
+    await provider.decide(unit.id,unit.decision,agreement.outcome_authority+':'+(unit.decision_by??'deadline'),release);
+   }
   }
   const sender=payer?await payer.reconcile(unit.id,unit.payment_hash):await dependencies.personalStatus?.(agreement,unit)??{state:'ambiguous' as const};
   if(sender.state==='settled'&&receipt.state==='Paid'&&receipt.delivery)await finalizeCommerceUnit(pool,unit.id,{state:'settled',fee:sender.fee,receipt});

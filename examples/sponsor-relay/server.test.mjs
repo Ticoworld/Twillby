@@ -183,7 +183,7 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     }
     if (url.endsWith('/session')) {
       requestKey = body.requestKey;
-      assert.match(body.issue, /warehouse boundaries/);
+      assert.match(body.issue, /after the warehouse cutover/);
       return Response.json({url:twillby + '/app/sponsored#handoff=' + 'g'.repeat(43)});
     }
     assert.match(url, /\/handoff\/milestone$/);

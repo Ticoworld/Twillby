@@ -7,10 +7,10 @@ export interface CommerceQueue {enqueueCommerce(client:PoolClient,agreementId:st
 export type UsageProof={id:string;observedAt:string;activeMilliseconds:number;connected:boolean;room?:string;evidence:unknown};
 export type CommercialReceipt={paymentHash:string;amount:string;assetId?:string;destination:string;currency:'Fibd'|'Fibt';state:'Open'|'Received'|'Paid'|'Cancelled'|'Expired';delivery?:unknown;evidence:any};
 export interface CommerceProvider {
- prepare(agreement:any,unit:any,offer:any):Promise<{invoice:string;paymentHash:string}>;
+ prepare(agreement:any,unit:any,offer:any,externalPaymentHash?:string):Promise<{invoice:string;paymentHash:string}>;
  inspect(unitId:string):Promise<CommercialReceipt>;
  usage(agreement:any,offer:any):Promise<UsageProof>;
- decide(unitId:string,decision:'settle'|'cancel',authority:string):Promise<void>;
+ decide(unitId:string,decision:'settle'|'cancel',authority:string,externalPreimage?:string):Promise<void>;
  stop(agreementId:string):Promise<void>;
 }
 
@@ -44,7 +44,7 @@ export async function createCommerceOffer(pool:Pool,user:string,input:{programme
  return (await pool.query(`INSERT INTO commerce_offers(id,programme_id,profile_id,host_id,host_account_id,kind,title,brief,rate_shannons,unit_seconds,max_units,review_seconds,outcome_authority,requirements,resource_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,[randomUUID(),input.programmeId,input.profileId,user,input.hostAccountId,input.kind,input.title.trim(),input.brief.trim(),input.rate,input.unitSeconds,input.kind!=='session'?1:input.maxUnits,input.reviewSeconds,input.authority,JSON.stringify(input.requirements),input.kind==='resource'?input.resourceId:null])).rows[0];
 }
 
-export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:string;funding:'sponsored'|'personal';cap:string;maxFee:string;key:string;blockerId?:string;qualificationRelay?:{physicalAccountId:string;feeUnits:string}},capacity?:{available:string;reserved:string;observedAt:string},queue?:CommerceQueue){
+export async function authorizeCommerce(pool:Pool,user:string,input:{verificationReviewEnabled?:boolean;offerId:string;funding:'sponsored'|'personal';cap:string;maxFee:string;key:string;blockerId?:string;qualificationRelay?:{physicalAccountId:string;feeUnits:string}},capacity?:{available:string;reserved:string;observedAt:string},queue?:CommerceQueue){
  const cap=positive(input.cap),fee=BigInt(input.maxFee);
  if(!['sponsored','personal'].includes(input.funding)||fee<0n||fee>9223372036854775807n||!input.key||input.key.length>128)throw Error('Invalid commercial authorization');
  return transaction(pool,async client=>{
@@ -66,6 +66,7 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{offerId:str
   if(row.host_id===user)throw Error('Choose a service hosted by another member');
   let productReviewCaseId:string|undefined;
   if(row.outcome_authority==='product_verifier'){
+   if(!input.verificationReviewEnabled)throw Error('Product verifier release unavailable');
    if(input.funding!=='sponsored'||!input.blockerId)throw Error('Product verification requires a sponsored product case');
    const productCase=(await client.query(`SELECT c.id FROM sponsor_activation_cases c
     JOIN activation_blockers b ON b.id=c.blocker_id JOIN sponsor_integrations i ON i.id=c.integration_id

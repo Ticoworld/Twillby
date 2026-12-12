@@ -1,0 +1,37 @@
+{
+  "network": "pudge-testnet",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "channelId": "0x9ad48a9f1c4ba15b8ee88777878b7b81fcbe7f8462a798de435047f6d20149c8",
+  "outcomes": [
+    {
+      "outcome": "cancel",
+      "caseId": "6ec7089e-99b3-4f11-9868-066c330656f9",
+      "agreementId": "3cfeb914-c3f1-49e2-b61f-f983a2788a94",
+      "hash": "0x824b34816d14f71136246dedc590e4aa1a5f2e49d7642d58c687eefcf9b0d113",
+      "payer": "Failed",
+      "receiver": "Cancelled",
+      "reserved": "0",
+      "receipt": {
+        "caseId": "6ec7089e-99b3-4f11-9868-066c330656f9",
+        "settlementAssetId": "udt:e4dde18b9750f39605ec090305755de1ed087bec62c746c1277f573a83e545c0",
+        "providerPrincipalUnits": "0",
+        "routingFeeUnits": "0",
+        "sponsorExpenditureUnits": "0",
+        "settledPayments": 0,
+        "pendingPayments": 0,
+        "failedPayments": 1,
+        "payoutStatus": "failed",
+        "productOutcome": {
+          "status": "pending",
+          "verifiedAt": null
+        }
+      }
+    }
+  ],
+  "duplicateReports": 0,
+  "interruptedBeforeRelease": false,
+  "settlementAcknowledgementLost": false,
+  "providerPrincipal": "0",
+  "campaignSpent": "0",
+  "campaignReserved": "0"
+}

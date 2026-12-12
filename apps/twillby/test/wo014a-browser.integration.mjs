@@ -10,7 +10,7 @@ import {chromium} from 'playwright-core';
 import {referenceApp} from '../../../examples/sponsor-relay/server.mjs';
 import {defineMilestone, activationMetrics} from '../build/activation-outcomes.js';
 import {commerceRoutes} from '../build/commerce-routes.js';
-import {tickCommerce} from '../build/commerce-worker.js';
+import {startCommerceWorker,tickCommerce} from '../build/commerce-worker.js';
 import {createSponsorIntegration, issueSponsoredSession, recordSponsorMilestone, sponsorHandoff} from '../build/customer-activation.js';
 import {NativeFiberTreasury} from '../build/native-treasury.js';
 import {udtSettlementAsset} from '../build/settlement-assets.js';
@@ -23,6 +23,8 @@ const devnetGenesis = '0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76
 const devnetChannelId = '0xb785449b7fea02c23653a39f41aa24ba16c511c0b3e99f9a0e99e64bfa7e2f38';
 const pudge = process.env.TWILLBY_WO014A_BROWSER_NETWORK === 'pudge-testnet';
 const cancellationOnly = process.env.TWILLBY_WO014A_BROWSER_CANCELLATION_ONLY === '1';
+const settlementOnly = process.env.TWILLBY_WO014A_BROWSER_SETTLEMENT_ONLY === '1';
+assert.ok(!(cancellationOnly&&settlementOnly),'Choose one qualification branch');
 const rate = pudge ? '1000000' : '100000';
 const network = pudge ? 'pudge-testnet' : 'isolated-devnet';
 const pudgeGenesis = '0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606';
@@ -121,10 +123,16 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
   const permitted = new Set(), milestoneReplies = [];
   const staticDirectory = resolve('dist');
   let settlementAcknowledgementLost = false, loseNextAcknowledgement = false;
+  let interruptedBeforeRelease=false, pauseBeforeRelease=false;
   const provider = {
     ...f.provider,
-    async decide(id, decision, authority) {
-      await f.provider.decide(id, decision, authority);
+    async decide(id, decision, authority, externalPreimage) {
+      if(decision==='settle'&&pauseBeforeRelease){
+        pauseBeforeRelease=false;
+        interruptedBeforeRelease=true;
+        throw Error('Qualification interrupted before verifier release');
+      }
+      await f.provider.decide(id, decision, authority, externalPreimage);
       if (decision === 'settle' && loseNextAcknowledgement) {
         loseNextAcknowledgement = false;
         settlementAcknowledgementLost = true;
@@ -139,7 +147,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
     },
   };
   const app = express();
-  let product, relay, browser;
+  let product, relay, browser, restartedWorker;
   let stage = 'fixture setup';
   const previousOrigin = process.env.TWILLBY_ORIGIN;
   process.env.TWILLBY_HANDOFF_SIGNING_KEY ??= accessCode();
@@ -149,7 +157,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
     WHERE a.programme_id=$1 ORDER BY a.created_at DESC`,[f.programme]).then(r => r.rows);
   const pump = async (agreementId, expect) => {
     for (let attempts = 0; attempts < 40; attempts++) {
-      await tickCommerce(f.pool,agreementId,{treasury:f.treasury,provider:() => provider},f.queue);
+      await tickCommerce(f.pool,agreementId,{verifierKey:f.verifierKey,treasury:f.treasury,provider:() => provider},f.queue);
       const row = (await liabilities()).find(a => a.id === agreementId);
       if (expect(row)) return row;
       await new Promise(resolveTick => setTimeout(resolveTick, 200));
@@ -207,7 +215,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
       const {rows} = await f.pool.query('SELECT id, symbol, name, decimals, kind, true AS testnet FROM settlement_assets WHERE enabled');
       res.json(rows);
     });
-    const routes = commerceRoutes(f.pool,{fee:'0',queue:() => f.queue,capacity:() => f.treasury.capacity(),provider:() => provider});
+    const routes = commerceRoutes(f.pool,{verificationReviewEnabled:true,fee:'0',queue:() => f.queue,capacity:() => f.treasury.capacity(),provider:() => provider});
     app.use('/api/sponsored',sponsoredSessionRoutes(f.pool,routes,routes.programmeOffers));
     app.use('/api/commerce',(req,_res,next) => {
       const auth = req.get('authorization');
@@ -233,7 +241,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
     const sponsor = await browser.newContext({ignoreHTTPSErrors:true,extraHTTPHeaders:{authorization:'Bearer '+sponsorToken}});
     const evidence = [];
     for (const [index, outcome] of ['settle','cancel'].entries()) {
-      if (cancellationOnly && outcome==='settle') continue;
+      if ((cancellationOnly && outcome==='settle')||(settlementOnly&&outcome==='cancel')) continue;
       stage = outcome + ' guest handoff';
       const {context,page} = await openRepair(integrations[index], index ? {width:390,height:844} : {width:1360,height:900});
       const initial = await page.getByLabel('Consumer configuration (JSON)').inputValue();
@@ -248,6 +256,9 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
       const held = await pump(agreement.id,a => a?.unit_state==='held');
       const before = await native.providerRpc('get_invoice',[{payment_hash:held.payment_hash}]);
       assert.equal(before.status,'Received');
+      const custody=await f.providerDb.query('SELECT payment_hash,encrypted_preimage FROM provider_commerce_units WHERE id=$1',[held.unit_id]);
+      assert.deepEqual(custody.rows,[{payment_hash:held.payment_hash,encrypted_preimage:null}]);
+      assert.equal((await liabilities())[0].decision,null);
       stage = outcome + ' provider delivery';
       const delivered = await host.request.post(product.origin+'/api/commerce/units/'+held.unit_id+'/delivery',{data:{delivery}});
       assert.ok(delivered.ok(),await delivered.text());
@@ -263,8 +274,12 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
         await page.getByRole('button',{name:'Replay and verify'}).click();
         assert.equal(milestoneReplies.length,2);
         assert.deepEqual(milestoneReplies[0],milestoneReplies[1]);
+        pauseBeforeRelease=true;
+        await assert.rejects(tickCommerce(f.pool,agreement.id,{verifierKey:f.verifierKey,treasury:f.treasury,provider:()=>provider},f.queue),/interrupted before verifier release/);
+        assert.equal((await native.providerRpc('get_invoice',[{payment_hash:held.payment_hash}])).status,'Received');
+        assert.equal((await liabilities())[0].reserved_shannons,rate);
         loseNextAcknowledgement = true;
-        await assert.rejects(tickCommerce(f.pool,agreement.id,{treasury:f.treasury,provider:() => provider},f.queue),
+        await assert.rejects(tickCommerce(f.pool,agreement.id,{verifierKey:f.verifierKey,treasury:f.treasury,provider:() => provider},f.queue),
           /interrupted after native acknowledgement/);
         assert.equal(settlementAcknowledgementLost,true);
         assert.equal((await liabilities())[0].decision,'settle');
@@ -279,7 +294,18 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
       stage = outcome + ' receipt recovery';
       await page.close();
       const recovered = await context.newPage();
-      const final=await pump(agreement.id,a => a?.unit_state===(outcome==='settle'?'settled':'failed'));
+      let final;
+      if(outcome==='settle'){
+        restartedWorker=await startCommerceWorker(f.pool,{verifierKey:Buffer.from(f.verifierKey),treasury:f.treasury,provider:()=>provider});
+        try{
+          for(let attempt=0;attempt<80&&!final;attempt++){
+            const record=(await liabilities()).find(a=>a.id===agreement.id);
+            if(record?.unit_state==='settled')final=record;
+            else await new Promise(resolveTick=>setTimeout(resolveTick,250));
+          }
+          assert.ok(final,'Restarted worker did not reconcile the original hash');
+        }finally{await restartedWorker.stop();restartedWorker=undefined;}
+      }else final=await pump(agreement.id,a=>a?.unit_state==='failed');
       await recovered.goto(product.origin+'/app/sponsored');
       await recovered.getByRole('heading',{name:/Relay sandbox cutover|inventory snapshots/i}).first().waitFor();
       const receipt = await getJson(context,receiptUrl);
@@ -324,7 +350,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
     assert.equal(budget.spent,expectedSpend);
     assert.equal(budget.reserved,'0');
     const record = {network,genesis:native.genesis,channelId:native.channelId,outcomes:evidence,
-      duplicateReports:milestoneReplies.length,settlementAcknowledgementLost,
+      duplicateReports:milestoneReplies.length,interruptedBeforeRelease,settlementAcknowledgementLost,workerRestartRecovery:!cancellationOnly,
       providerPrincipal:providerEarnings?.provider_principal_units??'0',campaignSpent:budget.spent,campaignReserved:budget.reserved};
     if (process.env.TWILLBY_WO014A_BROWSER_EVIDENCE) {
       writeFileSync(process.env.TWILLBY_WO014A_BROWSER_EVIDENCE,JSON.stringify(record,null,2)+'\n',{flag:'wx'});
@@ -335,6 +361,7 @@ test('Chromium warehouse cutover settles or cancels native Fiber holds with rece
     console.error(JSON.stringify({stage,states}));
     throw error;
   } finally {
+    await restartedWorker?.stop();
     await browser?.close();
     await closeServer(relay?.server);
     await closeServer(product?.server);

@@ -1,0 +1,38 @@
+{
+  "network": "isolated-devnet",
+  "genesis": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+  "channelId": "0xb785449b7fea02c23653a39f41aa24ba16c511c0b3e99f9a0e99e64bfa7e2f38",
+  "outcomes": [
+    {
+      "outcome": "settle",
+      "caseId": "7f9a455a-dc4f-48c7-a542-5464c1ed09d5",
+      "agreementId": "27ad225e-2ca4-4ed0-9af2-d640fd673083",
+      "hash": "0x18db13711686be193f4800289f516a73bb665c3ee7413da0b6187ba8cfa59b5c",
+      "payer": "Success",
+      "receiver": "Paid",
+      "reserved": "0",
+      "receipt": {
+        "caseId": "7f9a455a-dc4f-48c7-a542-5464c1ed09d5",
+        "settlementAssetId": "CKB",
+        "providerPrincipalUnits": "100000",
+        "routingFeeUnits": "0",
+        "sponsorExpenditureUnits": "100000",
+        "settledPayments": 1,
+        "pendingPayments": 0,
+        "failedPayments": 0,
+        "payoutStatus": "settled",
+        "productOutcome": {
+          "status": "verified",
+          "verifiedAt": "2026-12-12T11:41:29.649Z"
+        }
+      }
+    }
+  ],
+  "duplicateReports": 2,
+  "interruptedBeforeRelease": true,
+  "settlementAcknowledgementLost": true,
+  "workerRestartRecovery": true,
+  "providerPrincipal": "100000",
+  "campaignSpent": "100000",
+  "campaignReserved": "0"
+}
