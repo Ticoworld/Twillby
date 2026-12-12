@@ -49,11 +49,11 @@ router.post('/agreements',async(req,res)=>res.json(await f.service.agreement(req
 router.post('/units',async(req,res)=>res.json(await f.service.prepare(req.body)));
 router.get('/units/:id',async(req,res)=>res.json(await f.service.inspect(req.params.id)));
 router.post('/units/:id/delivery',async(req,res)=>res.json(await f.service.deliver(req.params.id,req.body.host,req.body.delivery)));
-router.post('/units/:id/decision',async(req,res)=>res.json(await f.service.decide(req.params.id,req.body.decision,req.body.authority)));
+router.post('/units/:id/decision',async(req,res)=>res.json(await f.service.decide(req.params.id,req.body.decision,req.body.authority,req.body.externalPreimage)));
 router.post('/agreements/:id/stop',async(req,res)=>{await f.service.stop(req.params.id);res.json({ok:true});});
 router.post('/agreements/:id/notes',async(req,res)=>res.json(await f.service.notes(req.params.id,req.body.host,req.body.notes)));
 await new Promise((resolve,reject)=>simulator.listen(providerPort,'127.0.0.1',resolve).once('error',reject));
-Object.assign(process.env,{
+Object.assign(process.env,{TWILLBY_PRODUCT_VERIFIER_KEY_FILE:write('verifier-key',f.verifierKey.toString('base64')),
  PORT:String(appPort),TWILLBY_ORIGIN:origin,BETTER_AUTH_URL:origin,BETTER_AUTH_SECRET:randomBytes(32).toString('base64url'),
  TWILLBY_ENABLE_TESTNET_PAYMENTS:'explicit-devnet-only',TWILLBY_ENABLE_COMMERCIAL_SERVICES:'explicit-devnet-only',
  TWILLBY_FIBER_RPC:transport+'/unused-native',TWILLBY_FIBER_TOKEN_FILE:credential,TWILLBY_TREASURY_CHANNEL:'0x'+'0'.repeat(64),
