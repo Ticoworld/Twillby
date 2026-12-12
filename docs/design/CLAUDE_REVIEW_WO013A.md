@@ -28,3 +28,9 @@ Two Chromium contexts created distinct fresh cases and received separate allowan
   }
 }
 ```
+
+## Real Relay recovery
+
+Open https://localhost:19033/ in a review Chromium context with the localhost certificate accepted. Open **I have a private tester pass**, then use an unused line from the protected .runtime/review-relay/review-passes.txt in the asset qualification worktree. Lines 1 and 2 were used in qualification. The other six passes belong to the dedicated review programme. Keep the same Relay cookie across the return and reopen steps.
+
+Request sponsored help, obtain the review guide, follow **Back to localhost**, configure deduplication by event ID, revision ordering and stock updates only, and replay. Use **Reopen Twillby** to recover the settled receipt. Chromium exercised the paid guide, real browser return from Twillby, Relay replay and original-case exchange. The scoped receipt recorded 1,000,000 SUSD base units of sponsor expenditure and provider principal, zero routing fee, and product verification. The prior launcher integration remains available for its existing cases.

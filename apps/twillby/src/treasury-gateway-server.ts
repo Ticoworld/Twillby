@@ -30,9 +30,13 @@ if(dedicatedChannel&&(!hostedConfig||process.env.TWILLBY_GATEWAY_COMMERCE_CHANNE
 if(asset&&(hostedConfig||dedicatedChannel||process.env.TWILLBY_GATEWAY_REWARD_CHANNEL||
  process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL||process.env.TWILLBY_GATEWAY_COMMERCE_CHANNELS))
  throw Error('UDT treasury requires one pinned sponsored route');
+const admittedRelay=process.env.TWILLBY_GATEWAY_ADMITTED_PUDGE_RELAY;
+if(admittedRelay&&(!asset||network.code!=='pudge-testnet'||process.env.NODE_ENV!=='production'||process.env.TWILLBY_PUBLIC_ACCESS!=='explicit-testnet-only'))throw Error('Public relay requires explicit Pudge UDT deployment');
 const routedUdt=process.env.TWILLBY_GATEWAY_QUALIFICATION_RELAY;
 if(routedUdt&&(process.env.NODE_ENV!=='test'||process.env.TWILLBY_TEST_DATABASE!=='1'||process.env.PGDATABASE!=='twillby_gate_test'))throw Error('Pinned relay requires the isolated qualification ledger');
-const legacySponsor=new NativeFiberTreasury(rpc,dedicatedChannel||required('TWILLBY_GATEWAY_SPONSOR_CHANNEL'),dedicatedChannel?hostedConfig.lspKey:required('TWILLBY_GATEWAY_PROVIDER_KEY'),asset?async()=>'0':reserved,network.currency,asset,routedUdt?JSON.parse(routedUdt):undefined);
+if(admittedRelay&&routedUdt)throw Error('Configure one relay authority');
+const relayPolicy=admittedRelay||routedUdt;
+const legacySponsor=new NativeFiberTreasury(rpc,dedicatedChannel||required('TWILLBY_GATEWAY_SPONSOR_CHANNEL'),dedicatedChannel?hostedConfig.lspKey:required('TWILLBY_GATEWAY_PROVIDER_KEY'),asset?async()=>'0':reserved,network.currency,asset,relayPolicy?JSON.parse(relayPolicy):undefined);
 const firstCommerceChannel=process.env.TWILLBY_GATEWAY_COMMERCE_CHANNEL;
 const additionalCommerceChannels=process.env.TWILLBY_GATEWAY_COMMERCE_CHANNELS;
 if(additionalCommerceChannels&&!firstCommerceChannel)throw Error('Additional commerce channels require a primary commerce channel');
