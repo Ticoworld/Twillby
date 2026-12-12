@@ -107,7 +107,7 @@ const lines = {
     : 'Twillby has not reported a settled payment.',
 };
 const statusLines = (ok, review) => ({verified: lines.verified(ok), paid: lines.paid(review)});
-const pollScript = `(function(){function tick(){fetch('/repair/status',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;
+const pollScript = `(function(){function tick(){fetch('/repair/status',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error('Status unavailable');return r.json()}).then(function(d){
 document.getElementById('rv').textContent=d.verified;document.getElementById('rp').textContent=d.paid;
 if(d.done){document.getElementById('rs').textContent='';return}
 setTimeout(tick,3000)}).catch(function(){setTimeout(tick,6000)})}
