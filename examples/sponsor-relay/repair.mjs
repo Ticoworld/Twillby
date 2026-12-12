@@ -116,7 +116,7 @@ ${notice ? `<p class="status" role="status">${escape(notice)}</p>` : ''}
 ${result ? `<p>Ridge North <strong>${result.north ?? 'missing'}</strong> · Ridge South <strong>${result.south ?? 'missing'}</strong></p><ul>${result.checks.map(check => `<li><strong>${check.passed ? 'Pass' : 'Fail'}</strong> · ${check.name}</li>`).join('')}</ul>` : ''}
 </section>
 <section><h2>Sponsored review status</h2><p>${outcome ? 'Relay verified the repair and Twillby recorded the outcome.' : 'Awaiting an accepted verification from Relay.'}</p>
-<p>${paid ? 'Twillby reports a settled payment for this case.' : 'Twillby has not reported a settled payment.'}</p>
+<p>${paid ? 'Twillby reports a settled payment for this case.' : progress?.product_review_status === 'paid_without_verification' ? 'Twillby reports payment without recorded product approval. Contact the sponsor.' : 'Twillby has not reported a settled payment.'}</p>
 <p><a href="/repair">Refresh review status</a></p></section><p><a href="/">Back to the Relay sandbox</a></p>
 </main></html>`;
 }

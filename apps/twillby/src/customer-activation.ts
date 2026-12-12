@@ -263,6 +263,7 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
      LEFT JOIN commerce_agreements a ON a.id=l.agreement_id AND a.funding='sponsored'
      WHERE c.id=$1 GROUP BY c.id,o.observed_at`,[existing.caseId])).rows[0];
     const productReview=(await client.query(`SELECT CASE
+      WHEN u.state='settled' AND u.decision IS DISTINCT FROM 'settle' THEN 'paid_without_verification'
       WHEN u.state='settled' THEN 'settled'
       WHEN u.state='failed' OR (u.id IS NULL AND a.state IN ('finished','failed')) THEN 'unpaid'
       WHEN u.decision='settle' THEN 'settling'
