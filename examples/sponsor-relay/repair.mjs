@@ -126,15 +126,15 @@ function shownPolicy(raw) {
   return initialPolicy;
 }
 
-const REPAIRED = {inventoryKey: ['shop', 'warehouse', 'sku'], receiptKey: ['shop', 'warehouse', 'id'], eventTypes: ['inventory.snapshot'], revision: 'increasing'};
 export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result, notice, progress, nonce}) {
   const outcome = progress?.verified_at;
   const review = progress?.product_review_status;
   const live = !!nonce && !['settled', 'unpaid'].includes(review);
   const fixed = result?.passed === true || !!outcome;
-  // Coming back to a case Relay has already verified: show the repaired shelves, not the original fault.
+  // Coming back to a case Relay has already verified: Relay does not keep the verified configuration, so say so and show only what the record proves.
   const restored = fixed && !result;
-  if (restored) raw = JSON.stringify(REPAIRED, null, 2);
+  const when = outcome ? new Date(outcome) : null;
+  const whenText = when && !Number.isNaN(when.getTime()) ? when.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'earlier';
   const policy = shownPolicy(raw);
   const steps = repairSteps(baseline, policy);
   const pill = review === 'settled' ? ['good', 'Fixed, verified and paid'] : fixed ? ['good', 'Fix verified'] : ['bad', 'Shoppers see the wrong stock'];
@@ -142,7 +142,7 @@ export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result
   const status = statusLines(outcome, review);
   const checks = result ? result.checks.map(c => `<li class="${c.passed ? 'ok' : 'bad'}"><span class="ic" aria-hidden="true">${c.passed ? '✓' : '✕'}</span><span><strong>${c.passed ? 'Pass' : 'Fail'}</strong> · ${esc(c.name)}</span></li>`).join('')
     : SCOPE.map(n => restored ? `<li class="ok"><span class="ic" aria-hidden="true">✓</span><span><strong>Pass</strong> · ${esc(n)}</span></li>` : `<li><span class="ic" aria-hidden="true">○</span><span>${esc(n)}</span></li>`).join('');
-  const verdict = restored ? ['good', 'Relay verified the repair earlier in this case.'] : !result ? ['', 'Not run yet. Replay and verify to see where you stand.'] : result.passed ? ['good', 'Relay verified the repair.'] : ['bad', 'Not ready: ' + result.checks.filter(c => !c.passed).length + ' of ' + result.checks.length + ' checks fail.'];
+  const verdict = restored ? ['good', 'Relay verified the repair on ' + whenText + '.'] : !result ? ['', 'Not run yet. Replay and verify to see where you stand.'] : result.passed ? ['good', 'Relay verified the repair.'] : ['bad', 'Not ready: ' + result.checks.filter(c => !c.passed).length + ' of ' + result.checks.length + ' checks fail.'];
   const policyJs = `var cfg=document.getElementById('config'),bd=document.getElementById('builder');bd.hidden=false;
 function read(){var p={inventoryKey:[],receiptKey:[],eventTypes:[],revision:'arrival'};bd.querySelectorAll('input[type=checkbox]:checked').forEach(function(i){p[i.dataset.g].push(i.value)});var r=bd.querySelector('input[type=radio]:checked');if(r)p.revision=r.value;return p}
 function ok(p){return p&&p.inventoryKey&&p.inventoryKey.length&&p.receiptKey&&p.receiptKey.length&&p.eventTypes&&p.eventTypes.length&&(p.revision==='arrival'||p.revision==='increasing')}
@@ -154,7 +154,7 @@ cfg.addEventListener('input',function(){try{var p=JSON.parse(cfg.value);if(ok(p)
 <title>Inventory cutover | Relay sandbox</title><style>${pageCss}${theatreCss}</style>
 <body><div class="rl"><div class="rl-top"><span class="rl-mark">${markSvg}Relay</span><span class="rl-store">Ridge Outfitters</span><span class="rl-pill ${pill[0]}">${pill[1]}</span></div>
 <p class="rl-kick">Repair a multi-warehouse inventory cutover</p><h1>Inventory sync broke after the warehouse cutover</h1>
-<p class="rl-impact" data-live>${esc(impact(LOCS, steps[steps.length - 1].shelf, 'pairs of BOOT-41'))}</p>
+<p class="rl-impact" data-live>${esc(restored ? 'Resolved. Relay verified a repair for this case on ' + whenText + '. The replay below is the original incident; the configuration that was verified is not kept on this page.' : impact(LOCS, steps[steps.length - 1].shelf, 'pairs of BOOT-41'))}</p>
 ${theatre({locs: LOCS, steps, rows: baseline, unit: 'pairs of BOOT-41', nonce, kind: 'repair', policyJs: nonce ? policyJs : ''})}
 <div class="rl-lane"><div><form class="rl-card" action="/repair" method="post"><h2><span class="rl-n">1</span>Fix it yourself</h2>
 <p class="rl-sub">Choose how Relay reads deliveries. The storefront above changes as you choose.</p>

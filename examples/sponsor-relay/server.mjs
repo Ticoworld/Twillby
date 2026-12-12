@@ -381,8 +381,6 @@ export function referenceApp(config, readiness) {
       catch{notice='Support status is temporarily unavailable. You can still run the inventory replay.';}
     }
     const receipt = publicTrial ? trialReceipt(progress) : null;
-    // Returning to a case Relay has already verified: show the repaired shelves and passing checks, not the original fault.
-    if(!result&&progress?.verified_at&&!publicTrial){policy={deduplicate:'event',ordering:'revision',eventFilter:'updates'};result=verifyInventory(policy);}
     const selected = (field, value) => policy?.[field] === value ? ' selected' : '';
     const homeSteps=replaySteps(deliveries,policy??DEFAULT_POLICY);
     const status=progress?(progress.accepted?'Sponsored access accepted':progress.closed?'Invitation closed':'Invitation issued'):'';

@@ -268,13 +268,16 @@ test('the replay display agrees with the real verifiers for every policy', async
   }
 });
 
-test('returning to an already verified repair shows the repaired shelves and passing checks', async () => {
+test('returning to an already verified repair is shown as a dated historical outcome, not a invented configuration', async () => {
   const {repairPage} = await import('./repair.mjs');
   const back = repairPage({progress: {verified_at: '2026-12-12T18:42:30Z', product_review_status: 'settled'}});
   assert.match(back, /Fixed, verified and paid/);
-  assert.match(back, /Relay verified the repair earlier in this case/);
+  assert.match(back, /Relay verified a repair for this case on 2026-12-12 18:42 UTC/);
+  assert.match(back, /configuration that was verified is not kept on this page/);
+  assert.match(back, /Relay verified the repair on 2026-12-12 18:42 UTC/);
   assert.doesNotMatch(back, /Not run yet/);
   assert.match(back, /<strong>Pass<\/strong>/);
+  assert.match(back, /&quot;inventoryKey&quot;: \[\s*&quot;sku&quot;\s*\]/, 'the editable box starts from the original configuration');
   const fresh = repairPage({});
   assert.match(fresh, /Not run yet/);
   assert.match(fresh, /Shoppers see the wrong stock/);
