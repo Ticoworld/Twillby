@@ -183,14 +183,14 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     }
     if (url.endsWith('/session')) {
       requestKey = body.requestKey;
-      assert.match(body.issue, /warehouse boundaries/);
+      assert.match(body.issue, /Relay replay result/);
       return Response.json({url:twillby + '/app/sponsored#handoff=' + 'g'.repeat(43)});
     }
     assert.match(url, /\/handoff\/milestone$/);
     assert.equal(body.caseId, 'repair-case');
     assert.equal(body.requestKey, requestKey);
     assert.equal(body.purpose, 'product_review');
-    assert.match(body.evidence, /reordered warehouse replays/);
+    assert.match(body.evidence, /reordered warehouse replays|reordered replay/);
     events.push(body);
     if (!delivered) return Response.json({error:'Product review is awaiting delivery'}, {status:409});
     verified = true;
@@ -213,10 +213,10 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     cookie = access.headers.get('set-cookie').split(';')[0];
     assert.equal((await request('/resume')).headers.get('location'),'/repair');
     assert.match(await (await request('/repair')).text(), /Repair a multi-warehouse inventory cutover/);
-    assert.equal((await request('/help',{})).status,303);
 
     const baseline = {inventoryKey:['sku'],receiptKey:['id'],eventTypes:['inventory.snapshot','catalog.updated'],revision:'arrival'};
     assert.match(await (await repair(baseline)).text(), /Some replay checks failed/);
+    assert.equal((await request('/help',{})).status,303);
     assert.match(await (await repair({...good,receiptKey:['warehouse','id']})).text(), /Some replay checks failed/);
     assert.equal((await repair({...good, script:'throw new Error()'})).status,400);
     assert.equal(events.length,0);
@@ -228,7 +228,7 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     assert.doesNotMatch(early,/Twillby reports a settled payment/);
     delivered = true;
     const success = await (await repair(good)).text();
-    assert.match(success,/Relay verified the repair and Twillby recorded the outcome/);
+    assert.match(success,/All replay checks passed and Relay reported the result to Twillby/);
     assert.doesNotMatch(success,/Twillby reports a settled payment/);
     await repair(good);
     assert.deepEqual(events,[events[0],events[0],events[0]]);

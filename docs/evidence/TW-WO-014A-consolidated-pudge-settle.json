@@ -1,0 +1,38 @@
+{
+  "network": "pudge-testnet",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "channelId": "0x9ad48a9f1c4ba15b8ee88777878b7b81fcbe7f8462a798de435047f6d20149c8",
+  "outcomes": [
+    {
+      "outcome": "settle",
+      "caseId": "060719dc-48cf-4544-bb0e-e15d89abe522",
+      "agreementId": "1fcb2f37-ef78-480d-b287-4b9aa36b06c2",
+      "hash": "0x54241fdeb13e9c73f084f207f2dd0bc357922481ba821fde8c3b798d46ec0c38",
+      "payer": "Success",
+      "receiver": "Paid",
+      "reserved": "0",
+      "receipt": {
+        "caseId": "060719dc-48cf-4544-bb0e-e15d89abe522",
+        "settlementAssetId": "udt:e4dde18b9750f39605ec090305755de1ed087bec62c746c1277f573a83e545c0",
+        "providerPrincipalUnits": "1000000",
+        "routingFeeUnits": "0",
+        "sponsorExpenditureUnits": "1000000",
+        "settledPayments": 1,
+        "pendingPayments": 0,
+        "failedPayments": 0,
+        "payoutStatus": "settled",
+        "productOutcome": {
+          "status": "verified",
+          "verifiedAt": "2026-12-12T12:22:09.704Z"
+        }
+      }
+    }
+  ],
+  "duplicateReports": 2,
+  "interruptedBeforeRelease": true,
+  "settlementAcknowledgementLost": true,
+  "workerRestartRecovery": true,
+  "providerPrincipal": "1000000",
+  "campaignSpent": "1000000",
+  "campaignReserved": "0"
+}
