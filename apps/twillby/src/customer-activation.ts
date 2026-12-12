@@ -276,7 +276,7 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
     return {accepted:existing.accepted,closed:existing.revoked||existing.scoped_revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,settlement_asset,
      cost_per_verified_milestone_shannons:progress.verified_at?progress.spent_shannons:null,
      ...(productReview?{product_review_status:productReview.status}:{}),
-     ...(existing.scoped?{sponsored_session:true}:{})};
+     ...(existing.scoped?{sponsored_session:true,session_issue:existing.issue}:{})};
    }
    const progress=(await client.query(`SELECT
     COALESCE(sum(a.spent_shannons),0)::text AS spent_shannons,

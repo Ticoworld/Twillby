@@ -337,7 +337,7 @@ export function referenceApp(config, readiness) {
           }
           if(isTrial(key)&&!prior&&Date.now()>=Date.parse(trial.endsAt)){const d=page(410,'The public trial has ended','The free sponsored trial closed before help was opened, so nothing was charged. You can still replay the webhook deliveries on the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(linkLocal(d.html));}
           const scoped=isRepair(key)||isTrial(key)||prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
-          const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:isRepair(key)?repairIssueFor(key):ISSUE},credential)
+          const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:prior?.session_issue ?? (isRepair(key)?repairIssueFor(key):ISSUE)},credential)
             :await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
               ...(isJudge?{inviteThrough:judge.endsAt}:{})},credential);
           const target=new URL(handoff.url);
