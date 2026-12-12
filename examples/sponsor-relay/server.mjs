@@ -58,6 +58,10 @@ export function verifyInventory({deduplicate,ordering,eventFilter}) {
 
 export function referenceApp(config, readiness) {
   const origin = new URL(config.origin).origin;
+  const prefix = config.practicePath === true ? '/practice' : '';
+  const cookieName = prefix ? '__Host-relay-practice' : '__Host-relay';
+  const practiceSite = config.practiceSite ? referenceApp({...config, ...config.practiceSite, practiceSite: undefined, practicePath: true}, readiness) : null;
+  const linkLocal = html => prefix ? html.replace(/(action|href)="\/(?![\/])/g, '$1="'+prefix+'/') : html;
   const twillby = new URL(config.twillby).origin;
   if (!origin.startsWith('https://') || !twillby.startsWith('https://') ||
       !opaque.test(config.sponsorSecret) || !opaque.test(config.cookieKey) ||
@@ -188,13 +192,19 @@ export function referenceApp(config, readiness) {
     res.setHeader('Referrer-Policy','same-origin');
     res.setHeader('Content-Security-Policy',`default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${twillby}; frame-ancestors 'none'; base-uri 'none'`);
     res.setHeader('X-Content-Type-Options','nosniff');
-    const path = new URL(req.url,origin).pathname;
+    const requestedPath = new URL(req.url,origin).pathname;
+    if(practiceSite && (requestedPath==='/practice'||requestedPath.startsWith('/practice/'))){
+      practiceSite.emit('request',req,res);
+      return;
+    }
+    if(prefix && requestedPath!==prefix && !requestedPath.startsWith(prefix+'/')){res.writeHead(404);return res.end();}
+    const path = requestedPath.slice(prefix.length)||'/';
     if (req.method === 'GET' && path === '/health') {
       const ready = readiness ? await readiness().catch(() => false) : true;
       res.writeHead(ready ? 200 : 503);
       return res.end(ready ? 'ok' : 'unavailable');
     }
-    const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-relay=([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})(?:;|$)/);
+    const cookie = req.headers.cookie?.match(new RegExp('(?:^|;\\s*)'+cookieName+'=([A-Za-z0-9_-]{43})\\.([A-Za-z0-9_-]{43})(?:;|$)'));
     let key = cookie && equal(cookie[2],mac('cookie:'+cookie[1])) && (allowed.has(cookie[1]) || isTrial(cookie[1])) ? cookie[1] : undefined;
     let notice = '', result = null, progress = null, benefitProgress = null;
     let policy = null;
@@ -230,17 +240,17 @@ export function referenceApp(config, readiness) {
         }
         const fields=new URLSearchParams(body);
         if(path==='/trial' && trial){
-          if(Date.now()>=Date.parse(trial.endsAt)){const d=page(410,'The public trial has ended','The free sponsored trial is closed. You can still configure and replay the webhook consumer here. If you were given a private tester pass, open the sandbox and enter it under sponsored help.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(d.html);}
+          if(Date.now()>=Date.parse(trial.endsAt)){const d=page(410,'The public trial has ended','The free sponsored trial is closed. You can still configure and replay the webhook consumer here. If you were given a private tester pass, open the sandbox and enter it under sponsored help.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(linkLocal(d.html));}
           if(!key){
             key=claimTrial(client);
-            if(!key){const d=page(409,'No trial place available','Either every public place has been claimed, or this connection has already used its share. Nothing was charged. If you were given a private tester pass, enter it under sponsored help on the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(d.html);}
-            res.setHeader('Set-Cookie','__Host-relay='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
+            if(!key){const d=page(409,'No trial place available','Either every public place has been claimed, or this connection has already used its share. Nothing was charged. If you were given a private tester pass, enter it under sponsored help on the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(linkLocal(d.html));}
+            res.setHeader('Set-Cookie',cookieName+'='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
           }
-          res.writeHead(303,{Location:'/resume'});
+          res.writeHead(303,{Location:prefix+'/resume'});
           return res.end();
         }else if(path==='/access'){
           key=cases.get(mac('access:'+fields.get('code')));
-          if(key)res.setHeader('Set-Cookie','__Host-relay='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
+          if(key)res.setHeader('Set-Cookie',cookieName+'='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
           notice=key?'Your sponsored test access is ready.':'This tester code is unavailable.';
         }else if(path==='/help' && key){
           if (key===benefitKey || practiceVisitor) {
@@ -259,7 +269,7 @@ export function referenceApp(config, readiness) {
             res.writeHead(410);
             return res.end('Judge access has ended');
           }
-          if(isTrial(key)&&!prior&&Date.now()>=Date.parse(trial.endsAt)){const d=page(410,'The public trial has ended','The free sponsored trial closed before help was opened, so nothing was charged. You can still replay the webhook deliveries on the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(d.html);}
+          if(isTrial(key)&&!prior&&Date.now()>=Date.parse(trial.endsAt)){const d=page(410,'The public trial has ended','The free sponsored trial closed before help was opened, so nothing was charged. You can still replay the webhook deliveries on the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(linkLocal(d.html));}
           const scoped=isTrial(key)||prior?.sponsored_session===true||(!prior&&config.sponsoredSessions===true);
           const handoff=scoped?await sponsor('/session',{requestKey:key,subject:mac('subject:'+key),issue:ISSUE},credential)
             :await sponsor('',prior&&!prior.case_id?{requestKey:key}:{requestKey:key,issue:ISSUE,
@@ -302,9 +312,10 @@ export function referenceApp(config, readiness) {
     const selected = (field, value) => policy?.[field] === value ? ' selected' : '';
     const status=progress?(progress.accepted?'Sponsored access accepted':progress.closed?'Invitation closed':'Invitation issued'):'';
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
-    res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relay | Inventory sync sandbox</title>
+    res.end(linkLocal(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relay | Inventory sync sandbox</title>
 <style>body{background:#f0f5f7;color:#132d38;font:16px system-ui;margin:0}header{background:#143440;color:#fff;padding:20px max(20px,calc((100vw - 720px)/2));font-weight:700}main{max-width:720px;margin:auto;padding:28px 20px 48px}section{background:#fff;border:1px solid #cbdde4;border-radius:16px;padding:22px;margin:16px 0}h1{font-size:clamp(32px,7vw,54px);margin:.4em 0}h2{margin-top:0}label,input,button,select{display:block}input,button,select{box-sizing:border-box;padding:12px;border-radius:8px;font:inherit}input,select{width:100%;border:1px solid #71929e;margin:8px 0}button{background:#155b60;color:#fff;border:0;cursor:pointer}ol.steps{padding-left:22px;display:grid;gap:6px}details.pass{margin-top:14px;color:#4b6a75}details.pass summary{cursor:pointer;font-size:14px}details.pass form{margin-top:8px}code{background:#e6f0f1;padding:4px 8px;border-radius:5px}pre{white-space:pre-wrap}.state{padding:10px;background:#e7f4ef;border-radius:8px}a{color:#075f69}</style>
 <header>Relay · Developer sandbox</header><main><h1>Make inventory sync reliable</h1><p>A retailer is about to turn on stock sync. The webhook handler overwrites newer inventory with older deliveries and writes the same event twice. Configure the consumer policy and replay the deliveries before launch.</p>
+${practiceSite?'<p><a href="/practice/">Try the Relay Practice Store</a></p>':''}
 ${notice?`<p class="state" role="status">${escape(notice)}</p>`:''}
 ${!practice && !key && trial && Date.now()<Date.parse(trial.endsAt) ? '<p><a href="#sponsored-help">Start the free sponsored trial</a></p>' : ''}
 ${practice ? `<section aria-label="Practice business"><h2>Relay Practice Store</h2><p>Fix the store’s inventory replay. Relay checks all six results and records one qualifying activity for this browser. Return here to use your benefit when it unlocks. Services settle in test funds over Fiber.</p>${!key && Date.now()<Date.parse(trial.endsAt) ? '<form action="/trial" method="post"><button>Join the practice business</button></form>' : ''}</section>` : ''}
@@ -324,7 +335,7 @@ ${!practice && !key && trial && Date.now()<Date.parse(trial.endsAt) ? (()=>{cons
 ${key?`${!publicTrial || receipt?.paidAgreements ? `<form action="/help" method="post"><button>${progress?'Reopen Twillby':'Request sponsored help'}</button></form>` : ''}<p><small>Your place is saved in this browser for 7 days. Come back with the same browser to continue where you left off.</small></p>`:
 '<details class="pass"><summary>I have a private tester pass</summary><form action="/access" method="post"><label for="code">Tester access code</label><input id="code" name="code" type="password" required maxlength="128" autocomplete="off"><button>Unlock sponsored help</button></form></details>'}
 ${key && (judgeKeys.has(key) || isTrial(key))?'<p>Your pass covers the Inventory Webhook Recovery Guide. Open it in Twillby, then apply its recovery steps here.</p>':''}
-<p><small>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB, which has no monetary value. <a href="${twillby}/?evidence">See what Twillby has actually settled, and what is still unvalidated.</a></small></p></section>`}</main></html>`);
+<p><small>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB, which has no monetary value. <a href="${twillby}/?evidence">See what Twillby has actually settled, and what is still unvalidated.</a></small></p></section>`}</main></html>`));
   });
 }
 
