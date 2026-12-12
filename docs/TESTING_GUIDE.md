@@ -1,57 +1,67 @@
 # Testing guide
 
-Twillby is a business-funded customer-success product on Fiber. A business pays only when a verified outcome happens. Three people take part: a **customer** who is stuck, an **expert** who fixes it, and the **business** that funds the help.
+Twillby is a business-funded customer-success product on Fiber. A business pays only when a verified outcome happens. Three people take part: a **customer** who is stuck, an **expert** who helps, and the **business** that funds the help.
 
-Three separate accounts are needed. The product has no role switcher, so use three browser profiles (or one normal window and two private windows).
+Hosted candidate (build 34faa78):
+- Twillby: https://twillby-founder.getmatterkeep.com/
+- Relay, the demo product the customer is stuck in: https://twillby-founder-relay.getmatterkeep.com/
 
-Placeholders in `<angle brackets>` come from the hosted candidate and the submission notes. Invitation codes are never published.
+All payments use Pudge test CKB, which has no monetary value.
 
-## Founder walkthrough (about 15 minutes)
+## Who needs what
 
-Do this once on a laptop and once on a phone.
+| Role | Account | Wallet |
+|---|---|---|
+| Customer | None. No sign-up and no email address. | None |
+| Expert | Provisioned separately for each tester. Sign in at Twillby. | Provided with the account |
+| Business | Provisioned separately for each tester. Sign in at Twillby. | Provided with the account |
 
-**1. Customer (profile A)**
-1. Open the Relay sandbox at `<relay-url>` and enter the invitation code.
-2. Press **Replay and verify**. It should fail several checks. That is the broken state.
-3. Press **Open sponsored expert help in Twillby**. It should show a zero price for you, a clear problem title and your replay failures.
-4. Press **Request**, then **Send to the expert**. It should say the request is waiting for an expert.
+Use separate browser profiles (or a private window) for each role so the identities stay separate. There is no role switcher.
 
-**2. Expert (profile B, a different account)**
-1. Sign in at `<twillby-url>` as the expert, open **Expert desk** and open the new case.
-2. Check that the problem, the customer's configuration and the replay results are visible.
-3. Write the cause and the fix, accept the terms and publish the review.
+Invitation codes and expert and business logins are given out separately and are never written in this repository.
+
+## Founder walkthrough (about 15 minutes, once on a laptop and once on a phone)
+
+**1. Customer (no sign-in)**
+1. Open the Relay link and press **Replay deliveries**. It should say "Not yet" with several failing checks.
+2. In **Stuck? Get expert help**, start the free trial (enter the invitation code if asked) and open Twillby from Relay.
+3. Twillby should show "You pay 0 CKB", the problem and the services the business approved. Choose **Request** for the replay review, then wait for the expert.
+
+**2. Expert (provisioned account, second profile)**
+1. Sign in at Twillby and open the **Expert desk**. The expert should be available before the customer asks.
+2. Open the case, read the problem and write the cause and fix. Accept the terms and publish within the time shown on the request.
 
 **3. Back to the customer**
 1. The delivery appears without a reload.
-2. Copy the fix into Relay and press **Replay and verify**.
-3. The Relay status line should change to "Twillby reports a settled payment" on its own. Nothing was paid before verification passed.
+2. Apply it in Relay and press **Replay deliveries**. Every check should pass.
+3. Relay's status line moves to a settled payment on its own. Nothing is paid before Relay's check passes.
 
-**4. Business (profile C)**
-1. Sign in as the business and open **Business**, then **Outcomes**.
-2. Check that the verified outcome, the spend and the cost per resolution match what you saw above.
+**4. Business (provisioned account, third profile)**
+1. Sign in and open **Business**, then **Outcomes**.
+2. Check that the verified outcome, the spend and the cost per resolution match what you saw.
 
 **Also try**
-- Submit a configuration that still fails: the status should stay unpaid.
-- After delivery, press **Cancel the review** before verifying: nothing is paid.
-- Close the tab midway and come back: the case should still be where you left it.
+- A fix that still fails: nothing is paid.
+- **Cancel the review** after delivery: nothing is paid.
+- Close the tab midway and return: the case is where you left it.
+
+Reviews have a short delivery and verification window (up to five minutes), so have the expert ready before you start. If it runs out, the review ends unpaid and the trial place is used.
 
 ## Independent tester instructions
 
-You are being asked to use the product, not to be kind to it. Please do not share the invitation code. Each code allows limited trial places, so do not repeat the journey more than needed.
+Please do not share the invitation code or login details. Trial places are limited, so do not repeat the journey more than you need to.
 
-1. Follow steps 1 to 3 above with two accounts you create yourself (customer and expert). Use real email addresses you control.
-2. Note the time each step takes and anything that made you stop and wonder what to do.
-3. Try one failure path (a fix that does not pass).
-4. Report:
-   - the page and device (browser, desktop or phone)
-   - what you expected and what happened
-   - a screenshot if possible
+1. Take the customer role first. You need no account.
+2. Use the expert or business login you were given for the other roles.
+3. Note how long each step takes and anywhere you were unsure what to do.
+4. Try one failure path.
+5. Report the page and device, what you expected, what happened, and a screenshot if possible.
 
-Out of scope: load testing, attempting to bypass payment, and anything touching other people's accounts.
+Out of scope: load testing, attempting to bypass payment, anything touching other people's accounts.
 
 ## What counts as a defect
 
-- A control that does nothing, a page that needs a manual refresh to show new state, or text that contradicts what happened (for example claiming a payment before verification).
-- Text cut off or unreachable on a phone screen.
+- A control that does nothing, a page that needs a refresh to show new state, or text that contradicts what happened (for example claiming a payment before verification).
+- Text cut off or unreachable on a phone.
 
-Layout opinions and new feature ideas are welcome but belong in a separate list.
+Opinions on layout and ideas for new features are welcome, but keep them in a separate list.
