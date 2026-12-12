@@ -8,6 +8,8 @@ import {invitePreview, type InvitePreview} from './activation.js';
 import {HeroScene, Layers, Limits, OutcomeSample, Reveal, RoleArt, StepArt} from './landing-visuals.js';
 import './landing.css';
 
+const relayDemoUrl = import.meta.env.VITE_TWILLBY_RELAY_DEMO_URL || 'https://twillby-relay.getmatterkeep.com/';
+
 type Preview = {name: string; offers: {title: string; brief: string; kind: keyof typeof kindInfo; amount: string; unitSeconds: number}[]};
 
 
@@ -49,7 +51,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
           <p className="lede">Pay for the help, guides and benefits that welcome customers, get them to their first result and bring them back. They pay nothing, and your own product reports the result.</p></>}
           <div className="row wrap">
             <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : pass ? 'Create my account' : invited ? 'Accept and describe my problem' : desk ? 'Create an expert account' : founderDesk ? 'Create an account to start' : 'Fund customer help'}</Button>
-            {invited || pass ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try the Relay demo</a>}
+            {invited || pass ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href={relayDemoUrl} rel="noreferrer">Try the Relay demo</a>}
           </div>
           {!invited && !pass && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Customers never need a wallet.</p>}
                   </div>
@@ -131,7 +133,7 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
         <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
         <a className="btn line" href={CHAPTERS[0].path}>Follow one rescue, start to finish</a>
       </div>
-      <p className="small muted lp-tourline" style={{['--d' as string]: 2, margin: '2px 0 0'}}>No sign-up needed. Four screens on sample data: <a className="link" href={CHAPTERS[0].path}>the customer</a>, <a className="link" href={CHAPTERS[1].path}>the expert</a>, <a className="link" href={CHAPTERS[2].path}>the business</a> and <a className="link" href={CHAPTERS[3].path}>the customer coming back</a>. Or <a className="link" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">try it live in a demo product</a>.</p>
+      <p className="small muted lp-tourline" style={{['--d' as string]: 2, margin: '2px 0 0'}}>No sign-up needed. Four screens on sample data: <a className="link" href={CHAPTERS[0].path}>the customer</a>, <a className="link" href={CHAPTERS[1].path}>the expert</a>, <a className="link" href={CHAPTERS[2].path}>the business</a> and <a className="link" href={CHAPTERS[3].path}>the customer coming back</a>. Or <a className="link" href={relayDemoUrl} rel="noreferrer">try it live in a demo product</a>.</p>
       <ul className="lp-trust" style={{['--d' as string]: 3}}>
         {['Customers pay nothing', 'Experts paid for delivered work', 'Your product confirms the result', 'You cap what you spend'].map(t => <li key={t}><Icon name="check" size={16} fill={false} />{t}</li>)}
       </ul>
@@ -211,7 +213,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
       <Reveal className="lp-head"><h2 id="lp-roles">Three sides. One loop.</h2></Reveal>
       <div className="lp-roles">
         <Reveal as="article" className="lp-role t1"><span className="lp-art"><RoleArt role="team" /></span><h3>Businesses</h3><p>Rescue stuck customers, then keep them with benefits you fund. You see what it cost and what it achieved.</p><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button></Reveal>
-        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Get unstuck with help the business pays for. You pay nothing and need no wallet.</p><a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try it as a customer</a></Reveal>
+        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Get unstuck with help the business pays for. You pay nothing and need no wallet.</p><a className="btn line" href={relayDemoUrl} rel="noreferrer">Try it as a customer</a></Reveal>
         <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><RoleArt role="expert" /></span><h3>Experts and providers</h3><p>Get paid for the work you deliver by the businesses whose customers you help.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
       </div>
     </section>
@@ -232,7 +234,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
 function Footer({start}: {start: (signIn: boolean) => void}) {
   return <footer className="lp-foot">
     <Logo size={24} />
-    <nav aria-label="Footer"><a href="/sponsor-integration.md">Integration guide</a><a href="/?evidence">Evidence</a><a href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Relay demo</a><a href="/app/provider">For experts</a><button type="button" onClick={() => start(true)}>Sign in</button></nav>
+    <nav aria-label="Footer"><a href="/sponsor-integration.md">Integration guide</a><a href="/?evidence">Evidence</a><a href={relayDemoUrl} rel="noreferrer">Relay demo</a><a href="/app/provider">For experts</a><button type="button" onClick={() => start(true)}>Sign in</button></nav>
     <p>Pudge testnet · test funds only</p>
   </footer>;
 }
