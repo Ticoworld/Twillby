@@ -1,0 +1,16 @@
+import {chromium} from 'playwright-core';
+const R='https://localhost:19035',APP='http://127.0.0.1:18969',out=process.env.OUT,code=process.env.CODE,vn=process.env.VN??'d';
+const vp=vn==='m'?{width:390,height:844}:{width:1280,height:900};
+const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const ctx=await b.newContext({viewport:vp,ignoreHTTPSErrors:true,reducedMotion:'reduce'});
+const p=await ctx.newPage();p.setDefaultTimeout(30000);
+p.on('response',async r=>{if(r.status()>=400)console.log('  HTTP',r.status(),r.request().method(),r.url().replace(/^.*?\/api/,'/api'),(await r.text().catch(()=>'')).slice(0,200));});
+const shot=async n=>{await p.waitForTimeout(700);await p.screenshot({path:`${out}/${n}-${vn}.png`,fullPage:true});};
+const say=async l=>console.log('== '+l+' '+p.url().replace(/#.*/,'')+'\n'+(await p.locator('body').innerText()).replace(/\n+/g,' | ').slice(0,1400));
+await p.goto(R+'/');await shot('01-relay-entry');
+await p.locator('details.pass summary').click();await p.locator('#code').fill(code);await shot('02-code');
+await p.getByRole('button',{name:'Use invitation'}).click();await p.waitForLoadState('networkidle');await say('after code');await shot('03-after-code');
+await p.getByRole('button',{name:'Open sponsored expert help in Twillby'}).click();await p.waitForURL(u=>u.href.startsWith(APP),{timeout:30000});await p.waitForTimeout(2500);await say('twillby handoff');await shot('04-twillby-case');
+await p.getByRole('button',{name:'Request'}).click();await p.waitForTimeout(2500);await say('after request');await shot('05-request');
+console.log(await p.locator('button,input,textarea,label').allInnerTexts());
+await b.close();
