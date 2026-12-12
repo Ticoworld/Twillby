@@ -55,12 +55,16 @@ export class CommercialProviderService {
  async prepare(input:any){
   if(!uuid(input?.id)||!uuid(input.agreementId)||!Number.isInteger(input.sequence)||input.sequence<1)throw Error('Invalid charge unit');
   const agreement=(await this.pool.query('SELECT * FROM provider_commerce_agreements WHERE id=$1',[input.agreementId])).rows[0];if(!agreement||agreement.settlement_asset_id!==this.assetId||input.amount!==agreement.rate_shannons||input.sequence>agreement.max_units)throw Error('Charge violates published service terms');
+  const external=agreement.authority==='product_verifier';
+  if(external ? !/^0x[0-9a-f]{64}$/.test(input.externalPaymentHash??'') : input.externalPaymentHash!==undefined)
+   throw Error('Invalid verifier payment hash');
   const old=(await this.pool.query('SELECT * FROM provider_commerce_units WHERE id=$1',[input.id])).rows[0];
   if(!old){
    if(agreement.stopped_at)throw Error('Provider session stopped');
    if(agreement.kind==='session'&&Number(agreement.active_milliseconds)<input.sequence*agreement.unit_seconds*1000)throw Error('Consumption not independently observed');
-   const preimage=randomBytes(32),paymentHash='0x'+hash(preimage);
-   const sealed=agreement.kind==='review'?this.vault.seal(preimage,input.id+paymentHash):null;
+   const preimage=external?Buffer.alloc(0):randomBytes(32);
+   const paymentHash=external?input.externalPaymentHash:'0x'+hash(preimage);
+   const sealed=agreement.kind==='review'&&!external?this.vault.seal(preimage,input.id+paymentHash):null;
    const inserted=await this.pool.query(`INSERT INTO provider_commerce_units(id,agreement_id,sequence,amount_shannons,input,payment_hash,encrypted_preimage) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,[input.id,input.agreementId,input.sequence,input.amount,JSON.stringify(input.input??{}),paymentHash,sealed]);
    try{
     if(inserted.rowCount){
@@ -71,7 +75,7 @@ export class CommercialProviderService {
    }finally{preimage.fill(0);}
   }
   let row=(await this.pool.query('SELECT * FROM provider_commerce_units WHERE id=$1',[input.id])).rows[0];
-  if(row.agreement_id!==input.agreementId||row.sequence!==input.sequence||row.amount_shannons!==input.amount||!isDeepStrictEqual(row.input,input.input??{}))throw Error('Charge unit already bound');
+  if(!row||(external&&(row.payment_hash!==input.externalPaymentHash||row.encrypted_preimage!==null))||row.agreement_id!==input.agreementId||row.sequence!==input.sequence||row.amount_shannons!==input.amount||!isDeepStrictEqual(row.input,input.input??{}))throw Error('Charge unit already bound');
   if(!row.invoice){const invoice=await this.rpc('get_invoice',[{payment_hash:row.payment_hash}]);await this.bindProviderInvoice(row.id,invoice);row=(await this.pool.query('SELECT * FROM provider_commerce_units WHERE id=$1',[row.id])).rows[0];}
   return {invoice:row.invoice,paymentHash:row.payment_hash};
  }
@@ -117,25 +121,28 @@ export class CommercialProviderService {
   const result={title:'Structured review',markdown:`## Summary\n${delivery.summary}\n\n## What works\n${delivery.strengths}\n\n## Recommended next steps\n${delivery.actions}`,criteria:delivery.criteria,authorityDisclosure:unit.authority==='product_verifier'?'The sponsor’s product reports the agreed result to Twillby. Fiber records the resulting payment.':'A named human outcome authority evaluates acceptance. Fiber proves settlement, not review quality.'};
   const saved=await this.pool.query('UPDATE provider_commerce_units SET delivery=$2,delivery_digest=$3 WHERE id=$1 AND decision IS NULL AND (NOT $4 OR delivery IS NULL OR delivery_digest=$3) RETURNING id',[id,JSON.stringify(result),hash(JSON.stringify(result)),unit.authority==='product_verifier']);if(!saved.rowCount)throw Error('Review outcome already decided');return result;
  }
- async decide(id:string,decision:'settle'|'cancel',authority:string){
+ async decide(id:string,decision:'settle'|'cancel',authority:string,externalPreimage?:string){
   if(!['settle','cancel'].includes(decision)||typeof authority!=='string')throw Error('Invalid provider outcome decision');
   const receipt=await this.inspect(id);
   const unit=(await this.pool.query('SELECT u.*,a.authority,a.member_identity FROM provider_commerce_units u JOIN provider_commerce_agreements a ON a.id=u.agreement_id WHERE u.id=$1',[id])).rows[0];
+  if(decision==='settle'&&unit.authority==='product_verifier'&&
+     (unit.encrypted_preimage!==null||typeof externalPreimage!=='string'||!/^0x[0-9a-f]{64}$/.test(externalPreimage)||
+      '0x'+hash(Buffer.from(externalPreimage.slice(2),'hex'))!==unit.payment_hash))throw Error('Verifier release secret required');
   if(unit.decision){
    if(unit.decision!==decision)throw Error('Provider outcome already decided');
    // Cancellation releases no secret and is safe to repeat for this exact hash.
    // A lost cancellation acknowledgement must not strand a Received payment.
    if(decision==='cancel'&&['Open','Received'].includes(receipt.state))await this.rpc('cancel_invoice',[{payment_hash:unit.payment_hash}]);
    if(decision!=='settle'||receipt.state!=='Received')return;
-   return this.releaseReviewPreimage(unit);
+   return this.releaseReviewPreimage(unit,externalPreimage);
   }
   if(decision==='settle'&&(receipt.state!=='Received'||!unit.delivery||!authority.startsWith(unit.authority+':')||Date.now()>=new Date(unit.outcome_deadline).getTime()))throw Error('Outcome authority or delivery unavailable');
   const claimed=await this.pool.query('UPDATE provider_commerce_units SET decision=$2,decision_claimed_at=now() WHERE id=$1 AND decision IS NULL RETURNING *',[id,decision]);if(!claimed.rowCount)return;
   if(decision==='cancel'){await this.rpc('cancel_invoice',[{payment_hash:unit.payment_hash}]);return;}
-  return this.releaseReviewPreimage(claimed.rows[0]);
+  return this.releaseReviewPreimage(claimed.rows[0],externalPreimage);
  }
- private async releaseReviewPreimage(unit:{id:string;payment_hash:string;encrypted_preimage:string}){
-  const preimage=this.vault.open(unit.encrypted_preimage,unit.id+unit.payment_hash);
+ private async releaseReviewPreimage(unit:{id:string;payment_hash:string;encrypted_preimage:string|null},externalPreimage?:string){
+  const preimage=unit.encrypted_preimage===null?Buffer.from(externalPreimage!.slice(2),'hex'):this.vault.open(unit.encrypted_preimage,unit.id+unit.payment_hash);
   try{await this.rpc('settle_invoice',[{payment_hash:unit.payment_hash,payment_preimage:'0x'+preimage.toString('hex')}]);}finally{preimage.fill(0);}
  }
  async stop(id:string){

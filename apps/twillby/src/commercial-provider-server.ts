@@ -53,7 +53,7 @@ app.post('/agreements/:id/notes',route(async req=>{const updated=await pool.quer
 app.post('/units',route(req=>service.prepare(req.body)));
 app.get('/units/:id',route(req=>service.inspect(String(req.params.id))));
 app.post('/units/:id/delivery',route(req=>service.deliver(String(req.params.id),String(req.body.host),req.body.delivery)));
-app.post('/units/:id/decision',route(req=>service.decide(String(req.params.id),req.body.decision,String(req.body.authority))));
+app.post('/units/:id/decision',route(req=>service.decide(String(req.params.id),req.body.decision,String(req.body.authority),req.body.externalPreimage)));
 let maintaining=false;
 const timer=setInterval(()=>{if(maintaining)return;maintaining=true;void (async()=>{try{await service.expireReviews();await media.enforceStopped();}catch{}finally{maintaining=false;}})();},1000);timer.unref();
 const port=Number(required('TWILLBY_COMMERCE_PROVIDER_PORT'));if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid provider port');

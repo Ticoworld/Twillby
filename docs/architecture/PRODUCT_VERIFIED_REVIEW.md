@@ -47,3 +47,15 @@ The separately run [external preimage test](../../apps/twillby/test/wo014a-exter
 ### Dedicated Pudge review route
 
 The candidate used a local HTTPS browser stack and a private, funded route on public Pudge. The verified review reached payer Success and provider Paid for 1,000,000 SUSD base units with zero routing fee and reservation. The original payment hash was 0x4d3922b34716609730848c235f7f8f07db1c240fb759894a65693e4b812e3aa8. The browser recovered the receipt after a lost acknowledgement. A separate cancellation-only run reached Failed / Cancelled with zero spend, fees and reservation. Its exact hash and receipt are in [the cancellation record](../evidence/TW-WO-014A-browser-pudge-cancellation.json). The two outcomes used separate runs. The qualified public deployments, public trial places and the natural expiry experiment were outside the candidate configuration.
+
+## Verifier-controlled candidate
+
+The verifier candidate derives one secret per immutable payment unit using a 32-byte deployment key held by the Twillby worker. The receiver creates a hold invoice from the hash and retains no encrypted preimage for this mode. The payer checks the signed invoice against the expected hash, destination, asset and amount before dispatch. Release requires both the durable settlement decision and the case-scoped product observation. The receiving service checks the disclosed secret against the original hash before forwarding it to Fiber.
+
+The product verifier must report the agreed check honestly. The Twillby deployment protects the release key and must retain the same key across worker restarts until its holds reconcile. Twillby can withhold release, the provider can cancel or withhold fulfillment, and neither can change the verifier hash bound to the held invoice. Keep the key separate from provider services, browser state and logs. Use a dedicated, protected base64-encoded key file configured by TWILLBY_PRODUCT_VERIFIER_KEY_FILE. This version expects a fresh qualification ledger. Finish or cancel older provider-custody reviews on their original runtime before moving a ledger to this version.
+
+The compiled Chromium journey verified failure, success, two identical product reports, interruption before preimage delivery, loss of acknowledgement after native settlement, and receipt recovery. Both Pudge terminal runs reconciled the provider earnings endpoint and campaign budget. The expert submitted through the authenticated delivery API from a separate Chromium context. The interrupted-worker scenarios re-entered reconciliation with the same key and original payment hash.
+
+- [Devnet settlement and cancellation](../evidence/TW-WO-014A-verifier-devnet.json)
+- [Pudge settlement and accounting](../evidence/TW-WO-014A-verifier-pudge-settle.json)
+- [Pudge cancellation and accounting](../evidence/TW-WO-014A-verifier-pudge-cancel.json)
