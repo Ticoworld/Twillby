@@ -10,7 +10,10 @@ const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Ap
 const ctx=await b.newContext({viewport:vp,reducedMotion:'reduce',ignoreHTTPSErrors:true});
 await ctx.route(u=>u.origin===APP,r=>r.continue({url:r.request().url().replace(APP,UI)}));
 const p=await ctx.newPage();p.setDefaultTimeout(150000);
-p.on('response',r=>{if(r.request().method()==='POST'||r.status()>=300)console.log('  net',r.request().method(),r.status(),r.url().replace(/[?#].*/,''))});
+const net=pg=>{const tag=u=>u.replace(/[?#].*/,'');pg.on('request',r=>{if(r.isNavigationRequest()||r.method()!=='GET')console.log('  req',r.method(),tag(r.url()))});
+pg.on('requestfailed',r=>console.log('  FAILED',r.method(),tag(r.url()),r.failure()?.errorText));
+pg.on('response',r=>{if(r.request().isNavigationRequest()||r.request().method()!=='GET'||r.status()>=400)console.log('  res',r.status(),r.request().method(),tag(r.url()),r.headers().location?'-> '+tag(r.headers().location):'')});
+pg.on('framenavigated',f=>{if(f===pg.mainFrame())console.log('  nav',tag(f.url()))});pg.on('console',m=>{if(m.type()==='error')console.log('  console.error',m.text().slice(0,160))})};net(p);
 const shot=async n=>{await p.waitForTimeout(900);await p.screenshot({path:out+n+'-'+vn+'.png',fullPage:true});};
 const txt=async pg=>((await (pg??p).locator('body').innerText()).replace(/\s+/g,' '));
 let f=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)f++;};
@@ -22,7 +25,7 @@ await p.locator('details.pass summary').click();await p.locator('#code').fill(pa
 await p.getByRole('button',{name:'Unlock sponsored help'}).click();
 await p.getByText(/sponsored test access is ready/i).waitFor();ok(true,'private pass unlocked');await shot('2-unlocked');
 await (await need(p.getByRole('button',{name:'Request sponsored help'}),'Request sponsored help')).click();
-const t0=Date.now();await p.waitForURL(u=>!u.href.startsWith(R+'/access'),{timeout:150000});console.log('  nav took',Date.now()-t0,'ms');await p.waitForLoadState('load');console.log('post-click',p.url().replace(/[#?].*/,''));
+const t0=Date.now();await p.waitForURL(u=>u.href!==R+'/access',{timeout:150000}).catch(()=>{});console.log('  after click',Date.now()-t0,'ms at',p.url().replace(/[#?].*/,''));
 console.log('at',p.url().replace(/[#?].*/,''));
 if(p.url().startsWith(APP))await p.goto(p.url().replace(APP,UI));
 ok(p.url().startsWith(UI),'Relay hands the customer to Twillby (not an error page)');
@@ -43,10 +46,10 @@ ok(p.url().startsWith(R),'Back returns to Relay origin, not a placeholder');awai
 await p.locator('select[name=deduplicate]').selectOption('event');await p.locator('select[name=ordering]').selectOption('revision');await p.locator('select[name=eventFilter]').selectOption('updates');
 await (await need(p.getByRole('button',{name:'Replay deliveries'}),'Replay deliveries')).click();
 await p.getByText(/Every check passes|Not yet\./).waitFor();t=await txt();ok(/Every check passes/.test(t),'replay passes: inventory correct');
-ok(/Outcome receipt/.test(t)&&/Verified by Relay/.test(t),'Relay outcome receipt shows verification');await shot('6-replayed');
+await p.reload();t=await txt();ok(/Relay verified inventory sync: yes/.test(t)&&/Reconciled sponsor expenditure/.test(t),'private-pass Relay progress list shows verified sync and expenditure (no public-trial Outcome receipt in this configuration)');await shot('6-replayed');
 // interruption: close tab, reopen Relay (same context = same cookie), recover
 await p.close();const q=await ctx.newPage();q.setDefaultTimeout(60000);
-await q.goto(R+'/');t=await txt(q);ok(/Verified by Relay/.test(t)||/Reopen Twillby/.test(t),'closed-and-reopened Relay remembers the case');
+net(q);await q.goto(R+'/');t=await txt(q);ok(/Relay verified inventory sync: yes/.test(t),'closed-and-reopened Relay remembers the verified case');
 await (await need(q.getByRole('button',{name:'Reopen Twillby'}),'Reopen Twillby')).click();
 await q.waitForURL(u=>u.origin===UI||u.origin===APP,{timeout:60000}).catch(()=>{});if(q.url().startsWith(APP))await q.goto(q.url().replace(APP,UI));
 await q.getByText(/Your guide/).first().waitFor();await q.waitForTimeout(3500);t=await txt(q);
