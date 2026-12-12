@@ -245,3 +245,21 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     await once(server,'close');
   }
 });
+
+test('the delivery stream display agrees with the verifier for every policy', async () => {
+  const {trace} = await import('./home.mjs');
+  const {verifyInventory} = await import('./server.mjs');
+  const deliveries = [
+    {id:'e1',sku:'A',type:'stock.updated',revision:1,quantity:4},{id:'e3',sku:'A',type:'stock.updated',revision:3,quantity:9},
+    {id:'e2',sku:'A',type:'stock.updated',revision:2,quantity:7},{id:'e2',sku:'A',type:'stock.updated',revision:2,quantity:7},
+    {id:'e4',sku:'B',type:'stock.updated',revision:1,quantity:3},{id:'e5',sku:'A',type:'stock.metadata',revision:4,quantity:50},
+    {id:'e3',sku:'A',type:'stock.updated',revision:3,quantity:9},{id:'e6',sku:'A',type:'stock.updated',revision:3,quantity:5}];
+  for (const deduplicate of ['none','sku','event']) for (const ordering of ['arrival','revision']) for (const eventFilter of ['all','updates']) {
+    const policy = {deduplicate, ordering, eventFilter}, marks = trace(deliveries, policy), r = verifyInventory(policy);
+    const count = (...k) => marks.filter(m => k.includes(m)).length;
+    assert.equal(count('repeat', 'lost'), r.duplicates, JSON.stringify(policy));
+    assert.equal(count('stale'), r.stale, JSON.stringify(policy));
+    assert.equal(count('ignored'), r.ignored, JSON.stringify(policy));
+    assert.equal(marks.length - count('repeat', 'lost', 'stale', 'ignored'), r.writes, JSON.stringify(policy));
+  }
+});
