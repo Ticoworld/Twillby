@@ -29,6 +29,8 @@ Three distinct Pudge nodes were funded from verified live change outputs 5 and 6
 
 The dedicated route native preflight payment 0xfd44db583d97f7dd868eeffb5a5997def197a0a3999db02fdddfac05e90e5717 reported Success and the invoice Paid. Independent channel balance deltas were 1,001,000 SUSD base units debited from the sender, 1,000,000 delivered to the receiver and 1,000 earned by the relay. The public build still restricts the routed commerce option to the isolated qualification ledger. The new network preflight and the earlier isolated product checkout are distinct evidence. Public route admission and checkout qualification remain pending.
 
+The dedicated sender and receiver now require distinct, scoped Biscuit credentials on their loopback RPCs. Both authenticated channel probes reported ChannelReady with zero pending TLCs. Anonymous requests and requests signed for the other node were rejected. The application build and 11 targeted native treasury tests passed. Canonical treasury and provider registration, public checkout and ledger verification remain pending.
+
 Claude pushed 0df0d19. Its qualification record confirms closed-tab recovery through the review launcher, and identifies real Relay return and recovery as pending. Final frontend integration is pending that check.
 
 ## WO-012A independent trial
