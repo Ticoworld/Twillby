@@ -14,7 +14,7 @@ export type Blocker = {
   /** Written by the sponsor's own server when it verifies the task in its product. Separate from any manual note. */
   verified_milestone?: VerifiedMilestone | null;
 };
-export type VerifiedMilestone = {observed_at: string; evidence: string; time_to_milestone_seconds: number | string};
+export type VerifiedMilestone = {observed_at: string; evidence: string; invitation_issued_at?: string; assistance_requested_at?: string | null; payment_reconciled_at?: string | null; request_to_verification_seconds?: number | null};
 export type SponsoredServiceSpend = {offerId: string; title: string; kind: string; host: string; runs: string; open: string; spentUnits: string};
 
 export type Metrics = {
@@ -116,6 +116,9 @@ export function duration(seconds: number | string) {
   return Math.round(s / 86400) + ' days';
 }
 export function medianSeconds(list: Pick<Blocker, 'verified_milestone'>[]) {
-  const v = list.flatMap(b => b.verified_milestone ? [Number(b.verified_milestone.time_to_milestone_seconds)] : []).sort((a, b) => a - b);
-  return v.length ? v[Math.floor((v.length - 1) / 2)] : null;
+  const v = list.flatMap(b => {
+    const elapsed = b.verified_milestone?.request_to_verification_seconds;
+    return typeof elapsed === 'number' && Number.isFinite(elapsed) && elapsed >= 0 ? [elapsed] : [];
+  }).sort((a, b) => a - b);
+  return v.length ? (v[Math.floor((v.length - 1) / 2)] + v[Math.floor(v.length / 2)]) / 2 : null;
 }

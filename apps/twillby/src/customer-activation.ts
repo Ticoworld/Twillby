@@ -258,6 +258,13 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
      COALESCE((SELECT status='resolved' FROM activation_outcome_events WHERE blocker_id=c.blocker_id
        AND kind='resolution' ORDER BY id DESC LIMIT 1),false) AS confirmed_resolution,
      o.observed_at AS verified_at,o.evidence AS verification_evidence,
+     c.created_at AS invitation_issued_at,
+     min(a.created_at) AS assistance_requested_at,
+     (SELECT max(unit.finalized_at) FROM activation_blocker_agreements payment_link
+        JOIN commerce_agreements payment_agreement ON payment_agreement.id=payment_link.agreement_id
+        JOIN commerce_units unit ON unit.agreement_id=payment_agreement.id
+        WHERE payment_link.blocker_id=c.blocker_id AND payment_agreement.funding='sponsored' AND unit.state='settled') AS payment_reconciled_at,
+     CASE WHEN min(a.created_at)<=o.observed_at THEN floor(extract(epoch FROM (o.observed_at-min(a.created_at))))::int END AS request_to_verification_seconds,
      floor(extract(epoch FROM (o.observed_at-c.created_at)))::int AS time_to_milestone_seconds
      FROM sponsor_activation_cases c LEFT JOIN sponsor_milestone_observations o ON o.case_id=c.id
      LEFT JOIN activation_blocker_agreements l ON l.blocker_id=c.blocker_id

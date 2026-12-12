@@ -77,8 +77,16 @@ export async function programmeBlockers(pool:Pool,user:string,programme:string){
  return (await pool.query(`SELECT b.*,ms.definition AS milestone_definition,
   CASE WHEN $3='organizer' THEN u.display_name END AS member_display_name,
   (SELECT jsonb_build_object('observed_at',o.observed_at,'evidence',o.evidence,
-    'time_to_milestone_seconds',floor(extract(epoch FROM (o.observed_at-c.created_at))))
+    'time_to_milestone_seconds',floor(extract(epoch FROM (o.observed_at-c.created_at))),
+    'invitation_issued_at',c.created_at,'assistance_requested_at',request.at,
+    'payment_reconciled_at',payment.at,
+    'request_to_verification_seconds',CASE WHEN request.at<=o.observed_at THEN floor(extract(epoch FROM (o.observed_at-request.at))) END)
    FROM sponsor_activation_cases c JOIN sponsor_milestone_observations o ON o.case_id=c.id
+   LEFT JOIN LATERAL (SELECT min(a.created_at) AS at FROM activation_blocker_agreements l
+     JOIN commerce_agreements a ON a.id=l.agreement_id WHERE l.blocker_id=b.id AND a.funding='sponsored') request ON true
+   LEFT JOIN LATERAL (SELECT max(unit.finalized_at) AS at FROM activation_blocker_agreements l
+     JOIN commerce_agreements a ON a.id=l.agreement_id JOIN commerce_units unit ON unit.agreement_id=a.id
+     WHERE l.blocker_id=b.id AND a.funding='sponsored' AND unit.state='settled') payment ON true
    WHERE c.blocker_id=b.id) AS verified_milestone,
   COALESCE((SELECT jsonb_agg(to_jsonb(e) || jsonb_build_object('id',e.id::text) ORDER BY e.id)
     FROM activation_outcome_events e WHERE e.blocker_id=b.id),'[]'::jsonb) AS outcomes,

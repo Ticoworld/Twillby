@@ -79,7 +79,7 @@ function CaseDetail({c, bare}: {c: Case; bare?: boolean}) {
         <li className={state === 'authorized' ? 'now' : 'done'}><span />{g?.kind === 'review' ? 'Funds held' : 'Funds reserved'} · limit {money(String(cap))}</li>
         <li className={state === 'active' || state === 'stopping' ? 'now' : state === 'authorized' ? '' : 'done'}><span />{g?.kind === 'review' ? (unit?.delivery ? 'Delivered' : unpaid ? 'Not delivered in time' : 'Deliver the review') : state === 'active' ? 'Session running' : 'Session'}</li>
         <li className={state === 'finished' ? 'done' : ''}><span />{unpaid ? 'Closed without payment' : state === 'finished' ? 'Paid by ' + view.community.name : 'Paid on delivery'} · <b className="num">{money(String(spent))}</b></li>
-        {g?.blocker?.verified_milestone && <li className="done"><span />Customer activated, verified by the sponsor&apos;s product{typeof g.blocker.verified_milestone.time_to_milestone_seconds === 'number' ? ' · ' + duration(g.blocker.verified_milestone.time_to_milestone_seconds) : ''}</li>}
+        {g?.blocker?.verified_milestone && <li className="done"><span />Customer activated, verified by the sponsor&apos;s product{typeof g.blocker.verified_milestone.request_to_verification_seconds === 'number' ? ' · ' + duration(g.blocker.verified_milestone.request_to_verification_seconds) : ''}</li>}
       </ol>
       <div className="row wrap">
         <a className="btn primary" href={receiptPath(view, item.id)}><Icon name={state === 'authorized' || state === 'active' ? 'live' : 'receipt'} size={18} fill={false} />{state === 'active' ? 'Open room' : state === 'authorized' || needsDelivery ? (g?.kind === 'review' ? 'Open and deliver' : 'Open room') : 'Receipt and details'}</a>

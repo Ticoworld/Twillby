@@ -10,6 +10,13 @@ import {Button, ErrorPanel, Empty, Sheet, Skeletons, kindInfo, statusText, useAc
 import {History, Verdicts} from './problems.js';
 
 type Filter = 'all' | 'review' | 'confirmed' | 'open';
+function verificationSummary(evidence: string) {
+  try {
+    const record = JSON.parse(evidence);
+    if (record?.type === 'relay.inventory-repair.v2' && typeof record.summary === 'string') return record.summary;
+  } catch { /* Plain-text verification evidence. */ }
+  return evidence;
+}
 const whole = (v: string) => { try { return roundUnits(v); } catch { return v; } };
 
 /** Sponsor judgement for one blocker: one honest line of evidence per decision. Customer reports are never copied into it. */
@@ -42,8 +49,15 @@ function CaseSheet({view, blocker, who, milestone, onClose, reload}: {view: Prog
             <span className="dot"><Icon name={kindInfo[a.kind].icon} size={20} /></span><span className="grow"><b>{a.title}</b><small>{statusText(a.state)}{a.has_delivery ? ' · delivered' : ''}</small></span><span className="num">{money(a.spent_shannons)}</span></div>)}</div>}
         {b.assistance.length > 0 && <p className="small muted" style={{marginTop: 8}}>Spent <b className="num">{money(String(spentOn(b)))}</b>{heldOn(b) > 0n && <> · held <b className="num">{money(String(heldOn(b)))}</b></>}</p>}</section>
       <section><h3 className="sh-h">What each side says</h3><Verdicts b={b} viewer="sponsor" /></section>
-      <Confirm reload={reload} blocker={b} kind="resolution" title="Is the problem resolved?" hint="What you checked, e.g. reproduced the fix" options={[['resolved', 'Resolved'], ['unresolved', 'Not resolved']]} />
-      {b.verified_milestone && <section><h3 className="sh-h">Verified by your product</h3><p style={{margin: 0}}>{b.verified_milestone.evidence}</p><p className="small muted" style={{marginTop: 6}}>{duration(b.verified_milestone.time_to_milestone_seconds)} after the request · {new Date(b.verified_milestone.observed_at).toLocaleString()}</p></section>}
+      {!b.verified_milestone && <Confirm reload={reload} blocker={b} kind="resolution" title="Is the problem resolved?" hint="What you checked, e.g. reproduced the fix" options={[['resolved', 'Resolved'], ['unresolved', 'Not resolved']]} />}
+      {b.verified_milestone && <section><h3 className="sh-h">Verified by your product</h3><p style={{margin: 0}}>{verificationSummary(b.verified_milestone.evidence)}</p>
+        <dl className="small muted">{([
+          ['Invitation issued', b.verified_milestone.invitation_issued_at],
+          ['Assistance requested', b.verified_milestone.assistance_requested_at],
+          ['Product verified', b.verified_milestone.observed_at],
+          ['Payment reconciled', b.verified_milestone.payment_reconciled_at],
+        ] as const).map(([label, timestamp]) => <React.Fragment key={label}><dt>{label}</dt><dd>{timestamp ? new Date(timestamp).toLocaleString() : 'No timestamp recorded'}</dd></React.Fragment>)}</dl>
+      </section>}
       {milestone && !b.verified_milestone && <Confirm reload={reload} blocker={b} kind="milestone" title="Did they reach the goal?" hint="What you observed, e.g. first live request in production" options={[['achieved', 'Goal reached'], ['not_achieved', 'Not reached']]} />}
       {milestone && <p className="small muted">Goal when this was filed: {b.milestone_definition ?? milestone}</p>}
       {b.outcomes.length > 0 && <section><h3 className="sh-h">History</h3><History events={b.outcomes} /></section>}
@@ -96,38 +110,43 @@ function BusinessAnswers({rows, people, metrics, benefits, money, verifiedN}: {r
 export function OutcomeReport({view}: {view: ProgrammeView}) {
   const pid = view.programme.id;
   const money = useAssetMoney(view.programme.settlementAssetId);
-  const act = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 30000);
-  const list = useFetch(() => activationApi.blockers(pid), [pid], 20000);
-  const benefits = useFetch(() => api<{unlocked:number; redeemed:number; reserved:string; spent:string}[]>(
-    '/commerce/programmes/' + pid + '/activation/incentive-cycles'), [pid], 20000);
-  const met = useFetch(() => activationApi.metrics(pid), [pid], 20000);
+  type Benefits = {unlocked:number; redeemed:number; reserved:string; spent:string}[];
+  const path = '/commerce/programmes/' + pid + '/activation';
+  const report = useFetch(() => api<{metrics:Metrics; blockers:Blocker[]; milestone:string | null; benefits:Benefits}>(path + '/report')
+    .catch(async error => {
+      if (error.status !== 404) throw error;
+      const [metrics, blockers, activation, benefits] = await Promise.all([
+        activationApi.metrics(pid), activationApi.blockers(pid), api<Activation>(path), api<Benefits>(path + '/incentive-cycles'),
+      ]);
+      return {metrics, blockers, milestone:activation.milestone?.definition ?? null, benefits};
+    }), [pid], 20000);
   const [filter, setFilter] = useState<Filter>('all');
   const [openId, setOpenId] = useState('');
-  const blockers = list.value ?? [];
+  const blockers = report.value?.blockers ?? [];
   const people = useMemo(() => { const m = new Map<string, string>(); for (const b of [...blockers].reverse()) if (b.member_id && !m.has(b.member_id)) m.set(b.member_id, b.member_display_name || 'Customer ' + String.fromCharCode(65 + (m.size % 26))); return m; }, [blockers]);
-  const milestone = act.value?.milestone?.definition ?? null;
-  const reload = async () => { await Promise.all([list.reload(), met.reload(), benefits.reload()]); };
+  const milestone = report.value?.milestone ?? null;
+  const reload = report.reload;
 
-  if ((list.loading && !list.value) || (met.loading && !met.value)) return <Skeletons rows={3} h={110} />;
-  if (list.error && !list.value) return <ErrorPanel message="Outcomes could not be loaded right now." retry={() => { void list.reload(); void met.reload(); }} />;
-  const m: Metrics | undefined = met.value;
+  if (report.loading && !report.value) return <Skeletons rows={3} h={110} />;
+  if (report.error && !report.value) return <ErrorPanel message="Outcomes could not be loaded right now." retry={() => { void reload(); }} />;
+  const m = report.value?.metrics;
   const rows = blockers.map(b => ({b, r: resolution(b)}));
-  const confirmed = rows.filter(x => x.r.sponsor === 'resolved'), unresolved = rows.filter(x => x.r.sponsor === 'unresolved');
-  const review = rows.filter(x => x.r.sponsor === null && x.b.assistance.length > 0);
-  const noHelp = rows.filter(x => x.r.sponsor === null && x.b.assistance.length === 0);
-  const shown = rows.filter(x => filter === 'all' || (filter === 'review' ? review.includes(x) : filter === 'confirmed' ? confirmed.includes(x) : !confirmed.includes(x)));
+  const confirmed = rows.filter(x => x.r.sponsor === 'resolved');
+  const closed = rows.filter(x => x.b.verified_milestone || x.r.sponsor === 'resolved');
+  const review = rows.filter(x => !x.b.verified_milestone && x.r.sponsor === null && x.b.assistance.length > 0);
+  const shown = rows.filter(x => filter === 'all' || (filter === 'review' ? review.includes(x) : filter === 'confirmed' ? closed.includes(x) : !closed.includes(x)));
   const current = blockers.find(b => b.id === openId) ?? null;
   const timeTo = medianSeconds(blockers);
 
   const customerSays = rows.filter(x => x.r.customer === 'resolved').length;
   const verifiedN = m?.verified_milestones != null ? Number(m.verified_milestones) : null;
-  const benefitTotals = benefits.value?.reduce((total, cycle) => ({
+  const benefitTotals = report.value?.benefits.reduce((total, cycle) => ({
     unlocked: total.unlocked + cycle.unlocked, redeemed: total.redeemed + cycle.redeemed,
     reserved: total.reserved + BigInt(cycle.reserved), spent: total.spent + BigInt(cycle.spent),
   }), {unlocked: 0, redeemed: 0, reserved: 0n, spent: 0n});
   return <div className="report">
     <BusinessAnswers rows={rows} people={people} metrics={m} benefits={benefitTotals} money={money} verifiedN={verifiedN} />
-    {benefitTotals && !!benefits.value?.length && <section className="panel" aria-label="Customer benefit outcomes">
+    {benefitTotals && !!report.value?.benefits.length && <section className="panel" aria-label="Customer benefit outcomes">
       <h2>Customer benefits</h2><p>{benefitTotals.unlocked} unlocked · {benefitTotals.redeemed} redeemed · {money(String(benefitTotals.reserved))} reserved · {money(String(benefitTotals.spent))} spent</p>
     </section>}
     {m && <section className={'rp-verified' + (verifiedN ? ' has' : '')} aria-label="Verified outcomes">
@@ -135,7 +154,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
         <b className="rpv-n num">{verifiedN != null ? verifiedN : m.blockers_with_achieved_milestone}</b>
         <small>{verifiedN != null ? 'customers your own product confirmed reached the goal' + (rows.length ? ', out of ' + rows.length + (rows.length === 1 ? ' request' : ' requests') : '') : 'customers you confirmed reached the goal'}</small></div>
       {verifiedN != null && <div className="rpv-side">
-        <div><span className="eyebrow">Time to activation</span>{timeTo != null ? <b>{duration(timeTo)}</b> : <b className="na">Not yet available</b>}<small>median, from request to verified</small></div>
+        <div><span className="eyebrow">Time to activation</span>{timeTo != null ? <b>{duration(timeTo)}</b> : <b className="na">Not yet available</b>}<small>median, assistance request to product verification</small></div>
         <div><span className="eyebrow">Cost per activation</span>{m.cost_per_verified_milestone_shannons ? <b className="num">{money(whole(m.cost_per_verified_milestone_shannons))}</b> : <b className="na">Not yet available</b>}<small>settled spend on verified cases</small></div></div>}
     </section>}
     {m && <section className="rp-trust" aria-label="How each outcome is known">
@@ -145,15 +164,15 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
       <p>Three separate checks. Only product-verified comes from your own system, not from anyone&apos;s say-so.</p></section>}
     <SpendLedger view={view} metrics={m} />
     {m && <p className="rp-line"><span><b className="num">{money(m.blocker_linked_spent_shannons)}</b> spent on customer requests</span>
-      <span>{m.cost_per_confirmed_resolution_shannons ? <><b className="num">{money(whole(m.cost_per_confirmed_resolution_shannons))}</b> per sponsor-confirmed resolution</> : 'Cost per resolution appears once a customer or you confirm one. Product-verified cost is shown above.'}</span>
+      <span>{m.cost_per_confirmed_resolution_shannons ? <><b className="num">{money(whole(m.cost_per_confirmed_resolution_shannons))}</b> per sponsor-confirmed resolution</> : null}</span>
       <span>Goal: <b>{milestone ?? 'not set'}</b></span></p>}
     {!m && <p className="notice">Metrics are unavailable right now.</p>}
     {rows.length === 0 ? <Empty spot="activity" title="No customer requests yet"><p>When a customer asks for help, the request appears here with every payment, the expert&apos;s answer and the result.</p><a className="btn primary" href="/app/organizer?tab=customers">Invite a customer</a></Empty> : <>
-      <div className="chips" role="group" aria-label="Filter cases">{([['all', 'All'], ['review', 'To review'], ['confirmed', 'Confirmed'], ['open', 'Not confirmed']] as const).map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '')} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}</div>
+      <div className="chips" role="group" aria-label="Filter cases">{([['all', 'All'], ['review', 'To review'], ['confirmed', 'Resolved'], ['open', 'Open']] as const).map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '')} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}</div>
       <div className="panel list" style={{padding: '4px 16px'}}>{shown.length === 0 ? <p className="muted" style={{padding: 16}}>Nothing in this view.</p> : shown.map(({b, r}) => <button type="button" className="item rowbtn" key={b.id} onClick={() => setOpenId(b.id)}>
-        <span className={'sd ' + (r.sponsor === 'resolved' ? 'active' : b.assistance.length ? 'finished' : 'authorized')} aria-hidden="true" />
-        <span className="grow"><b>{issueTitle(b.issue)}</b><small>{people.get(b.member_id ?? '') ?? 'Customer'} · {b.assistance.length} {b.assistance.length === 1 ? 'help' : 'helps'} · {r.customer ? (r.customer === 'resolved' ? 'says resolved' : 'says not resolved') : 'no answer yet'}</small></span>
-        <span className="col" style={{alignItems: 'flex-end', gap: 2}}><span className="num">{money(String(spentOn(b)))}</span><small className={r.sponsor === 'resolved' ? 'good' : 'muted'}>{r.sponsor === 'resolved' ? 'You confirmed' : r.sponsor === 'unresolved' ? 'You: not resolved' : 'Your call'}</small></span></button>)}</div></>}
+        <span className={'sd ' + (b.verified_milestone || r.sponsor === 'resolved' ? 'active' : b.assistance.length ? 'finished' : 'authorized')} aria-hidden="true" />
+        <span className="grow"><b>{issueTitle(b.issue)}</b><small>{people.get(b.member_id ?? '') ?? 'Customer'} · {b.assistance.length} {b.assistance.length === 1 ? 'help' : 'helps'}{!b.verified_milestone && <> · {r.customer ? (r.customer === 'resolved' ? 'says resolved' : 'says not resolved') : 'no answer yet'}</>}</small></span>
+        <span className="col" style={{alignItems: 'flex-end', gap: 2}}><span className="num">{money(String(spentOn(b)))}</span><small className={b.verified_milestone || r.sponsor === 'resolved' ? 'good' : 'muted'}>{b.verified_milestone ? 'Product verified' : r.sponsor === 'resolved' ? 'You confirmed' : r.sponsor === 'unresolved' ? 'You: not resolved' : 'Your call'}</small></span></button>)}</div></>}
     <CaseSheet view={view} blocker={current} who={current ? people.get(current.member_id ?? '') ?? 'Customer' : ''} milestone={milestone} onClose={() => setOpenId('')} reload={reload} />
   </div>;
 }

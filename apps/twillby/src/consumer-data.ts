@@ -63,6 +63,22 @@ export async function consumerData() {
 }
 export type ConsumerData = Awaited<ReturnType<typeof consumerData>>;
 
+export async function businessCampaignData(): Promise<ConsumerData> {
+  const rows = await api<(Omit<Programme,'id'> & {id:string|null; community_id:string; community_name:string})[]>('/commerce/business/campaigns').catch(error => {
+    if (error.status !== 404) throw error;
+    return null;
+  });
+  if (!rows) return consumerData();
+  const communities = new Map<string, Community>();
+  const programmes: ConsumerData['programmes'] = [];
+  for (const {community_id, community_name, id, ...details} of rows) {
+    const community = {id:community_id, name:community_name, role:'organizer'};
+    communities.set(community_id,community);
+    if (id) programmes.push({community,programme:{id,...details},offers:[],tasks:[],activity:[],degraded:false});
+  }
+  return {communities:[...communities.values()],programmes,status:{personalFundingReady:false,maxFeeShannons:'0'},access:[],activation:{},personalReady:false};
+}
+
 export const kinds = {session:'Live session',review:'Review',resource:'Digital resource',task:'Earn a reward'};
 export function sponsorship(access:Access[],offer:Offer,fee:string) {
   return access.some(grant => grant.offer_id===offer.id &&
