@@ -36,7 +36,7 @@ export function fiberClient(endpoint, token) {
       url.username || url.password || url.search || url.hash) fail('invalid_fiber_endpoint');
   const post = transport(url.href, token ? {authorization: 'Bearer ' + token} : {});
   return async (method, params = []) => {
-    const response = await post({id: 1, jsonrpc: '2.0', method, params});
+    const response = await post({id: 1, jsonrpc: '2.0', method, params}).catch(() => fail('fiber_unavailable'));
     if (!response.ok) fail('fiber_unavailable');
     const payload = await response.json();
     if (payload.error) {
@@ -111,6 +111,9 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
   const db = new DatabaseSync(database);
   db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL');
   db.exec('CREATE TABLE IF NOT EXISTS cases (request_key TEXT PRIMARY KEY, customer_key TEXT NOT NULL, challenge TEXT NOT NULL, outbound_invoice TEXT NOT NULL, outbound_hash TEXT NOT NULL UNIQUE, inbound_invoice TEXT, inbound_hash TEXT UNIQUE, dispatched INTEGER NOT NULL DEFAULT 0, evidence TEXT, case_id TEXT, receipt TEXT)');
+  if (!db.prepare('PRAGMA table_info(cases)').all().some(column => column.name === 'handoff_issue')) {
+    db.exec('ALTER TABLE cases ADD COLUMN handoff_issue TEXT');
+  }
   const configuration = digest(JSON.stringify([
     verifierKey, settings.twillbyOrigin, settings.outboundAmount, settings.inboundAmount,
     settings.maxFee, settings.invoiceSeconds, settings.issue, settings.purpose,
@@ -134,6 +137,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
   });
   return {
     close: () => db.close(),
+    acceptsDetails: true,
     async observe(requestKey) {
       const row = get(requestKey);
       if (!row) fail('unknown_case');
@@ -143,6 +147,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
         outbound: {hash: row.outbound_hash, status: invoice.status},
         inbound: {hash: row.inbound_hash, status: payment?.status ?? (row.dispatched ? 'Unknown' : 'NotStarted')},
         milestoneRecorded: Boolean(row.receipt),
+        caseRequired: true,
       };
     },
     async start(customer) {
@@ -163,12 +168,16 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
         .run(requestKey, customerKey, challenge, created.invoice_address, invoice.hash);
       return terms(get(requestKey));
     },
-    async handoff(requestKey) {
-      const row = get(requestKey);
+    async handoff(requestKey, {details} = {}) {
+      let row = get(requestKey);
       if (!row) fail('unknown_case');
+      if (details !== undefined && (typeof details !== 'string' || details.length > 600)) fail('invalid_details');
+      const issue = details?.trim() ? settings.issue + '\n\n' + details.trim() : settings.issue;
+      db.prepare('UPDATE cases SET handoff_issue=? WHERE request_key=? AND handoff_issue IS NULL').run(issue, requestKey);
+      row = get(requestKey);
       return sponsor('session', {
         requestKey, subject: digest('receive-ready-customer:' + row.customer_key),
-        issue: settings.issue,
+        issue: row.handoff_issue,
       });
     },
     async verify(requestKey, inboundInvoice) {
