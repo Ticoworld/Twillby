@@ -1,0 +1,21 @@
+{
+  "observedAt": "2026-12-13T09:37:59.762Z",
+  "genesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "customerNode": "0234754ac2270aab6f3b580684b4781d4a601d244864827744f12d39a0ae512c98",
+  "verifierNode": "02bd844c07bbd138fbd26187b5b08dad35c98a276d461662812f30ca64471b1dad",
+  "channelId": "0x31584047f69d10afdea219bbc977b003823081b30f051324fda1d8c7751810aa",
+  "fundingOutpoint": "0x4aec2acc42fb664b6158ace9a5a7ddb2e152ea601ef13dceb0236dec91bca94900000000",
+  "principalShannons": "10000000",
+  "outbound": {
+    "hash": "0x1c4a8953cc04373d6c92379cceada5d1222d2b10b97d555c3cd1e98ec11831b8",
+    "payer": "Success",
+    "invoice": "Paid",
+    "fee": "0x0"
+  },
+  "inbound": {
+    "hash": "0xf14d0200edef789241d58e8d27003c8fcd42267f4c0deaf2993fec6a8b1c626e",
+    "payer": "Success",
+    "invoice": "Paid",
+    "fee": "0x0"
+  }
+}
