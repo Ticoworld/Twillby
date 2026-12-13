@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync} from 'node:fs';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createApp, formatAmount} from './web.mjs';
@@ -17,13 +17,16 @@ async function start(overrides = {}, options = {}) {
   const state = {accepted: false, result: null, ...overrides};
   const verifier = {
     start: async () => terms,
-    handoff: async () => { calls.handoff++; return {caseId: 'c', url: 'http://127.0.0.1:9/app/sponsored#handoff=x'}; },
+    handoff: async (key, extra) => { calls.handoff++; calls.shared = extra?.details; return {caseId: 'c', url: 'http://127.0.0.1:9/app/sponsored#handoff=x'}; },
     verify: async () => {
       calls.verify++;
       if (typeof state.result === 'string') throw failure(state.result);
       return state.result;
     },
   };
+  if (state.observe) verifier.observe = async () => { if (state.observe === 'broken') throw failure('fiber_unavailable'); const [outbound, inbound = 'NotStarted'] = state.observe;
+    return {outbound: {hash: '0xout', status: outbound}, inbound: {hash: inbound === 'NotStarted' ? null : '0xin', status: inbound}, milestoneRecorded: false, caseRequired: state.caseRequired}; };
+  if (state.acceptsDetails) verifier.acceptsDetails = true;
   const origin = 'http://receive.test';
   const server = createApp({verifier, sponsor: async () => ({accepted: state.accepted}), settings: {outboundAmount: '100000000', invoiceSeconds: 3600}, database: join(directory, 'web.db'), accessCode: CODE, origin, now: () => clock, ...options});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -58,7 +61,7 @@ test('success appears only from a verifier receipt, and diagnostics stay accurat
   let page = (await app.request('/')).text;
   assert.match(page, /fibt-outbound/);
   assert.match(page, /1\.5 CKB/);
-  assert.doesNotMatch(page, /Verified: your node/);
+  assert.doesNotMatch(page, /Verified:/);
   assert.ok(!page.includes(terms.requestKey), 'the case credential never reaches the browser');
 
   app.state.result = 'outbound_payment_pending';
@@ -73,7 +76,7 @@ test('success appears only from a verifier receipt, and diagnostics stay accurat
   app.state.result = {observed_at: '2026-12-13T10:00:00Z', evidence: JSON.stringify({outboundHash: '0xout', inboundHash: '0xin', inboundAmount: '150000000', inboundFee: '0'})};
   await app.request('/verify', {invoice: 'fibt-mine'});
   page = (await app.request('/')).text;
-  assert.match(page, /Verified: your node can pay and receive/);
+  assert.match(page, /Verified: your node received our payment/);
   assert.match(page, /0xin/);
   await app.stop();
 });
@@ -115,4 +118,87 @@ test('the page lets the browser name its origin on form posts', async () => {
   const response = await app.request('/');
   assert.equal(response.headers['referrer-policy'], 'same-origin');
   await app.stop();
+});
+
+test('the receiving invoice is asked for only after the verifier reports our payment as received', async () => {
+  const app = await start({observe: ['Open'], caseRequired: false});
+  await app.request('/start', {code: CODE, node: NODE});
+  let page = (await app.request('/')).text;
+  assert.match(page, /has not seen your payment yet/);
+  assert.doesNotMatch(page, /name="invoice"/);
+  assert.doesNotMatch(page, /Open your case/, 'no case step when the verifier does not need one');
+
+  app.state.observe = 'broken';
+  page = (await app.request('/')).text;
+  assert.match(page, /cannot read the payment status/);
+  assert.doesNotMatch(page, /name="invoice"/);
+
+  app.state.observe = ['Paid'];
+  page = (await app.request('/')).text;
+  assert.match(page, /verifier received your payment/);
+  assert.match(page, /name="invoice"/);
+
+  app.state.observe = ['Paid', 'Inflight'];
+  page = (await app.request('/')).text;
+  assert.match(page, /on its way/);
+  assert.match(page, /Check again/);
+  assert.doesNotMatch(page, /name="invoice"/, 'a second invoice is never requested once one is being paid');
+  assert.doesNotMatch(page, /Verified:/);
+
+  app.state.observe = ['Paid', 'Unknown'];
+  page = (await app.request('/')).text;
+  assert.match(page, /will not be sent again/);
+  assert.doesNotMatch(page, /name="invoice"/);
+  await app.stop();
+});
+
+test('an expired or failed check shown by the verifier can be restarted', async () => {
+  for (const observe of [['Expired'], ['Paid', 'Failed']]) {
+    const app = await start({observe});
+    await app.request('/start', {code: CODE, node: NODE});
+    assert.match((await app.request('/')).text, /Start a new check/);
+    assert.equal((await app.request('/start', {code: CODE, node: NODE})).status, 303);
+    await app.stop();
+  }
+});
+
+test('the diagnostic summary reaches the expert only with consent, and only at first opening', async () => {
+  const refused = await start({acceptsDetails: true});
+  await refused.request('/start', {code: CODE, node: NODE});
+  assert.match((await refused.request('/')).text, /Share this summary with my expert/);
+  await refused.request('/help', {});
+  assert.equal(refused.calls.shared, undefined);
+  assert.doesNotMatch((await refused.request('/')).text, /name="share"/);
+  await refused.request('/help', {share: 'yes'});
+  assert.equal(refused.calls.shared, undefined);
+  await refused.stop();
+
+  const app = await start({acceptsDetails: true});
+  await app.request('/start', {code: CODE, node: NODE});
+  await app.request('/help', {share: 'yes'});
+  assert.match(app.calls.shared, /Receive-ready diagnostic/);
+  assert.ok(app.calls.shared.includes(NODE));
+  assert.ok(app.calls.shared.length < 600);
+  assert.ok(!app.calls.shared.includes(terms.requestKey) && !app.calls.shared.includes('fibt'));
+  await app.stop();
+});
+
+test('a browser node directory is served with isolation headers and nothing outside it', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'rr-node-'));
+  writeFileSync(join(directory, 'receive-ready-node.js'), 'export {};');
+  writeFileSync(join(directory, 'secret.txt'), 'no');
+  const app = await start({}, {browserNodeDir: directory});
+  const page = await app.request('/');
+  assert.equal(page.headers['cross-origin-embedder-policy'], 'require-corp');
+  assert.match(page.headers['content-security-policy'], /wasm-unsafe-eval/);
+  assert.match(page.text, /src="\/node\/receive-ready-node\.js"/);
+  assert.equal((await app.request('/node/receive-ready-node.js')).headers['content-type'], 'text/javascript');
+  assert.equal((await app.request('/node/secret.txt')).status, 404);
+  assert.equal((await app.request('/node/..%2fweb.mjs')).status, 404);
+  await app.stop();
+  rmSync(directory, {recursive: true, force: true});
+
+  const plain = await start();
+  assert.equal((await plain.request('/')).headers['cross-origin-embedder-policy'], undefined);
+  await plain.stop();
 });
