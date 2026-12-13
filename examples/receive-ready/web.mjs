@@ -1,9 +1,10 @@
 // Receive-ready customer pages: an external product in front of verifier.mjs.
 // Every success shown here comes from the verifier's receipt. Nothing advances on a timer.
 import {createHash, randomBytes, timingSafeEqual} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {readFileSync, statSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
+import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -32,20 +33,38 @@ export const DIAGNOSES = {
 };
 export const diagnose = code => DIAGNOSES[code] ?? {title: 'The check could not be completed', body: 'Nothing was marked as successful. Try again, and tell us if it keeps happening.', side: 'team'};
 
+/** Plain words for the native statuses verifier.observe() reports. */
+const OUTBOUND = {
+  Open: 'The verifier has not seen your payment yet.',
+  Received: 'Your payment is arriving and has not settled yet.',
+  Paid: 'The verifier received your payment.',
+  Expired: 'This invoice expired before it was paid.',
+  Cancelled: 'This invoice was cancelled.',
+};
+const INBOUND = {
+  Created: 'The verifier has started the payment to your node.',
+  Inflight: 'The payment to your node is on its way.',
+  Success: 'The payment reached your node. The result is not recorded on your case yet.',
+  Failed: 'The payment to your node failed. It will not be sent again.',
+};
+
 export function formatAmount(units, assetScript) {
   if (assetScript) return units + ' base units of the programme asset';
   const n = BigInt(units), whole = n / 100000000n, part = String(n % 100000000n).padStart(8, '0').replace(/0+$/, '');
   return whole + (part ? '.' + part : '') + ' CKB';
 }
 
-export function createApp({verifier, sponsor, settings, database, accessCode, origin, maxCases = 20, maxPerVisitor = 3, programme = 'the programme sponsor', now = Date.now}) {
+export function createApp({verifier, sponsor, settings, database, accessCode, origin, maxCases = 20, maxPerVisitor = 3, programme = 'the programme sponsor', browserNodeDir, browserNodeConnect = 'wss:', now = Date.now}) {
   if (!accessCode || accessCode.length < 12) throw Error('An access code of at least 12 characters is required');
   const db = new DatabaseSync(database);
   db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL');
-  db.exec('CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, request_key TEXT, customer_key TEXT, terms TEXT, issued INTEGER NOT NULL DEFAULT 0, last_code TEXT, last_at INTEGER, receipt TEXT)');
+  db.exec('CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, request_key TEXT, customer_key TEXT, terms TEXT, issued INTEGER NOT NULL DEFAULT 0, last_code TEXT, last_at INTEGER, receipt TEXT, handed INTEGER NOT NULL DEFAULT 0)');
+  if (!db.prepare('PRAGMA table_info(visitors)').all().some(column => column.name === 'handed')) db.exec('ALTER TABLE visitors ADD COLUMN handed INTEGER NOT NULL DEFAULT 0');
   // The record for human testing: what was attempted and what came back, with times. No invoices, keys or request keys.
   db.exec('CREATE TABLE IF NOT EXISTS events (visitor TEXT NOT NULL, at INTEGER NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL)');
   const secure = origin.startsWith('https://');
+  const nodeRoot = browserNodeDir ? resolve(browserNodeDir) : null;
+  if (nodeRoot) statSync(join(nodeRoot, 'receive-ready-node.js'));
   const busy = new Set();
   const get = id => db.prepare('SELECT * FROM visitors WHERE id=?').get(id);
   const note = (id, action, result) => db.prepare('INSERT INTO events VALUES(?,?,?,?)').run(id.slice(0, 12), now(), action, result);
@@ -57,17 +76,34 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
     catch (error) { return error.code === 'twillby_rejected_404' ? {accepted: false} : {unknown: true}; }
   }
 
+  /** Read-only payment state from the verifier; undefined when this verifier cannot report it. */
+  async function observe(row) {
+    if (!verifier.observe || !row?.request_key || row.receipt) return undefined;
+    try { return await verifier.observe(row.request_key); }
+    catch (error) { return {error: error.code ?? 'operation_unavailable'}; }
+  }
+
+  // Only facts the customer can see on this page. No invoices, credentials or keys.
+  function summary(row, terms, seen) {
+    return ['Receive-ready diagnostic', 'My node: ' + row.customer_key,
+      row.last_code ? 'Last check: ' + row.last_code + ' at ' + new Date(row.last_at).toISOString() : 'No check run yet',
+      ...(seen?.outbound ? ['My payment to the verifier: ' + seen.outbound] : []),
+      ...(seen?.inbound ? ['Verifier payment to me: ' + seen.inbound] : []),
+      'Asked to send: ' + formatAmount(settings.outboundAmount, terms.udtTypeScript),
+      'Asked to receive: ' + formatAmount(terms.inboundAmount, terms.udtTypeScript)].join('\n');
+  }
+
   async function begin(id, form) {
     if (!same(form.get('code') ?? '', accessCode)) return 'The access code is not right.';
     const row = get(id);
-    if (row?.request_key && !row.receipt && !diagnose(row.last_code).fresh) return 'You already have a check in progress.';
+    if (row?.request_key && !row.receipt && !diagnose(row.last_code).fresh && !dead(await observe(row))) return 'You already have a check in progress.';
     if ((row?.issued ?? 0) >= maxPerVisitor) return 'You have used all the checks available to this browser. Ask the team for another.';
     if (db.prepare('SELECT COALESCE(SUM(issued),0) AS n FROM visitors').get().n >= maxCases) return 'All pilot places are used. Ask the team to open more.';
     const key = String(form.get('node') ?? '').trim().toLowerCase().replace(/^0x/, '');
     if (!/^(02|03)[0-9a-f]{64}$/.test(key)) return diagnose('independent_customer_node_required').body;
     try {
       const terms = await verifier.start(key);
-      db.prepare('INSERT INTO visitors(id,request_key,customer_key,terms,issued) VALUES(?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET request_key=excluded.request_key, customer_key=excluded.customer_key, terms=excluded.terms, issued=issued+1, last_code=NULL, last_at=NULL, receipt=NULL')
+      db.prepare('INSERT INTO visitors(id,request_key,customer_key,terms,issued) VALUES(?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET request_key=excluded.request_key, customer_key=excluded.customer_key, terms=excluded.terms, issued=issued+1, last_code=NULL, last_at=NULL, receipt=NULL, handed=0')
         .run(id, terms.requestKey, key, JSON.stringify(terms));
       note(id, 'start', 'ok');
     } catch (error) {
@@ -91,11 +127,15 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
     }
   }
 
-  function page(row, status, notice, nonce) {
+  /** A check the verifier's own records show can no longer succeed. */
+  function dead(seen) { return seen?.inbound === 'Failed' || (!seen?.inbound && ['Expired', 'Cancelled'].includes(seen?.outbound)); }
+
+  function page(row, status, seen, notice, nonce) {
     const terms = row?.terms ? JSON.parse(row.terms) : null;
     const receipt = row?.receipt ? JSON.parse(row.receipt) : null;
     const problem = !receipt && row?.last_code ? diagnose(row.last_code) : null;
-    const copy = (label, value) => `<div class="code"><pre tabindex="0">${esc(value)}</pre><button type="button" data-copy="${esc(value)}">${esc(label)}</button></div>`;
+    const consent = details => `<details><summary>What would be shared</summary><pre tabindex="0">${esc(details)}</pre></details><label class="check"><input type="checkbox" name="share" value="yes">Share this summary with my expert</label>`;
+    const copy = (label, value, mark = '') => `<div class="code"><pre tabindex="0"${mark ? ' ' + mark : ''}>${esc(value)}</pre><button type="button" data-copy="${esc(value)}">${esc(label)}</button></div>`;
     const startForm = `<form method="post" action="/start"><label>Your node's public key<input name="node" required autocomplete="off" spellcheck="false" placeholder="02… or 03…"></label><label>Access code<input name="code" type="password" required autocomplete="off"></label><button class="main">${row?.request_key ? 'Start a new check' : 'Start'}</button></form>`;
     let body;
     if (!terms) {
@@ -104,41 +144,70 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
     } else if (receipt) {
       let proof = {};
       try { proof = JSON.parse(receipt.evidence); } catch { /* shown without details */ }
-      body = `<section class="ok"><h2>Verified: your node can pay and receive</h2><p>Your payment reached the verifier, and the verifier's payment reached your node. Recorded ${esc(new Date(receipt.observed_at).toUTCString())}.</p>
-<form method="post" action="/help"><button class="main">See my case in Twillby</button></form>
-<details><summary>Payment evidence</summary><dl><dt>You paid</dt><dd>${esc(proof.outboundHash)}</dd><dt>You received</dt><dd>${esc(proof.inboundHash)}</dd><dt>Amount received</dt><dd>${proof.inboundAmount ? esc(formatAmount(proof.inboundAmount, proof.assetScript)) : ''}</dd><dt>Routing fee paid by the verifier</dt><dd>${proof.inboundFee !== undefined ? esc(formatAmount(proof.inboundFee, proof.assetScript)) : ''}</dd></dl></details></section>`;
+      const money = value => value === undefined ? undefined : formatAmount(value, proof.assetScript);
+      const facts = [
+        ['Twillby case', receipt.case_id], ['Verification record', receipt.event_id], ['Recorded', receipt.observed_at],
+        ['Network', proof.network], ['Your node', proof.receivingNode], ['Verifier node', proof.verifierNode],
+        ['Invoice you were asked to pay', proof.outboundHash], ['Its status at the verifier', proof.outboundStatus],
+        ['Payment to your node', proof.inboundHash], ['Its status', proof.inboundStatus],
+        ['Amount your node received', money(proof.inboundAmount)], ['Routing fee paid by the verifier', money(proof.inboundFee)],
+      ].filter(([, value]) => value !== undefined);
+      body = `<section class="ok"><h2>Verified: your node received our payment</h2><p>The invoice you were asked to pay is settled, and the verifier's payment reached your node. Recorded ${esc(new Date(receipt.observed_at).toUTCString())}.</p><p class="small">Fiber does not show a recipient which node paid it, so the first result shows that the invoice was paid, not who paid it.</p>
+<form method="post" action="/help"><button class="main">See my case in Twillby</button></form><p class="small">Your case shows any expert work and what the sponsor paid for it.</p>
+<details><summary>Payment evidence</summary><dl>${facts.map(([name, value]) => `<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl>${copy('Copy evidence', facts.map(([name, value]) => name + ': ' + value).join('\n'))}</details></section>`;
     } else {
-      const accepted = status?.accepted;
+      const accepted = status?.accepted ?? seen?.caseAccepted;
+      const needsCase = seen?.caseRequired !== false;
+      const observed = Boolean(verifier.observe);
+      const final = problem?.fresh || dead(seen);
+      const paid = seen?.outbound === 'Paid';
+      // With an authoritative status, ask for the receiving invoice only once our payment is confirmed and nothing has been sent yet.
+      const askInvoice = !observed || (paid && !seen.inbound);
+      const recheck = seen?.inbound || ['payment_pending', 'awaiting_expert_delivery'].includes(row.last_code);
+      let step = 0;
+      const heading = text => `<h2><span>${++step}</span>${text}</h2>`;
       const invoiceCall = JSON.stringify({id: 1, jsonrpc: '2.0', method: 'new_invoice', params: [{amount: '0x' + BigInt(terms.inboundAmount).toString(16), currency: 'Fibt', description: terms.inboundDescription, expiry: '0x' + Number(settings.invoiceSeconds).toString(16), hash_algorithm: 'sha256', payment_preimage: '0x<64 random hex characters>', ...(terms.udtTypeScript ? {udt_type_script: terms.udtTypeScript} : {})}]}, null, 2);
-      const diagnostics = ['Receive-ready diagnostic', 'My node: ' + row.customer_key, row.last_code ? 'Last check: ' + row.last_code + ' at ' + new Date(row.last_at).toISOString() : 'No check run yet', 'Asked to send: ' + formatAmount(settings.outboundAmount, terms.udtTypeScript), 'Asked to receive: ' + formatAmount(terms.inboundAmount, terms.udtTypeScript)].join('\n');
-      body = `${problem ? `<section class="problem" role="alert"><h2>${esc(problem.title)}</h2><p>${esc(problem.body)}</p><p class="small">${problem.side === 'team' ? 'This one is ours to fix.' : problem.side === 'wait' ? 'No action needed yet.' : ''} Code: <code>${esc(row.last_code)}</code></p>${problem.fresh ? '<p>This check cannot succeed any more. Fix the cause, then start a new one below.</p>' + startForm : ''}</section>` : ''}
-${problem?.fresh ? '' : `<section><h2><span>1</span>Check your node is ready</h2><p>Your node is <code>${esc(short(row.customer_key))}</code>. We cannot see inside it. Confirm that its wallet is funded and that <code>list_channels</code> shows a channel in <code>ChannelReady</code>.</p></section>
-<section><h2><span>2</span>Open your case</h2><p>${status?.unknown ? 'We could not reach Twillby to read your case. Try again shortly.' : accepted ? 'Your case is open.' : 'Your result is recorded on a case. Opening it is free and needs no account.'}</p><form method="post" action="/help"><button${accepted ? '' : ' class="main"'}>${accepted ? 'Open my case' : 'Open my case in Twillby'}</button></form></section>
-<section><h2><span>3</span>Send a payment</h2><p>Pay this invoice of <b>${esc(formatAmount(settings.outboundAmount, terms.udtTypeScript))}</b> from your node.</p>${copy('Copy invoice', terms.outboundInvoice)}</section>
-<section><h2><span>4</span>Receive a payment</h2><p>Create an invoice on your node for exactly <b>${esc(formatAmount(terms.inboundAmount, terms.udtTypeScript))}</b> with exactly this description:</p>${copy('Copy description', terms.inboundDescription)}<details><summary>The request for your node's RPC</summary>${copy('Copy request', invoiceCall)}</details>
-<form method="post" action="/verify"><label>Your invoice<textarea name="invoice" rows="4" spellcheck="false" placeholder="fibt…" required></textarea></label><button class="main">Verify both payments</button></form>
-${['payment_pending', 'awaiting_expert_delivery'].includes(row.last_code) ? '<form method="post" action="/verify"><button>Check again</button></form>' : ''}</section>`}
-<section class="help"><h2>Stuck?</h2><p>An independent expert can help, paid for by ${esc(programme)}. You pay nothing. Copy this summary so you do not have to explain it twice. It contains no secrets.</p>${copy('Copy summary', diagnostics)}<form method="post" action="/help"><button class="hot">Get expert help</button></form></section>`;
+      const details = summary(row, terms, seen);
+      // Consent can only be asked before the case text is first sent; Twillby keeps that first text.
+      const canShare = verifier.acceptsDetails === true && !row.handed && !accepted;
+      const statusLine = !observed ? '' : seen.error
+        ? `<p class="status" role="status">We cannot read the payment status right now. Nothing has changed. <a href="/">Try again</a>.</p>`
+        : `<p class="status${paid ? ' done' : ''}" role="status">${esc(OUTBOUND[seen.outbound] ?? 'Payment status: ' + seen.outbound)}${paid ? '' : ' <a href="/">Check payment status</a>'}</p>`;
+      const receive = askInvoice
+        ? `<p>Create an invoice on your node for exactly <b>${esc(formatAmount(terms.inboundAmount, terms.udtTypeScript))}</b> with exactly this description:</p>${copy('Copy description', terms.inboundDescription)}<details><summary>The request for your node's RPC</summary>${copy('Copy request', invoiceCall)}</details>
+<form method="post" action="/verify"><label>Your invoice<textarea name="invoice" rows="4" spellcheck="false" placeholder="fibt…" required></textarea></label><button class="main">${observed ? 'Verify' : 'Verify both payments'}</button></form>`
+        : seen.inbound ? `<p class="status" role="status">${esc(INBOUND[seen.inbound] ?? 'Payment status: ' + seen.inbound)}</p>`
+          : '<p class="small">This opens once the verifier has received your payment.</p>';
+      body = `${problem ? `<section class="problem" role="alert"><h2>${esc(problem.title)}</h2><p>${esc(problem.body)}</p><p class="small">${problem.side === 'team' ? 'This one is ours to fix.' : problem.side === 'wait' ? 'No action needed yet.' : ''} Code: <code>${esc(row.last_code)}</code></p></section>` : ''}
+${final ? `<section class="problem"><h2>Start a new check</h2><p>${seen?.inbound === 'Failed' ? INBOUND.Failed : dead(seen) ? esc(OUTBOUND[seen.outbound]) : 'This check cannot succeed any more.'} Fix the cause first.</p>${startForm}</section>` : `<section>${heading('Check your node is ready')}<p>Your node is <code>${esc(short(row.customer_key))}</code>. We cannot see inside it. Confirm that its wallet is funded and that <code>list_channels</code> shows a channel in <code>ChannelReady</code>.</p></section>
+${needsCase ? `<section>${heading('Open your case')}<p>${status?.unknown ? 'We could not reach Twillby to read your case. Try again shortly.' : accepted ? 'Your case is open.' : 'Your result is recorded on a case. Opening it is free and needs no account.'}</p>${accepted || canShare ? '' : '<p class="small">Asking for help later uses the same case.</p>'}<form method="post" action="/help">${canShare ? consent(details) : ''}<button${accepted ? '' : ' class="main"'}>${accepted ? 'Open my case' : 'Open my case in Twillby'}</button></form></section>` : ''}
+<section>${heading('Send a payment')}<p>Pay this invoice of <b>${esc(formatAmount(settings.outboundAmount, terms.udtTypeScript))}</b> from your node.</p>${paid ? '' : copy('Copy invoice', terms.outboundInvoice, 'data-outbound-invoice')}${statusLine}</section>
+<section data-inbound-amount="${esc(terms.inboundAmount)}" data-inbound-description="${esc(terms.inboundDescription)}" data-asset-script="${esc(terms.udtTypeScript ? JSON.stringify(terms.udtTypeScript) : '')}">${heading('Receive a payment')}${receive}
+${recheck ? '<form method="post" action="/verify"><button>Check again</button></form>' : ''}</section>`}
+<section class="help"><h2>Stuck?</h2><p>An independent expert can help, paid for by ${esc(programme)}. You pay nothing.</p>${canShare && !needsCase ? '' : '<p>Copy this summary into your case so you do not have to explain it twice. It contains no secrets.</p>' + copy('Copy summary', details)}<form method="post" action="/help">${canShare && !needsCase ? consent(details) : ''}<button class="hot">Get expert help</button></form></section>`;
     }
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receive-ready</title><style nonce="${nonce}">
 :root{color-scheme:light dark;--bg:#f7f5ef;--card:#fff;--ink:#14121f;--soft:#5b586b;--line:#dedbd0;--brand:#3b31e0;--good:#0f7a55;--bad:#a8432b}
 @media (prefers-color-scheme:dark){:root{--bg:#0e0d14;--card:#181722;--ink:#f3f1ea;--soft:#a9a6b8;--line:#2c2a3a;--brand:#8f88ff;--good:#4cc79a;--bad:#f0997f}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:14px}
 h1{margin:0;font-size:1.7rem;line-height:1.2}h2{margin:0 0 6px;font-size:1.1rem}h2 span{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:8px;border-radius:50%;border:1px solid var(--line);font-size:.85rem}
-p{margin:6px 0}.small,footer{color:var(--soft);font-size:.85rem}section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.problem{border-color:var(--bad)}.problem h2{color:var(--bad)}.ok{border-color:var(--good)}.ok h2{color:var(--good)}
+p{margin:6px 0}.small,footer{color:var(--soft);font-size:.85rem}.status{font-weight:600}.status.done{color:var(--good)}a{color:var(--brand)}label.check{display:flex;gap:10px;align-items:center;min-height:44px}label.check input{width:20px;height:20px;flex:none}section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.problem{border-color:var(--bad)}.problem h2{color:var(--bad)}.ok{border-color:var(--good)}.ok h2{color:var(--good)}
 label{display:grid;gap:5px;margin:10px 0;font-weight:600}input,textarea{width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit}
 button{font:inherit;font-weight:700;min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;margin-top:6px}button.main,button.hot{background:var(--brand);border-color:var(--brand);color:var(--card)}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}pre{margin:0;padding:12px;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem}code,dd{overflow-wrap:anywhere}dd{margin:0 0 8px}dt{color:var(--soft);font-size:.85rem}summary{cursor:pointer;padding:8px 0}
 </style></head><body><main><header><h1>Get your Fiber node paying and receiving</h1><p class="small">Receive-ready · a pilot run by the Twillby team on the Pudge testnet</p></header>
 ${notice ? `<section class="problem" role="alert"><p>${esc(notice)}</p></section>` : ''}${body}
-<footer>A verified result shows that these two test payments settled. It does not promise your node can pay or receive any amount at any time.</footer></main>
-<script nonce="${nonce}">for(const b of document.querySelectorAll('[data-copy]'))b.addEventListener('click',()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select and copy the text'}))</script></body></html>`;
+<footer>A verified result shows that these two test payments settled. It does not say who paid the first invoice, or promise your node can pay or receive any amount at any time.</footer></main>
+${nodeRoot && !receipt ? '<script type="module" src="/node/receive-ready-node.js"></script>' : ''}<script nonce="${nonce}">for(const b of document.querySelectorAll('[data-copy]'))b.addEventListener('click',()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select and copy the text'}))</script></body></html>`;
   }
 
   return createServer(async (request, response) => {
     const nonce = randomBytes(18).toString('base64');
+    // A browser Fiber node needs cross-origin isolation, WebAssembly, workers and its peer connection.
+    const scripts = nodeRoot ? ` 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' ${browserNodeConnect}` : '';
     const headers = {
-      'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; form-action 'self' https: http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'`,
+      ...(nodeRoot ? {'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'same-origin'} : {}),
+      'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'${scripts}; form-action 'self' https: http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'`,
       'cache-control': 'no-store', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff',
     };
     const send = (status, type, text, extra = {}) => { response.writeHead(status, {...headers, 'content-type': type, ...extra}); response.end(text); };
@@ -148,9 +217,15 @@ ${notice ? `<section class="problem" role="alert"><p>${esc(notice)}</p></section
     const token = cookie ?? randomBytes(32).toString('hex');
     const id = digest(token);
     const setCookie = cookie ? {} : {'set-cookie': `rr=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secure ? '; Secure' : ''}`};
-    const show = async (status, notice) => { const row = get(id); send(status, 'text/html; charset=utf-8', page(row, row?.receipt ? null : await caseStatus(row), notice, nonce), setCookie); };
+    const show = async (status, notice) => { const row = get(id); send(status, 'text/html; charset=utf-8', page(row, row?.receipt ? null : await caseStatus(row), await observe(row), notice, nonce), setCookie); };
     try {
       if (request.method === 'GET' && path === '/') return await show(200);
+      if (request.method === 'GET' && nodeRoot && /^\/node(\/[A-Za-z0-9_-][\w.-]*)+$/.test(path)) {
+        const type = path.endsWith('.js') || path.endsWith('.mjs') ? 'text/javascript' : path.endsWith('.wasm') ? 'application/wasm' : null;
+        let file;
+        try { if (type) file = readFileSync(join(nodeRoot, path.slice(6))); } catch { /* not found */ }
+        return file ? send(200, type, file) : send(404, 'text/plain', 'Not found');
+      }
       if (request.method !== 'POST' || !['/start', '/verify', '/help'].includes(path)) return send(404, 'text/plain', 'Not found');
       if (request.headers.origin !== origin) return send(403, 'text/plain', 'Cross-site request refused');
       let raw = '';
@@ -166,8 +241,12 @@ ${notice ? `<section class="problem" role="alert"><p>${esc(notice)}</p></section
           if (path === '/verify') { const problem = await verify(id, row, form); if (problem) return await show(429, problem); }
           else {
             try {
-              const link = await verifier.handoff(row.request_key);
-              note(id, 'help', 'opened');
+              const share = verifier.acceptsDetails === true && !row.handed && form.get('share') === 'yes';
+              const link = share
+                ? await verifier.handoff(row.request_key, {details: summary(row, JSON.parse(row.terms), await observe(row))})
+                : await verifier.handoff(row.request_key);
+              db.prepare('UPDATE visitors SET handed=1 WHERE id=?').run(id);
+              note(id, 'help', share ? 'opened_with_summary' : 'opened');
               return send(303, 'text/plain', '', {location: link.url, ...setCookie});
             } catch (error) {
               note(id, 'help', error.code ?? 'unavailable');
@@ -198,5 +277,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     verifier, sponsor, settings: config, database: config.webDatabase ?? config.database + '.web',
     accessCode: secret(config.accessCodeFile), origin: config.publicOrigin ?? 'http://127.0.0.1:' + port,
     maxCases: config.maxCases, maxPerVisitor: config.maxPerVisitor, programme: config.programmeName,
+    browserNodeDir: config.browserNodeDir, browserNodeConnect: config.browserNodeConnect,
   }).listen(port, '127.0.0.1', () => console.log('Receive-ready listening on ' + port));
 }

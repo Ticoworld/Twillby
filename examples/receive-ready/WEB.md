@@ -11,8 +11,12 @@ Add to the verifier's private configuration file:
 | `webDatabase` | Optional; defaults to `<database>.web`. |
 | `maxCases`, `maxPerVisitor` | Issuance limits, default 20 and 3. Each passing check costs the verifier one inbound payment. |
 | `programmeName` | Who the page says is paying for help. |
+| `browserNodeDir` | Optional. A built browser Fiber node served at `/node/`, entry `receive-ready-node.js`. Turns on cross-origin isolation headers. |
+| `browserNodeConnect` | Optional. CSP `connect-src` for that node's peer, default `wss:`. |
 
 Set `RECEIVE_READY_CONFIG_FILE` and run `node examples/receive-ready/web.mjs` (port `PORT`, default 19040, loopback only; put it behind the usual HTTPS ingress). Set the Twillby integration's return address to `publicOrigin`.
+
+The page uses `verifier.observe`, `verifier.acceptsDetails` and `handoff(requestKey, {details})` when the verifier has them. With `observe`, the receiving invoice is requested only after the verifier reports the first invoice paid.
 
 The `events` table of the web database records each start, help request and verification result with its time, for the testing protocol in `docs/operations/HUMAN_TESTING_WO017.md`. It holds no invoices or case credentials.
 
