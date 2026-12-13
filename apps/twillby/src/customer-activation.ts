@@ -248,6 +248,7 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
    [row.id,digest(token),digest(legacyToken),readStatus,digest(requestKey)])).rows[0];
   if(readStatus){
    if(!existing)throw Error('Sponsor handoff unavailable');
+   const settlement_asset=(await client.query('SELECT id,symbol,decimals FROM settlement_assets WHERE id=$1',[row.settlement_asset_id])).rows[0];
    if(existing.caseId){
     const progress=(await client.query(`SELECT c.id AS case_id,c.blocker_id,
      COALESCE(sum(a.spent_shannons),0)::text AS spent_shannons,
@@ -256,12 +257,19 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
        AND kind='customer_report' ORDER BY id DESC LIMIT 1),false) AS customer_reported_resolution,
      COALESCE((SELECT status='resolved' FROM activation_outcome_events WHERE blocker_id=c.blocker_id
        AND kind='resolution' ORDER BY id DESC LIMIT 1),false) AS confirmed_resolution,
-     o.observed_at AS verified_at,
+     o.observed_at AS verified_at,o.evidence AS verification_evidence,
+     c.created_at AS invitation_issued_at,
+     min(a.created_at) AS assistance_requested_at,
+     (SELECT max(unit.finalized_at) FROM activation_blocker_agreements payment_link
+        JOIN commerce_agreements payment_agreement ON payment_agreement.id=payment_link.agreement_id
+        JOIN commerce_units unit ON unit.agreement_id=payment_agreement.id
+        WHERE payment_link.blocker_id=c.blocker_id AND payment_agreement.funding='sponsored' AND unit.state='settled') AS payment_reconciled_at,
+     CASE WHEN min(a.created_at)<=o.observed_at THEN floor(extract(epoch FROM (o.observed_at-min(a.created_at))))::int END AS request_to_verification_seconds,
      floor(extract(epoch FROM (o.observed_at-c.created_at)))::int AS time_to_milestone_seconds
      FROM sponsor_activation_cases c LEFT JOIN sponsor_milestone_observations o ON o.case_id=c.id
      LEFT JOIN activation_blocker_agreements l ON l.blocker_id=c.blocker_id
      LEFT JOIN commerce_agreements a ON a.id=l.agreement_id AND a.funding='sponsored'
-     WHERE c.id=$1 GROUP BY c.id,o.observed_at`,[existing.caseId])).rows[0];
+     WHERE c.id=$1 GROUP BY c.id,o.observed_at,o.evidence`,[existing.caseId])).rows[0];
     const productReview=(await client.query(`SELECT CASE
       WHEN u.state='settled' AND u.decision IS DISTINCT FROM 'settle' THEN 'paid_without_verification'
       WHEN u.state='settled' THEN 'settled'
@@ -272,10 +280,10 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
       ELSE 'awaiting_delivery' END AS status
      FROM product_verified_reviews r JOIN commerce_agreements a ON a.id=r.agreement_id
      LEFT JOIN commerce_units u ON u.agreement_id=a.id WHERE r.case_id=$1`,[existing.caseId])).rows[0];
-    return {accepted:existing.accepted,closed:existing.revoked||existing.scoped_revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,
+    return {accepted:existing.accepted,closed:existing.revoked||existing.scoped_revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,settlement_asset,
      cost_per_verified_milestone_shannons:progress.verified_at?progress.spent_shannons:null,
      ...(productReview?{product_review_status:productReview.status}:{}),
-     ...(existing.scoped?{sponsored_session:true}:{})};
+     ...(existing.scoped?{sponsored_session:true,session_issue:existing.issue}:{})};
    }
    const progress=(await client.query(`SELECT
     COALESCE(sum(a.spent_shannons),0)::text AS spent_shannons,
@@ -285,7 +293,7 @@ export function sponsorHandoff(pool:Pool,secret:string,rawKey:unknown,readStatus
     FROM customer_allowances allowance JOIN commerce_agreements a ON a.allowance_id=allowance.id
     LEFT JOIN activation_blocker_agreements l ON l.agreement_id=a.id
     WHERE allowance.invitation_id=$1`,[existing.invitationId])).rows[0];
-   return {accepted:existing.accepted,closed:existing.revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress};
+   return {accepted:existing.accepted,closed:existing.revoked||(!existing.accepted&&+existing.expiresAt<=Date.now()),...progress,settlement_asset};
   }
   if(existing){
    if(previous&&!(await client.query(`SELECT 1 FROM sponsor_activation_cases c

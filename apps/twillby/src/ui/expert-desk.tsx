@@ -81,7 +81,7 @@ function CaseDetail({c, bare}: {c: Case; bare?: boolean}) {
         {g?.blocker?.milestone_definition && <div><dt>Their goal</dt><dd>{g.blocker.milestone_definition}</dd></div>}
         {offer && <div><dt>You are paid</dt><dd>{priceTerms(offer, money)} {releaseRule(offer)}</dd></div>}
         {g?.requirements?.length > 0 && <div><dt>Agreed deliverables</dt><dd>{g.requirements.join(' · ')}</dd></div>}
-        {g?.blocker && <div><dt>Verification</dt><dd>{verified ? 'The sponsor’s product verified the goal' + (typeof verified.time_to_milestone_seconds === 'number' ? ', ' + duration(verified.time_to_milestone_seconds) + ' after the request' : '') + '.' : 'Not verified by the sponsor’s product yet.'}</dd></div>}
+        {g?.blocker && <div><dt>Verification</dt><dd>{verified ? 'The sponsor’s product verified the goal' + (verified.request_to_verification_seconds != null ? ', ' + duration(verified.request_to_verification_seconds) + ' after the request' : '') + '.' : 'Not verified by the sponsor’s product yet.'}</dd></div>}
       </dl>
       <ol className="trail">
         <li className="done"><span />Requested {ago(item.created_at)}</li>

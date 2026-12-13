@@ -128,8 +128,10 @@ export async function getCommerceAgreement(pool:Pool,user:string,id:string){
  if(agreement.funding==='personal')agreement.owner_grant_bound=Boolean((await pool.query('SELECT 1 FROM commerce_owner_grants WHERE agreement_id=$1',[id])).rowCount);
  const units=(await pool.query('SELECT id,sequence,input,amount_shannons,max_fee_shannons,state,payment_hash,received_at,outcome_deadline,decision,delivery,provider_receipt,actual_fee_shannons,created_at,finalized_at FROM commerce_units WHERE agreement_id=$1 ORDER BY sequence',[id])).rows;
  const blocker=(await pool.query(`SELECT b.id,b.issue,b.ticket_reference,m.definition AS milestone_definition,
-  (SELECT jsonb_build_object('observed_at',o.observed_at,'time_to_milestone_seconds',floor(extract(epoch FROM (o.observed_at-c.created_at))))
+  (SELECT jsonb_build_object('observed_at',o.observed_at,'request_to_verification_seconds',CASE WHEN request.at<=o.observed_at THEN floor(extract(epoch FROM (o.observed_at-request.at))) END)
    FROM sponsor_activation_cases c JOIN sponsor_milestone_observations o ON o.case_id=c.id
+   LEFT JOIN LATERAL (SELECT min(a.created_at) AS at FROM activation_blocker_agreements rl
+     JOIN commerce_agreements a ON a.id=rl.agreement_id WHERE rl.blocker_id=b.id AND a.funding='sponsored') request ON true
    WHERE c.blocker_id=b.id) AS verified_milestone FROM activation_blocker_agreements l
   JOIN activation_blockers b ON b.id=l.blocker_id LEFT JOIN activation_milestones m ON m.id=b.milestone_id WHERE l.agreement_id=$1`,[id])).rows[0];
  return {...agreement,units:units.map(unit=>({...unit,settlementAssetId:agreement.settlementAssetId,

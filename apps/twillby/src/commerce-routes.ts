@@ -126,6 +126,19 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.post('/programmes/:id/activation/blockers',route(async(req,res,user)=>res.status(201).json(await createBlocker(pool,user,String(req.params.id),req.body))));
  router.post('/activation/blockers/:id/agreements',route(async(req,res,user)=>res.json(await linkActivationAgreement(pool,user,String(req.params.id),activationId(req.body?.agreementId)))));
  router.post('/activation/blockers/:id/outcomes',route(async(req,res,user)=>res.status(201).json(await recordActivationOutcome(pool,user,String(req.params.id),req.body))));
+ router.get('/business/campaigns',route(async(_req,res,user)=>res.json((await pool.query(`
+   SELECT c.id AS community_id,c.name AS community_name,p.id,p.name,p.status,p.settlement_asset_id AS "settlementAssetId"
+   FROM memberships m JOIN communities c ON c.id=m.community_id LEFT JOIN programmes p ON p.community_id=c.id
+   WHERE m.user_id=$1 AND m.role='organizer' ORDER BY c.name,p.name`,[user])).rows)));
+ router.get('/programmes/:id/activation/report',route(async(req,res,user)=>{
+  const id=String(req.params.id);
+  const [metrics,blockers,goal,benefits]=await Promise.all([
+   activationMetrics(pool,user,id),programmeBlockers(pool,user,id),
+   pool.query('SELECT ms.definition FROM programmes p JOIN memberships m ON m.community_id=p.community_id LEFT JOIN activation_milestones ms ON ms.id=p.activation_milestone_id WHERE p.id=$1 AND m.user_id=$2 AND m.role=$3',[id,user,'organizer']),
+   listIncentiveCycles(pool,user,id),
+  ]);
+  return res.json({metrics,blockers,milestone:goal.rows[0]?.definition??null,benefits});
+ }));
  router.get('/programmes/:id/activation/metrics',route(async(req,res,user)=>res.json(await activationMetrics(pool,user,String(req.params.id)))));
  router.get('/programmes/:id/budget',route(async(req,res,user)=>{
   const p=(await pool.query(`

@@ -19,7 +19,7 @@ export function Verdicts({b, compact, viewer = 'customer'}: {b: Pick<Blocker, 'o
       : ['Activation', r.milestone === 'achieved' ? 'good' : r.milestone === 'not_achieved' ? 'warn' : 'wait', r.milestone === 'achieved' ? 'Sponsor marked the goal reached' : r.milestone === 'not_achieved' ? 'Sponsor marked the goal not reached' : 'Goal not verified yet', 'Goal'],
   ];
   return <ul className={'verdicts' + (compact ? ' compact' : '')}>
-    {rows.map(([, tone, text, source]) => <li key={source} className={tone}><span className="vd" aria-hidden="true">{tone === 'good' ? <Icon name="check" size={14} /> : tone === 'warn' ? <Icon name="alert" size={14} /> : null}</span><span className="grow">{text}</span><small className="src">{source}</small></li>)}
+    {rows.filter(([, , , source]) => !b.verified_milestone || source !== 'Sponsor' || r.sponsor).map(([, tone, text, source]) => <li key={source} className={tone}><span className="vd" aria-hidden="true">{tone === 'good' ? <Icon name="check" size={14} /> : tone === 'warn' ? <Icon name="alert" size={14} /> : null}</span><span className="grow">{text}</span><small className="src">{source}</small></li>)}
   </ul>;
 }
 

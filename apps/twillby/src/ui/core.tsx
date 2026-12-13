@@ -3,7 +3,7 @@ import {flushSync} from 'react-dom';
 import {api} from '../api.js';
 import {formatShannons} from '../money.js';
 import {CKB, formatUnits, formatUnitsExact} from '../asset.js';
-import {consumerData, type ConsumerData, type Activity, type ProgrammeView, type Offer} from '../consumer-data.js';
+import {businessCampaignData, consumerData, type ConsumerData, type Activity, type ProgrammeView, type Offer} from '../consumer-data.js';
 import {Icon, Spot, type SpotName} from './art.js';
 import {explain} from './explain.js';
 
@@ -65,11 +65,21 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
     return () => { document.removeEventListener('click', follow); window.removeEventListener('popstate', pop); };
   }, [go]);
 
+  const outcomesOnly = path === '/app/organizer' && new URLSearchParams(search).get('tab') === 'outcomes';
+  const refreshSequence = useRef(0);
   const refresh = useCallback(async () => {
+    const attempt = ++refreshSequence.current;
     setLoading(true);
-    try { setData(await consumerData()); setError(''); } catch (e) { setError((e as Error).message); } finally { setLoading(false); }
-  }, []);
-  useEffect(() => { void refresh(); }, [member.id]);
+    try {
+      const loaded = await (outcomesOnly ? businessCampaignData() : consumerData());
+      if (attempt === refreshSequence.current) { setData(loaded); setError(''); }
+    } catch (e) {
+      if (attempt === refreshSequence.current) setError((e as Error).message);
+    } finally {
+      if (attempt === refreshSequence.current) setLoading(false);
+    }
+  }, [outcomesOnly]);
+  useEffect(() => { setData(undefined); void refresh(); }, [member.id, refresh]);
 
   const toast = useCallback((text: string, tone?: 'bad') => {
     const id = ++seq.current; setToasts(t => [...t.slice(-2), {id, text, tone}]);
@@ -85,10 +95,10 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
   // Keep money honest: while anything is in flight, re-read the backend rather than trusting local state.
   const inflight = mine.some(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
   useEffect(() => {
-    if (!inflight) return;
+    if (!inflight || outcomesOnly) return;
     const t = setInterval(() => { if (!document.hidden) void consumerData().then(setData).catch(() => {}); }, 4000);
     return () => clearInterval(t);
-  }, [inflight]);
+  }, [inflight, outcomesOnly]);
   useEffect(() => { const f = () => { if (!document.hidden) void refresh(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [refresh]);
 
   const value: Ctx = {member, data, error, loading, path, search, go, refresh, run, toast, signOut, views, mine, live};

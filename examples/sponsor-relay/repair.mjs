@@ -107,8 +107,8 @@ const lines = {
     : 'Twillby has not reported a settled payment.',
 };
 const statusLines = (ok, review) => ({verified: lines.verified(ok), paid: lines.paid(review)});
-const pollScript = `(function(){function tick(){fetch('/repair/status',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;
-document.getElementById('rv').textContent=d.verified;document.getElementById('rp').textContent=d.paid;
+const pollScript = `(function(){function tick(){fetch('/repair/status',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error('Status unavailable');return r.json()}).then(function(d){
+document.getElementById('rv').textContent=d.verified;document.getElementById('rp').textContent=d.paid;document.getElementById('rx').textContent=d.expenditure?'Reconciled sponsor expenditure: '+d.expenditure:'';
 if(d.done){document.getElementById('rs').textContent='';return}
 setTimeout(tick,3000)}).catch(function(){setTimeout(tick,6000)})}
 setTimeout(tick,3000)})();`;
@@ -126,23 +126,20 @@ function shownPolicy(raw) {
   return initialPolicy;
 }
 
-export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result, notice, progress, nonce}) {
+export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result, notice, progress, nonce, expenditure, restored = false}) {
   const outcome = progress?.verified_at;
   const review = progress?.product_review_status;
   const live = !!nonce && !['settled', 'unpaid'].includes(review);
-  const fixed = result?.passed === true || !!outcome;
-  // Coming back to a case Relay has already verified: Relay does not keep the verified configuration, so say so and show only what the record proves.
-  const restored = fixed && !result;
-  const when = outcome ? new Date(outcome) : null;
-  const whenText = when && !Number.isNaN(when.getTime()) ? when.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'earlier';
+  const historicalOnly = !!outcome && !result;
   const policy = shownPolicy(raw);
   const steps = repairSteps(baseline, policy);
+  const fixed = result?.passed === true || !!outcome;
   const pill = review === 'settled' ? ['good', 'Fixed, verified and paid'] : fixed ? ['good', 'Fix verified'] : ['bad', 'Shoppers see the wrong stock'];
   const has = (g, v) => policy[g].includes(v);
   const status = statusLines(outcome, review);
   const checks = result ? result.checks.map(c => `<li class="${c.passed ? 'ok' : 'bad'}"><span class="ic" aria-hidden="true">${c.passed ? '✓' : '✕'}</span><span><strong>${c.passed ? 'Pass' : 'Fail'}</strong> · ${esc(c.name)}</span></li>`).join('')
-    : SCOPE.map(n => restored ? `<li class="ok"><span class="ic" aria-hidden="true">✓</span><span><strong>Pass</strong> · ${esc(n)}</span></li>` : `<li><span class="ic" aria-hidden="true">○</span><span>${esc(n)}</span></li>`).join('');
-  const verdict = restored ? ['good', 'Relay verified the repair on ' + whenText + '.'] : !result ? ['', 'Not run yet. Replay and verify to see where you stand.'] : result.passed ? ['good', 'Relay verified the repair.'] : ['bad', 'Not ready: ' + result.checks.filter(c => !c.passed).length + ' of ' + result.checks.length + ' checks fail.'];
+    : SCOPE.map(n => `<li><span class="ic" aria-hidden="true">○</span><span>${esc(n)}</span></li>`).join('');
+  const verdict = historicalOnly ? ['good', 'Relay verified the repair earlier in this case. The original configuration and check details are unavailable.'] : restored ? ['good', 'Showing the configuration and check results from the verified replay.'] : !result ? ['', 'Not run yet. Replay and verify to see where you stand.'] : result.passed ? ['good', 'Relay verified the repair.'] : ['bad', 'Not ready: ' + result.checks.filter(c => !c.passed).length + ' of ' + result.checks.length + ' checks fail.'];
   const policyJs = `var cfg=document.getElementById('config'),bd=document.getElementById('builder');bd.hidden=false;
 function read(){var p={inventoryKey:[],receiptKey:[],eventTypes:[],revision:'arrival'};bd.querySelectorAll('input[type=checkbox]:checked').forEach(function(i){p[i.dataset.g].push(i.value)});var r=bd.querySelector('input[type=radio]:checked');if(r)p.revision=r.value;return p}
 function ok(p){return p&&p.inventoryKey&&p.inventoryKey.length&&p.receiptKey&&p.receiptKey.length&&p.eventTypes&&p.eventTypes.length&&(p.revision==='arrival'||p.revision==='increasing')}
@@ -154,9 +151,9 @@ cfg.addEventListener('input',function(){try{var p=JSON.parse(cfg.value);if(ok(p)
 <title>Inventory cutover | Relay sandbox</title><style>${pageCss}${theatreCss}</style>
 <body><div class="rl"><div class="rl-top"><span class="rl-mark">${markSvg}Relay</span><span class="rl-store">Ridge Outfitters</span><span class="rl-pill ${pill[0]}">${pill[1]}</span></div>
 <p class="rl-kick">Repair a multi-warehouse inventory cutover</p><h1>Inventory sync broke after the warehouse cutover</h1>
-<p class="rl-impact" data-live>${esc(restored ? 'Resolved. Relay verified a repair for this case on ' + whenText + '. The replay below is the original incident; the configuration that was verified is not kept on this page.' : impact(LOCS, steps[steps.length - 1].shelf, 'pairs of BOOT-41'))}</p>
-${theatre({locs: LOCS, steps, rows: baseline, unit: 'pairs of BOOT-41', nonce, kind: 'repair', policyJs: nonce ? policyJs : ''})}
-<div class="rl-lane"><div><form class="rl-card" action="/repair" method="post"><h2><span class="rl-n">1</span>Fix it yourself</h2>
+${historicalOnly ? '' : `<p class="rl-impact" data-live>${esc(impact(LOCS, steps[steps.length - 1].shelf, 'pairs of BOOT-41'))}</p>
+${theatre({locs: LOCS, steps, rows: baseline, unit: 'pairs of BOOT-41', nonce, kind: 'repair', policyJs: nonce ? policyJs : ''})}`}
+<div class="rl-lane"><div>${historicalOnly ? '' : `<form class="rl-card" action="/repair" method="post"><h2><span class="rl-n">1</span>Fix it yourself</h2>
 <p class="rl-sub">Choose how Relay reads deliveries. The storefront above changes as you choose.</p>
 ${notice && !result ? `<p class="rl-err" role="status">${esc(notice)}</p>` : ''}
 <div id="builder" hidden>
@@ -166,14 +163,14 @@ ${notice && !result ? `<p class="rl-err" role="status">${esc(notice)}</p>` : ''}
 <fieldset class="rl-group"><legend>Apply a delivery</legend><div class="rl-opts">${chip('revision', 'arrival', 'In the order it arrives', policy.revision === 'arrival', 'radio')}${chip('revision', 'increasing', 'Only if it is newer', policy.revision === 'increasing', 'radio')}</div></fieldset></div>
 <div class="rl-json"><label for="config">Consumer configuration (JSON)</label>
 <textarea id="config" name="configuration" maxlength="1200" spellcheck="false" required>${esc(raw)}</textarea><small>Paste a configuration from your expert here, or build one above. Relay also replays out-of-order and repeated deliveries before it verifies.</small></div>
-<button class="rl-go">Replay and verify</button></form></div>
+<button class="rl-go">Replay and verify</button></form>`}</div>
 <div><section class="rl-card"><h2><span class="rl-n">2</span>Or bring in an expert</h2>
 <p class="rl-sub">An independent expert traces the deliveries, sends a configuration patch and a checklist. Relay pays. You pay nothing and need no wallet.</p>
 <form action="/help" method="post"><button class="hot">Open sponsored expert help in Twillby</button></form>
-<div class="rl-st" aria-live="polite"><p id="rv">${status.verified}</p><p id="rp">${status.paid}</p></div>
+<div class="rl-st" aria-live="polite"><p id="rv">${status.verified}</p><p id="rp">${status.paid}</p><p id="rx">${expenditure ? esc("Reconciled sponsor expenditure: " + expenditure) : ""}</p></div>
 <p class="rl-note"><span id="rs">${live ? 'This page checks automatically.' : ''}</span> <a href="/repair">Refresh review status</a></p></section>
 <section class="rl-card"><h2><span class="rl-n">3</span>What Relay checks</h2>
-<ul class="rl-checks">${checks}</ul><p class="rl-verdict ${verdict[0]}" role="status">${esc(verdict[1])}</p>${notice && result ? `<p class="rl-note">${esc(notice)}</p>` : ''}</section></div></div>
+${historicalOnly ? '' : `<ul class="rl-checks">${checks}</ul>`}<p class="rl-verdict ${verdict[0]}" role="status">${esc(verdict[1])}</p>${notice && result ? `<p class="rl-note">${esc(notice)}</p>` : ''}</section></div></div>
 <p class="rl-foot"><a href="/">Back to the Relay sandbox</a></p></div>
 ${nonce ? `<script nonce="${nonce}">${pollScript}</script>` : ''}
 </body></html>`;
