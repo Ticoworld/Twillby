@@ -33,6 +33,33 @@ export const DIAGNOSES = {
 };
 export const diagnose = code => DIAGNOSES[code] ?? {title: 'The check could not be completed', body: 'Nothing was marked as successful. Try again, and tell us if it keeps happening.', side: 'team'};
 
+// A browser node stops when its page unloads, possibly with a payment in flight. When the node module sets
+// data-keep-node="yes" on <html>, the page updates in place and tells the module with "receive-ready:updated".
+const KEEP_NODE = `
+const keep=()=>document.documentElement.dataset.keepNode==='yes';
+let working=false;
+async function update(url,options){
+  if(working)return;working=true;document.getElementById('app').setAttribute('aria-busy','true');
+  try{
+    const page=new DOMParser().parseFromString(await (await fetch(url,options)).text(),'text/html');
+    const next=page.getElementById('app');
+    if(!next)throw Error();
+    document.getElementById('app').replaceWith(next);
+    dispatchEvent(new Event('receive-ready:updated'));
+  }catch{
+    document.getElementById('app').removeAttribute('aria-busy');
+    alert('That did not go through. Keep this tab open and check the payment status before trying again.');
+  }finally{working=false}
+}
+document.addEventListener('submit',e=>{
+  if(!keep())return;
+  const form=e.target,action=form.getAttribute('action');
+  if(action==='/help'){form.target='_blank';return}
+  e.preventDefault();
+  update(action,{method:'POST',body:new URLSearchParams(new FormData(form))});
+});
+document.addEventListener('click',e=>{if(keep()&&e.target.closest('a[href="/"]')){e.preventDefault();update('/')}});`;
+
 /** Plain words for the native statuses verifier.observe() reports. */
 const OUTBOUND = {
   Open: 'The verifier has not seen your payment yet.',
@@ -186,7 +213,7 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
         : `<p class="status${paid ? ' done' : ''}" role="status">${esc(OUTBOUND[seen.outbound] ?? 'Payment status: ' + seen.outbound)}${paid ? '' : ' <a href="/">Check payment status</a>'}</p>`;
       const receive = askInvoice
         ? `<p>Create an invoice on your node for exactly <b>${esc(formatAmount(terms.inboundAmount, terms.udtTypeScript))}</b> with exactly this description:</p>${copy('Copy description', terms.inboundDescription)}<details><summary>The request for your node's RPC</summary>${copy('Copy request', invoiceCall)}</details>
-<form method="post" action="/verify"><label>Your invoice<textarea name="invoice" rows="4" spellcheck="false" placeholder="fibt…" required></textarea></label><button class="main">${observed ? 'Verify' : 'Verify both payments'}</button></form>`
+<form method="post" action="/verify"><label>Your invoice<textarea name="invoice" rows="4" spellcheck="false" placeholder="fibt…" required></textarea></label><button class="main">Verify both payments</button></form>`
         : seen.inbound ? `<p class="status" role="status">${esc(INBOUND[seen.inbound] ?? 'Payment status: ' + seen.inbound)}</p>`
           : '<p class="small">This opens once the verifier has received your payment.</p>';
       body = `${problem ? `<section class="problem" role="alert"><h2>${esc(problem.title)}</h2><p>${esc(problem.body)}</p><p class="small">${problem.side === 'team' ? 'This one is ours to fix.' : problem.side === 'wait' ? 'No action needed yet.' : ''} Code: <code>${esc(row.last_code)}</code></p></section>` : ''}
@@ -200,16 +227,16 @@ ${recheck ? '<form method="post" action="/verify"><button>Check again</button></
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receive-ready</title><style nonce="${nonce}">
 :root{color-scheme:light dark;--bg:#f7f5ef;--card:#fff;--ink:#14121f;--soft:#5b586b;--line:#dedbd0;--brand:#3b31e0;--good:#0f7a55;--bad:#a8432b}
 @media (prefers-color-scheme:dark){:root{--bg:#0e0d14;--card:#181722;--ink:#f3f1ea;--soft:#a9a6b8;--line:#2c2a3a;--brand:#8f88ff;--good:#4cc79a;--bad:#f0997f}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:14px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:14px}#app{display:grid;gap:14px;min-width:0}
 h1{margin:0;font-size:1.7rem;line-height:1.2}h2{margin:0 0 6px;font-size:1.1rem}h2 span{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:8px;border-radius:50%;border:1px solid var(--line);font-size:.85rem}
 p{margin:6px 0}.small,footer{color:var(--soft);font-size:.85rem}.status{font-weight:600}.status.done{color:var(--good)}a{color:var(--brand)}label.check{display:flex;gap:10px;align-items:center;min-height:44px}label.check input{width:20px;height:20px;flex:none}section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.problem{border-color:var(--bad)}.problem h2{color:var(--bad)}.ok{border-color:var(--good)}.ok h2{color:var(--good)}
 label{display:grid;gap:5px;margin:10px 0;font-weight:600}input,textarea{width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit}
 button{font:inherit;font-weight:700;min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;margin-top:6px}button.main,button.hot{background:var(--brand);border-color:var(--brand);color:var(--card)}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}pre{margin:0;padding:12px;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem}code,dd{overflow-wrap:anywhere}dd{margin:0 0 8px}dt{color:var(--soft);font-size:.85rem}summary{cursor:pointer;padding:8px 0}
 </style></head><body><main><header><h1>Get your Fiber node paying and receiving</h1><p class="small">Receive-ready · a pilot run by the Twillby team on the Pudge testnet</p></header>
-${notice ? `<section class="problem" role="alert"><p>${esc(notice)}</p></section>` : ''}${body}
+<div id="app">${notice ? `<section class="problem" role="alert"><p>${esc(notice)}</p></section>` : ''}${body}</div>
 <footer>A verified result shows that these two test payments settled. It does not say who paid the first invoice, or promise your node can pay or receive any amount at any time.</footer></main>
-${nodeRoot && !receipt ? '<script type="module" src="/node/receive-ready-node.js"></script>' : ''}<script nonce="${nonce}">for(const b of document.querySelectorAll('[data-copy]'))b.addEventListener('click',()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select and copy the text'}))</script></body></html>`;
+${nodeRoot && !receipt ? '<script type="module" src="/node/receive-ready-node.js"></script>' : ''}<script nonce="${nonce}">document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b)navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select and copy the text'})})${nodeRoot ? KEEP_NODE : ''}</script></body></html>`;
   }
 
   return createServer(async (request, response) => {

@@ -16,6 +16,8 @@ Add to the verifier's private configuration file:
 
 Set `RECEIVE_READY_CONFIG_FILE` and run `node examples/receive-ready/web.mjs` (port `PORT`, default 19040, loopback only; put it behind the usual HTTPS ingress). Set the Twillby integration's return address to `publicOrigin`.
 
+A browser node stops when its page unloads. A node module that sets `data-keep-node="yes"` on `<html>` gets in-place updates instead: forms and status checks no longer navigate, the case opens in a new tab, and `receive-ready:updated` fires after each update. The module must then look up page elements when they are used, not once at load. The pilot module keeps unencrypted testnet keys in the browser's local storage; clearing it loses the channel.
+
 The page uses `verifier.observe`, `verifier.acceptsDetails` and `handoff(requestKey, {details})` when the verifier has them. With `observe`, the receiving invoice is requested only after the verifier reports the first invoice paid.
 
 The `events` table of the web database records each start, help request and verification result with its time, for the testing protocol in `docs/operations/HUMAN_TESTING_WO017.md`. It holds no invoices or case credentials.

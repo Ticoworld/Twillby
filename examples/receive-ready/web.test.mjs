@@ -192,6 +192,7 @@ test('a browser node directory is served with isolation headers and nothing outs
   assert.equal(page.headers['cross-origin-embedder-policy'], 'require-corp');
   assert.match(page.headers['content-security-policy'], /wasm-unsafe-eval/);
   assert.match(page.text, /src="\/node\/receive-ready-node\.js"/);
+  assert.match(page.text, /receive-ready:updated/);
   assert.equal((await app.request('/node/receive-ready-node.js')).headers['content-type'], 'text/javascript');
   assert.equal((await app.request('/node/secret.txt')).status, 404);
   assert.equal((await app.request('/node/..%2fweb.mjs')).status, 404);
@@ -199,6 +200,8 @@ test('a browser node directory is served with isolation headers and nothing outs
   rmSync(directory, {recursive: true, force: true});
 
   const plain = await start();
-  assert.equal((await plain.request('/')).headers['cross-origin-embedder-policy'], undefined);
+  const bare = await plain.request('/');
+  assert.equal(bare.headers['cross-origin-embedder-policy'], undefined);
+  assert.doesNotMatch(bare.text, /keepNode/);
   await plain.stop();
 });
