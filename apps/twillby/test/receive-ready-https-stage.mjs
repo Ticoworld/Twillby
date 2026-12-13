@@ -3,6 +3,7 @@ import {createServer as createHttpServer} from 'node:http';
 import {connect} from 'node:net';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
 import {join} from 'node:path';
 import express from 'express';
 import pg from 'pg';
@@ -62,7 +63,31 @@ api.get('/app/sponsored',(_req,res)=>res.type('html').send('<h1>Open your sponso
 api.post('/exchange',async(req,res)=>{try{await exchangeSponsoredCode(pool,req.body.code);res.sendStatus(204);}catch{res.sendStatus(400);}});
 const internal=api.listen(0,'127.0.0.1');
 await new Promise(resolve=>internal.once('listening',resolve));
-const sponsor=sponsorClient('http://127.0.0.1:'+internal.address().port,integration.secret);
+const fixtureSponsor=sponsorClient('http://127.0.0.1:'+internal.address().port,integration.secret);
+const assistanceFile=process.env.RR_STAGE_ASSISTANCE_FILE;
+let assistanceRoutes;
+let sponsor=fixtureSponsor;
+if(assistanceFile){
+ const assisted=JSON.parse(readFileSync(assistanceFile,'utf8'));
+ const assistanceSponsor=sponsorClient(assisted.apiOrigin??assisted.origin,assisted.secret);
+ assistanceRoutes=new DatabaseSync(join(directory,'assistance-routes.sqlite'));
+ assistanceRoutes.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS assistance_requests (request_key TEXT PRIMARY KEY)');
+ const select=assistanceRoutes.prepare('SELECT 1 FROM assistance_requests WHERE request_key=?');
+ const bind=assistanceRoutes.prepare('INSERT OR IGNORE INTO assistance_requests (request_key) VALUES (?)');
+ sponsor=async(path,input)=>{
+  if(path==='session'&&!input.acceptWithoutSession){
+   // A previously accepted local case keeps its original authority.
+   try{
+    const existing=await fixtureSponsor('handoff/status',{requestKey:input.requestKey});
+    if(existing.accepted||existing.verified_at)return fixtureSponsor(path,input);
+   }catch(error){
+    if(error.code!=='twillby_rejected_404')throw error;
+   }
+   bind.run(input.requestKey);
+  }
+  return (select.get(input.requestKey)?assistanceSponsor:fixtureSponsor)(path,input);
+ };
+}
 const rpc=fiberClient(process.env.RR_STAGE_RPC);
 const verifier=await openVerifier({rpc,sponsor,settings,database:join(directory,'cases.sqlite')});
 const web=createApp({verifier,sponsor,settings,database:join(directory,'web.sqlite'),accessCode:readFileSync(join(directory,'access.txt'),'utf8').trim(),origin,browserNodeDir:join(directory,'browser'),browserNodeConnect:"wss: https://testnet.ckbapp.dev"});
@@ -101,6 +126,7 @@ async function stop(){
  await drained;
  await new Promise(resolve=>internal.close(resolve));
  verifier.close();
+ assistanceRoutes?.close();
  web.emit('close');
  await pool.end();
 }
