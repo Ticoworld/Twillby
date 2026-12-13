@@ -24,7 +24,10 @@ document.querySelector('main header').after(panel);
 let fiber;
 let node;
 let lastInvoice;
+let lastDescription;
 let lastOutbound;
+// The page replaces its content in place once this node is running, so look elements up when they are used.
+const find = selector => document.querySelector(selector);
 const funding = textField('Channel funding in shannons', config.fundingShannons ?? '');
 const chainAddress = textField('Pudge funding address', '');
 chainAddress.readOnly = true;
@@ -62,6 +65,7 @@ function button(label, work) {
     finally { busy = false; control.disabled = false; }
   });
   panel.append(control);
+  return control;
 }
 
 button('Start and connect', async () => {
@@ -95,6 +99,8 @@ button('Start and connect', async () => {
     }).catch(failed);
     await started;
   }
+  // Keep this page loaded from now on: leaving it stops the node.
+  document.documentElement.dataset.keepNode = 'yes';
   const field = document.querySelector('input[name=node]');
   if (field) field.value = node.pubkey;
   chainAddress.value = fundingAddress(node.default_funding_lock_script);
@@ -127,9 +133,10 @@ button('Check channel', async () => {
   status.textContent = channel ? channel.state.state_name + '. Outbound ' + BigInt(channel.local_balance) +
     ' shannons. Inbound ' + BigInt(channel.remote_balance) + ' shannons.' : 'No direct verifier channel.';
 });
-const outbound = document.querySelector('[data-outbound-invoice]');
-if (outbound) button('Pay case invoice', async () => {
+const pay = button('Pay case invoice', async () => {
   requireNode();
+  const outbound = find('[data-outbound-invoice]');
+  if (!outbound) throw Error('There is no case invoice to pay right now.');
   if (!(await channels()).some(channel => channel.state.state_name === 'ChannelReady')) throw Error('The direct channel is still opening.');
   const invoice = outbound.textContent.trim();
   if (!invoice.startsWith('fibt')) throw Error('Pudge case invoice required.');
@@ -145,15 +152,28 @@ if (outbound) button('Pay case invoice', async () => {
   const payment = await fiber.sendPayment({invoice, max_fee_amount: hex(config.maxFee), keysend: false, allow_self_payment: false});
   status.textContent = 'Outbound payment status: ' + payment.status + '. Check receipt on the case page.';
 });
-const incoming = document.querySelector('[data-inbound-amount]');
-const invoiceField = document.querySelector('textarea[name=invoice]');
-if (incoming && invoiceField) button('Create receiving invoice', async () => {
+const receive = button('Create receiving invoice', async () => {
   requireNode();
+  const incoming = find('[data-inbound-amount]');
+  const invoiceField = find('textarea[name=invoice]');
+  if (!incoming || !invoiceField) throw Error('The page is not asking for an invoice yet.');
+  if (lastDescription !== incoming.dataset.inboundDescription) lastInvoice = undefined;
   lastInvoice ??= await fiber.newInvoice({
     currency: 'Fibt', amount: hex(incoming.dataset.inboundAmount), description: incoming.dataset.inboundDescription,
     expiry: hex(config.invoiceSeconds), hash_algorithm: 'sha256', payment_preimage: '0x' + encoded(randomSecretKey()),
     ...(incoming.dataset.assetScript ? {udt_type_script: JSON.parse(incoming.dataset.assetScript)} : {}),
   });
+  lastDescription = incoming.dataset.inboundDescription;
   invoiceField.value = lastInvoice.invoice_address;
   status.textContent = 'Receiving invoice created locally. Submit it for verification.';
 });
+
+// Offer only the actions the current page has a place for.
+function refresh() {
+  pay.hidden = !find('[data-outbound-invoice]');
+  receive.hidden = !find('textarea[name=invoice]');
+  const field = find('input[name=node]');
+  if (field && node) field.value = node.pubkey;
+}
+addEventListener('receive-ready:updated', refresh);
+refresh();
