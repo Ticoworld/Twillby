@@ -74,6 +74,14 @@ async function rewardContext(id:string,kind:'reward'|'attempt',member?:string){
  if(!row)throw Error('Reward payout not found');return {...row,treasury:await programmeRewardTreasury(row.programme_id)};
 }
 async function orderTreasury(id:string){const row=(await pool.query('SELECT p.programme_id FROM orders o JOIN passes p ON p.id=o.pass_id WHERE o.id=$1',[id])).rows[0];if(!row)throw Error('Order not found');return programmeTreasury(row.programme_id);}
+let stopping=false;
+const workerStarts=new Set<Promise<void>>();
+function startWorker(start:()=>Promise<void>){
+ if(stopping)return;
+ const task=start();
+ workerStarts.add(task);
+ void task.then(()=>workerStarts.delete(task),()=>workerStarts.delete(task));
+}
 let reconciliationQueue:ReconciliationWorker|undefined;
 let commercialQueue:(CommerceQueue&{stop:()=>Promise<void>})|undefined;
 const app=express();
@@ -211,9 +219,9 @@ if(commercialEnabled){
  app.use('/api/commerce',requireAuth,commerce);
  app.use('/api/sponsored',sponsoredSessionRoutes(pool,commerce,commerce.programmeOffers,live?.fee??'0',commerce.qualificationFee));
  ensureCommercialWorker=async()=>{
-  if(commercialQueue)return;
+  if(stopping||commercialQueue)return;
   try{commercialQueue=await startCommerceWorker(pool,{verifierKey,treasury:live.treasury,treasuryFor:programmeTreasury,provider,personalTreasury,personalStop});console.info('Commercial reconciliation ready');}
-  catch{console.error('Commercial reconciliation unavailable');const retry=setTimeout(()=>void ensureCommercialWorker(),5000);retry.unref();}
+  catch{console.error('Commercial reconciliation unavailable');const retry=setTimeout(()=>startWorker(ensureCommercialWorker),5000);retry.unref();}
  };
 }
 // A loopback qualification harness may proceed only when this server itself is connected to a named test database.
@@ -415,16 +423,40 @@ app.use(express.static('dist'));
 app.get(consumerPath,(_req,res)=>res.sendFile('index.html',{root:'dist'}));
 app.use((err:unknown,_req:Request,res:Response,_next:NextFunction)=>{const msg=err instanceof Error?err.message:'Request failed';const details:Record<string,string>={};let current:unknown=err;for(let depth=0;depth<3&&current&&typeof current==='object';depth++){const e=current as Record<string,unknown>;for(const key of ['name','code','table','column','constraint'])if(typeof e[key]==='string'&&!details[key])details[key]=String(e[key]);if(Array.isArray(e.findings))details.findings=JSON.stringify(e.findings.map((x)=>{const f=x as Record<string,unknown>;return {kind:f.kind,table:f.table,column:f.column};}));current=e.cause;}const conflicts=['Testnet funding unavailable','Testnet funding already claimed','Testnet funding limit exceeded','Testnet grant programme limit exceeded','A submission already exists for this task','Idempotency key reused with different contribution','Idempotency key already used for a different payout','Invoice payment hash was already used','A reward payout needs reconciliation before another attempt','Reward is not available for payout','Task or programme is not publishable','Task is not accepting submissions','Treasury capacity exceeded','Treasury fee capacity exceeded','Programme allocation exceeded','Submission is not awaiting review','All task awards are already allocated','Review submitted work before closing this task','Task reward ledger requires reconciliation','Sponsored limit exceeded','Pass is not valid for this service'];const safe=['Invalid activation input','Purchase key already used','Verified account and approved personal service required','Personal service invoice mismatch','Member purchase not found','Verified external account not found','External account observation is invalid','Invalid account public key','Account challenge expired or unavailable','Signed invoice does not match the account challenge','An account is already connected on this network','Invalid input','Invalid amount','Invalid reward amount','Invalid award count','Invalid task details','Invalid task deadline','Invalid submission','Invalid review decision','Invalid idempotency key','Invalid invoice','Invalid fee budget','Invoice does not meet reward payout policy','Reward payout not found','Verified member account or reward not found','Member receiving account is not ready on this network','Member receiving capacity needs a fresh verification','Invoice does not match the member account or reward amount','Password must contain at least 12 characters','Organizer access required','Community membership required','Invitation invalid or used','Treasury capacity is stale or invalid','Programme treasury is not connected','Treasury enrollment rejected',...conflicts].includes(msg);const forbidden=msg==='Organizer access required'||msg==='Community membership required';if(!safe)console.error('Twillby request failed',JSON.stringify(details));res.status(forbidden?403:safe?(conflicts.includes(msg)?409:400):500).json({error:safe?msg:'Request failed'});});
 async function ensureReconciliationWorker():Promise<void>{
- if(!live||reconciliationQueue)return;
+ if(stopping||!live||reconciliationQueue)return;
  try{
   reconciliationQueue=await startReconciliationWorker(pool,live.treasury,live.provider,{onError:()=>console.error('Payment reconciliation worker reported an error'),orderTreasuryFor:orderTreasury,rewardTreasuryFor:async id=>(await rewardContext(id,'attempt')).treasury});
   console.info('Payment reconciliation worker ready');
  }catch{
   console.error('Payment reconciliation worker unavailable; sponsored checkout remains disabled');
-  const retry=setTimeout(()=>void ensureReconciliationWorker(),5_000);
+  const retry=setTimeout(()=>startWorker(ensureReconciliationWorker),5_000);
   retry.unref();
  }
 }
-void ensureReconciliationWorker();
-void ensureCommercialWorker();
-const port=Number(process.env.PORT||8780); app.listen(port,'127.0.0.1',()=>console.log(`Twillby local application listening on ${port}`));
+startWorker(ensureReconciliationWorker);
+startWorker(ensureCommercialWorker);
+const port=Number(process.env.PORT||8780);
+const server=app.listen(port,'127.0.0.1',()=>console.log('Twillby local application listening on '+port));
+async function shutdown(){
+ if(stopping)return;
+ stopping=true;
+ const deadline=setTimeout(()=>{
+  console.error('Twillby shutdown exceeded its deadline');
+  process.exit(1);
+ },45_000);
+ deadline.unref();
+ try{
+  await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+  await Promise.allSettled(workerStarts);
+  const results=await Promise.allSettled([reconciliationQueue?.stop(),commercialQueue?.stop()]);
+  await pool.end();
+  if(results.some(result=>result.status==='rejected'))throw Error('A worker failed to stop');
+ }catch{
+  process.exitCode=1;
+  console.error('Twillby did not shut down cleanly');
+ }finally{
+  clearTimeout(deadline);
+ }
+}
+process.once('SIGTERM',()=>void shutdown());
+process.once('SIGINT',()=>void shutdown());

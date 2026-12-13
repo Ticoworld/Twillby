@@ -1,0 +1,44 @@
+{
+  "qualification": "Native Pudge customer transactions and real Twillby activation functions on disposable PostgreSQL with fixture programme and HTTP adapter",
+  "milestoneCount": 2,
+  "records": [
+    {
+      "caseId": "e629cec5-30a5-4399-8178-87e8ab2cb825",
+      "eventId": "a00629a527a38e61c9a99049cab789fb63f0d1754fcf984d92c787e5a9078b04",
+      "observedAt": "2026-12-13T09:44:40.176Z",
+      "type": "fiber.receive-ready.v1",
+      "network": "Pudge",
+      "verifierNode": "02bd844c07bbd138fbd26187b5b08dad35c98a276d461662812f30ca64471b1dad",
+      "receivingNode": "03a0a4b68487f1b05343397c0c45f53e0c039c1d87dda83aa1fd4260629fe75e21",
+      "outboundHash": "0xc7d057cd13e67088160c4d6ae92258c1df26b73c98797f6038800ca6bc8ff84a",
+      "outboundStatus": "Paid",
+      "inboundHash": "0xa92f48b2a871044fcec6c4a9c7abc2c94848af448e6ec780a25b6af0596c7904",
+      "inboundStatus": "Success",
+      "inboundAmount": "10000000",
+      "inboundFee": "0",
+      "assetScript": null,
+      "customerInvoice": "Paid",
+      "outboundPayer": "Success",
+      "outboundFee": "0"
+    },
+    {
+      "caseId": "b7d63b53-6699-4d6b-aec5-4a20be88ca90",
+      "eventId": "6f4c2b0a6b23ebc7e33d333e0a64795864571679185470aa003864fe77ee2130",
+      "observedAt": "2026-12-13T09:44:42.148Z",
+      "type": "fiber.receive-ready.v1",
+      "network": "Pudge",
+      "verifierNode": "02bd844c07bbd138fbd26187b5b08dad35c98a276d461662812f30ca64471b1dad",
+      "receivingNode": "0234754ac2270aab6f3b580684b4781d4a601d244864827744f12d39a0ae512c98",
+      "outboundHash": "0x3c755cf35265b5f98816bdeeb78d89e097701489be73b3d0f2586a5391e006a3",
+      "outboundStatus": "Paid",
+      "inboundHash": "0x6e0098490c1b2b1e94313d3cfb5eb2cc666cb73762371f5c38cbafd529aab0ba",
+      "inboundStatus": "Success",
+      "inboundAmount": "10000000",
+      "inboundFee": "0",
+      "assetScript": null,
+      "customerInvoice": "Paid",
+      "outboundPayer": "Success",
+      "outboundFee": "0"
+    }
+  ]
+}

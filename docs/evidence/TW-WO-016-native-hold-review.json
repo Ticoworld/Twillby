@@ -1,0 +1,49 @@
+{
+  "qualification": "Native Pudge customer transactions and real Twillby activation functions on disposable PostgreSQL with fixture programme and HTTP adapter",
+  "milestoneCount": 1,
+  "records": [
+    {
+      "caseId": "0287da4c-456b-460a-bcf2-2fe14855f1a2",
+      "eventId": "ac438fc2949453b100ac6dd6caddc87b74f93043775fbb6906a61726f13e2d48",
+      "observedAt": "2026-12-13T09:48:19.914Z",
+      "type": "fiber.receive-ready.v1",
+      "network": "Pudge",
+      "verifierNode": "02bd844c07bbd138fbd26187b5b08dad35c98a276d461662812f30ca64471b1dad",
+      "receivingNode": "0234754ac2270aab6f3b580684b4781d4a601d244864827744f12d39a0ae512c98",
+      "outboundHash": "0xc4aa709cc7d2700238c48c1a25d088723ef1623943282db62b47400d9218b390",
+      "outboundStatus": "Paid",
+      "inboundHash": "0x0b85d7fb784b050245a672c1812ded3321d4a12940711e19ea34308803384831",
+      "inboundStatus": "Success",
+      "inboundAmount": "10000000",
+      "inboundFee": "0",
+      "assetScript": null,
+      "customerInvoice": "Paid",
+      "outboundPayer": "Success",
+      "outboundFee": "0",
+      "payout": {
+        "hash": "0xeff90fff6c7cb55b154e08d4b3fc300fc040ff5d3e5f2fee31e7e6c74e04a180",
+        "payer": "Success",
+        "recipient": "Paid",
+        "receipt": {
+          "caseId": "0287da4c-456b-460a-bcf2-2fe14855f1a2",
+          "settlementAssetId": "CKB",
+          "providerPrincipalUnits": "1000000",
+          "routingFeeUnits": "0",
+          "sponsorExpenditureUnits": "1000000",
+          "settledPayments": 1,
+          "pendingPayments": 0,
+          "failedPayments": 0,
+          "payoutStatus": "settled",
+          "productOutcome": {
+            "status": "verified",
+            "verifiedAt": "2026-12-13T09:48:19.914Z"
+          }
+        },
+        "budget": {
+          "spent": "1000000",
+          "reserved": "0"
+        }
+      }
+    }
+  ]
+}
