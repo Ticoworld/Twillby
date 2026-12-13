@@ -5,14 +5,6 @@ const genesis = '0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9
 const hex = value => '0x' + BigInt(value).toString(16);
 const bytes = value => Uint8Array.from(value.match(/../g), part => parseInt(part, 16));
 const encoded = value => Array.from(value, byte => byte.toString(16).padStart(2, '0')).join('');
-const textField = (label, value) => {
-  const field = document.createElement('label');
-  const input = document.createElement('input');
-  field.append(label, input);
-  input.value = value;
-  panel.append(field);
-  return input;
-};
 const panel = document.createElement('section');
 const heading = document.createElement('h2');
 heading.textContent = 'Browser Fiber node';
@@ -28,11 +20,20 @@ let node;
 let lastInvoice;
 let lastDescription;
 let lastOutbound;
+let watching;
 // The page replaces its content in place once this node is running, so look elements up when they are used.
 const find = selector => document.querySelector(selector);
-const funding = textField('Channel funding in shannons', config.fundingShannons ?? '');
-const chainAddress = textField('Pudge funding address', '');
-chainAddress.readOnly = true;
+const make = (tag, text, parent) => {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  parent?.append(element);
+  return element;
+};
+const ckb = shannons => {
+  const n = BigInt(shannons), part = String(n % 100000000n).padStart(8, '0').replace(/0+$/, '');
+  return String(n / 100000000n) + (part ? '.' + part : '') + ' CKB';
+};
+const channelAmount = config.fundingShannons ?? '50000000000';
 
 function fundingAddress(lock) {
   const data = '00' + lock.code_hash.slice(2) + ({data: '00', type: '01', data1: '02', data2: '04'}[lock.hash_type]) + lock.args.slice(2);
@@ -54,23 +55,23 @@ function fundingAddress(lock) {
 }
 
 let busy = false;
-function button(label, work) {
-  const control = document.createElement('button');
+function button(label, work, parent = panel, output = status) {
+  const control = make('button', label, parent);
   control.type = 'button';
-  control.textContent = label;
   control.addEventListener('click', async () => {
     if (busy) return;
     busy = true;
     control.disabled = true;
+    control.setAttribute('aria-busy', 'true');
     try { await work(); }
-    catch (error) { status.textContent = String(error.message ?? error).slice(0, 260); }
-    finally { busy = false; control.disabled = false; }
+    catch (error) { output.textContent = String(error.message ?? error).slice(0, 260); }
+    finally { busy = false; control.disabled = false; control.removeAttribute('aria-busy'); }
   });
-  panel.append(control);
   return control;
 }
 
-button('Start and connect', async () => {
+const start = button('Start and connect', async () => {
+  status.textContent = 'Starting the node. This can take a minute.';
   if (!crossOriginIsolated || !navigator.locks) throw Error('Open the HTTPS pilot in a browser that supports shared memory.');
   if (!fiber) {
     let ready;
@@ -103,58 +104,113 @@ button('Start and connect', async () => {
   }
   // Keep this page loaded from now on: leaving it stops the node.
   document.documentElement.dataset.keepNode = 'yes';
-  const field = document.querySelector('input[name=node]');
-  if (field) field.value = node.pubkey;
-  chainAddress.value = fundingAddress(node.default_funding_lock_script);
+  running.hidden = false;
+  address.textContent = fundingAddress(node.default_funding_lock_script);
+  refresh();
+  status.textContent = 'Connecting to the verifier.';
   const direct = (await fiber.listPeers()).peers.some(peer => peer.pubkey === config.verifierPubkey);
   if (!direct) await fiber.connectPeer({address: config.verifierPeer});
   for (let attempt = 0; attempt < 15; attempt++) {
     if ((await fiber.listPeers()).peers.some(peer => peer.pubkey === config.verifierPubkey)) {
-      status.textContent = 'Connected directly to the verifier over WSS.';
+      start.hidden = true;
+      status.textContent = 'Connected to the verifier.';
+      await showChannel();
       return;
     }
     await new Promise(resolve => setTimeout(resolve, 500));
   }
-  throw Error('The verifier peer handshake is still pending.');
+  throw Error('The verifier has not answered yet. Try connecting again.');
 });
 
 const requireNode = () => {
   if (!fiber || !node) throw Error('Start the browser node first.');
 };
 const channels = async () => (await fiber.listChannels({})).channels.filter(channel => channel.pubkey === config.verifierPubkey);
-button('Open private channel', async () => {
+
+// Everything below appears once the node is running.
+const running = make('div', '', panel);
+running.hidden = true;
+const channelLine = make('p', '', running);
+channelLine.setAttribute('role', 'status');
+const funding = make('div', '', running);
+make('p', 'To open a channel this node needs a little more than ' + ckb(channelAmount) + ' of free testnet funds. Send them to this address:', funding);
+const address = make('pre', '', funding);
+address.tabIndex = 0;
+const copy = button('Copy address', async () => {
+  await navigator.clipboard.writeText(address.textContent);
+  copy.textContent = 'Copied';
+}, funding);
+const faucet = make('a', 'Open the Pudge testnet faucet', make('p', '', funding));
+faucet.href = 'https://faucet.nervos.org/';
+faucet.target = '_blank';
+faucet.rel = 'noopener noreferrer';
+const balance = make('p', '', funding);
+balance.setAttribute('role', 'status');
+button('Check funds', async () => {
   requireNode();
-  if ((await channels()).length) throw Error('A verifier channel already exists. Check its state.');
-  if (!/^[1-9]\d{0,18}$/.test(funding.value)) throw Error('Enter channel funding in shannons.');
-  await fiber.openChannel({pubkey: config.verifierPubkey, funding_amount: hex(funding.value), public: false});
-  status.textContent = 'Opening requested. Check the channel after on-chain confirmation.';
-});
-button('Check channel', async () => {
+  const lock = node.default_funding_lock_script;
+  const response = await fetch(config.ckbRpc, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: 1, jsonrpc: '2.0', method: 'get_cells_capacity',
+    params: [{script: {code_hash: lock.code_hash, hash_type: lock.hash_type, args: lock.args}, script_type: 'lock'}]})});
+  const result = (await response.json()).result;
+  if (!response.ok || result === undefined) throw Error('The funds could not be read. Try again shortly.');
+  const capacity = BigInt(result?.capacity ?? 0);
+  balance.textContent = capacity > BigInt(channelAmount) ? 'This address holds ' + ckb(capacity) + '. You can open the channel.'
+    : 'This address holds ' + ckb(capacity) + '. More is needed. A faucet payment takes a minute or two to show.';
+}, funding, balance);
+button('Open channel', async () => {
   requireNode();
+  if ((await channels()).length) throw Error('A channel to the verifier already exists.');
+  await fiber.openChannel({pubkey: config.verifierPubkey, funding_amount: hex(channelAmount), public: false});
+  channelLine.textContent = 'Channel requested. Waiting for confirmation on chain, usually a few minutes.';
+  watchChannel();
+}, funding, balance);
+button('Check channel', async () => { requireNode(); await showChannel(); }, running, channelLine);
+
+async function showChannel() {
   const [channel] = await channels();
-  status.textContent = channel ? channel.state.state_name + '. Outbound ' + BigInt(channel.local_balance) +
-    ' shannons. Inbound ' + BigInt(channel.remote_balance) + ' shannons.' : 'No direct verifier channel.';
-});
-const pay = button('Pay case invoice', async () => {
+  funding.hidden = Boolean(channel);
+  const ready = channel?.state.state_name === 'ChannelReady';
+  channelLine.textContent = !channel ? 'No channel to the verifier yet.'
+    : ready ? 'Channel ready. This node can send ' + ckb(channel.local_balance) + ' and receive ' + ckb(channel.remote_balance) + '.'
+      : 'Channel opening (' + channel.state.state_name + '). Waiting for confirmation on chain.';
+  if (channel && !ready) watchChannel();
+  return ready;
+}
+function watchChannel() {
+  watching ??= setInterval(async () => {
+    try { if (await showChannel()) { clearInterval(watching); watching = undefined; } } catch { /* the next tick tries again */ }
+  }, 10_000);
+}
+
+// The payment actions sit beside the step they belong to on the page.
+const payment = make('div');
+const paymentStatus = make('p');
+paymentStatus.setAttribute('role', 'status');
+button('Pay with browser node', async () => {
   requireNode();
   const outbound = find('[data-outbound-invoice]');
   if (!outbound) throw Error('There is no case invoice to pay right now.');
-  if (!(await channels()).some(channel => channel.state.state_name === 'ChannelReady')) throw Error('The direct channel is still opening.');
+  if (!(await channels()).some(channel => channel.state.state_name === 'ChannelReady')) throw Error('The channel is not ready yet. See the browser node at the top.');
   const invoice = outbound.textContent.trim();
   if (!invoice.startsWith('fibt')) throw Error('Pudge case invoice required.');
   const parsed = await fiber.parseInvoice({invoice});
   const hash = parsed.invoice.data.payment_hash;
   const key = 'receive-ready-fiber-pudge:send:' + hash;
   if (lastOutbound === hash || localStorage.getItem(key)) {
-    status.textContent = 'Outbound payment status: ' + (await fiber.getPayment({payment_hash: hash})).status;
+    paymentStatus.textContent = 'Already sent once. Status: ' + (await fiber.getPayment({payment_hash: hash})).status + '.';
     return;
   }
   lastOutbound = hash;
   localStorage.setItem(key, 'submitted');
-  const payment = await fiber.sendPayment({invoice, max_fee_amount: hex(config.maxFee), keysend: false, allow_self_payment: false});
-  status.textContent = 'Outbound payment status: ' + payment.status + '. Check receipt on the case page.';
-});
-const receive = button('Create receiving invoice', async () => {
+  const sent = await fiber.sendPayment({invoice, max_fee_amount: hex(config.maxFee), keysend: false, allow_self_payment: false});
+  paymentStatus.textContent = 'Payment sent. Status: ' + sent.status + '. Use "Check payment status" below.';
+}, payment, paymentStatus);
+payment.append(paymentStatus);
+
+const receiving = make('div');
+const receivingStatus = make('p');
+receivingStatus.setAttribute('role', 'status');
+button('Create invoice with browser node', async () => {
   requireNode();
   const incoming = find('[data-inbound-amount]');
   const invoiceField = find('textarea[name=invoice]');
@@ -167,15 +223,20 @@ const receive = button('Create receiving invoice', async () => {
   });
   lastDescription = incoming.dataset.inboundDescription;
   invoiceField.value = lastInvoice.invoice_address;
-  status.textContent = 'Receiving invoice created locally. Submit it for verification.';
-});
+  receivingStatus.textContent = 'Invoice created. Now press "Verify both payments".';
+}, receiving, receivingStatus);
+receiving.append(receivingStatus);
 
-// Offer only the actions the current page has a place for.
+// Put each action next to its field whenever the page content changes.
 function refresh() {
-  pay.hidden = !find('[data-outbound-invoice]');
-  receive.hidden = !find('textarea[name=invoice]');
   const field = find('input[name=node]');
   if (field && node) field.value = node.pubkey;
+  const outbound = find('[data-outbound-invoice]');
+  if (node && outbound) (outbound.closest('.code') ?? outbound).after(payment);
+  else payment.remove();
+  const invoiceField = find('textarea[name=invoice]');
+  if (node && invoiceField) (invoiceField.closest('label') ?? invoiceField).before(receiving);
+  else receiving.remove();
 }
 addEventListener('receive-ready:updated', refresh);
 refresh();
