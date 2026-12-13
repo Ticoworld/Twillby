@@ -1,0 +1,11 @@
+{
+  "admittedAt": "2026-12-13T11:01:19.983Z",
+  "observedAt": "2026-12-13T11:09:13.6841720Z",
+  "paymentHash": "0xfe814f85570e0cdeb7ac1c86d61ab83a93b4df95002c0800082058c570072983",
+  "initialStatus": "Created",
+  "statusAfterRestart": "Inflight",
+  "terminalStatus": "Failed",
+  "nativeReason": "Build payment route error: Failed to build route, Insufficient balance: max outbound liquidity 0 is insufficient, required amount: 10000000",
+  "dispatchCount": 1,
+  "milestoneRecorded": false
+}
