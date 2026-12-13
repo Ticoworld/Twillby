@@ -1,6 +1,40 @@
 # Receive-ready: testing with independent developers
 
-Status on 2026-12-13: **not ready to run**. The Receive-ready customer experience depends on the TW-WO-016 contract and qualification. No participant has been tested and no results exist yet.
+Status on 2026-12-13: **not ready to run**. No staging URL exists yet, no participant has been tested and no results exist.
+
+## Ready when
+- [ ] Staging URL over HTTPS, separate from production and Relay, with its build commit written down.
+- [ ] Customer pages served there, and the integration's return address set to them.
+- [ ] Verifier node funded, with a ready channel able to pay the receiving amount for every planned session.
+- [ ] A participant can get a node, testnet funds and a ready channel on that staging setup. Write down exactly what they are given.
+- [ ] A sponsor programme with budget, a metered assistance offer and a conditional review offer; an expert signed in who can be reached.
+- [ ] The review's payment window is longer than a real session plus verification, as confirmed in the qualification.
+- [ ] One automated run on staging with real Pudge payments has passed.
+
+## Founder-assisted physical-device run
+One person as customer on a physical phone, one as expert on another device, and the founder watching the sponsor view. Label every result **operator-assisted**. It qualifies the system, not usability or demand.
+
+| Step | Do | Keep as evidence |
+|---|---|---|
+| 1 | Note the sponsor's budget, spent and reserved in Outcomes | Figures, time |
+| 2 | Customer opens the staging customer page on the phone and starts a check with their node | Node public key, time |
+| 3 | Customer asks for help, choosing whether to share the summary | Case ID; what the expert actually sees |
+| 4 | Both join the live session, grant the microphone, hear each other, reconnect once, stop | Connected time, settled blocks, each payment hash |
+| 5 | Expert delivers the review; confirm it shows as not yet paid | Review status, reserved amount, window end |
+| 6 | Customer pays the verifier; page shows it as received | Payment hash, both sides' status |
+| 7 | Customer creates the invoice and verifies | Verification record from **Copy evidence** |
+| 8 | Confirm the expert's review payment settled | Payer `Success`, expert invoice `Paid` |
+| 9 | Compare sponsor spent and reserved with step 1 | Difference equals session blocks plus review plus fees |
+| 10 | Open Relay and complete its normal replay | Pass or fail, time |
+
+Stop and record a defect at the first figure that disagrees. Do not repeat a payment to make a step pass.
+
+## Three independent developers
+Arrange a separate 90-minute slot for each. Send this before the slot:
+
+> We are testing a Fiber testnet setup task. Please bring a computer or phone you can use a browser on. Testnet funds have no monetary value. Do not send us private keys or passwords, and never paste them into our pages or a call. We record timings, errors and your comments under a code, not your name. You can stop at any time. We are testing the product, not you.
+
+The founder does not count as one of the three, and nor does anyone who built or has watched the journey. If someone on the team sets up a node or channel for a participant, mark that run **operator-assisted** and record what was done.
 
 ## What this can and cannot show
 A few sessions show whether real people can finish, where they stop and what they say. They do not show market demand or a statistically meaningful difference between assisted and unassisted work. The Twillby team runs the pilot sponsor programme; no other organization is a customer or partner.
@@ -43,6 +77,15 @@ Do not record an outcome as verified from a screenshot or the participant's say-
 - Whether the case gave enough context without asking the participant to repeat themselves.
 - Whether the expert understood when they would be paid.
 - For a live session: join on both sides, two-way audio heard by both, reconnect once, stop. Check the settled blocks against the time both were connected.
+
+## Exporting what the product recorded
+The customer service's `events` table has each start, help request and check result with its time. With Node 22.13 or newer, on the staging host:
+
+```sh
+node -e "const {DatabaseSync}=require('node:sqlite');console.log(JSON.stringify(new DatabaseSync(process.argv[1],{readOnly:true}).prepare('SELECT * FROM events ORDER BY at').all(),null,1))" <webDatabase>
+```
+
+It does not record what happened inside the participant's node or before they opened the page. The observer records those.
 
 ## Device matrix (physical devices, not browser emulation)
 | Check | Desktop | Phone |
