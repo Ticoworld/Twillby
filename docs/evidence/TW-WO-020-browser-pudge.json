@@ -1,0 +1,21 @@
+{
+  "observedAt": "2026-12-13T10:50:15.159Z",
+  "network": "Pudge",
+  "stage": "https://localhost:19575",
+  "customer": "02507c24a5c31c45cb93306359e04365aa8705f67ddf313943efbac9065b967a6c",
+  "verifier": "022632e87ba2cc32b1d366ebf686f71b1bf19d13baeb570e25068222288d0e23ae",
+  "channel": "0xc28b0382042e5deb4524cc2bbb1dd8ec1ec3ddacc83f5998f143a69c3f8b3567",
+  "fundingOutpoint": "0x1ba964ed32b0e82cbb872f21269653c11bf73c3760683df7a52b81624d79633f00000000",
+  "browserWss": true,
+  "assistanceBooked": false,
+  "outbound": {
+    "invoice": "Paid",
+    "hash": "0x3534bd68a83eafeb88d3672323561f6616c3af6dc6deb1aa6797ca23d5d00827"
+  },
+  "inbound": {
+    "payer": "Success",
+    "hash": "0x27998f35f28dfdf443db0423920af1079a118f7196c7604a817d109de3ddb4c2",
+    "fee": "0x0"
+  },
+  "milestone": "Verified: your node received our payment"
+}

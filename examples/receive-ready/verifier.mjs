@@ -147,7 +147,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
         outbound: {hash: row.outbound_hash, status: invoice.status},
         inbound: {hash: row.inbound_hash, status: payment?.status ?? (row.dispatched ? 'Unknown' : 'NotStarted')},
         milestoneRecorded: Boolean(row.receipt),
-        caseRequired: true,
+        caseRequired: !settings.acceptAfterSettlement,
       };
     },
     async start(customer) {
@@ -184,10 +184,13 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
       let row = get(requestKey);
       if (!row) fail('unknown_case');
       if (inboundInvoice && row.inbound_invoice && inboundInvoice !== row.inbound_invoice) fail('unrelated_invoice');
-      const progress = await sponsor('handoff/status', {requestKey});
-      if (!progress?.accepted || !progress.case_id) fail('accept_twillby_case');
-      const caseId = progress.case_id;
-      if (row.case_id && row.case_id !== caseId) fail('case_binding_changed');
+      const progress = await sponsor('handoff/status', {requestKey}).catch(error => {
+        if (settings.acceptAfterSettlement && error.code === 'twillby_rejected_404') return null;
+        throw error;
+      });
+      if ((!progress?.accepted || !progress.case_id) && !settings.acceptAfterSettlement) fail('accept_twillby_case');
+      let caseId = progress?.case_id ?? null;
+      if (row.case_id && caseId && row.case_id !== caseId) fail('case_binding_changed');
       if (row.receipt) return JSON.parse(row.receipt);
       if (!row.evidence) {
         const outbound = await rpc('get_invoice', [{payment_hash: row.outbound_hash}]);
@@ -247,10 +250,23 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
         db.prepare('UPDATE cases SET evidence=? WHERE request_key=? AND evidence IS NULL').run(evidence, requestKey);
         row = get(requestKey);
       }
+      if (!progress?.accepted) {
+        db.prepare('UPDATE cases SET handoff_issue=? WHERE request_key=? AND handoff_issue IS NULL').run(settings.issue, requestKey);
+        row = get(requestKey);
+        const accepted = await sponsor('session', {
+          requestKey, subject: digest('receive-ready-customer:' + row.customer_key),
+          issue: row.handoff_issue ?? settings.issue, acceptWithoutSession: true,
+        });
+        if (!accepted?.caseId || (caseId && accepted.caseId !== caseId) ||
+            (row.case_id && accepted.caseId !== row.case_id)) fail('case_binding_changed');
+        caseId = accepted.caseId;
+        db.prepare('UPDATE cases SET case_id=? WHERE request_key=? AND case_id IS NULL').run(caseId, requestKey);
+        if (get(requestKey).case_id !== caseId) fail('case_binding_changed');
+      }
       const eventId = digest('fiber.receive-ready.v1:' + requestKey);
       const receipt = await sponsor('handoff/milestone', {
         requestKey, caseId, eventId, evidence: row.evidence,
-        ...(progress.product_review_status ? {purpose: 'product_review'} : {}),
+        ...(progress?.product_review_status ? {purpose: 'product_review'} : {}),
       });
       if (receipt.case_id !== caseId || receipt.event_id !== eventId || receipt.evidence !== row.evidence) {
         fail('verification_failure');

@@ -369,11 +369,13 @@ export function issueSponsoredSession(pool:Pool,secret:string,input:any,revoke:b
  const requestHash=digest(sponsorRequestKey(input?.requestKey));
  const subjectHash=digest(sponsorRequestKey(input?.subject));
  const issue=revoke?null:description(input?.issue,4000);
+ const acceptWithoutSession=input?.acceptWithoutSession===true;
+ if(revoke&&acceptWithoutSession)throw Error('Invalid activation input');
  return activationTransaction(pool,async client=>
-  issueSponsoredSessionForIntegration(client,await authenticatedIntegration(client,secret),requestHash,subjectHash,issue,revoke));
+  issueSponsoredSessionForIntegration(client,await authenticatedIntegration(client,secret),requestHash,subjectHash,issue,revoke,acceptWithoutSession));
 }
 
-export async function issueSponsoredSessionForIntegration(client:PoolClient,integration:any,requestHash:string,subjectHash:string,issue:string|null,revoke=false){
+export async function issueSponsoredSessionForIntegration(client:PoolClient,integration:any,requestHash:string,subjectHash:string,issue:string|null,revoke=false,acceptWithoutSession=false){
   const existing=(await client.query(`SELECT c.id,c.issue,c.invitation_id,i.used_by,i.expires_at,
     s.subject_hash,s.revoked_at,policy.revoked_at AS invitation_revoked,policy.expires_at AS policy_expires_at,
     a.revoked_at AS allowance_revoked,a.expires_at AS allowance_expires_at
@@ -429,6 +431,12 @@ export async function issueSponsoredSessionForIntegration(client:PoolClient,inte
     [caseId,integration.id,requestHash,invite.invitationId,issue,integration.programme_id]);
    await client.query('INSERT INTO sponsored_sessions(case_id,subject_hash,member_id) VALUES($1,$2,$3)',
     [caseId,subjectHash,memberId]);
+  }
+  if(acceptWithoutSession){
+   const {member_id,invitation_id}=(await client.query(`SELECT s.member_id,c.invitation_id
+    FROM sponsored_sessions s JOIN sponsor_activation_cases c ON c.id=s.case_id WHERE s.case_id=$1`,[caseId])).rows[0];
+   await redeemActivationInviteForMember(client,member_id,{id:invitation_id});
+   return {caseId};
   }
   const code=randomBytes(32).toString('base64url');
   await client.query('UPDATE sponsored_sessions SET code_hash=$2,code_expires_at=$3 WHERE case_id=$1',

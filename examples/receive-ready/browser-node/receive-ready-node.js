@@ -18,7 +18,9 @@ const heading = document.createElement('h2');
 heading.textContent = 'Browser Fiber node';
 const status = document.createElement('p');
 status.setAttribute('role', 'status');
-panel.append(heading, status);
+const storageNotice = document.createElement('p');
+storageNotice.textContent = 'Pudge testnet only. This browser stores unencrypted test keys. Clearing site data or switching profiles can make the channel and its funds unrecoverable. Use a dedicated profile and test funds only.';
+panel.append(heading, storageNotice, status);
 document.querySelector('main header').after(panel);
 
 let fiber;
