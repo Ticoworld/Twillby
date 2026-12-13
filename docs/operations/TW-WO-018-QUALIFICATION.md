@@ -16,7 +16,7 @@ From `apps/twillby` build, then run `node test/receive-ready-https-stage.mjs` wi
 
 ## Evidence and outstanding gates
 
-The Expert Desk projection ran against actual PostgreSQL fixture data. It returned null before the callback and the correct observation timestamp and request-to-verification duration after the callback. The application built and the Receive-ready and Relay regressions passed. The dispatch fence and recovery test uses a simulated lost acknowledgement. A new native process-restart result and an application SIGTERM result are still required.
+The Expert Desk projection ran against actual PostgreSQL fixture data. It returned null before the callback and the correct observation timestamp and request-to-verification duration after the callback. The application built and the Receive-ready and Relay regressions passed. The dispatch fence and recovery test uses a simulated lost acknowledgement. A child running the built app on Windows reached database-backed readiness, handled the SIGTERM event injected through IPC, exited with status zero and closed its listener. Native Linux signal delivery with live reconciliation workers and recovery of an unresolved native dispatch still require qualification.
 
 The two native direct-channel cases and the native expert hold with full budget reconciliation remain WO-016 evidence. A paid review used a five-minute window in that controlled run. Channel funding and troubleshooting should precede that hold window. The window still needs timing evidence from an assisted browser session with actual media usage. [Native milestone evidence](../evidence/TW-WO-016-native-milestones.json) · [Native hold receipt](../evidence/TW-WO-016-native-hold-review.json)
 
