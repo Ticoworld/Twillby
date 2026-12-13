@@ -123,6 +123,10 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
     fail('verifier_configuration_changed');
   }
   const get = key => db.prepare('SELECT * FROM cases WHERE request_key=?').get(key);
+  const getPayment = hash => rpc('get_payment', [{payment_hash: hash}]).catch(error => {
+    if (error.code === 'payment_not_found') return null;
+    throw error;
+  });
   const terms = row => ({
     requestKey: row.request_key, outboundInvoice: row.outbound_invoice,
     inboundDescription: row.challenge, inboundAmount: settings.inboundAmount,
@@ -130,6 +134,17 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
   });
   return {
     close: () => db.close(),
+    async observe(requestKey) {
+      const row = get(requestKey);
+      if (!row) fail('unknown_case');
+      const invoice = await rpc('get_invoice', [{payment_hash: row.outbound_hash}]);
+      const payment = row.dispatched ? await getPayment(row.inbound_hash) : null;
+      return {
+        outbound: {hash: row.outbound_hash, status: invoice.status},
+        inbound: {hash: row.inbound_hash, status: payment?.status ?? (row.dispatched ? 'Unknown' : 'NotStarted')},
+        milestoneRecorded: Boolean(row.receipt),
+      };
+    },
     async start(customer) {
       const customerKey = publicKey(customer);
       if (!nodeKey.test(customerKey) || customerKey === verifierKey) fail('independent_customer_node_required');
@@ -185,10 +200,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
           if (row.inbound_invoice !== inboundInvoice || row.case_id !== caseId) fail('unrelated_invoice');
         }
         const invoice = await decode(rpc, row.inbound_invoice, settings);
-        const observe = () => rpc('get_payment', [{payment_hash: row.inbound_hash}]).catch(error => {
-          if (error.code === 'payment_not_found') return null;
-          throw error;
-        });
+        const observe = () => getPayment(row.inbound_hash);
         let payment = await observe();
         if (!payment && !row.dispatched) {
           if (invoice.expiresAt <= Date.now()) fail('invalid_or_expired_invoice');
@@ -229,7 +241,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
       const eventId = digest('fiber.receive-ready.v1:' + requestKey);
       const receipt = await sponsor('handoff/milestone', {
         requestKey, caseId, eventId, evidence: row.evidence,
-        ...(settings.purpose ? {purpose: settings.purpose} : {}),
+        ...(progress.product_review_status ? {purpose: 'product_review'} : {}),
       });
       if (receipt.case_id !== caseId || receipt.event_id !== eventId || receipt.evidence !== row.evidence) {
         fail('verification_failure');
@@ -251,7 +263,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     });
     try {
       const [command, input, invoiceFile] = process.argv.slice(2);
-      if (!['start', 'handoff', 'verify'].includes(command)) fail('unknown_command');
+      if (!['start', 'handoff', 'observe', 'verify'].includes(command)) fail('unknown_command');
       const invoice = invoiceFile && readFileSync(invoiceFile, 'utf8').trim();
       console.log(JSON.stringify(await verifier[command](input, invoice), null, 2));
     } finally {

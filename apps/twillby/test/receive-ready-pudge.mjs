@@ -11,7 +11,7 @@ import {commerceFixture} from './commerce-fixture.mjs';
 import {defineMilestone} from '../build/activation-outcomes.js';
 import {createSponsorIntegration,issueSponsoredSession,sponsorHandoff,recordSponsorMilestone} from '../build/customer-activation.js';
 import {NativeFiberTreasury} from '../build/native-treasury.js';
-import {authorizeCommerce,consentCommerce,commitCommerceUnit} from '../build/commerce-engine.js';
+import {authorizeCommerce,consentCommerce,commitCommerceUnit,getCommerceAgreement} from '../build/commerce-engine.js';
 import {tickCommerce} from '../build/commerce-worker.js';
 import {getSponsoredAccess,sponsoredCustomerReceipt,exchangeSponsoredCode} from '../build/sponsored-session-store.js';
 
@@ -119,6 +119,7 @@ try {
    });
    await tick();
    assert.equal((await unit()).decision,null);
+   assert.equal((await getCommerceAgreement(fixture.pool,fixture.host,agreement.id)).blocker.verified_milestone,null);
   }
   const out=await customer('send_payment',[{invoice:terms.outboundInvoice,max_fee_amount:'0x0',keysend:false,allow_self_payment:false}]);
   let outbound;
@@ -164,6 +165,8 @@ try {
   let payout;
   if(expertUrl){
    const settled=await waitForUnit('settled');
+   const agreementDetail=await getCommerceAgreement(fixture.pool,fixture.host,agreement.id);
+   assert.ok(agreementDetail.blocker.verified_milestone);
    const [recipient,payer,budget,customerReceipt]=await Promise.all([
     nativeRoute.providerRpc('get_invoice',[{payment_hash:settled.payment_hash}]),
     verifierRpc('get_payment',[{payment_hash:settled.payment_hash}]),
