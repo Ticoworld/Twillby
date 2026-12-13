@@ -1,0 +1,19 @@
+import type {Offer} from '../consumer-data.js';
+
+/** How one approved service is charged and what releases the payment, in words. Sponsor and expert views use the same sentences. Amounts come from the offer itself. */
+export type Money = (units: string) => string;
+const span = (seconds: number) => seconds >= 120 && seconds % 60 === 0 ? seconds / 60 + ' minutes' : seconds + ' seconds';
+
+export const releaseRule = (o: Pick<Offer, 'kind' | 'outcome_authority'>) =>
+  o.kind === 'session' ? 'Paid block by block, only while both people are connected.'
+    : o.kind === 'resource' ? 'Paid when the content is delivered.'
+      : o.outcome_authority === 'product_verifier' ? 'Held, and paid only if the sponsor’s product verifies the result in time.'
+        : o.outcome_authority === 'organizer' ? 'Held, and paid only if the sponsor accepts the work.'
+          : 'Held, and paid only if the customer accepts the work.';
+
+export function priceTerms(o: Offer, money: Money) {
+  const rate = o.rateUnits ?? o.rate_shannons;
+  if (o.kind === 'session') return money(rate) + ' per ' + span(o.unit_seconds) + ', up to ' + money(String(BigInt(rate) * BigInt(o.max_units))) + ' (' + span(o.unit_seconds * o.max_units) + ').';
+  if (o.kind === 'review') return money(rate) + ' fixed, ' + span(o.review_seconds) + (o.outcome_authority === 'product_verifier' ? ' to deliver and verify.' : ' to deliver and decide.');
+  return money(rate) + ' once.';
+}

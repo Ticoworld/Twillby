@@ -8,8 +8,11 @@ import {roundUnits} from '../asset.js';
 import {useAssetMoney} from './assets.js';
 import {Button, ErrorPanel, Empty, Sheet, Skeletons, kindInfo, statusText, useAction, useApp, useFetch} from './core.js';
 import {History, Verdicts} from './problems.js';
+import {Budget} from './panels.js';
 
-type Filter = 'all' | 'review' | 'confirmed' | 'open';
+type Filter = 'all' | 'verified' | 'review' | 'confirmed' | 'open';
+/** Where a case stands, from its payment records: nothing chosen, work under way, delivered or closed without delivery. */
+const caseState = (b: Blocker) => !b.assistance.length ? 'No help chosen' : b.assistance.some(a => ['authorized', 'active', 'stopping'].includes(a.state)) ? 'Help in progress' : b.assistance.some(a => a.has_delivery || BigInt(a.spent_shannons) > 0n) ? 'Help delivered' : 'Closed without payment';
 const whole = (v: string) => { try { return roundUnits(v); } catch { return v; } };
 
 /** Sponsor judgement for one blocker: one honest line of evidence per decision. Customer reports are never copied into it. */
@@ -115,7 +118,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
   const confirmed = rows.filter(x => x.r.sponsor === 'resolved'), unresolved = rows.filter(x => x.r.sponsor === 'unresolved');
   const review = rows.filter(x => x.r.sponsor === null && x.b.assistance.length > 0);
   const noHelp = rows.filter(x => x.r.sponsor === null && x.b.assistance.length === 0);
-  const shown = rows.filter(x => filter === 'all' || (filter === 'review' ? review.includes(x) : filter === 'confirmed' ? confirmed.includes(x) : !confirmed.includes(x)));
+  const shown = rows.filter(x => filter === 'all' || (filter === 'verified' ? !!x.b.verified_milestone : filter === 'review' ? review.includes(x) : filter === 'confirmed' ? confirmed.includes(x) : !confirmed.includes(x)));
   const current = blockers.find(b => b.id === openId) ?? null;
   const timeTo = medianSeconds(blockers);
 
@@ -127,6 +130,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
   }), {unlocked: 0, redeemed: 0, reserved: 0n, spent: 0n});
   return <div className="report">
     <BusinessAnswers rows={rows} people={people} metrics={m} benefits={benefitTotals} money={money} verifiedN={verifiedN} />
+    <Budget key={pid} id={pid} />
     {benefitTotals && !!benefits.value?.length && <section className="panel" aria-label="Customer benefit outcomes">
       <h2>Customer benefits</h2><p>{benefitTotals.unlocked} unlocked · {benefitTotals.redeemed} redeemed · {money(String(benefitTotals.reserved))} reserved · {money(String(benefitTotals.spent))} spent</p>
     </section>}
@@ -149,11 +153,11 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
       <span>Goal: <b>{milestone ?? 'not set'}</b></span></p>}
     {!m && <p className="notice">Metrics are unavailable right now.</p>}
     {rows.length === 0 ? <Empty spot="activity" title="No customer requests yet"><p>When a customer asks for help, the request appears here with every payment, the expert&apos;s answer and the result.</p><a className="btn primary" href="/app/organizer?tab=customers">Invite a customer</a></Empty> : <>
-      <div className="chips" role="group" aria-label="Filter cases">{([['all', 'All'], ['review', 'To review'], ['confirmed', 'Confirmed'], ['open', 'Not confirmed']] as const).map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '')} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}</div>
+      <div className="chips" role="group" aria-label="Filter cases">{([['all', 'All'], ['verified', 'Verified by product'], ['review', 'To review'], ['confirmed', 'Confirmed'], ['open', 'Not confirmed']] as const).map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '')} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}</div>
       <div className="panel list" style={{padding: '4px 16px'}}>{shown.length === 0 ? <p className="muted" style={{padding: 16}}>Nothing in this view.</p> : shown.map(({b, r}) => <button type="button" className="item rowbtn" key={b.id} onClick={() => setOpenId(b.id)}>
         <span className={'sd ' + (r.sponsor === 'resolved' ? 'active' : b.assistance.length ? 'finished' : 'authorized')} aria-hidden="true" />
-        <span className="grow"><b>{issueTitle(b.issue)}</b><small>{people.get(b.member_id ?? '') ?? 'Customer'} · {b.assistance.length} {b.assistance.length === 1 ? 'help' : 'helps'} · {r.customer ? (r.customer === 'resolved' ? 'says resolved' : 'says not resolved') : 'no answer yet'}</small></span>
-        <span className="col" style={{alignItems: 'flex-end', gap: 2}}><span className="num">{money(String(spentOn(b)))}</span><small className={r.sponsor === 'resolved' ? 'good' : 'muted'}>{r.sponsor === 'resolved' ? 'You confirmed' : r.sponsor === 'unresolved' ? 'You: not resolved' : 'Your call'}</small></span></button>)}</div></>}
+        <span className="grow"><b>{issueTitle(b.issue)}</b><small>{people.get(b.member_id ?? '') ?? 'Customer'} · {caseState(b)} · {r.customer ? (r.customer === 'resolved' ? 'says resolved' : 'says not resolved') : 'no answer yet'}</small></span>
+        <span className="col" style={{alignItems: 'flex-end', gap: 2}}><span className="num">{money(String(spentOn(b)))}</span><small className={b.verified_milestone || r.sponsor === 'resolved' ? 'good' : 'muted'}>{b.verified_milestone ? 'Verified by product' : r.sponsor === 'resolved' ? 'You confirmed' : r.sponsor === 'unresolved' ? 'You: not resolved' : 'Not verified'}</small></span></button>)}</div></>}
     <CaseSheet view={view} blocker={current} who={current ? people.get(current.member_id ?? '') ?? 'Customer' : ''} milestone={milestone} onClose={() => setOpenId('')} reload={reload} />
   </div>;
 }

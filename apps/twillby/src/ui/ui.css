@@ -1095,3 +1095,7 @@ section.passes{margin-bottom:22px}
 
 .ba-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 22px;margin:12px 0 0}.ba-item dt{font-size:.8rem;font-weight:700;letter-spacing:.02em;color:var(--ink-3);margin:0 0 3px}.ba-item dd{margin:0;display:flex;flex-direction:column;gap:3px}.ba-item dd>small{line-height:1.4}
 .sp-terms b{color:var(--ink-1,inherit)}
+
+/* Terms lists: label above value on narrow screens, long sentences left-aligned. */
+.sum.cd-terms{margin:0 0 4px}.sum.cd-terms>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 16px}.sum.cd-terms dd{font-weight:500;text-align:left;overflow-wrap:anywhere}
+@media (max-width:560px){.sum.cd-terms>div{grid-template-columns:1fr}}

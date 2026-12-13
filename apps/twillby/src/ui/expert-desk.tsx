@@ -6,6 +6,7 @@ import type {Activity, ProgrammeView} from '../consumer-data.js';
 import {Icon, Spot} from './art.js';
 import {BlockerCard} from './blocker.js';
 import {duration} from './activation.js';
+import {priceTerms, releaseRule} from './terms.js';
 import {Amount, Button, ErrorPanel, Sheet, Skeletons, kindInfo, receiptPath, statusText, useFetch} from './core.js';
 
 type Case = {view: ProgrammeView; item: Activity};
@@ -70,21 +71,28 @@ function CaseDetail({c, bare}: {c: Case; bare?: boolean}) {
   const unit = g?.units?.at(-1);
   const unpaid = state === 'finished' && spent === 0n;
   const needsDelivery = g?.kind === 'review' && unit?.state === 'held' && !unit?.delivery;
+  const offer = view.offers.find(o => o.id === item.offer_id);
+  const verified = g?.blocker?.verified_milestone, productDecides = g?.outcome_authority === 'product_verifier';
   return <div className={bare ? 'cd bare' : 'cd panel'}>
     {!bare && <div className="row between wrap"><h2>{item.title}</h2><span className={'status ' + (live(state) ? 'on' : 'wait')}>{unpaid ? 'Closed, not paid' : statusText(state, g?.kind ?? view.offers.find(o => o.id === item.offer_id)?.kind)}</span></div>}
     {a.loading && !g ? <Skeletons rows={2} h={80} /> : a.error && !g ? <ErrorPanel message="This case could not be opened." retry={() => void a.reload()} /> : <>
       {g?.blocker ? <BlockerCard issue={g.blocker.issue} ticket={g.blocker.ticket_reference} who="Their problem" /> : <p className="muted small">No written problem was sent with this request.</p>}
+      <dl className="sum cd-terms">
+        {g?.blocker?.milestone_definition && <div><dt>Their goal</dt><dd>{g.blocker.milestone_definition}</dd></div>}
+        {offer && <div><dt>You are paid</dt><dd>{priceTerms(offer, money)} {releaseRule(offer)}</dd></div>}
+        {g?.requirements?.length > 0 && <div><dt>Agreed deliverables</dt><dd>{g.requirements.join(' · ')}</dd></div>}
+        {g?.blocker && <div><dt>Verification</dt><dd>{verified ? 'The sponsor’s product verified the goal' + (typeof verified.time_to_milestone_seconds === 'number' ? ', ' + duration(verified.time_to_milestone_seconds) + ' after the request' : '') + '.' : 'Not verified by the sponsor’s product yet.'}</dd></div>}
+      </dl>
       <ol className="trail">
         <li className="done"><span />Requested {ago(item.created_at)}</li>
         <li className={state === 'authorized' ? 'now' : 'done'}><span />{g?.kind === 'review' ? 'Funds held' : 'Funds reserved'} · limit {money(String(cap))}</li>
         <li className={state === 'active' || state === 'stopping' ? 'now' : state === 'authorized' ? '' : 'done'}><span />{g?.kind === 'review' ? (unit?.delivery ? 'Delivered' : unpaid ? 'Not delivered in time' : 'Deliver the review') : state === 'active' ? 'Session running' : 'Session'}</li>
-        <li className={state === 'finished' ? 'done' : ''}><span />{unpaid ? 'Closed without payment' : state === 'finished' ? 'Paid by ' + view.community.name : 'Paid on delivery'} · <b className="num">{money(String(spent))}</b></li>
-        {g?.blocker?.verified_milestone && <li className="done"><span />Customer activated, verified by the sponsor&apos;s product{typeof g.blocker.verified_milestone.time_to_milestone_seconds === 'number' ? ' · ' + duration(g.blocker.verified_milestone.time_to_milestone_seconds) : ''}</li>}
+        <li className={state === 'finished' ? 'done' : ''}><span />{unpaid ? 'Closed without payment' : state === 'finished' ? 'Paid by ' + view.community.name : productDecides ? 'Paid after verification' : g?.kind === 'review' ? 'Paid on acceptance' : 'Paid on delivery'} · <b className="num">{money(String(spent))}</b></li>
       </ol>
       <div className="row wrap">
         <a className="btn primary" href={receiptPath(view, item.id)}><Icon name={state === 'authorized' || state === 'active' ? 'live' : 'receipt'} size={18} fill={false} />{state === 'active' ? 'Open room' : state === 'authorized' || needsDelivery ? (g?.kind === 'review' ? 'Open and deliver' : 'Open room') : 'Receipt and details'}</a>
         <span className="muted small">{kindInfo[(g?.kind ?? 'session') as 'session'].label} · {view.community.name}</span></div>
-      {state === 'finished' && <p className="small muted">Payment shows delivered work, not a resolved problem. The customer and the sponsor report resolution separately; you are paid either way.{g?.blocker?.verified_milestone ? ' This case was also verified by the sponsor’s product.' : ''}</p>}
+      {state === 'finished' && !unpaid && !productDecides && <p className="small muted">Payment shows delivered work, not a solved problem. That is reported separately.</p>}
     </>}
   </div>;
 }

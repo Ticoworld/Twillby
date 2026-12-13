@@ -147,7 +147,7 @@ function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload
   const charge = BigInt(offer.rate_shannons) + fee;
   return <section className="sp-card" aria-label="Approve purchase"><span className="eyebrow">{app ? app.name + ' is asking' : 'Another app is asking'}</span>
     <h2>{offer.title}</h2>
-    <p className="muted">{app === undefined ? 'Checking the request…' : app ? 'Verified request from ' + hostOf(app.origin) + '.' : 'This checkout could not be verified. Reopen checkout from the external service to try again.'} You pay 0 CKB. {c.sponsorName} pays at most {money(String(charge))}.</p>
+    <p className="muted">{app === undefined ? 'Checking the request…' : app ? 'Verified request from ' + hostOf(app.origin) + '.' : 'This checkout could not be verified. Reopen checkout from the external service to try again.'} You pay 0 {asset?.symbol ?? ''}. {c.sponsorName} pays at most {money(String(charge))}.</p>
     <div><Button tone="primary" busy={busy} disabled={!app || busy} onClick={() => { setBusy(true); void run(async () => {
       const a = await api<{id: string}>(S + '/commerce/agreements', 'POST', {offerId, key: crypto.randomUUID(), cap: String(charge), ...(c.settlementAssetId ? {settlementAssetId: c.settlementAssetId} : {}), funding: 'sponsored', confirm: true, blockerId: c.blocker.id});
       sessionStorage.setItem('twillby:planner:' + a.id, challenge);
@@ -311,7 +311,7 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     </div>}
     {kind === 'review' && !terminal && !unit?.delivery && unit && !unit.decision && <div><Button tone="line" small busy={busy} onClick={() => void decide('cancel')}>Cancel and release the funds</Button></div>}
     {kind === 'review' && unit?.state === 'settled' && <p className="sp-ok"><Icon name="check" size={16} />{a.outcome_authority === 'product_verifier' ? (unit.decision === 'settle' ? 'The product approved the payout.' : 'Payment settled without recorded product approval.') : 'Accepted.'} {c.sponsorName} paid the expert.</p>}
-    {kind === 'review' && unit?.decision === 'cancel' && unit.state !== 'failed' && <p className="sp-state">Cancellation requested. The funds stay reserved while Fiber confirms the payment can no longer settle.</p>}
+    {kind === 'review' && unit?.decision === 'cancel' && unit.state !== 'failed' && <p className="sp-state">Cancellation requested. The funds stay reserved until the payment network confirms it can no longer be paid out.</p>}
     {kind === 'review' && unit?.state === 'failed' && <p className="sp-state">Cancelled. The funds were released and nothing was paid to the expert.</p>}
     {a.state === 'failed' && <p className="sp-state">This did not complete. Payments that did not settle were not charged.</p>}
     {a.state === 'finished' && kind === 'session' && <p className="sp-state">Session finished. Total used: <b className="num">{money(a.spent_shannons)}</b>, paid by {c.sponsorName}.</p>}

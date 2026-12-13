@@ -126,7 +126,7 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
     <P k="weave" c="hero" />
     <div className="lp-copy">
       <h1 id="lp-h1"><>Fund what your customers need to <em>succeed.</em></></h1>
-      <p className="lede" style={{['--d' as string]: 1}}>When a customer gets stuck in your product, Twillby pays an independent expert to help them. The expert is paid for delivered work, your product confirms whether the customer reached their goal, and you see what it cost.</p>
+      <p className="lede" style={{['--d' as string]: 1}}>When a customer gets stuck in your product, you fund help from an independent expert through Twillby. The expert is paid for delivered work, your product confirms whether the customer reached their goal, and you see what it cost.</p>
       <div className="row wrap lp-cta" style={{['--d' as string]: 2}}>
         <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
         <a className="btn line" href={CHAPTERS[0].path}>Follow one rescue, start to finish</a>
@@ -214,6 +214,10 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
         <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Get unstuck with help the business pays for. You pay nothing and need no wallet.</p><a className="btn line" href="https://twillby-relay.getmatterkeep.com/" rel="noreferrer">Try it as a customer</a></Reveal>
         <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><RoleArt role="expert" /></span><h3>Experts and providers</h3><p>Get paid for the work you deliver by the businesses whose customers you help.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
       </div>
+    </section>
+
+    <section id="fiber" className="lp-sec" aria-labelledby="lp-fiber">
+      <Reveal className="lp-head"><h2 id="lp-fiber">Why payments run on Fiber.</h2><p className="lede">Helping one customer is often a small job. Fiber, a payment network on CKB, lets that small payment go to the expert&apos;s own account: a little at a time during a live session, or held until the agreed result for a review. Your customer never touches it.</p></Reveal>
     </section>
 
     <section id="faq" className="lp-sec lp-faq" aria-labelledby="lp-faq">

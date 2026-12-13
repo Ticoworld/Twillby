@@ -12,6 +12,8 @@ import {Integration} from './integration.js';
 import {Benefits} from './incentives.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
+import {ProgrammeTerms} from './programme-terms.js';
+import {priceTerms, releaseRule} from './terms.js';
 import {AssetNote, AssetScope, useAssets} from './assets.js';
 import {parseUnits} from '../asset.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
@@ -25,7 +27,7 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['benefits', 'Benefits', 'refresh'], ['rewards', 'Contributions', 'gift']] as const;
+export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['benefits', 'Benefits', 'refresh'], ['rewards', 'Tasks', 'gift']] as const;
 export type OrgTab = (typeof ORG_NAV)[number][0];
 export const orgTab = (search: string): OrgTab => { const t = new URLSearchParams(search).get('tab'); return ORG_NAV.some(([k]) => k === t) ? t as OrgTab : 'overview'; };
 
@@ -122,6 +124,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
         : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>{'cta' in next ? next.cta : 'Go to experts'}</Button>
         : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
     <Headline pid={pid} published={published} onGo={onGo} />
+    {act1.value && <ProgrammeTerms view={view} activation={act1.value} onGo={onGo} />}
     <div className="trio">
       {published && <div className="panel col"><h2>Invite customers</h2><p className="muted" style={{margin: 0}}>Give a customer an allowance for the services you approved, to welcome them or help them through a blocker. They get a private, single-use link.</p>
         <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set what counts as success first.</small>}</div></div>}
@@ -185,8 +188,8 @@ function OrgOffers({view}: {view: ProgrammeView}) {
   if (!view.offers.length) return <div className="col" style={{gap: 18}}><Empty spot="community" title="Choose who helps your customers"><p>Experts publish services to your campaign and you approve them. Invite the people you trust, or offer a service yourself from the expert desk.</p><a className="btn soft" href="/app/provider">Offer a service myself</a></Empty><InviteExpert view={view} /></div>;
   return <div className="col" style={{gap: 18}}>
     <InviteExpert view={view} />
-    {drafts.length > 0 && <div className="panel"><h2>Waiting for your approval</h2><div className="list">{drafts.map(o => <div className="item" key={o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {o.host} · {money(o.rate_shannons)}</small></span><Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api('/commerce/offers/' + o.id + '/publish', 'POST', {}); await refresh(); })}>Approve and publish</Button></div>)}</div></div>}
-    <div className="panel"><h2>Approved</h2>{live.length ? <div className="list">{live.map(o => <a className="item" key={o.id} href={'/app/communities/' + view.community.id + '/programmes/' + view.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {o.host}</small></span><span className="num">{money(o.rate_shannons)}</span></a>)}</div> : <p className="muted">None published yet.</p>}</div>
+    {drafts.length > 0 && <div className="panel"><h2>Waiting for your approval</h2><div className="list">{drafts.map(o => <div className="item" key={o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {o.host}</small><small>{priceTerms(o, money)} {releaseRule(o)}</small></span><Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api('/commerce/offers/' + o.id + '/publish', 'POST', {}); await refresh(); })}>Approve and publish</Button></div>)}</div></div>}
+    <div className="panel"><h2>Approved</h2>{live.length ? <div className="list">{live.map(o => <a className="item" key={o.id} href={'/app/communities/' + view.community.id + '/programmes/' + view.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {o.host}</small><small>{priceTerms(o, money)} {releaseRule(o)}</small></span></a>)}</div> : <p className="muted">None published yet.</p>}</div>
   </div>;
 }
 
