@@ -93,6 +93,8 @@ function BusinessAnswers({rows, people, metrics, benefits, money, verifiedN}: {r
   const names = (list: Blocker[]) => { const n = [...new Set(list.map(who))]; return n.length === 0 ? '' : n.slice(0, 3).join(', ') + (n.length > 3 ? ' and ' + (n.length - 3) + ' more' : ''); };
   const helped = rows.filter(x => x.b.assistance.length > 0).map(x => x.b);
   const reached = rows.filter(x => x.b.verified_milestone).map(x => x.b);
+  // A customer can reach a verified result without ever asking for help.
+  const alone = reached.filter(b => !b.assistance.length).length;
   const services = metrics?.sponsoredSpendByService ?? [];
   const experts = [...new Map(services.filter(x => x.spentUnits !== '0').map(x => [x.host, x])).values()];
   const item = (q: string, a: React.ReactNode, note?: string) => <div className="ba-item"><dt>{q}</dt><dd><span className="ba-a">{a}</span>{note && <small className="muted">{note}</small>}</dd></div>;
@@ -100,10 +102,10 @@ function BusinessAnswers({rows, people, metrics, benefits, money, verifiedN}: {r
   return <section className="panel ba" aria-label="What this programme did">
     <h2 style={{margin: 0}}>What this programme did</h2>
     <dl className="ba-grid">
-      {item('Which customers needed help?', <><b className="num">{rows.length}</b> {rows.length === 1 ? 'customer' : 'customers'}</>, names(rows.map(x => x.b)))}
+      {item('Which customers needed help?', <><b className="num">{helped.length}</b> {helped.length === 1 ? 'customer' : 'customers'}</>, names(helped) || undefined)}
       {item('What help was funded?', <><b className="num">{helped.reduce((n, b) => n + b.assistance.length, 0)}</b> funded {helped.reduce((n, b) => n + b.assistance.length, 0) === 1 ? 'service' : 'services'}</>, services.length ? services.slice(0, 3).map(x => x.title).join(', ') : undefined)}
       {item('What did it cost?', metrics ? <b className="num">{money(metrics.blocker_linked_spent_shannons)}</b> : 'Not available', 'Settled spend on customer requests. Held payments are not counted until settled.')}
-      {item('Who reached the goal?', verifiedN != null ? <><b className="num">{reached.length}</b> of {rows.length} confirmed by your product</> : 'Your product has not reported results yet', reached.length ? names(reached) + '. A verified result shows the customer reached the goal. It does not prove the help caused it.' : 'A verified result shows the customer reached the goal. It does not prove the help caused it.')}
+      {item('Who reached the goal?', verifiedN != null ? <><b className="num">{reached.length}</b> of {rows.length} confirmed by your product</> : 'Your product has not reported results yet', reached.length ? names(reached) + '. ' + (alone ? alone + ' needed no help. ' : '') + 'A verified result shows the customer reached the goal. It does not prove the help caused it.' : 'A verified result shows the customer reached the goal. It does not prove the help caused it.')}
       {item('Who was paid?', experts.length ? <><b className="num">{experts.length}</b> {experts.length === 1 ? 'expert' : 'experts'}</> : 'No one yet', experts.map(x => x.host + ' ' + money(x.spentUnits)).slice(0, 3).join(' · ') || undefined)}
       {item('Who came back?', benefits ? <><b className="num">{benefits.unlocked}</b> unlocked a benefit, <b className="num">{benefits.redeemed}</b> used it</> : 'No returning-customer benefit is set up', benefits ? 'From your confirmed visits and purchases.' : undefined)}
     </dl>
@@ -140,6 +142,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
   const shown = rows.filter(x => filter === 'all' || (filter === 'verified' ? !!x.b.verified_milestone : filter === 'review' ? review.includes(x) : filter === 'confirmed' ? closed.includes(x) : !closed.includes(x)));
   const current = blockers.find(b => b.id === openId) ?? null;
   const timeTo = medianSeconds(blockers);
+  const noHelp = blockers.filter(b => b.verified_milestone && !b.assistance.length).length;
 
   const customerSays = rows.filter(x => x.r.customer === 'resolved').length;
   const verifiedN = m?.verified_milestones != null ? Number(m.verified_milestones) : null;
@@ -158,8 +161,8 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
         <b className="rpv-n num">{verifiedN != null ? verifiedN : m.blockers_with_achieved_milestone}</b>
         <small>{verifiedN != null ? 'customers your own product confirmed reached the goal' + (rows.length ? ', out of ' + rows.length + (rows.length === 1 ? ' request' : ' requests') : '') : 'customers you confirmed reached the goal'}</small></div>
       {verifiedN != null && <div className="rpv-side">
-        <div><span className="eyebrow">Time to activation</span>{timeTo != null ? <b>{duration(timeTo)}</b> : <b className="na">Not yet available</b>}<small>median, assistance request to product verification</small></div>
-        <div><span className="eyebrow">Cost per activation</span>{m.cost_per_verified_milestone_shannons ? <b className="num">{money(whole(m.cost_per_verified_milestone_shannons))}</b> : <b className="na">Not yet available</b>}<small>settled spend on verified cases</small></div></div>}
+        <div><span className="eyebrow">Time to activation</span>{timeTo != null ? <b>{duration(timeTo)}</b> : <b className="na">Not yet available</b>}<small>median for customers who asked for help, request to verification</small></div>
+        <div><span className="eyebrow">Cost per activation</span>{m.cost_per_verified_milestone_shannons ? <b className="num">{money(whole(m.cost_per_verified_milestone_shannons))}</b> : <b className="na">Not yet available</b>}<small>{'settled spend on verified cases' + (noHelp ? ', averaged with ' + noHelp + ' that needed no help' : '')}</small></div></div>}
     </section>}
     {m && <section className="rp-trust" aria-label="How each outcome is known">
       <div><b className="num">{customerSays}</b><span>Customer says solved</span></div>

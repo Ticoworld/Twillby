@@ -194,6 +194,12 @@ test('a browser node directory is served with isolation headers and nothing outs
   assert.match(page.text, /src="\/node\/receive-ready-node\.js"/);
   assert.match(page.text, /receive-ready:updated/);
   assert.equal((await app.request('/node/receive-ready-node.js')).headers['content-type'], 'text/javascript');
+  assert.match(page.text, /id="node-loading"/, 'a visitor is told the node is still loading');
+  const served = await app.request('/node/receive-ready-node.js');
+  assert.match(served.headers['cache-control'], /no-cache/);
+  assert.doesNotMatch(served.headers['cache-control'], /no-store/);
+  assert.equal(served.text, 'export {};');
+  assert.equal((await app.request('/node/receive-ready-node.js', undefined, {'if-none-match': served.headers.etag})).status, 304);
   assert.equal((await app.request('/node/secret.txt')).status, 404);
   assert.equal((await app.request('/node/..%2fweb.mjs')).status, 404);
   await app.stop();

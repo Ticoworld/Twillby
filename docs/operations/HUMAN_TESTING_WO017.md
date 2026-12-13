@@ -1,12 +1,26 @@
 # Receive-ready: testing with independent developers
 
-Status on 2026-12-13: **not ready to run**. No staging URL exists yet, no participant has been tested and no results exist.
+Status on 2026-12-13: **the unassisted journey has a temporary preview; the assisted session is not ready**. No person has been tested. The only funded browser round trip so far was automated desktop Chromium (`docs/evidence/TW-WO-020-browser-self-serve.json`). The preview URL changes when its tunnel restarts; the current one is in `TW-WO-020-QUALIFICATION.md`.
+
+## Your phone, step by step (unassisted part)
+Needs the preview restarted on the current build, the pilot access code (shared privately), and a browser profile you will not clear.
+
+1. Open the preview. Note how long the **Browser Fiber node** panel takes to appear.
+2. Press **Start and connect**. Expect "Connected to the verifier."
+3. Copy the address, open the faucet link, request Pudge test CKB, then press **Check funds** until more than 500 CKB shows.
+4. Press **Open channel** and wait for "Channel ready". Keep the tab in front; note the minutes.
+5. Enter the access code and press **Start**.
+6. Press **Pay with browser node**, then **Check payment status** until the verifier has received it.
+7. Press **Create invoice with browser node**, then **Verify both payments**.
+8. Open **Payment evidence**, press **Copy evidence** and send it back with your device, browser and anything that confused you.
+
+Also try once: lock the phone for a minute in the middle of step 4 and record what the panel shows afterwards.
 
 ## Ready when
 - [ ] Staging URL over HTTPS, separate from production and Relay, with its build commit written down.
 - [ ] Customer pages served there, and the integration's return address set to them.
 - [ ] Verifier node funded, with a ready channel able to pay the receiving amount for every planned session.
-- [ ] A participant can get a node, testnet funds and a ready channel on that staging setup. Write down exactly what they are given.
+- [ ] A participant has got a node, testnet funds and a ready channel on that staging setup. Write down exactly what they are given.
 - [ ] A sponsor programme with budget, a metered assistance offer and a conditional review offer; an expert signed in who can be reached.
 - [ ] The review's payment window is longer than a real session plus verification, as confirmed in the qualification.
 - [ ] One automated run on staging with real Pudge payments has passed.
