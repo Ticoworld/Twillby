@@ -46,6 +46,7 @@ const INBOUND = {
   Inflight: 'The payment to your node is on its way.',
   Success: 'The payment reached your node. The result is not recorded on your case yet.',
   Failed: 'The payment to your node failed. It will not be sent again.',
+  Unknown: 'The verifier sent the payment to your node once and has no result for it yet. It will not be sent again.',
 };
 
 export function formatAmount(units, assetScript) {
@@ -79,7 +80,16 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
   /** Read-only payment state from the verifier; undefined when this verifier cannot report it. */
   async function observe(row) {
     if (!verifier.observe || !row?.request_key || row.receipt) return undefined;
-    try { return await verifier.observe(row.request_key); }
+    try {
+      const state = await verifier.observe(row.request_key);
+      return {
+        outbound: state.outbound?.status,
+        inbound: state.inbound?.status === 'NotStarted' ? null : state.inbound?.status,
+        bound: Boolean(state.inbound?.hash),
+        recorded: state.milestoneRecorded === true,
+        caseRequired: state.caseRequired,
+      };
+    }
     catch (error) { return {error: error.code ?? 'operation_unavailable'}; }
   }
 
@@ -156,14 +166,15 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
 <form method="post" action="/help"><button class="main">See my case in Twillby</button></form><p class="small">Your case shows any expert work and what the sponsor paid for it.</p>
 <details><summary>Payment evidence</summary><dl>${facts.map(([name, value]) => `<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl>${copy('Copy evidence', facts.map(([name, value]) => name + ': ' + value).join('\n'))}</details></section>`;
     } else {
-      const accepted = status?.accepted ?? seen?.caseAccepted;
+      const accepted = status?.accepted;
       const needsCase = seen?.caseRequired !== false;
       const observed = Boolean(verifier.observe);
       const final = problem?.fresh || dead(seen);
       const paid = seen?.outbound === 'Paid';
       // With an authoritative status, ask for the receiving invoice only once our payment is confirmed and nothing has been sent yet.
       const askInvoice = !observed || (paid && !seen.inbound);
-      const recheck = seen?.inbound || ['payment_pending', 'awaiting_expert_delivery'].includes(row.last_code);
+      // An invoice the verifier already holds can be checked again without pasting it a second time.
+      const recheck = seen?.inbound || seen?.bound || seen?.recorded || ['payment_pending', 'awaiting_expert_delivery'].includes(row.last_code);
       let step = 0;
       const heading = text => `<h2><span>${++step}</span>${text}</h2>`;
       const invoiceCall = JSON.stringify({id: 1, jsonrpc: '2.0', method: 'new_invoice', params: [{amount: '0x' + BigInt(terms.inboundAmount).toString(16), currency: 'Fibt', description: terms.inboundDescription, expiry: '0x' + Number(settings.invoiceSeconds).toString(16), hash_algorithm: 'sha256', payment_preimage: '0x<64 random hex characters>', ...(terms.udtTypeScript ? {udt_type_script: terms.udtTypeScript} : {})}]}, null, 2);

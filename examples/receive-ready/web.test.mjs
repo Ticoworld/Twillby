@@ -24,7 +24,8 @@ async function start(overrides = {}, options = {}) {
       return state.result;
     },
   };
-  if (state.observe) verifier.observe = async () => { if (state.observe === 'broken') throw failure('fiber_unavailable'); return state.observe; };
+  if (state.observe) verifier.observe = async () => { if (state.observe === 'broken') throw failure('fiber_unavailable'); const [outbound, inbound = 'NotStarted'] = state.observe;
+    return {outbound: {hash: '0xout', status: outbound}, inbound: {hash: inbound === 'NotStarted' ? null : '0xin', status: inbound}, milestoneRecorded: false, caseRequired: state.caseRequired}; };
   if (state.acceptsDetails) verifier.acceptsDetails = true;
   const origin = 'http://receive.test';
   const server = createApp({verifier, sponsor: async () => ({accepted: state.accepted}), settings: {outboundAmount: '100000000', invoiceSeconds: 3600}, database: join(directory, 'web.db'), accessCode: CODE, origin, now: () => clock, ...options});
@@ -120,7 +121,7 @@ test('the page lets the browser name its origin on form posts', async () => {
 });
 
 test('the receiving invoice is asked for only after the verifier reports our payment as received', async () => {
-  const app = await start({observe: {outbound: 'Open', inbound: null, caseAccepted: false, caseRequired: false}});
+  const app = await start({observe: ['Open'], caseRequired: false});
   await app.request('/start', {code: CODE, node: NODE});
   let page = (await app.request('/')).text;
   assert.match(page, /has not seen your payment yet/);
@@ -132,22 +133,27 @@ test('the receiving invoice is asked for only after the verifier reports our pay
   assert.match(page, /cannot read the payment status/);
   assert.doesNotMatch(page, /name="invoice"/);
 
-  app.state.observe = {outbound: 'Paid', inbound: null, caseRequired: false};
+  app.state.observe = ['Paid'];
   page = (await app.request('/')).text;
   assert.match(page, /verifier received your payment/);
   assert.match(page, /name="invoice"/);
 
-  app.state.observe = {outbound: 'Paid', inbound: 'Inflight', caseRequired: false};
+  app.state.observe = ['Paid', 'Inflight'];
   page = (await app.request('/')).text;
   assert.match(page, /on its way/);
   assert.match(page, /Check again/);
   assert.doesNotMatch(page, /name="invoice"/, 'a second invoice is never requested once one is being paid');
   assert.doesNotMatch(page, /Verified:/);
+
+  app.state.observe = ['Paid', 'Unknown'];
+  page = (await app.request('/')).text;
+  assert.match(page, /will not be sent again/);
+  assert.doesNotMatch(page, /name="invoice"/);
   await app.stop();
 });
 
 test('an expired or failed check shown by the verifier can be restarted', async () => {
-  for (const observe of [{outbound: 'Expired', inbound: null}, {outbound: 'Paid', inbound: 'Failed'}]) {
+  for (const observe of [['Expired'], ['Paid', 'Failed']]) {
     const app = await start({observe});
     await app.request('/start', {code: CODE, node: NODE});
     assert.match((await app.request('/')).text, /Start a new check/);
