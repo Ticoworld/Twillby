@@ -1,0 +1,12 @@
+{
+  "inboundHash": "0x47bf28f04d9e23d8b4e481f35946c9f0331a8371cbdce297003c9ba8d43ba93f",
+  "outboundHash": "0xef21bce50e3fc0c649ed96faf43b06c1d5dbcd9f2b7cf0fec88fe4e67443b3ed",
+  "firstNativeStatus": "Created",
+  "nativeStatusBeforeApplicationExit": "Success",
+  "interruptedAt": "2026-12-13T12:17:49.879Z",
+  "receiptRecordedAt": "2026-12-13T12:18:04.221Z",
+  "caseId": "ddb3ddd5-8df7-4e68-a2c3-935b0547a7ad",
+  "principalShannons": "10000000",
+  "feeShannons": "0",
+  "dispatches": 1
+}
