@@ -211,3 +211,14 @@ test('a browser node directory is served with isolation headers and nothing outs
   assert.doesNotMatch(bare.text, /keepNode/);
   await plain.stop();
 });
+
+test('an invitation admits the browser once, so no code is typed with the node key', async () => {
+  const app = await start();
+  assert.equal((await app.request('/admit', {code: 'wrong'})).status, 400);
+  assert.equal((await app.request('/admit', {code: CODE})).status, 303);
+  assert.doesNotMatch((await app.request('/')).text, /name="code"/);
+  assert.equal((await app.request('/start', {node: NODE})).status, 303);
+  app.forget();
+  assert.match((await app.request('/start', {node: NODE})).text, /access code is not right/);
+  await app.stop();
+});

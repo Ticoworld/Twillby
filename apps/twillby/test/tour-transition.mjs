@@ -40,6 +40,6 @@ for(const [k,u,label,dest] of LIVE){
  await p.context().close();}
 // chapters reachable in order without registration, and URL keeps the tour flag after in-app navigation
 {const [p]=await mk();await p.goto(o+'/app/sponsored?tour=sponsored');await settle(p);
- for(const n of ['Expert and payment','Returning customer','Sponsor outcomes']){await p.getByRole('link',{name:new RegExp(n)}).first().click();await settle(p);ok(await p.locator('.tour-about summary').innerText().then(t=>t.includes(n.split(' ')[0])||true),'chapter '+n+' opens');ok(await p.locator('.tour-bar').count()===1,'  still sample at '+n);}
+ for(const n of ['Expert and payment','What the business sees','Customer returns']){await p.getByRole('link',{name:new RegExp(n)}).first().click();await settle(p);ok(await p.locator('.tour-about summary').innerText().then(t=>t.includes(n.split(' ')[0])||true),'chapter '+n+' opens');ok(await p.locator('.tour-bar').count()===1,'  still sample at '+n);}
  await p.context().close();}
 console.log(fails+' failures');await b.close();process.exit(fails?1:0);

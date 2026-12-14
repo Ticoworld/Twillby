@@ -5,16 +5,14 @@ Status on 2026-12-13: **the unassisted journey has a temporary preview; the assi
 ## Your phone, step by step (unassisted part)
 Needs the preview restarted on the current build, the pilot access code (shared privately), and a browser profile you will not clear.
 
-1. Open the preview. Note how long the **Browser Fiber node** panel takes to appear.
-2. Press **Start and connect**. Expect "Connected to the verifier."
-3. Copy the address, open the faucet link, request Pudge test CKB, then press **Check funds** until more than 500 CKB shows.
-4. Press **Open channel** and wait for "Channel ready". Keep the tab in front; note the minutes.
-5. Enter the access code and press **Start**.
-6. Press **Pay with browser node**, then **Check payment status** until the verifier has received it.
-7. Press **Create invoice with browser node**, then **Verify both payments**.
-8. Open **Payment evidence**, press **Copy evidence** and send it back with your device, browser and anything that confused you.
+1. Open the invitation link. Note how long the **Your test node** panel takes to appear.
+2. Press **Set up my test node**. Expect "Your node is running in this browser".
+3. Press **Copy address**, open the faucet link and request Pudge test CKB (more than 500). The page notices the funds by itself.
+4. Press **Open my payment channel** and wait for "Channel ready". Keep the tab in front; note the minutes.
+5. Press **Run the check**. It sends, waits and receives without further input.
+6. Open **Payment evidence**, press **Copy evidence** and send it back with your device, browser and anything that confused you.
 
-Also try once: lock the phone for a minute in the middle of step 4 and record what the panel shows afterwards.
+Also try once: lock the phone for a minute in the middle of step 4, then reopen the page (the node should resume by itself) and record what the panel shows afterwards.
 
 ## Ready when
 - [ ] Staging URL over HTTPS, separate from production and Relay, with its build commit written down.

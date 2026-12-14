@@ -39,11 +39,13 @@ export function TourBar() {
   // The explanation opens the first time a chapter is reached and stays folded afterwards, so the real screen is not pushed away.
   const [seen] = useState(() => { try { return JSON.parse(sessionStorage.getItem('twillby:tour-seen') ?? '[]') as string[]; } catch { return []; } });
   useEffect(() => { if (c && !seen.includes(c.key)) { try { sessionStorage.setItem('twillby:tour-seen', JSON.stringify([...seen, c.key])); } catch { /* private mode */ } } }, [c?.key]);
+  // On a phone or a short window the open explanation would hide the screen it explains, so it starts folded there.
+  const roomy = typeof matchMedia !== 'function' || matchMedia('(min-width: 720px) and (min-height: 800px)').matches;
   return <>
     <div className="fixture-bar tour-bar" role="note">Sample tour · made-up data, no real funds · <a href="/?evidence">What is real? See the evidence</a> · <a href="/?exit-tour=1">Exit the tour</a></div>
     <nav className="tour-guide" aria-label="Sample tour">
       <ol className="tour-steps">{CHAPTERS.map((ch, k) => <li key={ch.key}><a href={ch.path} aria-current={k === i ? 'step' : undefined} className={k === i ? 'on' : ''}><span className="tour-n" aria-hidden="true">{ch.n}</span><span>{ch.short}</span></a></li>)}</ol>
-      {c ? <><details className="tour-about" open={!seen.includes(c.key)} key={c.key}>
+      {c ? <><details className="tour-about" open={roomy && !seen.includes(c.key)} key={c.key}>
         <summary><b>Step {c.n} of {CHAPTERS.length}: {c.title}</b></summary>
         <p>{c.sees}</p>
         <p><b>Why it matters.</b> {c.why}</p>

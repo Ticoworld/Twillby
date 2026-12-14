@@ -69,7 +69,9 @@ function Shell({member}: {member: Member}) {
   useEffect(() => { document.title = pageName + ' · Twillby'; }, [pageName]);
   const home = mode === 'operator' ? '/app/operator' : mode === 'campaigns' ? '/app/organizer' : mode === 'expert' ? '/app/provider' : '/app';
   const chooseCustomer = () => { try { sessionStorage.setItem(CUSTOMER_VIEW, '1'); } catch { /* private mode */ } };
-  const nav = (cls: string) => <nav className={cls} aria-label={mode === 'operator' ? 'Operator' : mode === 'campaigns' ? 'Campaign' : mode === 'expert' ? 'Expert desk' : 'Main'} style={{['--n' as string]: items.length} as React.CSSProperties}>
+  // A bottom bar with more places than fit scrolls instead of squeezing its labels; keep the current one on screen.
+  useEffect(() => { document.querySelector('.dock [aria-current=page]')?.scrollIntoView({block: 'nearest', inline: 'nearest'}); }, [active, mode]);
+  const nav = (cls: string) => <nav data-many={items.length > 5 || undefined} className={cls} aria-label={mode === 'operator' ? 'Operator' : mode === 'campaigns' ? 'Campaign' : mode === 'expert' ? 'Expert desk' : 'Main'} style={{['--n' as string]: items.length} as React.CSSProperties}>
     <span className="pill" style={{['--py' as string]: Math.max(active, 0) * 62 + 'px', ['--px' as string]: Math.max(active, 0) * 100 + '%', opacity: active < 0 ? 0 : 1} as React.CSSProperties} />
     {items.map(([label, url, icon], i) => <a key={url} href={url} aria-current={i === active ? 'page' : undefined}><Icon name={icon as never} size={22} fill={i === active} /><span>{label}</span></a>)}
   </nav>;

@@ -10,8 +10,11 @@ const browser=await chromium.launch({executablePath:process.env.TWILLBY_CHROMIUM
 try {
  const page=await browser.newPage({ignoreHTTPSErrors:true});
  await page.goto(base);
+ // With a built-in browser node, the form for an external node is folded away.
+ const own=page.getByText('Use my own Fiber node instead');
+ if(await own.count())await own.click();
  await page.locator('input[name=node]').fill(info.pubkey);
- await page.locator('input[name=code]').fill(readFileSync(join(process.env.RR_STAGE_DIR,'access.txt'),'utf8'));
+ await page.locator('form[action="/start"] input[name=code]').fill(readFileSync(join(process.env.RR_STAGE_DIR,'access.txt'),'utf8'));
  await page.getByRole('button',{name:'Start',exact:true}).click();
  try{await page.locator('[data-outbound-invoice]').waitFor({timeout:20000});}catch(error){console.log((await page.getByRole('alert').allTextContents()).join(' '));throw error;}
  const outbound=await page.locator('[data-outbound-invoice]').innerText();
