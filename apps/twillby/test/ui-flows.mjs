@@ -15,6 +15,24 @@ const browser = await chromium.launch({executablePath: exe});
 let failures = 0;
 
 const flows = {
+  // A signed-out visit to a protected route must end in that workspace after signing in, including after signing out.
+  async returnto(p) {
+    const signIn = async () => {
+      await p.getByRole('button', {name: 'Sign in', exact: true}).first().click();
+      await p.getByLabel('Email').fill('expert@example.test');
+      await p.getByLabel('Password').fill('fixture-password-only');
+      await p.locator('form').getByRole('button', {name: 'Sign in', exact: true}).click();
+    };
+    for (const [route, mode] of [['/app/organizer', 'campaigns'], ['/app/provider', 'expert'], ['/app/wallet?for=payout', 'expert']]) {
+      await p.goto(`${origin}${route}${route.includes('?') ? '&' : '?'}fixture=signedout`);
+      await signIn();
+      await p.locator('.shell.mode-' + mode + ' main h1, .shell.mode-' + mode + ' main h2').first().waitFor();
+      if (!p.url().includes(route.split('?')[0])) throw Error('signed in to ' + p.url() + ' instead of ' + route);
+    }
+    await p.getByRole('button', {name: 'Account menu'}).click();
+    await p.getByRole('menuitem', {name: 'Sign out'}).click();
+    await p.getByRole('heading', {name: /got stuck/}).waitFor();
+  },
   async campaign(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=campaign`);
     await p.getByRole('button', {name: /Create a campaign/}).click();

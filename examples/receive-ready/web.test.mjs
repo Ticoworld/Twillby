@@ -51,6 +51,14 @@ test('amounts are shown exactly, without floating point', () => {
   assert.match(formatAmount('5', {args: '0x'}), /base units/);
 });
 
+test('the page promises more back only when more really comes back', async () => {
+  for (const [outboundAmount, words] of [[terms.inboundAmount, 'get the same amount back'], ['100000000', 'get more back'], ['200000000', 'receive a little back']]) {
+    const app = await start({}, {settings: {outboundAmount, inboundAmount: terms.inboundAmount, invoiceSeconds: 3600}});
+    const page = (await app.request('/')).text;
+    assert.ok(page.includes(words), words);
+    await app.stop();
+  }
+});
 test('a wrong access code, a bad key or a cross-site post starts nothing', async () => {
   const app = await start();
   assert.match((await app.request('/start', {code: 'wrong', node: NODE})).text, /access code is not right/);

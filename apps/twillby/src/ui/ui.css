@@ -1035,7 +1035,7 @@ h2{font-size:1.15rem}
 .olist{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .olist li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.olist li:first-child{border-top:0}
 .olist li.top{align-items:flex-start}
-.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--ink-3)}.dot.mint{background:var(--mint)}.dot.sun{background:var(--sun)}.dot.rose{background:var(--rose)}
+.operator .dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--ink-3)}.operator .dot.mint{background:var(--mint)}.operator .dot.sun{background:var(--sun)}.operator .dot.rose{background:var(--rose)}
 .obar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;display:flex;min-width:80px}
 .obar i{display:block;height:100%}.obar .s{background:var(--violet)}.obar .r{background:var(--violet-2);opacity:.55}
 .otable{display:grid;border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface);overflow:hidden;box-shadow:var(--shadow-1)}
@@ -1240,3 +1240,19 @@ a.rowlink{display:inline-block}
 :root[data-theme=dark]{--rose-ink:var(--rose)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--rose-ink:var(--rose)}}
 .st-pill.bad{color:var(--rose-ink)}
+/* Real names are long. A row gives its title the room: text wraps inside its own column and a side column never takes more than it needs. */
+.item .grow{overflow-wrap:anywhere}
+.item .item-foot{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:4px}.pay::before{flex:none}
+.item>.col{flex:0 1 auto;min-width:0;max-width:45%;text-align:right;overflow-wrap:anywhere}
+.sponsor-list a{grid-template-columns:36px minmax(0,1fr) auto}.sponsor-list b{overflow-wrap:anywhere}
+.expert{grid-template-columns:56px minmax(0,1fr) fit-content(40%)}.expert .who b,.expert .rate small{overflow-wrap:anywhere}
+@media (max-width:560px){.expert{grid-template-columns:minmax(0,1fr) fit-content(45%)!important}}
+.item{flex-wrap:wrap}.item .grow{flex:1 1 11rem}
+.metric{container-type:inline-size}.metric-v{font-size:clamp(1.15rem,15cqi,2.1rem)}
+.earn-amt small.num{white-space:normal}
+.cockpit>*{min-width:0}.pay,.tag{white-space:normal}.crumbs{flex-wrap:wrap}.crumbs>*{min-width:0;overflow-wrap:anywhere}
+@media (max-width:560px){.cockpit .ticket .stub{width:104px!important}.cockpit .ticket .stub .num{font-size:1.5rem!important}}
+.chips .chip{max-width:100%;white-space:normal;text-align:left;flex:0 1 auto}
+@media (max-width:560px){.wsb .chips .chip{max-width:none;white-space:nowrap;flex:none}}
+.expert-invite>.grow{flex:1 1 14rem}
+@media (max-width:359px){.ws-bar a{padding-inline:4px;font-size:.76rem}}

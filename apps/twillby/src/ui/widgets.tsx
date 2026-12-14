@@ -54,8 +54,7 @@ export function ActivityRow({view, item}: {view: ProgrammeView; item: Activity})
   return (
     <a className="item" href={receiptPath(view, item.id)}>
       <span className={'dot ' + (personal ? 'mint' : 'sun')}><Icon name={state === 'finished' ? 'check' : state === 'failed' ? 'alert' : 'clock'} size={20} /></span>
-      <span className="grow"><b>{item.title}</b><small>{statusText(state)} · {new Date(item.created_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</small></span>
-      <span className="col" style={{alignItems: 'flex-end', gap: 2}}><span className="num">{money(item.spent_shannons)}</span><span className={'pay ' + (personal ? 'personal' : 'sponsored')}>{personal ? 'You' : view.community.name}</span></span>
+      <span className="grow"><b>{item.title}</b><small>{statusText(state)} · {new Date(item.created_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</small><span className="item-foot"><span className="num">{money(item.spent_shannons)}</span><span className={'pay ' + (personal ? 'personal' : 'sponsored')}>{personal ? 'You paid' : view.community.name}</span></span></span>
     </a>
   );
 }

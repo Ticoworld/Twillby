@@ -57,7 +57,7 @@ export function CountUp({to, ms = 1400}: {to: number; ms?: number}) {
 const PHASES = ['Stuck', 'Sponsored', 'Helped', 'Verified'] as const;
 const CAPTIONS = [
   'A customer hits a blocker inside your product.',
-  'You sponsor an expert. They pay nothing.',
+  'You sponsor an expert, so the customer pays nothing for it.',
   'The expert fixes it, live or by review.',
   'Your product confirms the goal. The expert is paid.',
 ];

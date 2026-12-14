@@ -132,7 +132,13 @@ export function installFixtures(requested: string) {
   const apiFail = new URLSearchParams(location.search).get('apifail') === '1';
   const failPay = new URLSearchParams(location.search).get('failpay') === '1';
   const real = window.fetch.bind(window);
-  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
+  // `?long=1` lengthens every name and title the way real data does, for the layout check (test/ui-layout.mjs).
+  if (new URLSearchParams(location.search).get('long')) sessionStorage.setItem('twillby:fixture-long', '1');
+  const long = sessionStorage.getItem('twillby:fixture-long') === '1';
+  const stretch = (key: string, value: unknown) => !long || typeof value !== 'string' || !value ? value
+    : ['title', 'label'].includes(key) ? value + ': a practical verification checklist for community projects'
+    : ['name', 'host', 'sponsor_name', 'display_name', 'member_display_name'].includes(key) ? value + ' practical learning community of Harbourside' : value;
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body, stretch), {status, headers: {'Content-Type': 'application/json'}});
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.origin);
     if (!url.pathname.startsWith('/api/')) return real(input, init);

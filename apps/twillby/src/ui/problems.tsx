@@ -151,7 +151,7 @@ export function TaskHero() {
     const sponsor = data.programmes.find(v => Object.keys(data.activation).includes(v.programme.id) && data.activation[v.programme.id].allowances.length > 0)?.community.name;
     return <section className="task" aria-label="Start a task"><span className="eyebrow">{sponsor ? 'Covered by ' + sponsor : 'Get started'}</span>
       <h2 className="task-title">What do you need to get done?</h2>
-      <p className="task-goal">Describe it in a sentence or two. Then pick the help that fits. You pay nothing{sponsor ? '; ' + sponsor + ' covers it' : ''}.</p>
+      <p className="task-goal">Describe it in a sentence or two. Then pick the help that fits. {sponsor ? sponsor + ' covers it, so you pay nothing.' : ''}</p>
       <div className="task-next"><p>Takes under a minute. You can stop at any step.</p><Button tone="primary" onClick={() => { saveDraft(null); setHelp(true); }}>Describe your task</Button></div>
       {help && <HelpSheet open onClose={() => setHelp(false)} />}</section>;
   }

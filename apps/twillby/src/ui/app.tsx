@@ -24,7 +24,7 @@ const NAV = [['Home', '/app', 'home'], ['Find help', '/app/explore', 'explore'],
 
 export default function Twillby({fixture, tour}: {fixture?: string; tour?: boolean}) {
   const [member, setMember] = useState<Member | null | undefined>();
-  const [path] = useState(location.pathname.replace(/\/$/, '') || '/');
+  const [path, setPath] = useState(location.pathname.replace(/\/$/, '') || '/');
   useTheme();
   const scoped = path === '/app/sponsored';
   // Public product evidence: registration-free, reads no API. `/?evidence` works on every deployment; `/app/evidence` once the server lists it.
@@ -35,7 +35,7 @@ export default function Twillby({fixture, tour}: {fixture?: string; tour?: boole
   const bar = tour ? <TourBar /> : fixture ? <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div> : null;
   if (member === undefined) return <>{bar}<div className="boot" role="status" aria-label="Opening Twillby"><Mark size={54} animate /></div></>;
   if (!member) return <>{bar}<Landing path={path} onAuth={m => { setMember(m); if (location.pathname === '/') history.replaceState(null, '', '/app'); }} /></>;
-  return <>{bar}<AppProvider member={member} onSignOut={() => setMember(null)}>{() => <Shell member={member} />}</AppProvider></>;
+  return <>{bar}<AppProvider member={member} onSignOut={() => { setPath('/'); setMember(null); }}>{() => <Shell member={member} />}</AppProvider></>;
 }
 
 /** Which workspace the person is in decides what the rail offers: a founder runs a campaign, an expert works cases, a customer finds help. */

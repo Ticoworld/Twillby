@@ -336,9 +336,13 @@ ${folded('Do the steps by hand (own node)', byHand, Boolean(row.own))}`}
     const paid = receipt ? ' done' : '';
     const out = amount(settings.outboundAmount, terms?.udtTypeScript ?? settings.assetScript);
     const back = amount(terms?.inboundAmount ?? settings.inboundAmount, terms?.udtTypeScript ?? settings.assetScript);
+    // Say "more" only when this deployment really sends back more than it takes.
+    const sent = settings.outboundAmount, returned = terms?.inboundAmount ?? settings.inboundAmount;
+    const gain = sent === undefined || returned === undefined ? undefined : BigInt(returned) - BigInt(sent);
+    const lede = `${gain === undefined || gain < 0n ? 'Send a little, receive a little back.' : gain === 0n ? 'Send a little, get the same amount back.' : 'Send a little, get more back.'} Both arrive and you are ready.`;
     const rail = nodeRoot ? `<ol class="rail${paid}" aria-label="Steps"><li>Create a test wallet</li><li>Add free test money</li><li>Open a channel</li><li>Send and receive</li></ol>` : '';
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receive-ready</title><style nonce="${nonce}">${STYLE}</style></head><body><main>
-<header class="story"><p class="brand">Receive-ready <span>by Twillby</span></p><h1>Can your wallet get paid?</h1><p class="lede">Send a little, get more back. Both arrive and you are ready.</p>
+<header class="story"><p class="brand">Receive-ready <span>by Twillby</span></p><h1>Can your wallet get paid?</h1><p class="lede">${lede}</p>
 <div class="trade"><div><small>You send</small><b>${esc(out)}</b></div><i aria-hidden="true">&#8644;</i><div><small>You get back</small><b>${esc(back)}</b></div></div>
 ${rail}<p class="small">Free test money on Fiber&#39;s Pudge testnet. About 20 minutes, mostly waiting. Stuck? ${esc(programme)} pays for expert help.</p></header>
 <div class="stage">${loader ? `<section id="node-loading" class="card" role="status"><h2>Getting things ready</h2><p>Downloading your wallet, about ${download()} MB. Keep this tab open.</p></section>` : ''}<div id="node-mount"></div>

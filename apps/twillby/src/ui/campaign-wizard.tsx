@@ -118,7 +118,7 @@ function Journey({onClose}: {onClose: () => void}) {
 
         {step === 1 && <section key="s1" className="wz-pane"><h1>Set the budget</h1>
           {treasuries.loading ? <div className="skel" style={{height: 90}} /> : tre.length === 0 ? <div className="col" style={{gap: 14}}>
-            <p className="muted" style={{margin: 0}}>Choose where the money for this campaign comes from. Customers never pay or need a wallet either way.</p>
+            <p className="muted" style={{margin: 0}}>Choose where the money for this campaign comes from. Either way, customers pay nothing for the help you sponsor and need no wallet for it.</p>
             {grant ? <div className="panel col fund-choice"><div className="row between wrap"><b>Twillby testnet funding</b><span className="tag sun">Shared</span></div>
               <small className="muted">Start now with up to {money(grant.max_allocation_shannons)} of test CKB. No wallet, code or deposit. {grant.description}</small>
               <Button tone="primary" busy={busy} onClick={claimGrant}>Use {money(grant.max_allocation_shannons)} of testnet funding</Button></div>

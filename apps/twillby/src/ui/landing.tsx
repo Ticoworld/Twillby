@@ -37,29 +37,29 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
       {site ? <SiteHero founder={founderDesk} start={start} /> : <section className="hero">
         <div>
           {invited && !expert && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />{offer ? offer.sponsor_name + ' invited you' : 'A sponsor has invited you to get help'}</p>}
-          {desk ? <><h1>Get paid to help customers succeed.</h1><p className="lede">Create an expert account, publish a service, and a sponsor approves it. You are paid directly for delivered work, and you see who paid and what was verified.</p></> : pass ? <><h1>Join and keep your progress.</h1><p className="lede">Create a free account. Your pass stays with it, so you can come back any time to see how far you are and use what you unlock. You never need a wallet.</p></> : founderDesk ? <><h1>Fund what your customers need to succeed.</h1><p className="lede">Create an account, fund a campaign, and connect your product with one server call. Your budget caps every payment, and your product confirms whether the customer reached the goal.</p></> : expert ? <><h1>You are invited to help customers succeed.</h1><p className="lede">Create an account to accept. You publish a service, the sponsor approves it, and you are paid directly for delivered work.</p></> : offer ? <>
+          {desk ? <><h1>Get paid to help customers succeed.</h1><p className="lede">Create an expert account, publish a service, and a sponsor approves it. You are paid directly for delivered work, and you see who paid and what was verified.</p></> : pass ? <><h1>Join and keep your progress.</h1><p className="lede">Create a free account. Your pass stays with it, so you can come back any time to see how far you are and use what you unlock. A sponsored benefit needs no wallet.</p></> : founderDesk ? <><h1>Fund what your customers need to succeed.</h1><p className="lede">Create an account, fund a campaign, and connect your product with one server call. Your budget caps every payment, and your product confirms whether the customer reached the goal.</p></> : expert ? <><h1>You are invited to help customers succeed.</h1><p className="lede">Create an account to accept. You publish a service, the sponsor approves it, and you are paid directly for delivered work.</p></> : offer ? <>
             <h1>{offer.sponsor_name} will pay an expert to get you unstuck.</h1>
-            <p className="lede">{fmt(offer.settlementAssetId)(offer.spending_limit)} is set aside for you{offer.milestone_definition ? <>. The goal: <b>{offer.milestone_definition}</b></> : ''}. You never pay, and there is nothing to fund.</p>
+            <p className="lede">{fmt(offer.settlementAssetId)(offer.spending_limit)} is set aside for you{offer.milestone_definition ? <>. The goal: <b>{offer.milestone_definition}</b></> : ''}. For this help you pay nothing, and there is nothing to fund.</p>
             <p className="small muted">Available until {new Date(offer.expires_at).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})}. Once you join, the allowance lasts until {new Date(offer.allowance_expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}.</p></>
           : invited && offer === null ? <>
             <h1>This invitation is not available.</h1>
             <p className="lede">It may have expired, been used already, or be meant for another account. If you already have an account, sign in. Otherwise ask the sender for a new link.</p></>
           : <>
           <h1>Fund what your customers need to <em>succeed.</em></h1>
-          <p className="lede">Pay for the help, guides and benefits that welcome customers, get them to their first result and bring them back. They pay nothing, and your own product reports the result.</p></>}
+          <p className="lede">Pay for the help, guides and benefits that welcome customers, get them to their first result and bring them back. What you sponsor costs them nothing, and your own product reports the result.</p></>}
           <div className="row wrap">
             <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : pass ? 'Create my account' : invited ? 'Accept and describe my problem' : desk ? 'Create an expert account' : founderDesk ? 'Create an account to start' : 'Fund customer help'}</Button>
             {invited || pass ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href={RELAY} rel="noreferrer">Try the Relay demo</a>}
           </div>
-          {!invited && !pass && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Customers never need a wallet.</p>}
+          {!invited && !pass && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Sponsored help needs no customer wallet.</p>}
                   </div>
         {expert ? <Steps label="What happens next" items={[['Create your account', 'No wallet is needed to start.'], ['Publish a service', 'A session, a review or a resource, with your price.'], ['The sponsor approves it', 'Their customers can then pick you, and you are paid directly for delivered work.']]} />
-          : invited ? <Steps label="What happens next" items={[['Create your account', 'It takes a minute. You do not need a wallet.'], ['Describe what is stuck', offer ? `Say what blocks you. ${offer.sponsor_name} pays an approved expert to help.` : 'Say what blocks you. The sponsor pays an approved expert to help.'], ['Choose how you get help', 'A live session, a written review or a resource. Your allowance covers it and you never pay.']]} />
+          : invited ? <Steps label="What happens next" items={[['Create your account', 'It takes a minute. You do not need a wallet.'], ['Describe what is stuck', offer ? `Say what blocks you. ${offer.sponsor_name} pays an approved expert to help.` : 'Say what blocks you. The sponsor pays an approved expert to help.'], ['Choose how you get help', 'A live session, a written review or a resource. Your sponsor allowance covers it, so you pay nothing for it.']]} />
           : pass ? <Steps label="What happens next" items={[['Create your account', 'It takes a minute and needs no wallet.'], ['Your pass is saved', 'The business confirms each visit or purchase against it.'], ['Unlock and use your benefit', 'When you reach the goal, the business pays for help you choose.']]} />
           : <Showcase />}
       </section>}
 
-      {site ? <Marketing start={start} /> : invited || pass ? null : <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}><ol className="loop" aria-label="How it works">{['A customer gets stuck', 'You fund an expert', 'Expert is paid on delivery', 'Your product verifies it worked'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}</ol></section>}
+      {site ? <Marketing start={start} /> : invited || pass ? null : <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}><ol className="loop" aria-label="How it works">{['You publish a service', 'A sponsor approves it', 'A stuck customer picks you', 'You deliver and get paid'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}</ol></section>}
 
       {!site && !pass && preview && preview.offers.length > 0 && <section id="preview" style={{maxWidth: 1520, margin: '0 auto', padding: '26px clamp(16px,4vw,48px) 80px'}}>
         <div className="eyebrow">A sample campaign</div><h2 style={{margin: '4px 0 14px'}}>{preview.name}</h2>
@@ -116,7 +116,7 @@ function Showcase() {
   return <figure className="story" aria-label="Example: a stuck customer, sponsored help, and verified result">
     <figcaption className="eyebrow">Example, from the Relay demo</figcaption>
     <div className="st st-1"><span className="who">Customer is stuck</span><q>Stock sync overwrites newer inventory with older webhook deliveries.</q></div>
-    <div className="st st-2"><span className="who">Relay pays an expert</span><p>The customer asks for help in Relay and an expert reviews their policy. They pay nothing and need no wallet.</p></div>
+    <div className="st st-2"><span className="who">Relay pays an expert</span><p>The customer asks for help in Relay and an expert reviews their policy. Relay sponsors it, so they pay nothing and need no wallet.</p></div>
     <div className="st st-3"><span className="tick"><Icon name="check" size={20} /></span><div><span className="who">Verified by Relay</span><p>Relay re-ran the real deliveries and the inventory is correct. Expert paid, time and cost recorded.</p></div></div>
   </figure>;
 }
@@ -131,7 +131,7 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
         <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
         <a className="btn line" href={CHAPTERS[0].path}>See a rescue</a>
       </div>
-      <p className="small muted" style={{['--d' as string]: 3}}>Sample tour needs no sign-up. Customers never pay or need a wallet.</p>
+      <p className="small muted" style={{['--d' as string]: 3}}>Sample tour needs no sign-up. For sponsored help, customers pay nothing and need no wallet.</p>
     </div>
     <HeroScene />
   </section>;
@@ -140,7 +140,7 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
 const FAQ: [string, string][] = [
   ['How much can I lose?', 'Only what you set. Every payment is checked against your total limit, the limit per customer and, if you set one, a limit per expert.'],
   ['When is an expert paid?', 'A guide is paid when it is delivered. A live session is paid by the half-minute while both people are connected. A written review holds the payment until the agreed result; a cancelled review pays nothing.'],
-  ['Does my customer need a wallet?', 'No. A customer who opens your help link needs no account at all, and your allowance covers the help.'],
+  ['Does my customer need a wallet?', 'Not for help you sponsor. A customer who opens your help link needs no account or wallet, and your allowance covers the cost.'],
   ['What does it take to connect?', 'One key and one server call. The integration guide has copy-paste examples.'],
   ['Is this only for stuck customers?', 'No. The same budget can welcome new customers, and reward visits, renewals or purchases that your own systems confirm.'],
   ['Is this real money?', 'Not yet. Twillby runs on the Pudge test network with test funds.'],
