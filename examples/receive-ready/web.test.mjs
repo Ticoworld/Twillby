@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash, randomBytes} from 'node:crypto';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -16,19 +17,23 @@ async function start(overrides = {}, options = {}) {
   let clock = 1_000_000;
   const state = {accepted: false, result: null, ...overrides};
   const verifier = {
-    start: async () => terms,
-    handoff: async (key, extra) => { calls.handoff++; calls.shared = extra?.details; return {caseId: 'c', url: 'http://127.0.0.1:9/app/sponsored#handoff=x'}; },
+    start: async (_customer, pending) => { calls.pending = pending; return terms; },
+    handoff: async (key, extra) => { calls.handoff++; calls.requestKey = key; calls.shared = extra?.details; return {caseId: 'c', url: 'http://127.0.0.1:9/app/sponsored#handoff=x'}; },
     verify: async () => {
       calls.verify++;
       if (typeof state.result === 'string') throw failure(state.result);
       return state.result;
     },
   };
+  if (state.earlyHelp) verifier.prepare = () => terms.requestKey;
   if (state.observe) verifier.observe = async () => { if (state.observe === 'broken') throw failure('fiber_unavailable'); const [outbound, inbound = 'NotStarted'] = state.observe;
     return {outbound: {hash: '0xout', status: outbound}, inbound: {hash: inbound === 'NotStarted' ? null : '0xin', status: inbound}, milestoneRecorded: false, caseRequired: state.caseRequired}; };
   if (state.acceptsDetails) verifier.acceptsDetails = true;
   const origin = 'http://receive.test';
-  const server = createApp({verifier, sponsor: async () => ({accepted: state.accepted}), settings: {outboundAmount: '100000000', invoiceSeconds: 3600}, database: join(directory, 'web.db'), accessCode: CODE, origin, now: () => clock, ...options});
+  const invitationFile = join(directory, 'invitations.json');
+  const invite = randomBytes(32).toString('base64url');
+  writeFileSync(invitationFile, JSON.stringify({[createHash('sha256').update(invite).digest('hex')]: clock + 60000}));
+  const server = createApp({verifier, sponsor: async () => ({accepted: state.accepted}), settings: {outboundAmount: '100000000', inboundAmount: terms.inboundAmount, invoiceSeconds: 3600}, database: join(directory, 'web.db'), accessCode: CODE, invitationFile, origin, now: () => clock, ...options});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
   let cookie = '';
@@ -37,7 +42,7 @@ async function start(overrides = {}, options = {}) {
     cookie = response.headers.get('set-cookie')?.split(';')[0] ?? cookie;
     return {status: response.status, location: response.headers.get('location'), headers: Object.fromEntries(response.headers), text: await response.text()};
   };
-  return {state, calls, request, tick: () => { clock += 5000; }, forget: () => { cookie = ''; }, stop: () => new Promise(resolve => server.close(() => { rmSync(directory, {recursive: true, force: true}); resolve(); }))};
+  return {state, calls, invite, request, tick: () => { clock += 5000; }, forget: () => { cookie = ''; }, stop: () => new Promise(resolve => server.close(() => { rmSync(directory, {recursive: true, force: true}); resolve(); }))};
 }
 
 test('amounts are shown exactly, without floating point', () => {
@@ -221,4 +226,23 @@ test('an invitation admits the browser once, so no code is typed with the node k
   app.forget();
   assert.match((await app.request('/start', {node: NODE})).text, /access code is not right/);
   await app.stop();
+});
+
+test('a single-use invitation opens a sponsored case before payment setup and carries it into the check', async () => {
+  const app = await start({earlyHelp: true, acceptsDetails: true}, {maxPerVisitor: 1, maxCases: 1});
+  try {
+    assert.equal((await app.request('/help', {})).status, 403);
+    assert.equal((await app.request('/admit', {invite: CODE})).status, 400);
+    assert.equal((await app.request('/admit', {invite: app.invite})).status, 303);
+    assert.equal((await app.request('/help', {share: 'yes'})).status, 303);
+    assert.equal(app.calls.requestKey, terms.requestKey);
+    assert.match(app.calls.shared, /No check run yet/);
+    assert.equal((await app.request('/verify', {})).status, 400);
+    assert.equal((await app.request('/start', {node: NODE})).status, 303);
+    assert.equal(app.calls.pending, terms.requestKey);
+    app.forget();
+    assert.equal((await app.request('/admit', {invite: app.invite})).status, 400);
+  } finally {
+    await app.stop();
+  }
 });

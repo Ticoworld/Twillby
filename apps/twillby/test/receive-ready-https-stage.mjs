@@ -2,7 +2,7 @@ import {createServer as createHttpsServer} from 'node:https';
 import {createServer as createHttpServer} from 'node:http';
 import {connect} from 'node:net';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
-import {randomBytes} from 'node:crypto';
+import {createHash, randomBytes} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {join} from 'node:path';
 import express from 'express';
@@ -27,7 +27,7 @@ const databaseHost=process.env.PGHOST;
 if(process.env.TWILLBY_TEST_DATABASE!=='1'||process.env.PGDATABASE!=='twillby_activation_test'||
    !(databaseHost==='127.0.0.1'||(directory.startsWith('/')&&databaseHost===directory)))throw Error('Isolated staging database required');
 process.env.TWILLBY_ORIGIN=origin;
-const settings={twillbyOrigin:origin,issue:'Receive-ready',outboundAmount:process.env.RR_STAGE_OUTBOUND,inboundAmount:process.env.RR_STAGE_INBOUND,maxFee:'0',invoiceSeconds:1800,acceptAfterSettlement:true};
+const settings={twillbyOrigin:origin,issue:'Receive-ready',outboundAmount:process.env.RR_STAGE_OUTBOUND,inboundAmount:process.env.RR_STAGE_INBOUND,maxFee:'0',invoiceSeconds:1800,acceptAfterSettlement:true,requireDirectBrowserChannel:true};
 const identityFile=join(directory,'staging-integration.json');
 if(!existsSync(identityFile)){
  const fixture=await commerceFixture('session','pudge-testnet');
@@ -67,8 +67,14 @@ const fixtureSponsor=sponsorClient('http://127.0.0.1:'+internal.address().port,i
 const assistanceFile=process.env.RR_STAGE_ASSISTANCE_FILE;
 let assistanceRoutes;
 let sponsor=fixtureSponsor;
+const {rows:[fixtureProgramme]}=await pool.query(`SELECT c.name AS sponsor_name FROM sponsor_integrations i
+  JOIN programmes p ON p.id=i.programme_id JOIN communities c ON c.id=p.community_id
+  WHERE i.secret_hash=$1`,[createHash('sha256').update(integration.secret).digest('hex')]);
+let programme=fixtureProgramme?.sponsor_name;
 if(assistanceFile){
  const assisted=JSON.parse(readFileSync(assistanceFile,'utf8'));
+ if(typeof assisted.sponsorName!=='string'||!assisted.sponsorName.trim())throw Error('Missing assisted sponsor identity');
+ programme=assisted.sponsorName;
  const assistanceSponsor=sponsorClient(assisted.apiOrigin??assisted.origin,assisted.secret);
  assistanceRoutes=new DatabaseSync(join(directory,'assistance-routes.sqlite'));
  assistanceRoutes.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS assistance_requests (request_key TEXT PRIMARY KEY)');
@@ -90,7 +96,7 @@ if(assistanceFile){
 }
 const rpc=fiberClient(process.env.RR_STAGE_RPC);
 const verifier=await openVerifier({rpc,sponsor,settings,database:join(directory,'cases.sqlite')});
-const web=createApp({verifier,sponsor,settings,database:join(directory,'web.sqlite'),accessCode:readFileSync(join(directory,'access.txt'),'utf8').trim(),origin,browserNodeDir:join(directory,'browser'),browserNodeConnect:"wss: https://testnet.ckbapp.dev"});
+const web=createApp({verifier,sponsor,settings,database:join(directory,'web.sqlite'),accessCode:readFileSync(join(directory,'access.txt'),'utf8').trim(),origin,programme,invitationFile:process.env.RR_STAGE_INVITATIONS_FILE,browserNodeDir:join(directory,'browser'),browserNodeConnect:"wss: https://testnet.ckbapp.dev"});
 const handler=web.listeners('request')[0];
 const serve=(req,res)=>{
  if(req.method==='GET'&&req.url==='/health'){
