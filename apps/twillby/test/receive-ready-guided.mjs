@@ -1,7 +1,7 @@
 // Drives the guided Receive-ready journey in a real Chromium against the real web and verifier code.
 // SIMULATED: the Fiber network, the browser node, the faucet balance and Twillby. No payment happens.
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash, randomBytes} from 'node:crypto';
 import {copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
@@ -17,6 +17,9 @@ const port = Number(process.env.PORT ?? 19077), base = 'http://127.0.0.1:' + por
 const shots = process.env.RR_SHOTS;
 const directory = mkdtempSync(join(tmpdir(), 'rr-guided-'));
 const nodeDir = join(directory, 'browser');
+const invite = randomBytes(32).toString('base64url');
+const invitationFile = join(directory, 'invitations.json');
+writeFileSync(invitationFile, JSON.stringify({[createHash('sha256').update(invite).digest('hex')]: Date.now() + 60000}));
 mkdirSync(nodeDir);
 copyFileSync(fileURLToPath(new URL('../../../examples/receive-ready/browser-node/receive-ready-node.js', import.meta.url)), join(nodeDir, 'receive-ready-node.js'));
 writeFileSync(join(nodeDir, 'config.mjs'), `export default ${JSON.stringify({ckbRpc: '/sim/ckb', verifierPubkey: VERIFIER, verifierPeer: 'sim', maxFee: '0', invoiceSeconds: 1800})};`);
@@ -83,7 +86,7 @@ const browserNode = {
 
 const settings = {twillbyOrigin: base, issue: 'Receive-ready', outboundAmount: '100000000', inboundAmount: '150000000', maxFee: '0', invoiceSeconds: 1800, acceptAfterSettlement: true};
 const verifier = await openVerifier({rpc, sponsor, settings, database: join(directory, 'cases.sqlite')});
-const web = createApp({verifier, sponsor, settings, database: join(directory, 'web.sqlite'), accessCode: CODE, origin: base, programme: 'Example Sponsor', browserNodeDir: nodeDir, browserNodeConnect: 'ws:'});
+const web = createApp({verifier, sponsor, settings, database: join(directory, 'web.sqlite'), accessCode: CODE, invitationFile, origin: base, programme: 'Example Sponsor', browserNodeDir: nodeDir, browserNodeConnect: 'ws:'});
 const handler = web.listeners('request')[0];
 const server = createServer(async (request, response) => {
   if (!request.url.startsWith('/sim/')) return handler(request, response);
@@ -117,7 +120,7 @@ try {
   await shot('receive-ready-1-without-invitation');
 
   await page.goto('about:blank');
-  await page.goto(base + '/#invite=' + CODE);
+  await page.goto(base + '/#invite=' + invite);
   await page.waitForURL(base + '/');
   await page.getByRole('button', {name: 'Create test wallet'}).waitFor();
   assert.equal(await page.getByText('You need an invitation').count(), 0);

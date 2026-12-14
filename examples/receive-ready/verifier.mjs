@@ -114,6 +114,9 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
   if (!db.prepare('PRAGMA table_info(cases)').all().some(column => column.name === 'handoff_issue')) {
     db.exec('ALTER TABLE cases ADD COLUMN handoff_issue TEXT');
   }
+  if (!db.prepare('PRAGMA table_info(cases)').all().some(column => column.name === 'early_assistance')) {
+    db.exec('ALTER TABLE cases ADD COLUMN early_assistance INTEGER NOT NULL DEFAULT 0');
+  }
   const configuration = digest(JSON.stringify([
     verifierKey, settings.twillbyOrigin, settings.outboundAmount, settings.inboundAmount,
     settings.maxFee, settings.invoiceSeconds, settings.issue, settings.purpose,
@@ -125,11 +128,8 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
     db.close();
     fail('verifier_configuration_changed');
   }
-  // A case can be opened for expert help before any invoice exists. It keeps its identity if a check follows.
-  db.exec('CREATE TABLE IF NOT EXISTS assists (request_key TEXT PRIMARY KEY, subject TEXT NOT NULL, issue TEXT NOT NULL)');
-  const assisted = key => db.prepare('SELECT * FROM assists WHERE request_key=?').get(key);
-  const subjectOf = row => assisted(row.request_key)?.subject ?? digest('receive-ready-customer:' + row.customer_key);
   const get = key => db.prepare('SELECT * FROM cases WHERE request_key=?').get(key);
+  const subject = row => digest('receive-ready-customer:' + (row.early_assistance ? row.request_key : row.customer_key));
   const getPayment = hash => rpc('get_payment', [{payment_hash: hash}]).catch(error => {
     if (error.code === 'payment_not_found') return null;
     throw error;
@@ -142,24 +142,10 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
   return {
     close: () => db.close(),
     acceptsDetails: true,
-    acceptsEarlyHelp: true,
-    async assist(visitor, {requestKey, details} = {}) {
-      if (details !== undefined && (typeof details !== 'string' || details.length > 600)) fail('invalid_details');
-      let row = requestKey && assisted(requestKey);
-      if (requestKey && !row) fail('unknown_case');
-      if (!row) {
-        const key = randomBytes(32).toString('base64url');
-        db.prepare('INSERT INTO assists VALUES(?,?,?)').run(key, digest('receive-ready-visitor:' + visitor),
-          details?.trim() ? settings.issue + '\n\n' + details.trim() : settings.issue);
-        row = assisted(key);
-      }
-      // Twillby keeps the first text sent for a case, so later openings send the same one.
-      const link = await sponsor('session', {requestKey: row.request_key, subject: row.subject, issue: row.issue});
-      return {...link, requestKey: row.request_key};
-    },
     async observe(requestKey) {
       const row = get(requestKey);
       if (!row) fail('unknown_case');
+      if (!row.outbound_invoice) return {caseRequired: !settings.acceptAfterSettlement};
       const invoice = await rpc('get_invoice', [{payment_hash: row.outbound_hash}]);
       const payment = row.dispatched ? await getPayment(row.inbound_hash) : null;
       return {
@@ -169,11 +155,29 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
         caseRequired: !settings.acceptAfterSettlement,
       };
     },
-    async start(customer, {requestKey: opened} = {}) {
+    prepare() {
+      const requestKey = randomBytes(32).toString('base64url');
+      db.prepare('INSERT INTO cases(request_key,customer_key,challenge,outbound_invoice,outbound_hash,early_assistance) VALUES(?,?,?,?,?,1)')
+        .run(requestKey, '', '', '', 'draft:' + requestKey);
+      return requestKey;
+    },
+    async start(customer, pendingKey, {browser = false} = {}) {
       const customerKey = publicKey(customer);
       if (!nodeKey.test(customerKey) || customerKey === verifierKey) fail('independent_customer_node_required');
-      if (opened && (!assisted(opened) || get(opened))) fail('unknown_case');
-      const requestKey = opened ?? randomBytes(32).toString('base64url');
+      if (browser && settings.requireDirectBrowserChannel) {
+        const {channels} = await rpc('list_channels', [{pubkey: customerKey}]);
+        if (!channels?.some(channel => publicKey(channel.pubkey) === customerKey &&
+            channel.state?.state_name === 'ChannelReady' && channel.enabled !== false)) {
+          fail('browser_channel_unavailable');
+        }
+      }
+      const pending = pendingKey ? get(pendingKey) : null;
+      if (pendingKey && !pending) fail('unknown_case');
+      if (pending?.outbound_invoice) {
+        if (pending.customer_key !== customerKey) fail('unrelated_invoice');
+        return terms(pending);
+      }
+      const requestKey = pendingKey ?? randomBytes(32).toString('base64url');
       const challenge = 'receive-ready:' + digest(requestKey + ':' + customerKey);
       const created = await rpc('new_invoice', [{
         amount: hex(settings.outboundAmount), description: challenge, currency: 'Fibt',
@@ -184,10 +188,16 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
       const invoice = await decode(rpc, created.invoice_address, settings);
       if (invoice.payee !== verifierKey || invoice.amount !== settings.outboundAmount ||
           invoice.description !== challenge) fail('verification_failure');
-      db.prepare('INSERT INTO cases(request_key,customer_key,challenge,outbound_invoice,outbound_hash) VALUES(?,?,?,?,?)')
-        .run(requestKey, customerKey, challenge, created.invoice_address, invoice.hash);
-      if (opened) db.prepare('UPDATE cases SET handoff_issue=? WHERE request_key=?').run(assisted(opened).issue, requestKey);
-      return terms(get(requestKey));
+      if (pending) {
+        db.prepare("UPDATE cases SET customer_key=?,challenge=?,outbound_invoice=?,outbound_hash=? WHERE request_key=? AND outbound_invoice=''")
+          .run(customerKey, challenge, created.invoice_address, invoice.hash, requestKey);
+      } else {
+        db.prepare('INSERT INTO cases(request_key,customer_key,challenge,outbound_invoice,outbound_hash) VALUES(?,?,?,?,?)')
+          .run(requestKey, customerKey, challenge, created.invoice_address, invoice.hash);
+      }
+      const row = get(requestKey);
+      if (row.customer_key !== customerKey) fail('unrelated_invoice');
+      return terms(row);
     },
     async handoff(requestKey, {details} = {}) {
       let row = get(requestKey);
@@ -197,13 +207,14 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
       db.prepare('UPDATE cases SET handoff_issue=? WHERE request_key=? AND handoff_issue IS NULL').run(issue, requestKey);
       row = get(requestKey);
       return sponsor('session', {
-        requestKey, subject: subjectOf(row),
+        requestKey, subject: subject(row),
         issue: row.handoff_issue,
       });
     },
     async verify(requestKey, inboundInvoice) {
       let row = get(requestKey);
       if (!row) fail('unknown_case');
+      if (!row.outbound_invoice) fail('channel_not_ready');
       if (inboundInvoice && row.inbound_invoice && inboundInvoice !== row.inbound_invoice) fail('unrelated_invoice');
       const progress = await sponsor('handoff/status', {requestKey}).catch(error => {
         if (settings.acceptAfterSettlement && error.code === 'twillby_rejected_404') return null;
@@ -275,7 +286,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
         db.prepare('UPDATE cases SET handoff_issue=? WHERE request_key=? AND handoff_issue IS NULL').run(settings.issue, requestKey);
         row = get(requestKey);
         const accepted = await sponsor('session', {
-          requestKey, subject: subjectOf(row),
+          requestKey, subject: subject(row),
           issue: row.handoff_issue ?? settings.issue, acceptWithoutSession: true,
         });
         if (!accepted?.caseId || (caseId && accepted.caseId !== caseId) ||

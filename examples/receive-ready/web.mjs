@@ -24,6 +24,7 @@ export const DIAGNOSES = {
   reused_invoice: {title: 'That invoice was already used', body: 'Create a new invoice for this check.', side: 'you'},
   insufficient_inbound_liquidity: {title: 'Your node could not receive it', body: 'There is not enough inbound capacity on the path to your node. Spending from your side of a channel, or a channel opened towards you, creates room to receive.', side: 'you', fresh: true},
   routing_failure: {title: 'No route to your node', body: 'The verifier could not find a path within the fee limit. Check that your channel is ready and connects to a reachable peer.', side: 'you', fresh: true},
+  browser_channel_unavailable: {title: 'The verifier cannot use this channel', body: 'The verifier has no active channel with this browser node. Keep your browser data and ask your expert to check the channel before paying.', side: 'wait'},
   native_payment_failed: {title: 'The payment to your node failed', body: 'Fiber reported the payment as failed. It will not be retried.', side: 'you', fresh: true},
   payment_pending: {title: 'Payment still pending', body: 'The verifier sent the payment once and has no final result. Check again later. It is never sent twice.', side: 'wait'},
   channel_not_ready: {title: 'The verifier cannot send right now', body: 'Our verification node has no ready channel. This is on our side; your node is not the cause.', side: 'team'},
@@ -71,10 +72,10 @@ nodeScript.addEventListener('load',()=>loading.remove());
 nodeScript.addEventListener('error',()=>{loading.querySelector('p').textContent='The browser node did not load. Check your connection and reload, or use your own Fiber node.'});
 `;
 
-// An invitation link carries the pilot code in its fragment, which browsers never send in a request line.
+// Exchange the single-use invitation without putting it in the request URL.
 const INVITE = `
 const invite=new URLSearchParams(location.hash.slice(1)).get('invite');
-if(invite){history.replaceState(null,'',location.pathname);const form=document.createElement('form'),field=document.createElement('input');form.method='post';form.action='/admit';field.type='hidden';field.name='code';field.value=invite;form.append(field);document.body.append(form);form.submit()}`;
+if(invite){history.replaceState(null,'',location.pathname);const form=document.createElement('form'),field=document.createElement('input');form.method='post';form.action='/admit';field.type='hidden';field.name='invite';field.value=invite;form.append(field);document.body.append(form);form.submit()}`;
 
 const STAGES = {1: 'create a test wallet', 2: 'add test money', 3: 'open a channel', 4: 'send and receive'};
 
@@ -136,15 +137,15 @@ export function formatAmount(units, assetScript) {
   return whole + (part ? '.' + part : '') + ' CKB';
 }
 
-export function createApp({verifier, sponsor, settings, database, accessCode, origin, maxCases = 20, maxPerVisitor = 3, programme = 'the programme sponsor', browserNodeDir, browserNodeConnect = 'wss:', now = Date.now}) {
+export function createApp({verifier, sponsor, settings, database, accessCode, origin, maxCases = 20, maxPerVisitor = 3, programme = 'the programme sponsor', browserNodeDir, browserNodeConnect = 'wss:', invitationFile, now = Date.now}) {
   if (!accessCode || accessCode.length < 12) throw Error('An access code of at least 12 characters is required');
   const db = new DatabaseSync(database);
   db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL');
   db.exec('CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, request_key TEXT, customer_key TEXT, terms TEXT, issued INTEGER NOT NULL DEFAULT 0, last_code TEXT, last_at INTEGER, receipt TEXT, handed INTEGER NOT NULL DEFAULT 0)');
   for (const name of ['handed', 'admitted', 'own']) if (!db.prepare('PRAGMA table_info(visitors)').all().some(column => column.name === name)) db.exec(`ALTER TABLE visitors ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
   // The record for human testing: what was attempted and what came back, with times. No invoices, keys or request keys.
+  db.exec('CREATE TABLE IF NOT EXISTS invitations (hash TEXT PRIMARY KEY, visitor TEXT NOT NULL)');
   db.exec('CREATE TABLE IF NOT EXISTS events (visitor TEXT NOT NULL, at INTEGER NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL)');
-  if (!db.prepare('PRAGMA table_info(visitors)').all().some(column => column.name === 'assist_key')) db.exec('ALTER TABLE visitors ADD COLUMN assist_key TEXT');
   const secure = origin.startsWith('https://');
   const nodeRoot = browserNodeDir ? resolve(browserNodeDir) : null;
   if (nodeRoot) statSync(join(nodeRoot, 'receive-ready-node.js'));
@@ -173,6 +174,19 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
   const isAdmitted = row => Boolean(row?.admitted || row?.issued);
   const admit = id => db.prepare('INSERT INTO visitors(id,admitted) VALUES(?,1) ON CONFLICT(id) DO UPDATE SET admitted=1').run(id);
 
+  function claimInvitation(id, invite) {
+    if (!invitationFile || !/^[A-Za-z0-9_-]{43}$/.test(invite)) return false;
+    const hash = digest(invite);
+    const expiresAt = JSON.parse(readFileSync(invitationFile, 'utf8'))[hash];
+    if (!Number.isFinite(expiresAt) || expiresAt <= now()) return false;
+    return db.prepare('INSERT OR IGNORE INTO invitations VALUES(?,?)').run(hash, id).changes > 0 ||
+      db.prepare('SELECT visitor FROM invitations WHERE hash=?').get(hash)?.visitor === id;
+  }
+
+  function pilotFull() {
+    return db.prepare('SELECT COALESCE(SUM(issued),0) AS n FROM visitors').get().n >= maxCases;
+  }
+
   async function caseStatus(row) {
     if (!row?.request_key) return null;
     try { return await sponsor('handoff/status', {requestKey: row.request_key}); }
@@ -181,7 +195,7 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
 
   /** Read-only payment state from the verifier; undefined when this verifier cannot report it. */
   async function observe(row) {
-    if (!verifier.observe || !row?.request_key || row.receipt) return undefined;
+    if (!verifier.observe || !row?.terms || row.receipt) return undefined;
     try {
       const state = await verifier.observe(row.request_key);
       return {
@@ -196,13 +210,13 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
   }
 
   // Only facts the customer can see on this page. No invoices, credentials or keys.
-  function summary(row, terms, seen) {
-    return ['Receive-ready diagnostic', 'My node: ' + row.customer_key,
-      row.last_code ? 'Last check: ' + row.last_code + ' at ' + new Date(row.last_at).toISOString() : 'No check run yet',
+  function summary(row, terms, seen, stage) {
+    return ['Receive-ready diagnostic', ...(stage ? ['Stuck at: ' + stage] : []), ...(row?.customer_key ? ['My node: ' + row.customer_key] : []),
+      row?.last_code ? 'Last check: ' + row.last_code + ' at ' + new Date(row.last_at).toISOString() : 'No check run yet',
       ...(seen?.outbound ? ['My payment to the verifier: ' + seen.outbound] : []),
       ...(seen?.inbound ? ['Verifier payment to me: ' + seen.inbound] : []),
-      'Asked to send: ' + formatAmount(settings.outboundAmount, terms.udtTypeScript),
-      'Asked to receive: ' + formatAmount(terms.inboundAmount, terms.udtTypeScript)].join('\n');
+      'Asked to send: ' + formatAmount(settings.outboundAmount, terms?.udtTypeScript ?? settings.assetScript),
+      'Asked to receive: ' + formatAmount(terms?.inboundAmount ?? settings.inboundAmount, terms?.udtTypeScript ?? settings.assetScript)].join('\n');
   }
 
   async function begin(id, form) {
@@ -212,37 +226,20 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
       admit(id);
       row = get(id);
     }
-    if (row?.request_key && !row.receipt && !diagnose(row.last_code).fresh && !dead(await observe(row))) return 'You already have a check in progress.';
-    if ((row?.issued ?? 0) >= maxPerVisitor) return 'You have used all the checks available to this browser. Ask the team for another.';
-    if (db.prepare('SELECT COALESCE(SUM(issued),0) AS n FROM visitors').get().n >= maxCases) return 'All pilot places are used. Ask the team to open more.';
+    const pending = row?.request_key && !row.terms ? row.request_key : undefined;
+    if (row?.terms && !row.receipt && !diagnose(row.last_code).fresh && !dead(await observe(row))) return 'You already have a check in progress.';
+    if (!pending && (row?.issued ?? 0) >= maxPerVisitor) return 'You have used all the checks available to this browser. Ask the team for another.';
+    if (!pending && pilotFull()) return 'All pilot places are used. Ask the team to open more.';
     const key = String(form.get('node') ?? '').trim().toLowerCase().replace(/^0x/, '');
     if (!/^(02|03)[0-9a-f]{64}$/.test(key)) return diagnose('independent_customer_node_required').body;
     try {
-      // A case opened for help before the check becomes the check's case, so the expert and the result stay together.
-      const early = row?.assist_key && !row.request_key ? {requestKey: row.assist_key} : undefined;
-      const terms = await verifier.start(key, early);
-      db.prepare('INSERT INTO visitors(id,request_key,customer_key,terms,issued,own) VALUES(?,?,?,?,1,?) ON CONFLICT(id) DO UPDATE SET request_key=excluded.request_key, customer_key=excluded.customer_key, terms=excluded.terms, own=excluded.own, issued=issued+1, last_code=NULL, last_at=NULL, receipt=NULL, handed=0')
-        .run(id, terms.requestKey, key, JSON.stringify(terms), form.get('own') === '1' ? 1 : 0);
+      const terms = await verifier.start(key, pending, {browser: form.get('own') === '0'});
+      db.prepare('INSERT INTO visitors(id,request_key,customer_key,terms,issued,own,handed) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET request_key=excluded.request_key, customer_key=excluded.customer_key, terms=excluded.terms, own=excluded.own, issued=issued+excluded.issued, last_code=NULL, last_at=NULL, receipt=NULL, handed=excluded.handed')
+        .run(id, terms.requestKey, key, JSON.stringify(terms), pending ? 0 : 1, form.get('own') === '1' ? 1 : 0, pending ? row.handed : 0);
       note(id, 'start', 'ok');
     } catch (error) {
       note(id, 'start', error.code ?? 'unavailable');
       return diagnose(error.code).body;
-    }
-  }
-
-  /** Help while the wallet, the funds or the channel are the problem: no invoice exists yet. */
-  async function earlyHelp(id, row, form) {
-    if (!isAdmitted(row)) return {problem: 'Open your invite link first.'};
-    if (!row.assist_key && db.prepare('SELECT COUNT(*) AS n FROM visitors WHERE assist_key IS NOT NULL').get().n >= maxCases) return {problem: 'All pilot places are used. Ask the team to open more.'};
-    const step = /^[1-4]$/.test(form.get('step')) ? form.get('step') : '1', stage = STAGES[step];
-    try {
-      const link = await verifier.assist(id, {requestKey: row.assist_key ?? undefined, details: 'Receive-ready: stuck before the check, at "' + stage + '".'});
-      db.prepare('UPDATE visitors SET assist_key=? WHERE id=?').run(link.requestKey, id);
-      note(id, 'help', 'opened_early_' + step);
-      return {url: link.url};
-    } catch (error) {
-      note(id, 'help', error.code ?? 'unavailable');
-      return {problem: 'We could not reach an expert just now. Try again shortly.'};
     }
   }
 
@@ -280,8 +277,9 @@ export function createApp({verifier, sponsor, settings, database, accessCode, or
     const loader = nodeRoot && !receipt;
     if (!terms) {
       const invite = nodeRoot && !admitted ? `<section class="card"><h2>You need an invitation</h2><p>Open your invite link, or enter its code.</p><form method="post" action="/admit">${codeField}<button class="main">Continue</button></form></section>` : '';
-      const early = admitted && verifier.acceptsEarlyHelp
-        ? `<form class="early" method="post" action="/help" target="_blank"><input type="hidden" name="step" value="1"><button>Stuck? Get free expert help</button><p class="small">${esc(programme)} pays. The expert is told which step you are on.</p></form>` : '';
+      // A new tab, so the wallet in this one keeps running while the expert helps.
+      const early = admitted && verifier.prepare
+        ? `<form class="early" data-help method="post" action="/help" target="_blank"><input type="hidden" name="step" value="1">${row?.handed ? '' : consent(summary(row, null, null))}<button>${row?.handed ? 'Open my case' : 'Stuck? Get free expert help'}</button><p class="small">${esc(programme)} pays.</p></form>` : '';
       body = nodeRoot ? `${invite}${early}${folded('Use my own Fiber node instead', `<p class="small">A Pudge node you run, with a funded, ready channel.</p>${startForm}`)}`
         : `<section class="card"><h2>Start your check</h2><p>You need a Pudge testnet Fiber node with a funded, ready channel.</p>${startForm}</section>${early}`;
     } else if (receipt) {
@@ -387,24 +385,29 @@ ${loader ? '<script type="module" id="node-script" src="/node/receive-ready-node
       busy.add(id);
       try {
         if (path === '/admit') {
-          if (!same(form.get('code') ?? '', accessCode)) return await show(400, 'That invitation code is not right.');
+          const allowed = form.has('invite')
+            ? claimInvitation(id, form.get('invite'))
+            : same(form.get('code') ?? '', accessCode);
+          if (!allowed) return await show(400, 'That invitation is invalid, expired or already used.');
           admit(id); note(id, 'admit', 'ok');
         }
         else if (path === '/start') { const problem = await begin(id, form); if (problem) return await show(400, problem); }
         else {
-          const row = get(id);
-          if (path === '/help' && !row?.request_key && verifier.acceptsEarlyHelp) {
-            const {url, problem} = await earlyHelp(id, row, form);
-            if (problem) return await show(400, problem);
-            return send(303, 'text/plain', '', {location: url, ...setCookie});
+          let row = get(id);
+          if (!isAdmitted(row)) return await show(403, 'Open your invitation first.');
+          if (path === '/help' && !row.request_key && verifier.prepare) {
+            if (pilotFull()) return await show(400, 'All pilot places are used. Ask the team to open more.');
+            const requestKey = verifier.prepare();
+            db.prepare('UPDATE visitors SET request_key=?, issued=issued+1 WHERE id=?').run(requestKey, id);
+            row = get(id);
           }
-          if (!row?.request_key) return await show(400, 'Start your check first.');
+          if (!row.request_key || (path === '/verify' && !row.terms)) return await show(400, 'Start your check first.');
           if (path === '/verify') { const problem = await verify(id, row, form); if (problem) return await show(429, problem); }
           else {
             try {
               const share = verifier.acceptsDetails === true && !row.handed && form.get('share') === 'yes';
               const link = share
-                ? await verifier.handoff(row.request_key, {details: summary(row, JSON.parse(row.terms), await observe(row))})
+                ? await verifier.handoff(row.request_key, {details: summary(row, row.terms ? JSON.parse(row.terms) : null, await observe(row), STAGES[form.get('step')])})
                 : await verifier.handoff(row.request_key);
               db.prepare('UPDATE visitors SET handed=1 WHERE id=?').run(id);
               note(id, 'help', share ? 'opened_with_summary' : 'opened');
@@ -439,5 +442,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     accessCode: secret(config.accessCodeFile), origin: config.publicOrigin ?? 'http://127.0.0.1:' + port,
     maxCases: config.maxCases, maxPerVisitor: config.maxPerVisitor, programme: config.programmeName,
     browserNodeDir: config.browserNodeDir, browserNodeConnect: config.browserNodeConnect,
+    invitationFile: config.invitationFile,
   }).listen(port, '127.0.0.1', () => console.log('Receive-ready listening on ' + port));
 }

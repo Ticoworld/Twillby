@@ -16,11 +16,11 @@ Add to the verifier's private configuration file:
 
 ## Inviting a customer
 
-Send `<publicOrigin>/#invite=<access code>`. The fragment is never part of a request line; the page removes it from the address bar, posts the code once and remembers the browser. Typing the code still works. The link carries the same secret as the code, so share it the same way, and give every invited person the same limits (`maxCases`, `maxPerVisitor`).
+Send `<publicOrigin>/#invite=<single-use token>` (hashes and expiry times in `invitationFile`). The fragment is never part of a request line; the page removes it from the address bar, posts the code once and remembers the browser. Typing the code still works. The link carries the same secret as the code, so share it the same way, and give every invited person the same limits (`maxCases`, `maxPerVisitor`).
 
 ## The guided journey
 
-With `browserNodeDir` set, the customer sets up the node, adds faucet funds, opens the channel and presses **Run the check** once. The page reads the node key itself and creates the check only when the channel is ready, so invoice expiry does not run during faucet and channel waits. A returning browser resumes its node. **Stuck? Get free expert help** is offered from the first step when the verifier has `assist`: the case is opened without an invoice and the later check reuses it. It needs an invitation and counts against `maxCases`.
+With `browserNodeDir` set, the customer sets up the node, adds faucet funds, opens the channel and presses **Run the check** once. The page reads the node key itself and creates the check only when the channel is ready, so invoice expiry does not run during faucet and channel waits. A returning browser resumes its node. **Stuck? Get free expert help** is offered from the first step when the verifier has `prepare`: the case is opened without an invoice and the later check reuses it. It needs an invitation and counts against `maxCases`.
 
 People running their own node use **Use my own Fiber node instead**.
 
