@@ -125,6 +125,10 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
     db.close();
     fail('verifier_configuration_changed');
   }
+  // A case can be opened for expert help before any invoice exists. It keeps its identity if a check follows.
+  db.exec('CREATE TABLE IF NOT EXISTS assists (request_key TEXT PRIMARY KEY, subject TEXT NOT NULL, issue TEXT NOT NULL)');
+  const assisted = key => db.prepare('SELECT * FROM assists WHERE request_key=?').get(key);
+  const subjectOf = row => assisted(row.request_key)?.subject ?? digest('receive-ready-customer:' + row.customer_key);
   const get = key => db.prepare('SELECT * FROM cases WHERE request_key=?').get(key);
   const getPayment = hash => rpc('get_payment', [{payment_hash: hash}]).catch(error => {
     if (error.code === 'payment_not_found') return null;
@@ -138,6 +142,21 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
   return {
     close: () => db.close(),
     acceptsDetails: true,
+    acceptsEarlyHelp: true,
+    async assist(visitor, {requestKey, details} = {}) {
+      if (details !== undefined && (typeof details !== 'string' || details.length > 600)) fail('invalid_details');
+      let row = requestKey && assisted(requestKey);
+      if (requestKey && !row) fail('unknown_case');
+      if (!row) {
+        const key = randomBytes(32).toString('base64url');
+        db.prepare('INSERT INTO assists VALUES(?,?,?)').run(key, digest('receive-ready-visitor:' + visitor),
+          details?.trim() ? settings.issue + '\n\n' + details.trim() : settings.issue);
+        row = assisted(key);
+      }
+      // Twillby keeps the first text sent for a case, so later openings send the same one.
+      const link = await sponsor('session', {requestKey: row.request_key, subject: row.subject, issue: row.issue});
+      return {...link, requestKey: row.request_key};
+    },
     async observe(requestKey) {
       const row = get(requestKey);
       if (!row) fail('unknown_case');
@@ -150,10 +169,11 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
         caseRequired: !settings.acceptAfterSettlement,
       };
     },
-    async start(customer) {
+    async start(customer, {requestKey: opened} = {}) {
       const customerKey = publicKey(customer);
       if (!nodeKey.test(customerKey) || customerKey === verifierKey) fail('independent_customer_node_required');
-      const requestKey = randomBytes(32).toString('base64url');
+      if (opened && (!assisted(opened) || get(opened))) fail('unknown_case');
+      const requestKey = opened ?? randomBytes(32).toString('base64url');
       const challenge = 'receive-ready:' + digest(requestKey + ':' + customerKey);
       const created = await rpc('new_invoice', [{
         amount: hex(settings.outboundAmount), description: challenge, currency: 'Fibt',
@@ -166,6 +186,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
           invoice.description !== challenge) fail('verification_failure');
       db.prepare('INSERT INTO cases(request_key,customer_key,challenge,outbound_invoice,outbound_hash) VALUES(?,?,?,?,?)')
         .run(requestKey, customerKey, challenge, created.invoice_address, invoice.hash);
+      if (opened) db.prepare('UPDATE cases SET handoff_issue=? WHERE request_key=?').run(assisted(opened).issue, requestKey);
       return terms(get(requestKey));
     },
     async handoff(requestKey, {details} = {}) {
@@ -176,7 +197,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
       db.prepare('UPDATE cases SET handoff_issue=? WHERE request_key=? AND handoff_issue IS NULL').run(issue, requestKey);
       row = get(requestKey);
       return sponsor('session', {
-        requestKey, subject: digest('receive-ready-customer:' + row.customer_key),
+        requestKey, subject: subjectOf(row),
         issue: row.handoff_issue,
       });
     },
@@ -254,7 +275,7 @@ export async function openVerifier({rpc, sponsor, settings, database}) {
         db.prepare('UPDATE cases SET handoff_issue=? WHERE request_key=? AND handoff_issue IS NULL').run(settings.issue, requestKey);
         row = get(requestKey);
         const accepted = await sponsor('session', {
-          requestKey, subject: digest('receive-ready-customer:' + row.customer_key),
+          requestKey, subject: subjectOf(row),
           issue: row.handoff_issue ?? settings.issue, acceptWithoutSession: true,
         });
         if (!accepted?.caseId || (caseId && accepted.caseId !== caseId) ||
