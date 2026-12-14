@@ -292,6 +292,7 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
   });
   const stop = () => act(async () => { stopped.current = true; consenting.current = false; setMedia(null); await api(S + '/commerce/agreements/' + id + '/stop', 'POST', {}); await refresh(); });
   const joined = Boolean(a.sessionEnteredAt);
+  const spent = c.blocker.assistance.find(service => service.id === id)?.spent_shannons ?? a.spent_shannons;
   const late = unit?.outcome_deadline && Date.parse(unit.outcome_deadline) <= Date.now();
   const secs = unit?.outcome_deadline ? Math.max(0, Math.ceil((Date.parse(unit.outcome_deadline) - Date.now()) / 1000)) : 0;
   const decide = (decision: 'settle' | 'cancel') => act(async () => { await api(S + '/commerce/units/' + unit.id + '/decision', 'POST', {decision}); await refresh(); });
@@ -305,7 +306,7 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     {kind === 'session' && !terminal && <>
       <p className="sp-state">{a.state === 'active' ? (media ? 'You are charged only while you and the expert are both connected.' : 'Rejoin to continue. No new charges start without your consent.') : a.state === 'stopping' ? 'Stopped. Confirming the last payments. Nothing new is charged.' : 'Ready when you are. Nothing is charged until you and the expert are both connected.'}</p>
       {microphoneError && <p className="notice warn" role="alert">Allow microphone access in your browser, then try joining again.</p>}
-      <div className="sp-stats"><span><small>Used so far</small><b className="num">{money(a.spent_shannons)}</b>{(a.units ?? []).some((u: any) => !['settled', 'failed'].includes(u.state)) && <small>plus a block being confirmed</small>}</span><span><small>Most it can cost</small><b className="num">{money(a.cap_shannons)}</b></span></div>
+      <div className="sp-stats"><span><small>Used so far</small><b className="num">{money(spent)}</b>{(a.units ?? []).some((u: any) => !['settled', 'failed'].includes(u.state)) && <small>plus a block being confirmed</small>}</span><span><small>Most it can cost</small><b className="num">{money(a.cap_shannons)}</b></span></div>
       {joined && !media && a.state !== 'stopping' && <p className="notice" role="status" style={{margin: 0}}><Icon name="clock" size={18} fill={false} /><span><b>You are not in the room right now.</b> Your session is still open and nothing is charged while you are away. Rejoin to carry on, or end it.</span></p>}
       <div className="row wrap">{a.state !== 'stopping' && <Button tone={media ? 'line' : 'primary'} busy={busy} onClick={() => void join()}>{media ? 'Reconnect audio' : joined ? 'Rejoin session' : 'Join session'}</Button>}
         {a.state !== 'stopping' && <Button tone="danger" busy={busy} onClick={() => void stop()}><Icon name="stop" size={18} fill={false} />End session</Button>}</div>
@@ -335,7 +336,7 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     {kind === 'review' && unit?.decision === 'cancel' && unit.state !== 'failed' && <p className="sp-state">Cancellation requested. The funds stay reserved until the payment network confirms it can no longer be paid out.</p>}
     {kind === 'review' && unit?.state === 'failed' && <p className="sp-state">Cancelled. The funds were released and nothing was paid to the expert.</p>}
     {a.state === 'failed' && <p className="sp-state">This did not complete. Payments that did not settle were not charged.</p>}
-    {a.state === 'finished' && kind === 'session' && <p className="sp-state">Session finished. Total used: <b className="num">{money(a.spent_shannons)}</b>, paid by {c.sponsorName}.</p>}
+    {a.state === 'finished' && kind === 'session' && <p className="sp-state">Session finished. Total used: <b className="num">{money(spent)}</b>, paid by {c.sponsorName}.</p>}
   </section>;
 }
 
