@@ -101,7 +101,14 @@ try {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error' && !/favicon|404/.test(message.text())) errors.push(message.text()); });
-  const shot = async name => { if (shots) await page.screenshot({path: join(shots, name + '.png'), fullPage: true}); };
+  // Each state is captured as a phone and a laptop see it.
+  const shot = async name => {
+    if (!shots) return;
+    await page.screenshot({path: join(shots, name + '.png'), fullPage: true});
+    await page.setViewportSize({width: 1440, height: 810});
+    await page.screenshot({path: join(shots, name + '-desktop.png')});
+    await page.setViewportSize({width: 375, height: 812});
+  };
   const press = name => page.getByRole('button', {name, exact: true}).click();
   const visible = text => page.getByText(text).first().waitFor({timeout: 40_000});
 
@@ -112,26 +119,32 @@ try {
   await page.goto('about:blank');
   await page.goto(base + '/#invite=' + CODE);
   await page.waitForURL(base + '/');
-  await page.getByRole('button', {name: 'Set up my test node'}).waitFor();
+  await page.getByRole('button', {name: 'Create test wallet'}).waitFor();
   assert.equal(await page.getByText('You need an invitation').count(), 0);
   assert.equal(await page.getByLabel("Your node's public key").isVisible(), false, 'the key form is folded away');
   await shot('receive-ready-2-invited');
 
-  await press('Set up my test node');
-  await visible('Add free test funds');
-  assert.equal(await page.getByRole('button', {name: 'Open my payment channel'}).isDisabled(), true);
+  await press('Create test wallet');
+  await visible('Add free test money');
+  assert.equal(await page.getByRole('button', {name: 'Open channel'}).isDisabled(), true);
   await shot('receive-ready-3-add-funds');
 
+  // Help is available while funding is the problem, in a new tab so the wallet keeps running.
+  const [helpTab] = await Promise.all([context.waitForEvent('page'), press('Stuck? Get free expert help')]);
+  await helpTab.waitForURL(/#case/);
+  await helpTab.close();
+  assert.equal(sim.count, 0, 'asking for help creates no invoice');
+
   sim.funded = true;
-  await visible('Funds arrived');
-  await press('Open my payment channel');
-  await visible('Channel ready');
+  await visible(' arrived.');
+  await press('Open channel');
+  await visible('Send and get paid');
   assert.equal(sim.count, 0, 'no invoice exists before the node can pay');
   await shot('receive-ready-4-ready-to-run');
 
   // A reload stops the node; it must come back by itself with the channel intact.
   await page.reload();
-  await visible('Channel ready');
+  await visible('Send and get paid');
 
   await press('Run the check');
   await visible('Verified: your node received our payment');

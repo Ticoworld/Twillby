@@ -7,15 +7,16 @@ const bytes = value => Uint8Array.from(value.match(/../g), part => parseInt(part
 const encoded = value => Array.from(value, byte => byte.toString(16).padStart(2, '0')).join('');
 const panel = document.createElement('section');
 const heading = document.createElement('h2');
-heading.textContent = 'Your test node';
+heading.textContent = 'Create your test wallet';
 const status = document.createElement('p');
 status.setAttribute('role', 'status');
-status.textContent = 'It runs inside this browser. There is nothing to install.';
+status.textContent = 'It lives in this browser. Nothing to install.';
 const storageNotice = document.createElement('p');
 storageNotice.className = 'small';
-storageNotice.textContent = 'Test funds only. This browser keeps the node keys without encryption: clearing site data or switching profiles can lose the channel and its funds.';
+storageNotice.textContent = 'Test money only. Its keys are stored unencrypted here: clearing site data loses the wallet and its money.';
 panel.append(heading, status, storageNotice);
-document.querySelector('main header').after(panel);
+panel.className = 'card';
+document.querySelector('#node-mount').append(panel);
 
 const namespace = 'receive-ready-fiber-pudge';
 let fiber;
@@ -37,6 +38,14 @@ const ckb = shannons => {
   return String(n / 100000000n) + (part ? '.' + part : '') + ' CKB';
 };
 const channelAmount = config.fundingShannons ?? '50000000000';
+// One step at a time: the card's title and the list beside it move together.
+function step(number, title) {
+  document.documentElement.dataset.step = String(number);
+  const reached = find('input[name=step]');
+  if (reached) reached.value = String(number);
+  heading.textContent = title;
+  storageNotice.hidden = number > 2;
+}
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 function fundingAddress(lock) {
@@ -74,8 +83,8 @@ function button(label, work, parent = panel, output = status) {
   return control;
 }
 
-const start = button('Set up my test node', async () => {
-  status.textContent = 'Starting your node. This can take a minute.';
+const start = button('Create test wallet', async () => {
+  status.textContent = 'Starting. This can take a minute.';
   if (!crossOriginIsolated || !navigator.locks) throw Error('Open this page over HTTPS in a current desktop or mobile browser.');
   if (!fiber) {
     let ready;
@@ -108,14 +117,14 @@ const start = button('Set up my test node', async () => {
   // Keep this page loaded from now on: leaving it stops the node.
   document.documentElement.dataset.keepNode = 'yes';
   address.textContent = fundingAddress(node.default_funding_lock_script);
-  status.textContent = 'Connecting to the verifier.';
+  status.textContent = 'Connecting.';
   const direct = (await fiber.listPeers()).peers.some(peer => peer.pubkey === config.verifierPubkey);
   if (!direct) await fiber.connectPeer({address: config.verifierPeer});
   for (let attempt = 0; attempt < 15; attempt++) {
     if ((await fiber.listPeers()).peers.some(peer => peer.pubkey === config.verifierPubkey)) {
       start.hidden = true;
       running.hidden = false;
-      status.textContent = 'Your node is running in this browser. Keep this tab open.';
+      status.hidden = true;
       await showChannel();
       return;
     }
@@ -137,31 +146,32 @@ const channelLine = make('p', '', running);
 channelLine.setAttribute('role', 'status');
 
 const funding = make('div', '', running);
-make('h2', 'Add free test funds', funding);
-make('p', 'Send more than ' + ckb(channelAmount) + ' of test CKB to your node. Copy the address, then paste it into the faucet. It usually arrives in a minute or two.', funding);
+make('p', 'Copy your address, paste it into the faucet and ask for more than ' + ckb(channelAmount) + '.', funding);
 const address = make('pre', '', funding);
+address.className = 'address';
 address.tabIndex = 0;
 const copy = button('Copy address', async () => {
   await navigator.clipboard.writeText(address.textContent);
   copy.textContent = 'Copied';
 }, funding);
-const faucet = make('a', 'Open the Pudge testnet faucet', make('p', '', funding));
+const faucet = make('a', 'Open the free faucet', make('p', '', funding));
 faucet.href = 'https://faucet.nervos.org/';
 faucet.target = '_blank';
 faucet.rel = 'noopener noreferrer';
-const balance = make('p', 'Waiting for your test funds. This checks by itself.', funding);
+const balance = make('p', 'Waiting for the money. No need to refresh.', funding);
 balance.setAttribute('role', 'status');
-const open = button('Open my payment channel', async () => {
+const open = button('Open channel', async () => {
   requireNode();
   if ((await channels()).length) throw Error('A channel to the verifier already exists.');
   await fiber.openChannel({pubkey: config.verifierPubkey, funding_amount: hex(channelAmount), public: false});
   funding.hidden = true;
-  channelLine.textContent = 'Opening your channel. It is confirmed on chain, usually within a few minutes.';
+  step(3, 'Opening your channel');
+  channelLine.textContent = 'This takes a few minutes. Keep the tab open.';
   watch();
 }, funding, balance);
 open.className = 'main';
 open.disabled = true;
-make('p', 'Opening a channel locks ' + ckb(channelAmount) + ' of your test funds in it.', funding).className = 'small';
+make('p', 'This locks ' + ckb(channelAmount) + ' of test money in the channel.', funding).className = 'small';
 
 async function checkFunds() {
   const lock = node.default_funding_lock_script;
@@ -172,8 +182,8 @@ async function checkFunds() {
   const capacity = BigInt(result?.capacity ?? 0);
   const enough = capacity > BigInt(channelAmount);
   if (!busy) open.disabled = !enough;
-  balance.textContent = enough ? 'Funds arrived: ' + ckb(capacity) + '. Open your channel.'
-    : capacity ? 'Your node holds ' + ckb(capacity) + '. More is needed.' : 'Waiting for your test funds. This checks by itself.';
+  balance.textContent = enough ? ckb(capacity) + ' arrived.'
+    : capacity ? ckb(capacity) + ' arrived. You need more.' : 'Waiting for the money. No need to refresh.';
 }
 
 // The one action that matters once the channel is ready.
@@ -198,9 +208,12 @@ async function showChannel() {
   const ready = channel?.state.state_name === 'ChannelReady';
   funding.hidden = Boolean(channel);
   runner.hidden = !ready;
+  if (ready) step(4, 'Send and get paid');
+  else if (channel) step(3, 'Opening your channel');
+  else step(2, 'Add free test money');
   channelLine.textContent = !channel ? ''
-    : ready ? 'Channel ready. Your node can send ' + ckb(channel.local_balance) + ' and receive ' + ckb(channel.remote_balance) + '.'
-      : 'Channel opening. Waiting for confirmation on chain, usually a few minutes.';
+    : ready ? 'Channel ready.'
+      : 'This takes a few minutes. Keep the tab open.';
   if (!ready) watch();
   if (!channel) void checkFunds().catch(() => {});
   return ready;
@@ -290,11 +303,13 @@ async function runCheck() {
 
 function refresh() {
   const current = state();
-  panel.hidden = current.check === 'verified';
+  const reached = find('input[name=step]');
+  if (reached) reached.value = document.documentElement.dataset.step ?? '1';
+  panel.hidden = current.check === 'verified' || (current.check === 'none' && current.admitted !== '1');
   run.textContent = current.check === 'final' ? 'Start a new check' : current.check === 'open' ? 'Continue my check' : 'Run the check';
-  runNote.textContent = 'This sends ' + current.sending + ' from your node to the verifier, which then sends ' + current.receiving + ' back to you.';
+  runNote.textContent = 'Sends ' + current.sending + '. You get ' + current.receiving + ' back.';
   stuck.hidden = !find('[data-help]');
-  stuckLink.textContent = 'Stuck? Get expert help, paid for by ' + current.sponsor;
+  stuckLink.textContent = 'Stuck? Get free expert help';
 }
 addEventListener('receive-ready:updated', refresh);
 refresh();

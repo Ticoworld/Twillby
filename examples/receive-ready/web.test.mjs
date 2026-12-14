@@ -27,6 +27,11 @@ async function start(overrides = {}, options = {}) {
   if (state.observe) verifier.observe = async () => { if (state.observe === 'broken') throw failure('fiber_unavailable'); const [outbound, inbound = 'NotStarted'] = state.observe;
     return {outbound: {hash: '0xout', status: outbound}, inbound: {hash: inbound === 'NotStarted' ? null : '0xin', status: inbound}, milestoneRecorded: false, caseRequired: state.caseRequired}; };
   if (state.acceptsDetails) verifier.acceptsDetails = true;
+  if (state.early) {
+    verifier.acceptsEarlyHelp = true;
+    verifier.assist = async (visitor, extra) => { state.early.push(extra); return {requestKey: 'early-key', url: 'http://127.0.0.1:9/app/sponsored#handoff=y'}; };
+    verifier.start = async (key, extra) => { state.early.push({requestKey: extra?.requestKey}); return terms; };
+  }
   const origin = 'http://receive.test';
   const server = createApp({verifier, sponsor: async () => ({accepted: state.accepted}), settings: {outboundAmount: '100000000', invoiceSeconds: 3600}, database: join(directory, 'web.db'), accessCode: CODE, origin, now: () => clock, ...options});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -220,5 +225,21 @@ test('an invitation admits the browser once, so no code is typed with the node k
   assert.equal((await app.request('/start', {node: NODE})).status, 303);
   app.forget();
   assert.match((await app.request('/start', {node: NODE})).text, /access code is not right/);
+  await app.stop();
+});
+
+test('an expert can be asked before the check exists, and the check then uses that case', async () => {
+  const seen = [];
+  const app = await start({early: seen});
+  assert.doesNotMatch((await app.request('/')).text, /action="\/help"/, 'no help before the invitation');
+  await app.request('/admit', {code: CODE});
+  assert.match((await app.request('/')).text, /Stuck\? Get free expert help/);
+  const help = await app.request('/help', {step: '2'});
+  assert.equal(help.status, 303);
+  assert.match(help.location, /#handoff=/);
+  await app.request('/help', {step: '3'});
+  assert.equal((await app.request('/start', {node: NODE})).status, 303);
+  assert.match(seen[0].details, /add test money/);
+  assert.deepEqual(seen.map(x => x.requestKey), [undefined, 'early-key', 'early-key']);
   await app.stop();
 });

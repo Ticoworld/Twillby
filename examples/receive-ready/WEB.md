@@ -20,7 +20,9 @@ Send `<publicOrigin>/#invite=<access code>`. The fragment is never part of a req
 
 ## The guided journey
 
-With `browserNodeDir` set, the customer sets up the node, adds faucet funds, opens the channel and presses **Run the check** once. The page reads the node key itself and creates the check only when the channel is ready, so invoice expiry does not run during faucet and channel waits. A returning browser resumes its node. People running their own node use **Use my own Fiber node instead**.
+With `browserNodeDir` set, the customer sets up the node, adds faucet funds, opens the channel and presses **Run the check** once. The page reads the node key itself and creates the check only when the channel is ready, so invoice expiry does not run during faucet and channel waits. A returning browser resumes its node. **Stuck? Get free expert help** is offered from the first step when the verifier has `assist`: the case is opened without an invoice and the later check reuses it. It needs an invitation and counts against `maxCases`.
+
+People running their own node use **Use my own Fiber node instead**.
 
 Set `RECEIVE_READY_CONFIG_FILE` and run `node examples/receive-ready/web.mjs` (port `PORT`, default 19040, loopback only; put it behind the usual HTTPS ingress). Set the Twillby integration's return address to `publicOrigin`.
 
