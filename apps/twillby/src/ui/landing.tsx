@@ -5,7 +5,12 @@ import {useAssets} from './assets.js';
 import {Button, Sheet, kindInfo, money, type Member} from './core.js';
 import {CHAPTERS, RELAY} from './tour.js';
 import {invitePreview, type InvitePreview} from './activation.js';
-import {HeroScene, Layers, Reveal, RoleArt, StepArt} from './landing-visuals.js';
+import {HeroScene, Layers, Reveal, StepArt} from './landing-visuals.js';
+import roadPhoto from './img/road.webp';
+import businessPhoto from './img/business.webp';
+import customerPhoto from './img/customer.webp';
+import expertPhoto from './img/expert.webp';
+import deskPhoto from './img/expert-desk.webp';
 import './landing.css';
 
 type Preview = {name: string; offers: {title: string; brief: string; kind: keyof typeof kindInfo; amount: string; unitSeconds: number}[]};
@@ -60,6 +65,8 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
       </section>}
 
       {site ? <Marketing start={start} /> : invited || pass ? null : <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}><ol className="loop" aria-label="How it works">{['You publish a service', 'A sponsor approves it', 'A stuck customer picks you', 'You deliver and get paid'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}</ol></section>}
+
+      {desk && <img className="lp-band" src={deskPhoto} alt="" />}
 
       {!site && !pass && preview && preview.offers.length > 0 && <section id="preview" style={{maxWidth: 1520, margin: '0 auto', padding: '26px clamp(16px,4vw,48px) 80px'}}>
         <div className="eyebrow">A sample campaign</div><h2 style={{margin: '4px 0 14px'}}>{preview.name}</h2>
@@ -183,9 +190,9 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     <section id="roles" className="lp-sec" aria-labelledby="lp-roles">
       <Reveal className="lp-head"><h2 id="lp-roles">Good for everyone in the room.</h2></Reveal>
       <div className="lp-roles">
-        <Reveal as="article" className="lp-role t1"><span className="lp-art"><RoleArt role="team" /></span><h3>Businesses</h3><p>Keep customers you would have lost, at a cost you cap.</p><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button></Reveal>
-        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Real help with your problem, paid for by the business.</p><a className="btn line" href={RELAY} rel="noreferrer">Try it as a customer</a></Reveal>
-        <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><RoleArt role="expert" /></span><h3>Experts</h3><p>Get paid for work you deliver, straight to your own account.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
+        <Reveal as="article" className="lp-role t1"><img className="lp-photo" src={businessPhoto} alt="" loading="lazy" /><h3>Businesses</h3><p>Keep customers you would have lost, at a cost you cap.</p><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button></Reveal>
+        <Reveal as="article" d={1} className="lp-role t2"><img className="lp-photo" src={customerPhoto} alt="" loading="lazy" /><h3>Customers</h3><p>Real help with your problem, paid for by the business.</p><a className="btn line" href={RELAY} rel="noreferrer">Try it as a customer</a></Reveal>
+        <Reveal as="article" d={2} className="lp-role t3"><img className="lp-photo" src={expertPhoto} alt="" loading="lazy" /><h3>Experts</h3><p>Get paid for work you deliver, straight to your own account.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
       </div>
     </section>
 
@@ -195,6 +202,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     </section>
 
     <Reveal as="section" className="lp-end" aria-label="Get started">
+      <img className="lp-end-photo" src={roadPhoto} alt="" loading="lazy" />
       <Mark size={44} />
       <h2>Get your next customer unstuck.</h2>
       <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button><a className="btn line" href="/sponsor-integration.md">Read the integration guide</a></div>
