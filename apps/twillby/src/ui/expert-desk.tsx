@@ -32,11 +32,6 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
 
   return <section className="desk-wrap" aria-label="Cases">
     <UpNext cases={cases} />
-    <div className="earn-line">{settledBy.map(([id, sum]) => <div key={id}>{settledBy.length === 1 && id === CKB_ID && sum !== null ? <Amount value={String(sum)} className="" /> : <b className="num">{sum === null ? UNAVAILABLE : fmt(id)(String(sum))}</b>}<small>settled to you{settledBy.length > 1 ? ' in ' + (get(id)?.symbol ?? 'an unknown asset') : ''}</small></div>)}
-      <div><b className="num">{open}</b><small>{open === 1 ? 'case open' : 'cases open'}</small></div>
-      <div><b className="num">{done}</b><small>{done === 1 ? 'case finished' : 'cases finished'}</small></div></div>
-    <EarningsLedger />
-    {bySponsor.length > 1 && <div className="paid-by"><h3 aria-level={2}>Paid by</h3><ul>{bySponsor.map(([key, e]) => <li key={key}><span>{e.name}</span><small>{e.n} {e.n === 1 ? 'case' : 'cases'}</small><b className="num">{e.sum === null ? UNAVAILABLE : fmt(e.asset)(String(e.sum))}</b></li>)}</ul></div>}
     {cases.length === 0 ? <div className="desk-empty"><Spot name="activity" /><b>No cases yet</b><small>When a customer picks you, their problem shows up here.</small></div> :
       <div className="desk">
         <nav className="desk-list" aria-label="Cases list">{groups.map(([name, list]) => list.length > 0 && <div key={name}><h3 aria-level={2}>{name} <span>{list.length}</span></h3>
@@ -46,6 +41,11 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
         {!narrow && (current ? <CaseDetail key={current.item.id} c={current} /> : <div className="desk-empty">Pick a case</div>)}
         {narrow && <Sheet open={!!current} onClose={() => setSel('')} title={current?.item.title || 'Case'}>{current && <CaseDetail c={current} bare />}</Sheet>}
       </div>}
+    <div className="earn-line">{settledBy.map(([id, sum]) => <div key={id}>{settledBy.length === 1 && id === CKB_ID && sum !== null ? <Amount value={String(sum)} className="" /> : <b className="num">{sum === null ? UNAVAILABLE : fmt(id)(String(sum))}</b>}<small>settled to you{settledBy.length > 1 ? ' in ' + (get(id)?.symbol ?? 'an unknown asset') : ''}</small></div>)}
+      <div><b className="num">{open}</b><small>{open === 1 ? 'case open' : 'cases open'}</small></div>
+      <div><b className="num">{done}</b><small>{done === 1 ? 'case finished' : 'cases finished'}</small></div></div>
+    <EarningsLedger />
+    {bySponsor.length > 1 && <div className="paid-by"><h3 aria-level={2}>Paid by</h3><ul>{bySponsor.map(([key, e]) => <li key={key}><span>{e.name}</span><small>{e.n} {e.n === 1 ? 'case' : 'cases'}</small><b className="num">{e.sum === null ? UNAVAILABLE : fmt(e.asset)(String(e.sum))}</b></li>)}</ul></div>}
   </section>;
 }
 

@@ -74,13 +74,13 @@ export function Home({member}: {member: Member}) {
   const sponsors = [...new Set(d.programmes.filter(v => v.offers.some(o => allowanceFor(d, o).left > 0n)).map(v => v.community.name))];
   return <div className="page">
     <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
-    <MyPasses compact />
-    {d.communities.length === 0 ? (hasPass ? null : <Welcome />) : <>
+    {d.communities.length === 0 ? (hasPass ? <MyPasses compact /> : <><MyPasses compact /><Welcome /></>) : <>
       {inflight && <a className="resume" href={receiptPath(inflight.view, inflight.item.id)}>
         <span className="pulse" aria-hidden="true" />
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{fmt(inflight.view.programme.settlementAssetId)(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
       <TaskHero />
+      <MyPasses compact />
       {d.communities.some(c => c.role === 'organizer') && <a className="resume run" href="/app/organizer"><span className="grow"><b>Your campaign workspace</b><small>Funding, customers, experts and verified results for {d.communities.filter(c => c.role === 'organizer').map(c => c.name).join(', ')}</small></span><Icon name="chevron" size={20} fill={false} /></a>}
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>

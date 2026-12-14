@@ -114,3 +114,24 @@ Screenshots: `docs/evidence/screenshots/wo023/before` and `after`. The "after" R
 ## Assessment after these changes
 
 Still **possible finalist, not winner-competitive** until items 1 and 2 are done: a judge sees the old pages. If they are done and pass, Receive-ready is comparable to PayLink on effort and ahead on what happens when a customer gets stuck. What would still hold Twillby back: no evidence from any real business or customer, expert availability for live help, and a story that takes longer to grasp than a payment link.
+
+## Design pass (14 December, after review)
+The first pass fixed flow defects but left the visual design largely alone. This pass changed it. Screenshots: `docs/evidence/screenshots/wo023/design/` (1440x810 and 375x812, sample data).
+
+| Screen | Problem seen | Change |
+|---|---|---|
+| Homepage | About 10 screens, four explanations of the same loop, an invented "38 verified activations" chart | One idea (the stuck customer), five sections, one labelled sample case; about 5.6 desktop screens |
+| Invitation, first request | One narrow centred column | Offer and amount on the left, action on the right |
+| Sponsored help | 760px column on any screen | Problem and who pays stay in view; choices beside them |
+| Expert desk | Earnings above the work | Work first, money after |
+| Business overview | Result hidden among banners and four equal boxes | Verified result is the largest item; setup terms folded |
+| Outcomes | Question-and-answer report repeating the same numbers three times | Result, then who/cost/paid, then cases; money detail folded |
+| Business onboarding | Long list, feature cards and paragraphs | Headline and three steps, one button |
+| Customer home | Open task below collected benefits | Open task first |
+| Receive-ready | Narrow cards, jargon | Two-sided layout, four named steps, plain words |
+
+Customers can now ask for an expert before the check exists (wallet, funding, channel). The verifier change is Codex's area and awaits review and a real staging run.
+
+Positioning chosen here, for the owner to confirm: lead with rescuing stuck customers; welcome and retention benefits are secondary.
+
+Not covered: benefits, product integration, experts and customers tabs, payouts and expert enrolment keep their previous layouts. Light theme was not reviewed on the redesigned screens. No human testing.

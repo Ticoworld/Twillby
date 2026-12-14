@@ -23,7 +23,7 @@ import {ActivityRow} from './widgets.js';
 const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
 function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; value: string; onChange: (id: string) => void}) {
   if (views.length < 2) return null;
-  return <label className="field" style={{maxWidth: 360, marginBottom: 18}}>Campaign<select value={value} onChange={e => onChange(e.target.value)}>{views.map(v => <option key={v.programme.id} value={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label>;
+  return <label className="field" style={{maxWidth: 360, marginTop: 8}}><select aria-label="Campaign" value={value} onChange={e => onChange(e.target.value)}>{views.map(v => <option key={v.programme.id} value={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label>;
 }
 
 /* ───────── Organizer ───────── */
@@ -50,25 +50,24 @@ export function Organizer() {
   const view = views.find(v => v.programme.id === sel) ?? views[0];
   const {run, refresh, go} = useApp();
   // Same root element type as the full page below, so the campaign wizard keeps its state when the first campaign is created.
-  if (!orgs.length) return <AssetScope assetId={undefined}><div className="page narrow"><div className="page-head"><div><h1>Fund what your customers need to succeed</h1><p>Pay for the help, guides and benefits that welcome customers, get them unstuck and bring them back, and see whether it got them to the result you care about.</p></div></div>
-    <section className="panel" aria-label="How a campaign works"><ol className="setup">
-      <li><div className="setup-n">1</div><div className="setup-b"><h3>Set a budget</h3><p className="small muted">Use Twillby test funds to start, or connect your own funded account. Your budget caps everything that is spent.</p></div></li>
-      <li><div className="setup-n">2</div><div className="setup-b"><h3>Approve experts</h3><p className="small muted">Invite an expert, or offer a service yourself. Customers only see services you approve.</p></div></li>
-      <li><div className="setup-n">3</div><div className="setup-b"><h3>Invite customers or connect your product</h3><p className="small muted">Send a private link with an allowance, or offer help inside your app when a customer is stuck. Later, reward the activity you want to see more of. You define what counts as success.</p></div></li>
+  if (!orgs.length) return <AssetScope assetId={undefined}><div className="page"><div className="duo">
+    <header><span className="tag sun">For businesses</span><h1>Get your stuck customers moving.</h1>
+      <p className="muted">You set a budget. Experts you approve help your customers. You see who reached their goal and what it cost.</p>
+      <p className="small muted">Twillby runs on a test network today: test funds have no monetary value.</p></header>
+    <section className="panel col" style={{gap: 18}} aria-label="How a campaign works"><ol className="duo-steps">
+      <li><b>Set a budget</b><span>Start with test funds, or connect your own. Nothing is spent above it.</span></li>
+      <li><b>Approve who helps</b><span>Invite an expert, or offer a service yourself.</span></li>
+      <li><b>Send help to customers</b><span>A private link, or a button inside your product.</span></li>
     </ol>
-    <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button>
-    <h2 style={{fontSize: 18, margin: '22px 0 10px'}}>What you can sponsor</h2>
-    <section aria-label="What you can sponsor" style={{display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))', marginBottom: 16}}>
-      {([['store', 'A funded start for new customers', 'A private link carries an allowance for the services you approve. The customer pays nothing and needs no wallet.'], ['live', 'Help the moment they get stuck', 'Offer an expert session, a written review or a guide inside your product. Your own system confirms whether the customer reached the goal.'], ['refresh', 'A benefit that brings them back', 'Customers keep a pass. You confirm each visit or purchase, and when they reach your goal they unlock help you pay for.']] as const).map(([icon, title, body]) => <div className="panel" key={title} style={{margin: 0}}><Icon name={icon} size={22} fill={false} /><h3 style={{margin: '8px 0 4px', fontSize: 16}}>{title}</h3><p className="small muted" style={{margin: 0}}>{body}</p></div>)}
-    </section>
-    <p className="small muted" style={{margin: '0 0 14px'}}>Experts are paid only for work that was delivered, from the budget you set. Afterwards you see every payment, who received it and which customers your product verified reached the goal. Twillby runs on a test network today: test funds have no monetary value.</p>
-    </section>
+    <Button tone="primary" block onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
+  </div>
+    {/* Holds the place of the full page's middle block: React keeps the wizard's state by position when the first campaign appears. */}
+    {null}
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;
   const label = ORG_NAV.find(([k]) => k === tab)![1];
   return <AssetScope assetId={view?.programme.settlementAssetId}><div className="page">
-    <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {view.programme.name}</p>}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
+    <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {views.length < 2 && view.programme.name}</p>}{view && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
-      {views.length > 1 && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}
       {tab === 'overview' && <Overview view={view} onGo={t => go('/app/organizer' + (t === 'overview' ? '' : '?tab=' + t))} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
       {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Give one customer access to one service</summary><Access key={view.programme.id} view={view} /></details></div>}
@@ -95,8 +94,9 @@ function Headline({pid, published, onGo}: {pid: string; published: boolean; onGo
   const free = v && v.uncommitted_allocation != null ? (() => { const un = BigInt(v.uncommitted_allocation), pr = BigInt(v.unreserved_permissions ?? '0'); return un > pr ? un - pr : 0n; })() : null;
   const customers = act?.allowances.length ?? 0, waiting = (act?.invitations ?? []).filter(i => !i.used_by && !i.revoked_at && Date.parse(i.expires_at) > Date.now()).length;
   const verified = m?.verified_milestones != null;
-  return <><p className="goal-line"><b>Goal</b> {act?.milestone?.definition ?? 'Not set yet. Define what a successful customer looks like.'}{act?.milestone && m ? <span className="muted"> · {verified ? m.verified_milestones : m.blockers_with_achieved_milestone} of {customers} {customers === 1 ? 'customer has' : 'customers have'} reached it</span> : null}</p><section className="kpis" aria-label="Campaign at a glance">
-    <Kpi tone="key" label={verified ? 'Customers activated' : 'Goals reached'} value={m ? (verified ? m.verified_milestones : m.blockers_with_achieved_milestone) : '—'} na={!m} sub={<>{verified ? 'Verified by your product' : 'Confirmed by you'} · <button className="link" onClick={() => onGo('outcomes')}>See outcomes</button></>} />
+  const reached = m ? (verified ? m.verified_milestones : m.blockers_with_achieved_milestone) : '—';
+  return <><section className="kpis" aria-label="Campaign at a glance">
+    <Kpi tone="key" label={verified ? 'Customers activated' : 'Goals reached'} value={reached} na={!m} sub={<>{act?.milestone ? <><b>{act.milestone.definition}</b><br /></> : 'No goal set yet. '}{verified ? 'Verified by your product' : 'Confirmed by you'} · <button className="link" onClick={() => onGo('outcomes')}>See outcomes</button></>} />
     <Kpi label="Open for new customers" value={free != null ? money(String(free)) : v ? money(v.allocation) : '—'} na={!v} sub={v ? 'not yet promised to a customer · budget ' + money(v.allocation) : undefined} />
     <Kpi label="Customers" value={act ? customers : '—'} na={!act} sub={act ? (waiting ? waiting + (waiting === 1 ? ' invitation' : ' invitations') + ' waiting' : customers ? 'with an active allowance' : 'None invited yet') : undefined} />
     <Kpi label="Spent on help" value={m ? money(m.programme_spent_shannons) : v ? money(v.spent) : '—'} na={!m && !v} sub={v && BigInt(v.reserved) > 0n ? money(v.reserved) + ' reserved for ongoing work' : 'Paid to experts so far'} />
@@ -117,20 +117,17 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
     : !view.offers.some(o => o.state === 'published' && o.available !== false) ? {t: 'No service can be used right now', p: (view.offers.find(o => o.state === 'published' && o.availabilityReason)?.availabilityReason ?? 'The expert’s payment route is not ready to receive in this currency yet.') + ' Customers will see these services as unavailable until it is.', go: 'experts' as OrgTab}
     : !milestone ? {t: 'Say what counts as activated', p: 'Describe the result you want customers to reach. It is how Twillby measures whether help worked.', go: null}
     : act1.value && customers === 0 && invitations === 0 ? {t: 'Invite your first customer', p: 'Create an invitation with an allowance. They sign in and can ask an expert straight away.', go: null}
-    : view.activity.length > 0 ? {t: 'See what your budget bought', p: view.activity.length + (view.activity.length === 1 ? ' payment has' : ' payments have') + ' been made so far. Outcomes shows who was paid for what, and which customers your product verified reached the goal.', go: 'outcomes' as OrgTab, cta: 'See outcomes'} : null;
+    : null;
   return <div className="col" style={{gap: 22}}>
     {next && <div className="next-step" role="note"><div><b>{next.t}</b><p>{next.p}</p></div>
       {!published ? <Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign live.'); })}>Activate campaign</Button>
-        : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>{'cta' in next ? next.cta : 'Go to experts'}</Button>
+        : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>Go to experts</Button>
         : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
     <Headline pid={pid} published={published} onGo={onGo} />
-    {act1.value && <ProgrammeTerms view={view} activation={act1.value} onGo={onGo} />}
-    <div className="trio">
-      {published && <div className="panel col"><h2>Invite customers</h2><p className="muted" style={{margin: 0}}>Give a customer an allowance for the services you approved, to welcome them or help them through a blocker. They get a private, single-use link.</p>
+    <div className="trio two">
+      {published && <div className="panel col"><h2>Invite a customer</h2><p className="muted" style={{margin: 0}}>They get a private link and pay nothing.</p>
         <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set what counts as success first.</small>}</div></div>}
       {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 130}} aria-hidden="true" />}
-      {published && <div className="panel col"><h2>Customer benefits</h2><p className="muted" style={{margin: 0}}>Fund a benefit customers unlock by doing something you care about, such as repeat purchases or renewals.</p><div><Button tone="soft" onClick={() => onGo('benefits')}>Set up a benefit</Button></div></div>}
-      {published && <div className="panel col"><h2>Product integration</h2><p className="muted" style={{margin: 0}}>Offer sponsored help inside your own app, the moment a customer gets stuck.</p><div><Button tone="soft" small onClick={() => onGo('product')}>Set up the integration</Button></div></div>}
     </div>
     <div className="bench two">
       <Budget key={pid} id={pid} />
@@ -139,6 +136,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
         <details className="panel more manage"><summary>Manage funding</summary><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></details>
       </div>
     </div>
+    {act1.value && <details className="more"><summary>How this campaign works</summary><ProgrammeTerms view={view} activation={act1.value} onGo={onGo} /></details>}
     <InviteSheet view={view} open={invite} onClose={() => setInvite(false)} milestone={!!milestone} onIssued={() => void act1.reload()} />
   </div>;
 }

@@ -60,14 +60,18 @@ export function Invite({token}: {token: string}) {
     <p className="muted">Accept to join the campaign. You then publish a service, the sponsor approves it, and you are paid directly for delivered work.</p>
     <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept invitation'}</Button></div></div>;
 
-  return <div className="page narrow"><div className="invite-card">
-    <span className="tag sun">Invitation</span>
-    <h1>{pv ? pv.sponsor_name + ' will pay an expert to help you.' : 'You have been invited to get expert help.'}</h1>
-    {pv?.milestone_definition && <p className="muted">The goal: <b>{pv.milestone_definition}</b></p>}
-    <p>You pay nothing{pv ? <>. {fmt(pv.settlementAssetId)(pv.spending_limit)} is set aside for you and stays available for {Math.max(1, Math.round((Date.parse(pv.allowance_expires_at) - Date.now()) / 86400000))} days after you accept</> : ''}.</p>
-    <ol className="hows" style={{justifyContent: 'center', marginBottom: 4}}><li><span className="n">1</span>Describe what is stuck</li><li><span className="n">2</span>Pick the help that fits</li><li><span className="n">3</span>Get unstuck</li></ol>
-    <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept and describe my problem'}</Button>
-    {pv && <small className="faint">Accepting does not charge you anything. {pv.sponsor_name} decides what it covers.</small>}
+  return <div className="page"><div className="duo">
+    <header>
+      <span className="tag sun">Invitation</span>
+      <h1>{pv ? pv.sponsor_name + ' will pay an expert to help you.' : 'You have been invited to get expert help.'}</h1>
+      {pv && <p className="duo-fig"><b>{fmt(pv.settlementAssetId)(pv.spending_limit)}</b><span>set aside for you, for {Math.max(1, Math.round((Date.parse(pv.allowance_expires_at) - Date.now()) / 86400000))} days after you accept</span></p>}
+      {pv?.milestone_definition && <p className="muted">The goal: <b>{pv.milestone_definition}</b></p>}
+    </header>
+    <div className="panel col" style={{gap: 18}}>
+      <ol className="duo-steps"><li><b>Describe what is stuck</b><span>A few sentences is enough.</span></li><li><b>Pick the help that fits</b><span>A live session, a review or a guide.</span></li><li><b>Get unstuck</b><span>You decide whether it worked for you.</span></li></ol>
+      <Button tone="primary" block busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept and describe my problem'}</Button>
+      <p className="small muted" style={{margin: 0, textAlign: 'center'}}>You pay nothing.{pv ? ' ' + pv.sponsor_name + ' decides what it covers.' : ''}</p>
+    </div>
   </div></div>;
 }
 
@@ -97,9 +101,12 @@ function Arrival({view, joined, scoped, left, goal, shared, go}: {view?: ReturnT
       await authorize({view: chosen.view, offer, member, funding: 'sponsored', cap, blockerId: b.blockerId && b.programmeId === chosen.view.programme.id ? b.blockerId : undefined, brief: b.blockerId ? undefined : b, rememberPlanner: () => {}, go, refresh});
     } catch (e) { setError(explain((e as Error).message) || 'We could not send that. Try again.'); }
   });
-  return <div className="page"><div className="guided">
+  return <div className="page"><div className="duo top">
     <header><span className="tag sun">{sponsor} is covering this</span><h1>What are you stuck on?</h1>
-      {goal && <p className="muted">{sponsor} wants to help you reach: <b>{goal}</b></p>}</header>
+      <p className="duo-fig"><b>{fmt(view?.programme.settlementAssetId)(String(left))}</b><span>covered for you{shared ? ' until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}. You pay nothing.</span></p>
+      {goal && <p className="muted">The goal: <b>{goal}</b></p>}
+      {shared?.return_url && <p className="small"><a className="link" href={shared.return_url} rel="noreferrer">Back to {new URL(shared.return_url).hostname}</a></p>}
+      <p className="small"><a className="link" href={base(view)}>See everything {sponsor} offers</a></p></header>
     <div className="panel col" style={{gap: 20}}>
       <BlockerForm value={b} onChange={setB} />
       {scoped.length > 1 && <div className="field"><span>How would you like help?</span>
@@ -108,9 +115,7 @@ function Arrival({view, joined, scoped, left, goal, shared, go}: {view?: ReturnT
       {scoped.length === 1 && <p className="small muted"><b>{offer.title}</b> · {kindInfo[offer.kind].label} from {offer.host}</p>}
       {error && <p className="notice bad" role="alert">{error}</p>}
       <Button tone="primary" block busy={busy} disabled={!draftReady(b) && !b.blockerId} onClick={() => void send()}>{isSession ? 'Choose session length' : offer.kind === 'resource' ? 'Get the guide' : 'Request help'}</Button>
-      <p className="tiny faint" style={{textAlign: 'center', margin: 0}}>You pay nothing. {sponsor} covers up to {fmt(view?.programme.settlementAssetId)(String(left))}{shared ? ' until ' + new Date(shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}. {offer.kind === 'review' ? 'You decide whether to accept the result.' : ''}</p>
+      {offer.kind === 'review' && <p className="small muted" style={{textAlign: 'center', margin: 0}}>You decide whether to accept the result.</p>}
     </div>
-    {shared?.return_url && <p className="small"><a className="link" href={shared.return_url} rel="noreferrer">Back to {new URL(shared.return_url).hostname}</a></p>}
-    <p className="small"><a className="link" href={base(view)}>See everything {sponsor} offers</a></p>
   </div></div>;
 }

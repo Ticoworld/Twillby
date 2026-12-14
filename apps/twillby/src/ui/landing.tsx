@@ -5,7 +5,7 @@ import {useAssets} from './assets.js';
 import {Button, Sheet, kindInfo, money, type Member} from './core.js';
 import {CHAPTERS, RELAY} from './tour.js';
 import {invitePreview, type InvitePreview} from './activation.js';
-import {HeroScene, Layers, Limits, OutcomeSample, Reveal, RoleArt, StepArt} from './landing-visuals.js';
+import {HeroScene, Layers, Reveal, RoleArt, StepArt} from './landing-visuals.js';
 import './landing.css';
 
 type Preview = {name: string; offers: {title: string; brief: string; kind: keyof typeof kindInfo; amount: string; unitSeconds: number}[]};
@@ -32,7 +32,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
   return (
     <div className="landing" id="top">
       <div className="wash" />
-      <header className={'bar-top' + (site ? ' lp-nav' : '') + (scrolled ? ' scrolled' : '')}><a href={site ? '#top' : '/app'} className="lp-logo" aria-label="Twillby"><Logo /></a>{site && <nav className="mk-nav" aria-label="Sections"><a href="#journey">What you can fund</a><a href="#how">How it works</a><a href="#roles">Who it is for</a><a href="#proof">Results</a><a href="/?evidence">Evidence</a><a href="#faq">FAQ</a></nav>}<span className="lp-nav-act">{site && <Button tone="primary" small className="lp-nav-cta" onClick={() => start(false)}>Fund customer help</Button>}<Button tone="soft" small onClick={() => start(true)}>Sign in</Button></span></header>
+      <header className={'bar-top' + (site ? ' lp-nav' : '') + (scrolled ? ' scrolled' : '')}><a href={site ? '#top' : '/app'} className="lp-logo" aria-label="Twillby"><Logo /></a>{site && <nav className="mk-nav" aria-label="Sections"><a href="#how">How it works</a><a href="#proof">What you get</a><a href="#roles">Who it is for</a><a href="/?evidence">Evidence</a><a href="#faq">FAQ</a></nav>}<span className="lp-nav-act">{site && <Button tone="primary" small className="lp-nav-cta" onClick={() => start(false)}>Fund customer help</Button>}<Button tone="soft" small onClick={() => start(true)}>Sign in</Button></span></header>
       <main>
       {site ? <SiteHero founder={founderDesk} start={start} /> : <section className="hero">
         <div>
@@ -125,99 +125,68 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
   return <section className="hero lp-hero" aria-labelledby="lp-h1">
     <P k="weave" c="hero" />
     <div className="lp-copy">
-      <h1 id="lp-h1"><>Fund what your customers need to <em>succeed.</em></></h1>
-      <p className="lede" style={{['--d' as string]: 1}}>When a customer gets stuck in your product, you fund help from an independent expert through Twillby. The expert is paid for delivered work, your product confirms whether the customer reached their goal, and you see what it cost.</p>
+      <h1 id="lp-h1">Don&apos;t lose the customer who got <em>stuck.</em></h1>
+      <p className="lede" style={{['--d' as string]: 1}}>Pay an independent expert to get them through. You set the limit, and your product tells you whether they made it.</p>
       <div className="row wrap lp-cta" style={{['--d' as string]: 2}}>
         <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
-        <a className="btn line" href={CHAPTERS[0].path}>Follow one rescue, start to finish</a>
+        <a className="btn line" href={CHAPTERS[0].path}>See a rescue</a>
       </div>
-      <p className="small muted lp-tourline" style={{['--d' as string]: 2, margin: '2px 0 0'}}>No sign-up needed. Four screens on sample data: <a className="link" href={CHAPTERS[0].path}>the customer</a>, <a className="link" href={CHAPTERS[1].path}>the expert</a>, <a className="link" href={CHAPTERS[2].path}>the business</a> and <a className="link" href={CHAPTERS[3].path}>the customer coming back</a>. Or <a className="link" href={RELAY} rel="noreferrer">try it live in a demo product</a>.</p>
-      <ul className="lp-trust" style={{['--d' as string]: 3}}>
-        {['Customers pay nothing', 'Experts paid for delivered work', 'Your product confirms the result', 'You cap what you spend'].map(t => <li key={t}><Icon name="check" size={16} fill={false} />{t}</li>)}
-      </ul>
+      <p className="small muted" style={{['--d' as string]: 3}}>Sample tour needs no sign-up. Customers never pay or need a wallet.</p>
     </div>
     <HeroScene />
   </section>;
 }
 
 const FAQ: [string, string][] = [
-  ['Is this only for software products?', 'It started with software teams helping customers through technical blockers, and that is where the verified-result loop is most mature. Benefits work for any activity your own systems can confirm, such as repeat purchases, renewals or referrals. The services themselves today are live sessions, written reviews and guides.'],
-  ['What can I reward customers for?', 'A purchase, a visit, a renewal, a referral or anything else you can check. You decide how many times it counts and the most each customer can use. Either you confirm each one yourself by scanning the customer’s pass, or your product reports it automatically. Each receipt counts once, and nothing is paid until the customer approves a service.'],
-  ['Does my customer need a wallet?', 'No. A customer who opens your help link needs no account at all. A customer who keeps a benefit pass signs up for a free Twillby account. Neither needs a wallet, and your allowance covers the help.'],
-  ['How much can I lose?', 'Only what you set. Every payment is checked against your total limit, the per-customer limit and, if you set one, a per-expert limit.'],
-  ['When is an expert paid?', 'A guide is paid when it is delivered. A live session is paid by the half-minute while both people are connected, up to the limit. A written review holds the payment until the agreed decision. Some reviews pay when the customer or sponsor accepts. For a product-verified review, your product reports the agreed result and Twillby releases the payment. A cancelled review pays nothing.'],
-  ['What does Fiber do here?', 'It lets small amounts move straight from the business to the expert’s own account with no middleman holding the money, in tiny steps for live sessions, and with payment held until delivery for reviews. Card payments carry a fixed fee plus a percentage, which makes payments this small impractical.'],
-  ['How do I know it worked?', 'Your product reports it. That result is kept apart from what the customer or you say.'],
-  ['What does it take to connect?', 'One key and one server call. The guide has copy-paste examples.'],
+  ['How much can I lose?', 'Only what you set. Every payment is checked against your total limit, the limit per customer and, if you set one, a limit per expert.'],
+  ['When is an expert paid?', 'A guide is paid when it is delivered. A live session is paid by the half-minute while both people are connected. A written review holds the payment until the agreed result; a cancelled review pays nothing.'],
+  ['Does my customer need a wallet?', 'No. A customer who opens your help link needs no account at all, and your allowance covers the help.'],
+  ['What does it take to connect?', 'One key and one server call. The integration guide has copy-paste examples.'],
+  ['Is this only for stuck customers?', 'No. The same budget can welcome new customers, and reward visits, renewals or purchases that your own systems confirm.'],
   ['Is this real money?', 'Not yet. Twillby runs on the Pudge test network with test funds.'],
-  ['Which currency are campaigns paid in?', 'Each funded programme uses a single currency, chosen when it is funded, and every amount you see is in that currency. Twillby currently supports CKB and SUSD test funds, and a programme never mixes the two.'],
 ];
 
 const P = ({k, c = ''}: {k: string; c?: string}) => <i className={`pt pt-${k} ${c}`} aria-hidden="true" />;
 
-/** The product site: one idea per section, shown before it is told. A single thread runs down the margin and ties the sections together. */
+/** The product site: the problem, how it is solved, what you get back, and who it is for. */
 function Marketing({start}: {start: (signIn: boolean) => void}) {
   return <div className="lp">
-    <section id="journey" className="lp-sec lp-how" aria-labelledby="lp-journey">
-      <Reveal className="lp-head"><h2 id="lp-journey">Start with the customer who is stuck. Keep them with the same budget.</h2></Reveal>
-      <ol className="lp-steps lp-steps-3">
-        {([['Activate', 'A customer stalls before their first result. You fund an expert to help, and your own product reports whether they got there. This is where Twillby starts.', 'plus'], ['Keep', 'The relationship continues. Customers who come back, renew or buy again unlock more help you fund, confirmed by your product or by a scan at your counter.', 'rings'], ['Welcome', 'Invite a new customer with a funded first step. A private link covers the services you choose, up to a limit you set.', 'dots']] as const).map(([h, t], i) => (
-          <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
-        ))}
-      </ol>
-    </section>
-
-    <section id="tour" className="lp-sec" aria-labelledby="lp-tour">
-      <Reveal className="lp-head"><h2 id="lp-tour">Walk the whole loop, screen by screen.</h2><p className="lede">The same screens the product runs, with made-up data so nothing real is at risk. Each step says what is sample and how to do it for real.</p></Reveal>
-      <ol className="lp-steps lp-tour">
-        {CHAPTERS.map(ch => <li className="lp-step" key={ch.key}><span className="lp-sn">0{ch.n}</span><h3>{ch.short}</h3><p>{ch.title}.</p>
-          <p className="small muted">{ch.live.note}</p>
-          <div className="row wrap"><a className="btn primary small" href={ch.path}>See it with sample data</a><a className="btn line small" href={ch.live.href.startsWith('/?exit-tour') ? new URLSearchParams(ch.live.href.split('?')[1]).get('next')! : ch.live.href} {...(ch.live.href.startsWith('http') ? {rel: 'noreferrer'} : {})}>{ch.live.label}</a></div></li>)}
-      </ol>
-      <p className="lp-evline"><b>Which of this is real?</b> <a className="link" href="/?evidence">See the dated records</a>: public test-network payments, isolated qualifications, one operator-assisted routed-fee experiment, and what no independent person has validated yet.</p>
-    </section>
-
     <section id="how" className="lp-sec lp-how" aria-labelledby="lp-how">
-      <Reveal className="lp-head"><h2 id="lp-how">How a funded service reaches a customer.</h2></Reveal>
-      <ol className="lp-steps">
-        {([['Fund', 'Set what you will spend in total and per customer.', 'dots'], ['Offer', 'Show help inside your product, or send a link.', 'hatch'], ['Help', 'A live session, a written review or a guide. Reviews are held until the customer accepts.', 'plus'], ['Verify', 'Your server confirms the customer reached their goal.', 'rings']] as const).map(([h, t, pat], i) => (
-          <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 1) as 1} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
+      <Reveal className="lp-head"><h2 id="lp-how">From stuck to sorted.</h2></Reveal>
+      <ol className="lp-steps lp-steps-3">
+        {([['They hit a wall', 'Help appears inside your product, or in a link you send.', 'plus'], ['An expert steps in', 'A live session, a written review or a guide, from people you approve.', 'hatch'], ['You see who got there', 'The expert is paid for delivered work. Your product confirms the goal.', 'rings']] as const).map(([h, t], i) => (
+          <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 2) as 2} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
         ))}
       </ol>
+      <p className="lp-evline">Payments go straight to the expert over <b>Fiber</b>, CKB&apos;s payment network: small enough to pay by the half-minute, or held until the work is accepted.</p>
     </section>
 
     <section id="proof" className="lp-sec lp-proof" aria-labelledby="lp-proof">
       <div className="lp-frame">
         <P k="hatch" c="a" />
-        <Reveal className="lp-proof-l"><h2 id="lp-proof">A finished session isn&apos;t an activated customer.</h2><Layers /></Reveal>
-        <Reveal d={1} className="lp-proof-r"><OutcomeSample /></Reveal>
-      </div>
-    </section>
-
-    <section className="lp-dark" aria-labelledby="lp-lim">
-      <P k="rings" c="a" />
-      <div className="lp-dark-in">
-        <Reveal className="lp-head"><h2 id="lp-lim">Every payment stays inside your limits.</h2></Reveal>
-        <Limits />
-        <Reveal as="ul" className="lp-facts" d={1}>
-          <li><Icon name="lock" size={18} fill={false} />On the shared trial, Twillby holds the test funds. With your own funding, the money stays in your account.</li>
-          <li><Icon name="people" size={18} fill={false} />Customers never need a wallet.</li>
-          <li><Icon name="bolt" size={18} fill={false} />Testnet today, so you can try it risk free.</li>
+        <Reveal className="lp-proof-l"><h2 id="lp-proof">A finished session isn&apos;t a fixed customer.</h2><Layers /></Reveal>
+        <Reveal d={1} className="lp-proof-r">
+          <figure className="oc" aria-label="Sample case record">
+            <figcaption><span>One rescue</span><em>Sample</em></figcaption>
+            <div className="oc-big"><b>0.03</b><span>CKB spent</span></div>
+            <dl className="oc-case">
+              <div><dt>Problem</dt><dd>Stock sync overwrites newer inventory</dd></div>
+              <div><dt>Paid to</dt><dd>Maya Okafor, live session</dd></div>
+              <div><dt>Result</dt><dd>Confirmed by the product</dd></div>
+            </dl>
+          </figure>
+          <p className="small muted"><a className="link" href="/?evidence">See the real test-network records</a></p>
         </Reveal>
       </div>
     </section>
 
     <section id="roles" className="lp-sec" aria-labelledby="lp-roles">
-      <Reveal className="lp-head"><h2 id="lp-roles">Three sides. One loop.</h2></Reveal>
+      <Reveal className="lp-head"><h2 id="lp-roles">Good for everyone in the room.</h2></Reveal>
       <div className="lp-roles">
-        <Reveal as="article" className="lp-role t1"><span className="lp-art"><RoleArt role="team" /></span><h3>Businesses</h3><p>Rescue stuck customers, then keep them with benefits you fund. You see what it cost and what it achieved.</p><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button></Reveal>
-        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Get unstuck with help the business pays for. You pay nothing and need no wallet.</p><a className="btn line" href={RELAY} rel="noreferrer">Try it as a customer</a></Reveal>
-        <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><RoleArt role="expert" /></span><h3>Experts and providers</h3><p>Get paid for the work you deliver by the businesses whose customers you help.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
+        <Reveal as="article" className="lp-role t1"><span className="lp-art"><RoleArt role="team" /></span><h3>Businesses</h3><p>Keep customers you would have lost, at a cost you cap.</p><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button></Reveal>
+        <Reveal as="article" d={1} className="lp-role t2"><span className="lp-art"><RoleArt role="customer" /></span><h3>Customers</h3><p>Real help with your problem, paid for by the business.</p><a className="btn line" href={RELAY} rel="noreferrer">Try it as a customer</a></Reveal>
+        <Reveal as="article" d={2} className="lp-role t3"><span className="lp-art"><RoleArt role="expert" /></span><h3>Experts</h3><p>Get paid for work you deliver, straight to your own account.</p><a className="btn line" href="/app/provider">Become an expert</a></Reveal>
       </div>
-    </section>
-
-    <section id="fiber" className="lp-sec" aria-labelledby="lp-fiber">
-      <Reveal className="lp-head"><h2 id="lp-fiber">Why payments run on Fiber.</h2><p className="lede">Helping one customer is often a small job. Fiber, a payment network on CKB, lets that small payment go to the expert&apos;s own account: a little at a time during a live session, or held until the agreed result for a review. Your customer never touches it.</p></Reveal>
     </section>
 
     <section id="faq" className="lp-sec lp-faq" aria-labelledby="lp-faq">
@@ -227,7 +196,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
 
     <Reveal as="section" className="lp-end" aria-label="Get started">
       <Mark size={44} />
-      <h2>Fund your customers' next success.</h2>
+      <h2>Get your next customer unstuck.</h2>
       <div className="row wrap" style={{justifyContent: 'center'}}><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button><a className="btn line" href="/sponsor-integration.md">Read the integration guide</a></div>
     </Reveal>
   </div>;

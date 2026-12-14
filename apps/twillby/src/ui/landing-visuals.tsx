@@ -209,37 +209,6 @@ export function RoleArt({role}: {role: 'team' | 'customer' | 'expert'}) {
   );
 }
 
-/* ───────── the three limits ───────── */
-
-export function Limits() {
-  const [ref, seen] = useInView<HTMLOListElement>('0px 0px -15% 0px');
-  const nodes: [string, string, string][] = [
-    ['store', 'Total limit', 'The most you will spend.'],
-    ['people', 'Per customer', 'What one customer can use.'],
-    ['shield', 'Per expert', 'Optional limit for one expert.'],
-    ['money', 'Expert account', 'Paid directly, on delivery.'],
-  ];
-  return <ol ref={ref} className={'lim' + (seen ? ' in' : '')} aria-label="Every payment passes three limits before reaching the expert">
-    <span className="lim-track" aria-hidden="true"><i /></span>
-    {nodes.map(([icon, t, s], i) => <li key={t} style={{['--i' as string]: i}}><span className="lim-n"><Icon name={icon} size={26} fill={false} /></span><b>{t}</b><small>{s}</small></li>)}
-  </ol>;
-}
-
-/* ───────── outcomes sample ───────── */
-
-export function OutcomeSample() {
-  return <figure className="oc" aria-label="Sample outcomes view">
-    <figcaption><span>Outcomes</span><em>Sample</em></figcaption>
-    <div className="oc-big"><b>38</b><span>verified activations</span></div>
-    <svg className="oc-chart" viewBox="0 0 300 110" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="ocg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".28" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
-      <path className="oc-area" fill="url(#ocg)" d="M0 96C30 92 40 80 70 78S110 70 130 58S170 52 190 38S240 30 300 12V110H0z" />
-      <path className="oc-line" pathLength="1" d="M0 96C30 92 40 80 70 78S110 70 130 58S170 52 190 38S240 30 300 12" />
-    </svg>
-    <div className="oc-pair"><div><b>2 h</b><span>median time to activate</span></div><div><b>Every case</b><span>time and cost on record</span></div></div>
-  </figure>;
-}
-
 /* ───────── the three answers ───────── */
 
 export function Layers() {

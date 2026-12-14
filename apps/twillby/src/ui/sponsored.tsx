@@ -87,7 +87,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
   const spentAll = !gone && left <= 0n;
   const used = b.assistance.some(x => ['finished', 'active', 'stopping'].includes(x.state));
   if (reward) return <>
-    <section className="sp-card sp-reward" aria-label="Your benefit">
+    <section className="sp-card sp-head sp-reward" aria-label="Your benefit">
       <span className="eyebrow">Your benefit · from {c.sponsorName}</span>
       <h1>{gone ? 'This benefit has ended' : spentAll ? (committed ? 'Your benefit is committed' : 'You have used your benefit') : 'You unlocked help paid for by ' + c.sponsorName}</h1>
       <p className="muted">{gone ? 'It ended on ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '. ' : ''}You earned this for <b>{('label' in reward && reward.label) || plain(reward.activity)}</b>{'progress' in reward && reward.threshold ? ' (' + reward.progress + ' of ' + reward.threshold + ' verified by ' + c.sponsorName + ')' : ''}.{gone ? ' What you already used stays below.' : spentAll ? (committed ? ' A payment is being checked.' : ' Everything it covered has been used.') : ' Choose a service below to use it. Nothing is charged until you approve one.'}</p>
@@ -107,7 +107,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
   </>;
 
   return <>
-    <section className="sp-card" aria-label={c.incentive ? 'Your benefit' : 'Your task'}>
+    <section className="sp-card sp-head" aria-label={c.incentive ? 'Your benefit' : 'Your task'}>
       <span className="eyebrow">{c.incentive ? 'Benefit unlocked' : 'Your task'} · covered by {c.sponsorName}</span>
       <h1>{c.incentive?.name ?? issueTitle(b.issue)}</h1>
       {c.incentive && <p>{c.incentive.progress} of {c.incentive.threshold} activities verified. Use your benefit by {new Date(c.incentive.redeemBy).toLocaleString()}.</p>}

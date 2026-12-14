@@ -381,3 +381,12 @@
 
 .lp-faq>.lp-head:not(.pt){position:sticky;top:110px}
 @media (max-width:900px){.lp-faq>.lp-head:not(.pt){position:relative;top:auto}}
+
+/* One case, not a chart: what a business actually gets back. */
+.oc-case{margin:0;display:grid;gap:0}
+.oc-case div{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.oc-case dt{color:var(--ink-3)}.oc-case dd{margin:0;font-weight:700}
+.lp .lp-sec{padding-top:clamp(36px,5vw,72px);padding-bottom:clamp(36px,5vw,72px)}
+
+.lp-copy .small{margin-top:14px}
+.lp .lp-end h2{max-width:none;text-wrap:balance}
