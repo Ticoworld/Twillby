@@ -137,7 +137,7 @@ export function Explore() {
         {live.length > 0 && <section className="section" style={{marginTop: 0}}>{kind === 'all' && <header><h2>Live help</h2></header>}<div className="experts">{live.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
         {other.length > 0 && <section className="section">{kind === 'all' && live.length > 0 && <header><h2>Reviews, tools & guides</h2></header>}<div className="experts">{other.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>}
       </div>; })()}
-      {tasks.length > 0 && <section className="section"><header><h2>Earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+      {tasks.length > 0 && <section className="section"><header><h2>Earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
     </>}
     {tests.length > 0 && <p style={{textAlign: 'center', marginTop: 28}}><button className="link small" onClick={() => setFixtures(!fixtures)}>{fixtures ? 'Hide' : 'Show'} {tests.length} test {tests.length === 1 ? 'listing' : 'listings'}</button></p>}
   </div>;
@@ -167,16 +167,15 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
   for (const v of scoped) { const a = d.activation[v.programme.id]?.allowances[0], id = v.programme.settlementAssetId ?? 'CKB'; leftBy.set(id, (leftBy.get(id) ?? 0n) + (a ? BigInt(a.remaining) : v.offers.reduce((t, o) => t + allowanceFor(d, o).left, 0n))); }
   return <div className="page">
     <Crumbs items={[['Sponsors', '/app/communities'], [community.name]]} />
-    <div className="card" style={{marginBottom: 20}}><Art seed={community.id} kind="community" hero ratio="21/7" />
-      <div className="body" style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14}}>
-        <div className="grow"><h1>{programme?.programme.name ?? community.name}</h1><p className="muted" style={{display: 'block'}}>{programme ? community.name : `${found.length} services · ${tasks.length} ways to earn`}</p></div>
-        {organizer && <a className="btn primary small" href="/app/organizer"><Icon name="store" size={16} fill={false} />Manage</a>}
-      </div></div>
+    <div className="page-head sponsor-head"><span className="face" aria-hidden="true"><Art seed={community.id} kind="community" /></span>
+      <div className="grow"><h1>{programme?.programme.name ?? community.name}</h1><p className="muted">{programme ? community.name : `${found.length} services · ${tasks.length} ways to earn`}</p></div>
+      {organizer && <a className="btn primary small" href="/app/organizer"><Icon name="store" size={16} fill={false} />Manage</a>}
+    </div>
     {!programmeId && all.filter(v => v.programme.status === 'published').length > 1 && <div className="chips" style={{marginBottom: 18}}>{all.filter(v => v.programme.status === 'published').map(v => <a key={v.programme.id} className="chip" href={base(v)}>{v.programme.name}</a>)}</div>}
-    {[...leftBy].filter(([, n]) => n > 0n).map(([id, n]) => <p className="notice warn" key={id} style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{fmtAsset(id)(String(n))} sponsored</b> for you here. {community.name} pays the expert; it is not money in your account.</span></p>)}
+    {[...leftBy].filter(([, n]) => n > 0n).map(([id, n]) => <p className="notice warn" key={id} style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{fmtAsset(id)(String(n))} sponsored</b> for you. {community.name} pays the expert directly.</span></p>)}
     {found.length === 0 && tasks.length === 0 ? (organizer ? <Empty spot="community" title="Nothing published yet"><p>Publish a programme, a service or a funded task so members have something to do.</p><a className="btn primary" href="/app/organizer">Open organizer workspace</a></Empty> : <Empty spot="community" title="Nothing here yet"><p>Your organizer has not published services or rewards. They will show up here.</p></Empty>) : <>
       {found.length > 0 && <div className="experts">{found.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div>}
-      {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
+      {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
       {mineHere.length > 0 && <section className="section"><header><h2>Your activity here</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mineHere.slice(0, 6).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
     </>}
   </div>;

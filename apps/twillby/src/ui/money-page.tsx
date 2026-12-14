@@ -39,10 +39,10 @@ export function Money() {
   return <div className="page">
     <div className="page-head"><div><h1>{payoutSetup ? "Payouts" : "Funds"}</h1></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
     <div className="hello" style={payoutSetup ? {gridTemplateColumns: 'minmax(0,1fr)', maxWidth: 680} : undefined}>
-      {!payoutSetup && <div className="panel col allow"><span className="eyebrow">Covered by your sponsors</span>{allowances.length ? allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>) : <b className="num allow-n">{money('0')}</b>}<p className="small muted" style={{margin: 0}}>available for help. Sponsors pay experts directly.</p></div>}
+      {!payoutSetup && <div className="panel col allow"><span className="eyebrow">Covered by your sponsors</span>{allowances.length ? allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>) : <b className="num allow-n">{money('0')}</b>}<p className="small muted" style={{margin: 0}}>for help. Sponsors pay experts directly.</p></div>}
       <div className="panel col allow">
         {earn.ready ? <><span className="eyebrow">Your own account</span><b className="num allow-n">{money(earn.ready.observedLocalShannons ?? '0')}</b><p className="small muted" style={{margin: 0}}>in your own account · {networkName(earn.ready.network)}</p></> :
-          <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>{payoutSetup ? 'Sponsors pay you here once it is verified. Without it you cannot be paid.' : 'Optional. Sponsored help works without one.'}</p></>}
+          <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>{payoutSetup ? 'You need one to be paid.' : 'Optional. Sponsored help works without one.'}</p></>}
         <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : payoutSetup ? 'Add payout account' : 'Set up'}</button></div>
     </div>
 
@@ -84,7 +84,7 @@ export function Money() {
     </div>
 
     <Sheet open={tools} onClose={() => setTools(false)} title={payoutSetup ? 'Payout account' : 'Your account'}>
-      <p className="small muted">{payoutSetup && hasAccount ? 'Your payout account is connected. Withdraw or close it below. Earnings from sponsors arrive here as work is delivered.' : payoutSetup ? 'You need a payout account to be paid for your services. Add a Fiber account you control and prove it is yours by signing a small test invoice. You never pay that invoice.' : 'Optional. Sponsored help and rewards work without any of this.'}</p>
+      <p className="small muted">{payoutSetup && hasAccount ? 'Connected. Earnings arrive here as you deliver work.' : payoutSetup ? 'Add a Fiber account you control. You sign a small test invoice to prove it is yours; you never pay it.' : 'Optional. Sponsored help and rewards work without any of this.'}</p>
       <BrowserAccount onChange={reload} />
       <OwnerAccount run={run} onChange={async () => { await reload(); }} />
       <ExternalAccount run={run} summary={s} reload={reload} notify={m => toast(m)} />

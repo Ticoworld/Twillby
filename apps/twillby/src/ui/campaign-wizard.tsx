@@ -13,7 +13,7 @@ const GOALS = ['A successful first API request in production', 'First project de
 const STEPS = ['Goal', 'Budget', 'Review'] as const;
 type F = {sponsor: string; name: string; milestone: string; budget: string; terms: Terms};
 type Phase = {id: 'programme' | 'publish' | 'goal'; label: string; state: 'todo' | 'doing' | 'done' | 'failed'; error?: string};
-const PHASES: Phase[] = [{id: 'programme', label: 'Reserve the budget', state: 'todo'}, {id: 'publish', label: 'Open the campaign', state: 'todo'}, {id: 'goal', label: 'Save the activation goal', state: 'todo'}];
+const PHASES: Phase[] = [{id: 'programme', label: 'Reserve the budget', state: 'todo'}, {id: 'publish', label: 'Open the campaign', state: 'todo'}, {id: 'goal', label: 'Save the goal', state: 'todo'}];
 
 /** Full-screen campaign journey. Left: the steps. Right: the pass a recipient will actually receive, updating as you type. */
 export function CampaignWizard({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -111,7 +111,7 @@ function Journey({onClose}: {onClose: () => void}) {
           {!orgs.length ? <label className="field">Your company or project<input value={f.sponsor} onChange={e => set({sponsor: e.target.value})} placeholder="e.g. Acme API" autoFocus maxLength={80} /></label> :
             orgs.length > 1 && <label className="field">Sponsor<select value={communityId} onChange={e => setCommunityId(e.target.value)}>{orgs.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
           <label className="field">Campaign name<input value={f.name} onChange={e => set({name: e.target.value})} placeholder="e.g. First deploy help" maxLength={80} autoFocus={!!orgs.length} /></label>
-          <label className="field">What counts as activated?<textarea rows={3} value={f.milestone} onChange={e => set({milestone: e.target.value})} maxLength={MILESTONE_MAX} placeholder="Describe the result you want, in one sentence" />
+          <label className="field">What should the customer achieve?<textarea rows={3} value={f.milestone} onChange={e => set({milestone: e.target.value})} maxLength={MILESTONE_MAX} placeholder="Describe the result you want, in one sentence" />
             <small>A finished session is not activation. This is the result you count.</small></label>
           <div className="chips" role="group" aria-label="Examples">{GOALS.map(g => <button key={g} type="button" className={'chip' + (f.milestone === g ? ' on' : '')} aria-pressed={f.milestone === g} onClick={() => set({milestone: g})}>{g}</button>)}</div>
         </section>}
@@ -148,7 +148,7 @@ function Journey({onClose}: {onClose: () => void}) {
             <div><dt>Per customer</dt><dd className="num">{show(f.terms.limit || '0')} · {fits} {fits === 1 ? 'customer' : 'customers'}</dd></div>
             <div><dt>Invitation defaults</dt><dd>Link {f.terms.inviteDays} {f.terms.inviteDays === 1 ? 'day' : 'days'} · allowance {f.terms.allowDays} days</dd></div></dl>}
           {started && <ol className="phases">{phases.map(p => <li key={p.id} className={p.state}><span className="ico">{p.state === 'done' ? <Icon name="check" size={16} /> : p.state === 'failed' ? <Icon name="alert" size={16} /> : p.state === 'doing' ? <i className="spin" /> : null}</span><span>{p.label}{p.error && <small role="alert">{p.error}</small>}</span></li>)}</ol>}
-          {finished && <ol className="next"><li><b>Invite an expert</b><small>On the Experts tab, create a private link. They publish a service and you approve it.</small></li><li><b>Add it to your product</b><small>On the Product tab, create a key so your app can offer sponsored help the moment a customer is stuck.</small></li><li><b>Or invite customers directly</b><small>Under Recipients, create a funded invitation. Your defaults are ready.</small></li><li><b>Watch the outcomes</b><small>See what each problem cost and whether it was resolved, on the Outcomes tab.</small></li></ol>}
+          {finished && <ol className="next"><li><b>Invite an expert</b><small>On the Experts tab, create a private link.</small></li><li><b>Add it to your product</b><small>On the Product tab, create a key.</small></li><li><b>Or invite customers directly</b><small>On the Customers tab, create an invitation.</small></li><li><b>Watch the outcomes</b><small>On the Outcomes tab.</small></li></ol>}
           {failed && <ErrorPanel message={failed.error ?? 'A step did not complete.'} retry={() => void activate()} />}
         </section>}
 

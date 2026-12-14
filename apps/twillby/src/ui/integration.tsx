@@ -94,40 +94,39 @@ export function Integration({view}: {view: ProgrammeView}) {
   if (view.programme.status !== 'published') return <Empty spot="community" title="Activate the campaign first"><p>Integrations create sponsored invitations, so the campaign has to be active with a goal and approved experts.</p></Empty>;
 
   return <div className="integ">
-    <header className="integ-h"><span className="eyebrow">Product integration</span><h2>Offer sponsored help where customers get stuck</h2>
-      <p className="muted">When a customer hits a blocker in your app, your server asks Twillby for a private link. They land here with an allowance already attached. You pay only for help that is delivered, inside the budget you set.</p></header>
+    <header className="integ-h"><h2>Add help to your product</h2>
+      <p className="muted">Your server asks for a private link when a customer is stuck.</p></header>
 
-    <ol className="preflight" aria-label="Before you start">{([['Campaign is active', view.programme.status === 'published', 'Overview'], ['Activation goal is set', !!milestone, 'Overview'], ['At least one expert is approved', offers.length > 0, 'Experts tab']] as const).map(([t, ok, where]) => <li key={t} className={ok ? 'ok' : ''}><span aria-hidden="true">{ok ? <Icon name="check" size={14} /> : null}</span><b>{t}</b>{!ok && <small>Do this on {where}</small>}</li>)}</ol>
-    {!ready && <p className="notice" role="status"><Icon name="alert" size={18} /><span>{!milestone ? 'Set an activation goal on Overview. ' : ''}{offers.length === 0 ? 'Approve at least one expert on the Experts tab. ' : ''}You can create a key once both are in place.</span></p>}
+    {!ready && <p className="notice" role="status"><Icon name="alert" size={18} /><span>{!milestone ? 'Set a goal on Overview. ' : ''}{offers.length === 0 ? 'Approve an expert on the Experts tab. ' : ''}Then you can create a key.</span></p>}
 
     <div className="integ-grid">
       <div className="col" style={{gap: 20}}>
         <ol className="setup">
           <li><div className="setup-n">1</div><div className="setup-b"><h3>Create a key</h3>
-            <p className="muted small">The key can only start sponsored help for this campaign, with the terms below. It cannot read customer data or move money. It lasts 30 days.</p>
+            <p className="muted small">Lasts 30 days. It can only start help for this campaign. It cannot read customer data or move money.</p>
             {secret ? <div className="secret" role="status"><b>Copy your key now. It is shown once.</b><code>{secret}</code>
                 <div className="row wrap"><Button tone="primary" small onClick={() => void copy('key', secret)}>{copied === 'key' ? 'Copied' : 'Copy key'}</Button><Button tone="line" small onClick={() => setSecret('')}>I have stored it</Button></div></div>
               : <form className="form" onSubmit={e => { e.preventDefault(); if (ready && amount && name.trim()) void create(); }}>
                   <div className="row wrap" style={{gap: 12}}>
                     <label className="field" style={{flex: '1 1 180px'}}>Name<input value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></label>
-                    <label className="field" style={{flex: '1 1 140px'}}>Per request ({asset!.symbol})<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /><small>Each customer request gets this much.</small></label></div>
-                  <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourproduct.com/resume" pattern="https://[^?#]*" /><small>After help is delivered, Twillby shows a "Return to your product" button. HTTPS only, no query string.</small></label>
+                    <label className="field" style={{flex: '1 1 140px'}}>Per request ({asset!.symbol})<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /><small>The most one request can spend.</small></label></div>
+                  <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourproduct.com/resume" pattern="https://[^?#]*" /><small>HTTPS only, no query string.</small></label>
                   {offers.length > 1 && <fieldset className="pick"><legend>Experts a customer can use</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>}
                   {error && <p className="notice bad" role="alert">{error}</p>}
                   <div><Button tone="primary" busy={busy} disabled={!ready || !amount || !name.trim() || chosen.length === 0}>Create key</Button></div></form>}
           </div></li>
           <li><div className="setup-n">2</div><div className="setup-b"><h3>Call Twillby from your server</h3>
-            <p className="muted small">When a signed-in customer asks for help, send one request per support ticket. Retrying with the same <code>requestKey</code> returns the same link.</p>
+            <p className="muted small">One request per support ticket. The same <code>requestKey</code> returns the same link.</p>
             <p><a className="link" href="/sponsor-integration.md" target="_blank" rel="noreferrer">Integration and milestone reporting guide</a></p>
             <Segmented label="Language" value={lang} onChange={setLang} options={LANGS} />
             <div className="code"><pre tabIndex={0}>{snippet(lang, origin, secret)}</pre><button type="button" className="link small" onClick={() => void copy('code', snippet(lang, origin, secret))}>{copied === 'code' ? 'Copied' : 'Copy'}</button></div></div></li>
-          <li><div className="setup-n">3</div><div className="setup-b"><h3>Send the customer to the link</h3>
-            <p className="muted small">The link is private and single use for 30 minutes. The customer signs in or signs up, sees what you are offering, and describes the problem. Their allowance lasts 7 days. After the customer completes the product task, report it from your server at /api/sponsor-integrations/handoff/milestone.</p>
-            <ul className="rules"><li>Call from your server, never from a browser. The request must have no cookies or Origin header.</li><li><b>401</b> key unknown, expired or revoked. <b>400</b> bad <code>requestKey</code>. <b>409</b> budget or experts unavailable.</li><li>Send a short technical issue without personal or secret data. Twillby applies the terms set here.</li></ul></div></li>
-          <li><div className="setup-n">4</div><div className="setup-b"><h3>Report the result from your product</h3>
-            <p className="muted small">Your server checks that the customer's task really works, then reports it once. This is the one fact Twillby cannot know on its own, and it is shown to you as <b>Verified by your product</b>, separate from what the customer or you say.</p>
+          <li><div className="setup-n">3</div><details className="setup-b"><summary><h3>Send the customer to the link</h3></summary>
+            <p className="muted small">The link works once, for 30 minutes. The customer signs in and describes the problem. Their allowance lasts 7 days.</p>
+            <ul className="rules"><li>Call from your server, never from a browser. The request must have no cookies or Origin header.</li><li><b>401</b> key unknown, expired or revoked. <b>400</b> bad <code>requestKey</code>. <b>409</b> budget or experts unavailable.</li><li>Send no personal or secret data.</li></ul></details></li>
+          <li><div className="setup-n">4</div><details className="setup-b"><summary><h3>Report the result from your product</h3></summary>
+            <p className="muted small">Your server checks the task works, then posts once to <code>/api/sponsor-integrations/handoff/milestone</code>. Only this counts as <b>Verified by your product</b>.</p>
             <div className="code"><pre tabIndex={0}>{MILESTONE}</pre><button type="button" className="link small" onClick={() => void copy('ms', MILESTONE)}>{copied === 'ms' ? 'Copied' : 'Copy'}</button></div>
-            <ul className="rules"><li>Use a stable <code>eventId</code> and keep it with your support record. An identical retry returns the original receipt. A second event for the same case returns <b>409</b>.</li><li>Twillby records the time from request to verification and the settled spend on that case, so you see time to activation and cost per activation on the Outcomes tab.</li><li><b>Returning customer?</b> Send a new <code>requestKey</code> with <code>previousRequestKey</code> from their earlier case. They keep their allowance, and the new case is tracked separately.</li></ul></div></li>
+            <ul className="rules"><li>Use a stable <code>eventId</code> and keep it with your support record. An identical retry returns the original receipt. A second event for the same case returns <b>409</b>.</li><li><b>Returning customer?</b> Send a new <code>requestKey</code> with <code>previousRequestKey</code> from their earlier case. They keep their allowance, and the new case is tracked separately.</li></ul></details></li>
         </ol>
 
         <section className="panel"><h3 style={{margin: '0 0 6px'}}>Your keys</h3>

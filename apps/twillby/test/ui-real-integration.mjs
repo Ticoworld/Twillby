@@ -28,11 +28,11 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await sp.locator('form').getByRole('button', {name: 'Sign in', exact: true}).click();
     await sp.getByRole('button', {name: 'Account menu'}).waitFor({timeout: 20000});
     await sp.goto(`${origin}/app/organizer`);
-    await sp.getByRole('heading', {name: 'What counts as success'}).waitFor({timeout: 20000});
-    const goal = sp.getByLabel('What counts as activated?');
+    await sp.getByRole('heading', {name: 'Goal', exact: true}).waitFor({timeout: 20000});
+    const goal = sp.getByLabel('What should the customer achieve?');
     if (await goal.count()) { await goal.fill('A successful first request in production'); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
     /* budget breakdown comes from the new budget fields */
-    await sp.getByText('Open for new customers').first().waitFor({timeout: 15000}); await sp.shot('budget');
+    await sp.getByText('Available budget').first().waitFor({timeout: 15000}); await sp.shot('budget');
     await sp.getByRole('link', {name: 'Product'}).click();
     await sp.getByLabel(/Per request/).fill('0.000002');
     await sp.getByLabel(/Where should customers return/).fill('https://relay.example.test/resume');
@@ -70,7 +70,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     /* sponsor sees the customer by name, tops the allowance up, then revokes the key */
     await sp.goto(`${origin}/app/organizer`); await sp.getByRole('link', {name: 'Customers'}).click();
     await sp.getByText('Handoff Customer').first().waitFor({timeout: 15000});
-    await sp.getByRole('link', {name: 'Outcomes'}).click(); await sp.getByText('Verified outcomes').first().waitFor({timeout: 15000}); await sp.shot('verified');
+    await sp.getByRole('link', {name: 'Outcomes'}).click(); await sp.getByText('Verified results').first().waitFor({timeout: 15000}); await sp.shot('verified');
     await sp.getByRole('link', {name: 'Customers'}).click();
     await sp.getByRole('button', {name: 'Add budget'}).first().click();
     await sp.getByLabel('Add (CKB)').fill('0.000001');

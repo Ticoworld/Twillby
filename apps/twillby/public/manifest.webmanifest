@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Twillby: sponsored customer activation",
+  "name": "Twillby: get your stuck customers moving",
   "short_name": "Twillby",
-  "description": "Fund the expert help, guides and benefits your customers need to succeed. Pay for delivered work, reward the activity you care about, and see independently verified results next to what you spent.",
+  "description": "Pay an independent expert to get a stuck customer through. You set the limit, and your product tells you whether they made it.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

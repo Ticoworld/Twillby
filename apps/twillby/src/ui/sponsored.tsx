@@ -1,4 +1,5 @@
 import {TourBar} from './tour.js';
+import {Status} from './kit.js';
 import React, {Suspense, lazy, useCallback, useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {Icon, Logo} from './art.js';
@@ -80,7 +81,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
   const expired = Date.parse(c.allowance.expires_at) <= Date.now();
   const gone = !!c.allowance.revoked_at || expired;
   const committed = BigInt(c.allowance.reserved) > 0n;
-  const funding = expired ? 'This funding has expired.' : c.allowance.revoked_at ? 'The sponsor closed this funding.' : left <= 0n ? (committed ? 'The remaining funding is committed to a pending payment.' : 'This funding is exhausted.') : c.sponsorName + ' covers up to ' + money(String(left)) + ' more.';
+  const funding = expired ? 'This funding has expired.' : c.allowance.revoked_at ? 'The sponsor closed this funding.' : left <= 0n ? (committed ? 'The remaining funding is committed to a pending payment.' : 'This funding is used up. Ask ' + c.sponsorName + ' for more.') : c.sponsorName + ' covers up to ' + money(String(left)) + ' more.';
   useEffect(() => { const id = setInterval(() => void reload().catch(() => {}), 3000); return () => clearInterval(id); }, [reload]);
 
   const reward = rewardOf(c);
@@ -90,7 +91,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
     <section className="sp-card sp-head sp-reward" aria-label="Your benefit">
       <span className="eyebrow">Your benefit · from {c.sponsorName}</span>
       <h1>{gone ? 'This benefit has ended' : spentAll ? (committed ? 'Your benefit is committed' : 'You have used your benefit') : 'You unlocked help paid for by ' + c.sponsorName}</h1>
-      <p className="muted">{gone ? 'It ended on ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '. ' : ''}You earned this for <b>{('label' in reward && reward.label) || plain(reward.activity)}</b>{'progress' in reward && reward.threshold ? ' (' + reward.progress + ' of ' + reward.threshold + ' verified by ' + c.sponsorName + ')' : ''}.{gone ? ' What you already used stays below.' : spentAll ? (committed ? ' A payment is being checked.' : ' Everything it covered has been used.') : ' Choose a service below to use it. Nothing is charged until you approve one.'}</p>
+      <p className="muted">{gone ? 'It ended on ' + new Date(c.allowance.expires_at).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '. ' : ''}You earned this for <b>{('label' in reward && reward.label) || plain(reward.activity)}</b>{'progress' in reward && reward.threshold ? ' (' + reward.progress + ' of ' + reward.threshold + ' verified by ' + c.sponsorName + ')' : ''}.{gone ? ' What you already used stays below.' : spentAll ? (committed ? ' A payment is being checked.' : ' Everything it covered has been used.') : ' Nothing is charged until you choose a service.'}</p>
       {!gone && !spentAll && <ol className="taskprog" aria-label="Progress">{[['Earned', 2], ['Choose a service', used ? 2 : 1], ['Use it', used && !t.active ? 2 : 0]].map(([label, st], n) => <li key={label as string} className={st === 2 ? 'done' : st === 1 ? 'now' : ''} aria-current={st === 1 ? 'step' : undefined}><span className="n">{st === 2 ? <Icon name="check" size={12} /> : n + 1}</span>{label}</li>)}</ol>}
       <p className="sp-pay">You pay <b>0 {asset?.symbol ?? ''}</b>. {funding} {(!asset || asset.kind === 'native') && <span className="muted">These are test funds with no monetary value.</span>}</p>
       <AssetNote asset={asset} who="customer" />
@@ -108,7 +109,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
 
   return <>
     <section className="sp-card sp-head" aria-label={c.incentive ? 'Your benefit' : 'Your task'}>
-      <span className="eyebrow">{c.incentive ? 'Benefit unlocked' : 'Your task'} · covered by {c.sponsorName}</span>
+      <span className="eyebrow">{c.incentive ? 'Benefit unlocked' : 'Covered by ' + c.sponsorName}</span>
       <h1>{c.incentive?.name ?? issueTitle(b.issue)}</h1>
       {c.incentive && <p>{c.incentive.progress} of {c.incentive.threshold} activities verified. Use your benefit by {new Date(c.incentive.redeemBy).toLocaleString()}.</p>}
       {b.issue.trim().includes('\n') && <details className="sp-more"><summary>What the expert sees</summary><p style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{b.issue}</p></details>}
@@ -128,7 +129,6 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
     {phase === 'check' && !verified && c.blocker.assistance.some(a => a.has_delivery) && <NextStep c={c} back={back} />}
     {(phase === 'check' || phase === 'done') && !c.incentive && <Receipt c={c} />}
     {!c.incentive && (phase === 'check' || phase === 'done') && <Report c={c} run={run} reload={reload} phase={phase} />}
-    {phase === 'check' && !c.incentive && <p className="sp-small">Need more help? You can start another service below.</p>}
     {phase === 'check' && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} more />}
 
     <div className="sp-actions">
@@ -181,16 +181,31 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
     localStorage.removeItem(key);
     await reload();
   }); setBusy(''); };
+  const why = (o: Offer) => {
+    const room = remainingFor(o), charge = BigInt(o.rate_shannons) + fee;
+    if (!(room < charge || gone || o.available === false)) return '';
+    if (o.available === false) return o.availabilityReason || 'This service is unavailable right now.';
+    if (gone) return 'Your sponsor is no longer covering new help.';
+    return (room < charge && left >= charge ? 'You have used everything ' + c.sponsorName + ' set aside for this service.' : reward ? 'You do not have enough of your benefit left for this.' : 'The funding left is too low for this.') + (reward ? '' : ' Ask ' + c.sponsorName + ' for more.');
+  };
+  const reasons = offers.map(why).filter(Boolean);
+  const shared = reasons.find((r, i) => reasons.indexOf(r) !== i);
   if (!offers.length) return <section className="sp-card"><h2>No help is available right now</h2><p className="muted">{c.sponsorName} has not made a service available for this task, or has paused it. Go back to {c.sponsorName} to ask for it. Your task is saved.</p></section>;
   return <section className="sp-card" aria-label="Help available">
     <h2>{reward === 'more' ? 'Use more of your benefit' : reward ? 'Choose how to use your benefit' : more ? 'More help' : retry ? 'Try another way' : offers.length === 1 ? 'Your help from ' + c.sponsorName : 'Choose how you want help'}</h2>
     {retry && <p className="muted">The last attempt did not complete and you were not charged.</p>}
+    {shared && left > 0n && <p className="sp-warn" role="status">{shared}</p>}
     <div className="sp-offers">{offers.map(o => { const room = remainingFor(o), charge = BigInt(o.rate_shannons) + fee, short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
+      const span = (sec: number) => sec >= 120 ? Math.round(sec / 60) + ' min' : sec + ' s';
+      const time = o.kind === 'session' ? 'Up to ' + span(blocks(o) * o.unit_seconds) : o.kind === 'review' ? 'Within ' + span(o.review_seconds) : 'Instant';
       return <div className="sp-offer" key={o.id}>
-        <span className="dot"><Icon name={k.icon} size={22} /></span>
-        <span className="grow"><b>{o.title}</b><small>{k.label} · {o.host}</small><span className="sp-brief">{o.brief}</span>
-          <small className="sp-terms">{o.kind === 'session' ? 'Up to ' + (blocks(o) * o.unit_seconds >= 120 ? Math.round(blocks(o) * o.unit_seconds / 60) + ' minutes' : blocks(o) * o.unit_seconds + ' seconds') + ', billed per ' + o.unit_seconds + ' seconds and only while you are both connected.' : o.kind === 'review' ? 'This review allows up to ' + (o.review_seconds >= 120 ? Math.round(o.review_seconds / 60) + ' minutes' : o.review_seconds + ' seconds') + (o.outcome_authority === 'product_verifier' ? ' for delivery and product verification after the payment hold starts. Run the replay and coordinate with the expert before requesting help.' : o.outcome_authority === 'organizer' ? ' to deliver. The sponsor decides whether to accept.' : ' to deliver. You decide whether to accept.') : 'Delivered as soon as payment is confirmed.'} · At most {money(String(charge * BigInt(blocks(o))))}, paid by {c.sponsorName}</small>
-          {short && <small className="sp-warn">{o.available === false ? o.availabilityReason || 'This service is unavailable right now.' : gone ? 'Your sponsor is no longer covering new help.' : (room < charge && left >= charge ? 'You have used everything ' + c.sponsorName + ' set aside for this service.' : (reward ? 'You do not have enough of your benefit left for this.' : 'The funding left is too low for this.')) + (reward ? '' : ' Ask ' + c.sponsorName + ' for more.')}</small>}</span>
+        <span className="sp-ico"><Icon name={k.icon} size={22} fill={false} /></span>
+        <div className="grow"><b>{o.title}</b><small>{k.label} · {o.host}</small>
+          <span className="sp-facts"><span><Icon name="clock" size={14} fill={false} />{time}</span><span><Icon name="shield" size={14} fill={false} />{c.sponsorName} pays at most {money(String(charge * BigInt(blocks(o))))}</span></span>
+          {o.kind === 'review' && o.outcome_authority === 'product_verifier' && <small className="sp-first">First run the replay and talk to the expert.</small>}
+          {short && (o.available !== false && (left <= 0n || why(o) === shared) ? <small className="sp-first">Not available</small> : <small className="sp-warn">{why(o)}</small>)}
+          <details className="sp-terms"><summary>Details and terms</summary><p>{o.brief}</p>
+            <p>{o.kind === 'session' ? 'Billed per ' + o.unit_seconds + ' seconds, only while you are both connected.' : o.kind === 'review' ? (o.outcome_authority === 'product_verifier' ? 'The time covers delivery and the product check, counted from when the payment is held.' : o.outcome_authority === 'organizer' ? 'The sponsor decides whether to accept it.' : 'You decide whether to accept it.') : 'Delivered as soon as payment is confirmed.'}</p></details></div>
         <Button tone="primary" small busy={busy === o.id} disabled={short || !!busy} onClick={() => void start(o)}>{reward ? 'Use' : o.kind === 'session' ? 'Start' : o.kind === 'review' ? 'Request' : 'Get'}</Button>
       </div>; })}</div>
   </section>;
@@ -217,14 +232,16 @@ function Receipt({c}: {c: Case}) {
   return <section className="sp-card sp-receipt" aria-label="Receipt">
     <h2>{verified ? 'Resolved. Here is what happened.' : 'What happened so far'}</h2>
     <dl className="sp-sum">
-      <div><dt>Your problem</dt><dd>{issueTitle(c.blocker.issue)}</dd></div>
-      <div><dt>1 · Delivered</dt><dd>{delivered.length ? delivered.map(a => a.title).join(', ') : 'Nothing delivered yet.'}</dd></div>
-      <div><dt>2 · Payment</dt><dd>{PAYOUT[r.payoutStatus]} You paid 0. {c.sponsorName} {r.payoutStatus === 'settled' || r.settledPayments ? 'paid' : 'is charged'} <b className="num">{money(r.sponsorExpenditureUnits)}</b>{BigInt(r.routingFeeUnits) > 0n ? ' (' + money(r.providerPrincipalUnits) + ' to the provider plus ' + money(r.routingFeeUnits) + ' network fee)' : ' to the provider, with no network fee'}.{r.pendingPayments ? ' ' + r.pendingPayments + ' payment' + (r.pendingPayments > 1 ? 's' : '') + ' pending.' : ''}{r.failedPayments ? ' ' + r.failedPayments + ' failed.' : ''}</dd></div>
-      <div><dt>3 · Verified result</dt><dd>{verified ? c.sponsorName + '’s product confirmed it on ' + new Date(r.productOutcome.verifiedAt!).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.' : 'Not verified yet. It counts as resolved only when ' + c.sponsorName + '’s product confirms it.'}</dd></div>
-      {sponsorNote && <div><dt>Sponsor’s own note</dt><dd>{c.sponsorName} marked this {sponsorNote.status === 'resolved' ? 'resolved' : 'unresolved'} by hand. This is not a product verification.</dd></div>}
-      {said && <div><dt>Your own answer</dt><dd>{said.status === 'resolved' ? 'You said it worked.' : 'You said it is not resolved yet.'} Recorded separately; it does not change the verified result.</dd></div>}
+      <div><dt>Delivered</dt><dd><Status tone={delivered.length ? 'good' : 'off'}>{delivered.length ? 'Delivered' : 'Not yet'}</Status>{delivered.length > 0 && <span>{delivered.map(a => a.title).join(', ')}</span>}</dd></div>
+      <div><dt>Payment</dt><dd><Status tone={r.payoutStatus === 'settled' ? 'good' : r.payoutStatus === 'failed' ? 'bad' : r.payoutStatus === 'pending' ? 'wait' : 'off'}>{r.payoutStatus === 'settled' ? 'Paid' : r.payoutStatus === 'failed' ? 'Did not go through' : r.payoutStatus === 'pending' ? 'Settling' : 'Not paid yet'}</Status>
+        <span>{c.sponsorName} {r.payoutStatus === 'settled' || r.settledPayments ? 'paid' : 'is charged'} <b className="num">{money(r.sponsorExpenditureUnits)}</b>. You paid 0.</span></dd></div>
+      <div><dt>Result</dt><dd><Status tone={verified ? 'good' : 'wait'}>{verified ? 'Verified' : 'Not verified yet'}</Status><span>{verified ? c.sponsorName + '’s product confirmed it on ' + new Date(r.productOutcome.verifiedAt!).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) + '.' : c.sponsorName + '’s product has to confirm it.'}</span></dd></div>
+      {said && <div><dt>Your answer</dt><dd><span>{said.status === 'resolved' ? 'You said it worked.' : 'You said it is not resolved yet.'} Recorded separately from the result.</span></dd></div>}
+      {sponsorNote && <div><dt>Sponsor note</dt><dd><span>{c.sponsorName} marked this {sponsorNote.status === 'resolved' ? 'resolved' : 'unresolved'} by hand. This is not a product check.</span></dd></div>}
     </dl>
-    <p className="small muted">{asset?.kind === 'native' || !asset ? 'These are test funds with no monetary value. ' : ''}<a className="link" href="/?evidence">See how Twillby’s payments are recorded and what is still unvalidated</a>.</p>
+    <details className="sp-terms"><summary>Payment details</summary>
+      <p>{PAYOUT[r.payoutStatus]} {BigInt(r.routingFeeUnits) > 0n ? money(r.providerPrincipalUnits) + ' to the expert, plus ' + money(r.routingFeeUnits) + ' network fee.' : 'No network fee.'}{r.pendingPayments ? ' ' + r.pendingPayments + ' pending.' : ''}{r.failedPayments ? ' ' + r.failedPayments + ' failed.' : ''}</p>
+      <p>{asset?.kind === 'native' || !asset ? 'Test funds with no monetary value. ' : ''}<a className="link" href="/?evidence">How payments are recorded</a></p></details>
   </section>;
 }
 
@@ -232,7 +249,7 @@ function Receipt({c}: {c: Case}) {
 function NextStep({c, back}: {c: Case; back: {url: string; host: string} | null}) {
   if (!back || c.incentive) return null;
   return <section className="sp-card sp-next" aria-label="Next step"><span className="eyebrow">Next</span><h2>Apply it in {back.host || c.sponsorName}</h2>
-    <p className="muted">{c.sponsorName}’s own product checks whether it worked, so there is nothing to submit here. You can reopen this page from {c.sponsorName} to see your receipt.</p>
+    <p className="muted">{c.sponsorName}’s product checks it. Nothing to submit here.</p>
     <a className="btn primary" href={back.url} rel="noreferrer">Back to {back.host || c.sponsorName}</a></section>;
 }
 
@@ -330,7 +347,7 @@ function Report({c, run, reload, phase}: {c: Case; run: Run; reload: () => Promi
   const ok = status === 'resolved' || text.trim().length >= 5;
   if (mine && !edit) return <section className="sp-card"><h2>{mine.status === 'resolved' ? 'You said this is resolved' : 'You said it is not resolved yet'}</h2><p className="muted">{mine.evidence}</p><Button tone="line" small onClick={() => setEdit(true)}>Change my answer</Button></section>;
   return <section className="sp-card"><h2>Your feedback (optional)</h2>
-    <p className="muted">{phase === 'check' ? 'Did it work for you? This is your own view. ' + c.sponsorName + '’s product verifies the result separately.' : 'You can still add your own answer.'}</p>
+    <p className="muted">{phase === 'check' ? 'Did it work for you?' : 'You can still add your answer.'}</p>
     <form className="form" onSubmit={e => { e.preventDefault(); if (!ok) return; setBusy(true); void run(async () => { await api(S + '/commerce/activation/blockers/' + b.id + '/outcomes', 'POST', {kind: 'customer_report', status, evidence: text.trim() || 'Customer confirmed it worked.'}); setEdit(false); setText(''); await reload(); }).finally(() => setBusy(false)); }}>
       <div className="choose2" role="group" aria-label="Did it work for you?"><button type="button" aria-pressed={status === 'resolved'} onClick={() => setStatus('resolved')}><Icon name="check" size={18} fill={false} />Yes, it is resolved</button><button type="button" aria-pressed={status === 'unresolved'} onClick={() => setStatus('unresolved')}>Not yet</button></div>
       <label className="field">{status === 'resolved' ? 'Add a note (optional)' : 'What is still going wrong?'}<textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={EVIDENCE_MAX} placeholder={status === 'resolved' ? 'e.g. The first request now returns 200' : 'e.g. The login still loops back'} /></label>

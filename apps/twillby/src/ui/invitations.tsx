@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {Status, Table} from './kit.js';
 import {api} from '../api.js';
 import {CKB, parseUnits, type Asset} from '../asset.js';
 import {useAssetMoney} from './assets.js';
@@ -130,28 +131,36 @@ export function Recipients({view}: {view: ProgrammeView}) {
   const act1 = a.value!;
   const waiting = (act1.invitations ?? []).filter(i => !i.used_by);
   return <div className="col" style={{gap: 18}}>
-    <div className="row between wrap"><h2>Customers</h2><Button tone="primary" small onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}><Icon name="plus" size={16} fill={false} />Invite a customer</Button></div>
+    <div className="wsb-h"><h2>Customers</h2><Button tone="primary" small onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}><Icon name="plus" size={16} fill={false} />Invite a customer</Button></div>
     {view.programme.status !== 'published' && <p className="notice">Activate the campaign to invite customers.</p>}
-    {act1.allowances.length === 0 ? (waiting.length ? <p className="muted" style={{margin: 0}}>No one has accepted yet. Customers appear here once they sign in with an invitation.</p> : <Empty spot="activity" title="No customers yet"><p>Create a sponsored invitation. Each customer gets one allowance to spend across the experts you choose.</p><Button tone="primary" onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}>Invite a customer</Button></Empty>) :
-      <div className="panel list" style={{padding: '4px 16px'}}>{act1.allowances.map(al => { const limit = BigInt(al.spending_limit); const used = BigInt(al.spent), held = BigInt(al.reserved); const st = allowanceState(al);
-        return <div className="item" key={al.id} style={{flexWrap: 'wrap'}}>
-          <span className={'dot ' + (st === 'Active' ? 'sun' : '')}><Icon name="shield" size={20} /></span>
-          <span className="grow"><b>{name(al.member_id, al.member_display_name)}</b><small>{st === 'Active' ? `${money(al.remaining)} left of ${money(al.spending_limit)} · until ${short(al.expires_at)}` : `${st} · ${money(al.spent)} spent`} · {al.offers.filter(o => !o.revoked_at).length} {al.offers.length === 1 ? 'expert' : 'experts'}</small></span>
-          <div className="bar" style={{flexBasis: '100%'}} aria-hidden="true"><i style={{width: (limit > 0n ? Number(used * 100n / limit) : 0) + '%', background: 'var(--jade, var(--mint))'}} /><i style={{width: (limit > 0n ? Number(held * 100n / limit) : 0) + '%', background: 'var(--sun)', opacity: .7}} /></div>
-          {adj?.id === al.id ? <form className="row wrap" style={{flexBasis: '100%', gap: 8}} onSubmit={e => { e.preventDefault(); void submitAdjust(); }}>
+    {act1.allowances.length === 0 ? (waiting.length ? <p className="muted" style={{margin: 0}}>No one has accepted yet. Customers appear here once they sign in with an invitation.</p> : <Empty spot="activity" title="No customers yet"><p>Each invitation gives one customer an allowance.</p><Button tone="primary" onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}>Invite a customer</Button></Empty>) :
+      <Table label="Customers" head={['Customer', 'Status', 'Left to use', 'Until', '']}>{act1.allowances.map(al => { const limit = BigInt(al.spending_limit); const used = BigInt(al.spent), held = BigInt(al.reserved); const st = allowanceState(al); const experts = al.offers.filter(o => !o.revoked_at).length;
+        return <React.Fragment key={al.id}><tr>
+          <td><b>{name(al.member_id, al.member_display_name)}</b><small>{experts} {experts === 1 ? 'expert' : 'experts'}</small></td>
+          <td data-l="Status"><Status tone={st === 'Active' ? 'good' : st === 'Expired' ? 'wait' : 'off'}>{st}</Status></td>
+          <td data-l="Left to use" className="num">{st === 'Active' ? money(al.remaining) + ' of ' + money(al.spending_limit) : money(al.spent) + ' spent'}
+            <span className="bar mini" aria-hidden="true"><i style={{width: (limit > 0n ? Number(used * 100n / limit) : 0) + '%', background: 'var(--mint)'}} /><i style={{width: (limit > 0n ? Number(held * 100n / limit) : 0) + '%', background: 'var(--sun)'}} /></span></td>
+          <td data-l="Until" className="num">{short(al.expires_at)}</td>
+          <td><div className="actions">
+              {st === 'Active' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'top_up')}>Add budget</Button>}
+              {st === 'Expired' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'renew')}>Renew</Button>}
+              {st === 'Active' && confirm !== al.id && <Button tone="line" small onClick={() => setConfirm(al.id)}>Revoke allowance</Button>}
+          </div></td></tr>
+          {(adj?.id === al.id || (st === 'Active' && confirm === al.id)) && <tr className="extra"><td colSpan={5}>
+            {adj?.id === al.id ? <form className="row wrap" style={{gap: 8, width: '100%'}} onSubmit={e => { e.preventDefault(); void submitAdjust(); }}>
               <label className="field" style={{flex: '1 1 140px', margin: 0}}>{adj.kind === 'top_up' ? 'Add (' + symbol + ')' : 'Fresh allowance (' + symbol + ')'}<input inputMode="decimal" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} placeholder="0.00001" autoFocus /></label>
               {adj.kind === 'renew' && <label className="field" style={{flex: '0 1 120px', margin: 0}}>Valid for<select value={adjDays} onChange={e => setAdjDays(Number(e.target.value))}>{[7, 14, 30].map(d => <option key={d} value={d}>{d} days</option>)}</select></label>}
               <Button busy={busy} tone="primary" small disabled={!adjAmount.trim()}>{adj.kind === 'top_up' ? 'Add budget' : 'Renew'}</Button><Button type="button" tone="line" small onClick={() => setAdj(null)}>Cancel</Button>
               {adjError && <p className="notice bad" role="alert" style={{flexBasis: '100%', margin: 0}}>{adjError}</p>}</form>
-            : <>
-              {st === 'Active' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'top_up')}>Add budget</Button>}
-              {st === 'Expired' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'renew')}>Renew</Button>}
-              {st === 'Active' && (confirm === al.id ? <span className="row"><span className="small muted">Stops new charges. Held payments are settled first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Revoke allowance</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></span>
-                : <Button tone="line" small onClick={() => setConfirm(al.id)}>Revoke allowance</Button>)}</>}
-        </div>; })}</div>}
-    {waiting.length > 0 && <section><h3 className="sh-h">Invitations</h3><div className="panel list" style={{padding: '4px 16px'}}>{waiting.map(i => { const st = inviteState(i); return <div className="item" key={i.id}>
-      <span className={'dot ' + (st === 'Awaiting acceptance' ? 'sun' : '')}><Icon name="link" size={20} /></span><span className="grow"><b>{money(i.spending_limit)} allowance</b><small>{i.recipient_id ? 'For ' + name(i.recipient_id) : 'Anyone with the link'} · {st}{st === 'Awaiting acceptance' ? ', expires ' + short(i.expires_at) : ''}</small></span>
-      {st === 'Awaiting acceptance' && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeInvitation(i.id); await a.reload(); toast('Invitation revoked'); })}>Revoke</Button>}</div>; })}</div></section>}
+              : <div className="row wrap" style={{gap: 8}}><span className="small muted">Stops new charges. Held payments are settled first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Revoke allowance</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></div>}
+          </td></tr>}
+        </React.Fragment>; })}</Table>}
+    {waiting.length > 0 && <section className="wsb"><div className="wsb-h"><h2>Invitations</h2></div><Table label="Invitations" head={['For', 'Allowance', 'Status', 'Expires', '']}>{waiting.map(i => { const st = inviteState(i); return <tr key={i.id}>
+      <td><b>{i.recipient_id ? name(i.recipient_id) : 'Anyone with the link'}</b></td>
+      <td data-l="Allowance" className="num">{money(i.spending_limit)}</td>
+      <td data-l="Status"><Status tone={st === 'Awaiting acceptance' ? 'wait' : 'off'}>{st}</Status></td>
+      <td data-l="Expires" className="num">{st === 'Awaiting acceptance' ? short(i.expires_at) : '—'}</td>
+      <td><div className="actions">{st === 'Awaiting acceptance' && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeInvitation(i.id); await a.reload(); toast('Invitation revoked'); })}>Revoke</Button>}</div></td></tr>; })}</Table></section>}
     <InviteSheet view={view} open={invite} onClose={() => setInvite(false)} milestone={!!act1.milestone} onIssued={() => void a.reload()} />
   </div>;
 }
@@ -166,10 +175,10 @@ export function GoalPanel({programmeId, milestone, reload}: {programmeId: string
   // The goal arrives after first render. Show it as saved unless the founder has already started typing.
   useEffect(() => { if (milestone && !touched.current) { setText(milestone); setEdit(false); } }, [milestone]);
   const ok = text.trim().length >= 5 && text.trim() !== (milestone ?? '');
-  return <div className="panel col"><h2>What counts as success</h2>
+  return <div className="panel col"><h2>Goal</h2>
     {!edit && milestone ? <><p style={{margin: 0, whiteSpace: 'pre-line'}}>{milestone}</p><div><Button tone="line" small onClick={() => setEdit(true)}>Change</Button></div><small className="muted">Changes apply to problems filed from now on.</small></> :
       <form className="form" onSubmit={e => { e.preventDefault(); if (!ok) return; void act(async () => { await activationApi.defineMilestone(programmeId, text.trim()); await reload(); setEdit(false); toast('Goal saved'); }); }}>
-        <label className="field">What counts as activated?<textarea rows={3} value={text} onChange={e => { touched.current = true; setText(e.target.value); }} maxLength={MILESTONE_MAX} placeholder="e.g. A successful first API request in production" /><small>A finished session is not activation. This is the result you count.</small></label>
+        <label className="field">What should the customer achieve?<textarea rows={3} value={text} onChange={e => { touched.current = true; setText(e.target.value); }} maxLength={MILESTONE_MAX} placeholder="e.g. A successful first API request in production" /><small>Finishing a session does not count. This result does.</small></label>
         <div className="row"><Button tone="primary" busy={busy} disabled={!ok}>{busy ? 'Saving…' : 'Save goal'}</Button>{milestone && <Button type="button" tone="line" onClick={() => { setText(milestone); setEdit(false); }}>Cancel</Button>}</div></form>}
   </div>;
 }

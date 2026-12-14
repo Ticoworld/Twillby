@@ -6,8 +6,9 @@ import type {Activity, ProgrammeView} from '../consumer-data.js';
 import {Icon, Spot} from './art.js';
 import {BlockerCard} from './blocker.js';
 import {duration} from './activation.js';
+import {Metric} from './kit.js';
 import {priceTerms, releaseRule} from './terms.js';
-import {Amount, Button, ErrorPanel, Sheet, Skeletons, kindInfo, receiptPath, statusText, useFetch} from './core.js';
+import {Button, ErrorPanel, Sheet, Skeletons, kindInfo, receiptPath, statusText, useFetch} from './core.js';
 
 type Case = {view: ProgrammeView; item: Activity};
 const live = (s: string) => ['authorized', 'active', 'stopping'].includes(s);
@@ -24,13 +25,21 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
   // The programme's own asset, never a guess: a case whose asset the registry cannot name is counted apart and its amount stays hidden.
   const idOf = (c: Case) => c.view.programme.settlementAssetId ?? CKB_ID;
   const spentOf = (c: Case) => { try { return units(c.item.spent_shannons); } catch { return null; } };
-  // Different assets are never added together: one settled total per asset.
-  const settledBy = useMemo(() => { const m = new Map<string, bigint | null>(); for (const c of cases) if (c.item.state === 'finished') { const prev = m.get(idOf(c)); const n = spentOf(c); m.set(idOf(c), prev === null || n === null ? null : (prev ?? 0n) + n); } return m.size ? [...m] : [[CKB_ID, 0n] as [string, bigint | null]]; }, [cases]);
   const done = cases.filter(c => c.item.state === 'finished').length;
   const open = cases.filter(c => live(c.item.state)).length;
   const bySponsor = useMemo(() => { const m = new Map<string, {name: string; n: number; sum: bigint | null; asset: string}>(); for (const c of cases) if (c.item.state === 'finished') { const k = c.view.community.id + '/' + idOf(c), e = m.get(k) ?? {name: c.view.community.name, n: 0, sum: 0n, asset: idOf(c)}, n = spentOf(c); m.set(k, {...e, n: e.n + 1, sum: e.sum === null || n === null ? null : e.sum + n}); } return [...m.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)); }, [cases]);
 
+  const waiting = cases.filter(c => c.item.state === 'authorized').length;
+  // The ledger's provider principal is what actually reached this expert; case totals also carry routing fees.
+  const ledger = useFetch(() => api<Earning[]>('/commerce/provider-earnings'), [], 30000);
+  const earned = useMemo(() => { const m = new Map<string, bigint>(); for (const r of ledger.value ?? []) m.set(r.settlementAssetId, (m.get(r.settlementAssetId) ?? 0n) + BigInt(r.provider_principal_units)); return m.size ? [...m] : [[CKB_ID, 0n] as [string, bigint]]; }, [ledger.value]);
   return <section className="desk-wrap" aria-label="Cases">
+    <div className="metrics">
+      <Metric label="Waiting" value={waiting} sub={waiting === 1 ? 'customer' : 'customers'} info="Requests where the customer has not started yet." />
+      <Metric label="Active" value={open - waiting} sub="in progress" />
+      <Metric label="Finished" value={done} sub={done === 1 ? 'case' : 'cases'} />
+      {(ledger.value ? earned : [[CKB_ID, null] as [string, bigint | null]]).map(([id, sum]) => <Metric key={id} tone="good" label={'Earned' + (earned.length > 1 ? ' in ' + (get(id)?.symbol ?? 'unknown asset') : '')} value={sum === null ? (ledger.error ? UNAVAILABLE : '…') : fmt(id)(String(sum))} sub="settled to you" info="Settled to your payout account. Held or pending money is not included." />)}
+    </div>
     <UpNext cases={cases} />
     {cases.length === 0 ? <div className="desk-empty"><Spot name="activity" /><b>No cases yet</b><small>When a customer picks you, their problem shows up here.</small></div> :
       <div className="desk">
@@ -41,10 +50,7 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
         {!narrow && (current ? <CaseDetail key={current.item.id} c={current} /> : <div className="desk-empty">Pick a case</div>)}
         {narrow && <Sheet open={!!current} onClose={() => setSel('')} title={current?.item.title || 'Case'}>{current && <CaseDetail c={current} bare />}</Sheet>}
       </div>}
-    <div className="earn-line">{settledBy.map(([id, sum]) => <div key={id}>{settledBy.length === 1 && id === CKB_ID && sum !== null ? <Amount value={String(sum)} className="" /> : <b className="num">{sum === null ? UNAVAILABLE : fmt(id)(String(sum))}</b>}<small>settled to you{settledBy.length > 1 ? ' in ' + (get(id)?.symbol ?? 'an unknown asset') : ''}</small></div>)}
-      <div><b className="num">{open}</b><small>{open === 1 ? 'case open' : 'cases open'}</small></div>
-      <div><b className="num">{done}</b><small>{done === 1 ? 'case finished' : 'cases finished'}</small></div></div>
-    <EarningsLedger />
+    <EarningsLedger rows={ledger.value ?? []} />
     {bySponsor.length > 1 && <div className="paid-by"><h3 aria-level={2}>Paid by</h3><ul>{bySponsor.map(([key, e]) => <li key={key}><span>{e.name}</span><small>{e.n} {e.n === 1 ? 'case' : 'cases'}</small><b className="num">{e.sum === null ? UNAVAILABLE : fmt(e.asset)(String(e.sum))}</b></li>)}</ul></div>}
   </section>;
 }
@@ -99,10 +105,8 @@ function CaseDetail({c, bare}: {c: Case; bare?: boolean}) {
 
 type Earning = {sponsor_id: string; sponsor_name: string; network: string; settlementAssetId: string; paid_agreements: number; settled_units: number; provider_principal_units: string; routing_fee_units: string; sponsor_debit_units: string};
 /** What was actually settled to this provider, from the ledger: each sponsor and asset on its own line, with the provider's principal and the routing fee shown as separate figures. */
-function EarningsLedger() {
-  const e = useFetch(() => api<Earning[]>('/commerce/provider-earnings'), [], 30000);
+function EarningsLedger({rows}: {rows: Earning[]}) {
   const {fmt, get} = useAssets();
-  const rows = e.value ?? [];
   if (!rows.length) return null;
   return <section className="panel" aria-label="Settled earnings" style={{padding: '12px 16px'}}>
     <h3 aria-level={2} style={{margin: '0 0 6px'}}>Settled earnings</h3>

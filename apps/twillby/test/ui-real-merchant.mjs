@@ -10,7 +10,7 @@ const signIn=async(p,e)=>{await p.goto(ui+'/');await p.evaluate(async([e,x])=>fe
 const F=await (await b.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'})).newPage();
 const shot=async(p,n)=>{await p.waitForTimeout(600);await p.screenshot({path:out+n+'.png',fullPage:true});};
 await signIn(F,seed.founderEmail);await F.goto(ui+'/app/organizer?tab=benefits');
-await F.getByRole('heading',{name:'Bring customers back with a benefit they earn'}).waitFor({timeout:20000});
+await F.getByRole('heading',{name:'Benefits',exact:true}).waitFor({timeout:20000});
 await F.getByRole('button',{name:/New benefit|Create the first benefit/}).first().click();
 await F.getByRole('button',{name:'Come back and use the product'}).click();
 await F.getByLabel('What customers see').fill('Visit the shop');

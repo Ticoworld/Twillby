@@ -4,10 +4,11 @@ import {ckbToShannons} from '../money.js';
 import {useAssetMoney} from './assets.js';
 import type {Activation, ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
-import {Amount, Button, Empty, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
+import {Amount, Button, Empty, ErrorPanel, Segmented, Sheet, Skeletons, kindInfo, money, receiptPath, useApp, useAction, useFetch, type Member} from './core.js';
 import {CampaignWizard} from './campaign-wizard.js';
 import {GoalPanel, InviteSheet, Recipients} from './invitations.js';
-import {activationApi} from './activation.js';
+import {activationApi, issueTitle, resolution, spentOn} from './activation.js';
+import {Metric, Status, Table} from './kit.js';
 import {Integration} from './integration.js';
 import {Benefits} from './incentives.js';
 import {ExpertDesk} from './expert-desk.js';
@@ -64,9 +65,8 @@ export function Organizer() {
     {/* Holds the place of the full page's middle block: React keeps the wizard's state by position when the first campaign appears. */}
     {null}
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;
-  const label = ORG_NAV.find(([k]) => k === tab)![1];
   return <AssetScope assetId={view?.programme.settlementAssetId}><div className="page">
-    <div className="page-head"><div><span className="eyebrow">{tab === 'overview' ? 'Campaign' : label}</span><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <p><span className={'tag ' + (view.programme.status === 'published' ? 'mint' : 'sun')}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</span> {views.length < 2 && view.programme.name}</p>}{view && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}</div><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
+    <div className="ws-head"><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <Status tone={view.programme.status === 'published' ? 'good' : 'wait'}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</Status>}{view && views.length < 2 && <span className="muted">{view.programme.name}</span>}{view && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}<Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       {tab === 'overview' && <Overview view={view} onGo={t => go('/app/organizer' + (t === 'overview' ? '' : '?tab=' + t))} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
@@ -80,12 +80,8 @@ export function Organizer() {
   </div></AssetScope>;
 }
 
-function Kpi({label, value, sub, tone, na}: {label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: 'key'; na?: boolean}) {
-  return <div className={'kpi' + (tone ? ' ' + tone : '')}><span className="kpi-l">{label}</span>{na ? <b className="kpi-v na">{value}</b> : <b className="kpi-v num">{value}</b>}{sub && <small>{sub}</small>}</div>;
-}
-
 /** The four numbers a founder checks first. Every figure is read from the server. */
-function Headline({pid, published, onGo}: {pid: string; published: boolean; onGo: (t: OrgTab) => void}) {
+function Headline({pid, published}: {pid: string; published: boolean}) {
   const b = useFetch(() => api<any>('/commerce/programmes/' + pid + '/budget'), [pid], 6000);
   const money = useAssetMoney(b.value?.settlementAssetId);
   const a = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 8000);
@@ -95,12 +91,48 @@ function Headline({pid, published, onGo}: {pid: string; published: boolean; onGo
   const customers = act?.allowances.length ?? 0, waiting = (act?.invitations ?? []).filter(i => !i.used_by && !i.revoked_at && Date.parse(i.expires_at) > Date.now()).length;
   const verified = m?.verified_milestones != null;
   const reached = m ? (verified ? m.verified_milestones : m.blockers_with_achieved_milestone) : '—';
-  return <><section className="kpis" aria-label="Campaign at a glance">
-    <Kpi tone="key" label={verified ? 'Customers activated' : 'Goals reached'} value={reached} na={!m} sub={<>{act?.milestone ? <><b>{act.milestone.definition}</b><br /></> : 'No goal set yet. '}{verified ? 'Verified by your product' : 'Confirmed by you'} · <button className="link" onClick={() => onGo('outcomes')}>See outcomes</button></>} />
-    <Kpi label="Open for new customers" value={free != null ? money(String(free)) : v ? money(v.allocation) : '—'} na={!v} sub={v ? 'not yet promised to a customer · budget ' + money(v.allocation) : undefined} />
-    <Kpi label="Customers" value={act ? customers : '—'} na={!act} sub={act ? (waiting ? waiting + (waiting === 1 ? ' invitation' : ' invitations') + ' waiting' : customers ? 'with an active allowance' : 'None invited yet') : undefined} />
-    <Kpi label="Spent on help" value={m ? money(m.programme_spent_shannons) : v ? money(v.spent) : '—'} na={!m && !v} sub={v && BigInt(v.reserved) > 0n ? money(v.reserved) + ' reserved for ongoing work' : 'Paid to experts so far'} />
-  </section></>;
+  return <section className="metrics" aria-label="Campaign at a glance">
+    <Metric tone="good" label={verified || !m ? 'Verified results' : 'Goals reached'} value={reached} na={!m} sub={m ? (verified ? 'confirmed by your product' : 'confirmed by you') : undefined} info="Customers who reached your goal. Only your product’s confirmation counts as verified." />
+    <Metric label="Available budget" value={free != null ? money(String(free)) : v ? money(v.allocation) : '—'} na={!v} sub={v ? 'of ' + money(v.allocation) : undefined} info="Budget not yet promised to any customer. Safe to put into new invitations." />
+    <Metric label="Spent on help" value={m ? money(m.programme_spent_shannons) : v ? money(v.spent) : '—'} na={!m && !v} sub={v && BigInt(v.reserved) > 0n ? money(v.reserved) + ' reserved' : 'paid to experts'} />
+    <Metric label="Customers" value={act ? customers : '—'} na={!act} sub={act ? (waiting ? waiting + (waiting === 1 ? ' invitation waiting' : ' invitations waiting') : customers ? 'with an allowance' : 'none invited yet') : undefined} />
+  </section>;
+}
+
+/** What the sponsor has to act on now, and the latest cases. Each line is a real record with its own destination. */
+function Attention({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}) {
+  const pid = view.programme.id;
+  const money = useAssetMoney(view.programme.settlementAssetId);
+  const cases = useFetch(() => activationApi.blockers(pid), [pid], 20000);
+  const budget = useFetch(() => api<any>('/commerce/programmes/' + pid + '/budget'), [pid], 20000);
+  if (!cases.value) return cases.loading ? <div className="skel" style={{height: 110}} /> : <ErrorPanel message="Cases could not be loaded right now." retry={() => { void cases.reload(); }} />;
+  const review = cases.value.filter(b => !b.verified_milestone && resolution(b).sponsor === null && b.assistance.length > 0);
+  const drafts = view.offers.filter(o => o.state === 'draft').length;
+  const down = view.offers.filter(o => o.state === 'published' && o.available === false).length;
+  const v = budget.value;
+  const short = v?.funded_liquidity != null && v.uncommitted_allocation != null && BigInt(v.funded_liquidity) < BigInt(v.uncommitted_allocation);
+  const items: [string, string, OrgTab | null][] = [
+    ...(review.length ? [[review.length + (review.length === 1 ? ' case to review' : ' cases to review'), 'Review', 'outcomes'] as [string, string, OrgTab]] : []),
+    ...(drafts ? [[drafts + (drafts === 1 ? ' service waiting for approval' : ' services waiting for approval'), 'Approve', 'experts'] as [string, string, OrgTab]] : []),
+    ...(down ? [[down + (down === 1 ? ' service is unavailable' : ' services are unavailable'), 'See experts', 'experts'] as [string, string, OrgTab]] : []),
+    ...(short ? [['Funding covers only ' + money(v.funded_liquidity) + ' of the budget left', 'Add funds', null] as [string, string, null]] : []),
+  ];
+  const recent = cases.value.slice(0, 5);
+  return <>
+    <section className="wsb" aria-label="Needs attention">
+      <div className="wsb-h"><h2>Needs attention</h2></div>
+      {items.length === 0 ? <p className="calm"><Icon name="check" size={16} fill={false} /> Nothing to do right now.</p> :
+        <ul className="todo">{items.map(([t, cta, to]) => <li key={t}><Icon name="alert" size={18} fill={false} /><span>{t}</span>
+          {to ? <Button tone="soft" small onClick={() => onGo(to)}>{cta}</Button> : <a className="btn soft small" href="#funding">{cta}</a>}</li>)}</ul>}
+    </section>
+    {recent.length > 0 && <section className="wsb">
+      <div className="wsb-h"><h2>Latest cases</h2><Button tone="line" small onClick={() => onGo('outcomes')}>All outcomes</Button></div>
+      <Table label="Latest cases" head={['Request', 'Paid', 'Result']}>{recent.map(b => { const r = resolution(b); return <tr key={b.id}>
+        <td><b>{issueTitle(b.issue)}</b><small>{b.member_display_name || 'Customer'}</small></td>
+        <td data-l="Paid" className="num">{money(String(spentOn(b)))}</td>
+        <td data-l="Result"><Status tone={b.verified_milestone || r.sponsor === 'resolved' ? 'good' : r.sponsor === 'unresolved' ? 'bad' : 'wait'}>{b.verified_milestone ? 'Verified' : r.sponsor === 'resolved' ? 'You confirmed' : r.sponsor === 'unresolved' ? 'Not resolved' : b.assistance.length ? 'Not verified' : 'No help yet'}</Status></td></tr>; })}</Table>
+    </section>}
+  </>;
 }
 
 function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}) {
@@ -112,25 +144,24 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
   const act1 = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 30000);
   const milestone = act1.value?.milestone?.definition ?? null;
   const customers = act1.value?.allowances.length ?? 0, invitations = act1.value?.invitations?.length ?? 0;
-  const next = !published ? {t: 'Activate your campaign', p: 'It is a draft. Activate it so invited customers can see the experts you approved.', go: null}
-    : !view.offers.some(o => o.state === 'published') ? {t: 'Approve an expert', p: 'Customers need someone to ask. Invite an expert, or offer a service yourself.', go: 'experts' as OrgTab}
+  const next = !published ? {t: 'Activate your campaign', p: 'It is still a draft, so customers cannot see it.', go: null}
+    : !view.offers.some(o => o.state === 'published') ? {t: 'Approve an expert', p: 'Customers need someone to ask.', go: 'experts' as OrgTab}
     : !view.offers.some(o => o.state === 'published' && o.available !== false) ? {t: 'No service can be used right now', p: (view.offers.find(o => o.state === 'published' && o.availabilityReason)?.availabilityReason ?? 'The expert’s payment route is not ready to receive in this currency yet.') + ' Customers will see these services as unavailable until it is.', go: 'experts' as OrgTab}
-    : !milestone ? {t: 'Say what counts as activated', p: 'Describe the result you want customers to reach. It is how Twillby measures whether help worked.', go: null}
-    : act1.value && customers === 0 && invitations === 0 ? {t: 'Invite your first customer', p: 'Create an invitation with an allowance. They sign in and can ask an expert straight away.', go: null}
+    : !milestone ? {t: 'Set your goal', p: 'What should customers be able to do after help?', go: null}
+    : act1.value && customers === 0 && invitations === 0 ? {t: 'Invite your first customer', p: 'They can ask an expert as soon as they accept.', go: null}
     : null;
   return <div className="col" style={{gap: 22}}>
     {next && <div className="next-step" role="note"><div><b>{next.t}</b><p>{next.p}</p></div>
       {!published ? <Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign live.'); })}>Activate campaign</Button>
         : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>Go to experts</Button>
         : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
-    <Headline pid={pid} published={published} onGo={onGo} />
-    <div className="trio two">
-      {published && <div className="panel col"><h2>Invite a customer</h2><p className="muted" style={{margin: 0}}>They get a private link and pay nothing.</p>
-        <div className="row wrap"><Button tone="primary" onClick={() => setInvite(true)} disabled={!milestone}><Icon name="link" size={18} fill={false} />Invite a customer</Button>{!milestone && <small className="muted">Set what counts as success first.</small>}</div></div>}
-      {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 130}} aria-hidden="true" />}
-    </div>
+    {published && milestone && !(next && !next.go) && <div className="wsb-h" style={{justifyContent: 'flex-end'}}><Button tone="primary" small onClick={() => setInvite(true)}><Icon name="link" size={16} fill={false} />Invite a customer</Button></div>}
+    <Headline pid={pid} published={published} />
+    <Attention view={view} onGo={onGo} />
+    {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 90}} aria-hidden="true" />}
+    <div id="funding" />
     <div className="bench two">
-      <Budget key={pid} id={pid} />
+      <Budget key={pid} id={pid} quiet />
       <div className="col" style={{gap: 18}}>
         <FundingPanel communityId={view.community.id} programmeId={pid} assetId={view.programme.settlementAssetId} />
         <details className="panel more manage"><summary>Manage funding</summary><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></details>
@@ -170,11 +201,9 @@ function InviteExpert({view}: {view: ProgrammeView}) {
   const [busy, act] = useAction(run);
   const [url, setUrl] = useState('');
   const make = () => act(async () => { const r = await api<{token: string}>('/programmes/' + view.programme.id + '/invitations', 'POST', {}); setUrl(new URL('/app/join/' + r.token + '?as=expert', location.origin).href); });
-  return <div className="panel col"><h2>Invite an expert</h2>
-    <ol className="small muted" style={{margin: 0, paddingLeft: 18, display: 'grid', gap: 4}}><li>Send them a private link (valid for 7 days).</li><li>They sign up and set up an expert profile.</li><li>They publish a service. It appears here for your approval.</li></ol>
-    {url ? <div className="row"><input className="input" readOnly value={url} onFocus={e => e.currentTarget.select()} aria-label="Expert invitation link" /><Button tone="primary" small onClick={() => { void navigator.clipboard?.writeText(url); toast('Link copied'); }}><Icon name="copy" size={16} fill={false} />Copy</Button></div>
-      : <div><Button tone="soft" small busy={busy} disabled={view.programme.status !== 'published'} onClick={() => void make()}>Create expert link</Button></div>}
-    {view.programme.status !== 'published' && <small className="muted">Activate the campaign first.</small>}
+  return <div className="panel expert-invite"><div className="grow"><h2>Invite an expert</h2><p className="small muted">They publish a service and you approve it. The link lasts 7 days.</p>{view.programme.status !== 'published' && <small className="muted">Activate the campaign first.</small>}</div>
+    {url ? <div className="row" style={{flex: '1 1 260px'}}><input className="input" readOnly value={url} onFocus={e => e.currentTarget.select()} aria-label="Expert invitation link" /><Button tone="primary" small onClick={() => { void navigator.clipboard?.writeText(url); toast('Link copied'); }}><Icon name="copy" size={16} fill={false} />Copy</Button></div>
+      : <Button tone="soft" small busy={busy} disabled={view.programme.status !== 'published'} onClick={() => void make()}>Create expert link</Button>}
   </div>;
 }
 
@@ -183,11 +212,20 @@ function OrgOffers({view}: {view: ProgrammeView}) {
   const money = useAssetMoney(view.programme.settlementAssetId);
   const [busy, act] = useAction(run);
   const drafts = view.offers.filter(o => o.state === 'draft'), live = view.offers.filter(o => o.state === 'published');
+  const services = (list: typeof view.offers, pending: boolean) => <Table label={pending ? 'Services waiting for approval' : 'Approved services'} head={['Service', 'Expert', 'Price', 'Status']}>
+    {list.map(o => <tr key={o.id}>
+      <td>{pending ? <b>{o.title}</b> : <a className="rowlink" href={'/app/communities/' + view.community.id + '/programmes/' + view.programme.id + '/services/' + o.id}>{o.title}</a>}<small>{kindInfo[o.kind].label}</small>
+        <details className="sp-terms"><summary>Terms</summary><p>{priceTerms(o, money)} {releaseRule(o)}</p></details></td>
+      <td data-l="Expert">{o.host}</td>
+      <td data-l="Price" className="num">{money(o.rateUnits ?? o.rate_shannons)}{o.kind === 'session' ? ' / ' + o.unit_seconds + ' s' : ''}</td>
+      <td data-l="Status">{pending ? <Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api('/commerce/offers/' + o.id + '/publish', 'POST', {}); await refresh(); })}>Approve and publish</Button>
+        : <Status tone={o.available === false ? 'bad' : 'good'}>{o.available === false ? 'Unavailable' : 'Live'}</Status>}</td></tr>)}
+  </Table>;
   if (!view.offers.length) return <div className="col" style={{gap: 18}}><Empty spot="community" title="Choose who helps your customers"><p>Experts publish services to your campaign and you approve them. Invite the people you trust, or offer a service yourself from the expert desk.</p><a className="btn soft" href="/app/provider">Offer a service myself</a></Empty><InviteExpert view={view} /></div>;
   return <div className="col" style={{gap: 18}}>
     <InviteExpert view={view} />
-    {drafts.length > 0 && <div className="panel"><h2>Waiting for your approval</h2><div className="list">{drafts.map(o => <div className="item" key={o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {o.host}</small><small>{priceTerms(o, money)} {releaseRule(o)}</small></span><Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api('/commerce/offers/' + o.id + '/publish', 'POST', {}); await refresh(); })}>Approve and publish</Button></div>)}</div></div>}
-    <div className="panel"><h2>Approved</h2>{live.length ? <div className="list">{live.map(o => <a className="item" key={o.id} href={'/app/communities/' + view.community.id + '/programmes/' + view.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {o.host}</small><small>{priceTerms(o, money)} {releaseRule(o)}</small></span></a>)}</div> : <p className="muted">None published yet.</p>}</div>
+    {drafts.length > 0 && <section className="wsb"><div className="wsb-h"><h2>Waiting for your approval</h2></div>{services(drafts, true)}</section>}
+    <section className="wsb"><div className="wsb-h"><h2>Approved</h2></div>{live.length ? services(live, false) : <p className="muted">None yet.</p>}</section>
   </div>;
 }
 
@@ -203,17 +241,17 @@ function Rewards({view}: {view: ProgrammeView}) {
   return <div className="cockpit">
     <div className="col" style={{gap: 14}}>
       <div className="row between"><h2>Paid contributions</h2><Button tone="primary" small onClick={() => setOpen(true)}><Icon name="plus" size={16} fill={false} />New task</Button></div>
-      {!view.tasks.length ? <Empty spot="earnings" title="No tasks yet"><p>Create a task with a reward. Publishing reserves its maximum budget from the programme.</p></Empty> : view.tasks.map(t => <div className="panel" key={t.id}>
-        <div className="row wrap between"><div><span className={'tag ' + (t.state === 'published' ? 'mint' : '')}>{t.state}</span> <span className="small faint">{t.approved_awards}/{t.max_awards} awards · {t.submission_count} submissions</span><h3 style={{marginTop: 6}}>{t.title}</h3></div><span className="num" style={{fontSize: '1.2rem'}}>{money(t.reward_each)}</span></div>
+      {!view.tasks.length ? <Empty spot="earnings" title="No tasks yet"><p>Publishing a task reserves its full reward budget.</p></Empty> : view.tasks.map(t => <div className="panel" key={t.id}>
+        <div className="row wrap between"><div><Status tone={t.state === 'published' ? 'good' : t.state === 'draft' ? 'wait' : 'off'}>{t.state === 'published' ? 'Open' : t.state === 'draft' ? 'Draft' : 'Closed'}</Status> <span className="small faint">{t.approved_awards}/{t.max_awards} awards · {t.submission_count} submissions</span><h3 style={{marginTop: 6}}>{t.title}</h3></div><span className="num" style={{fontSize: '1.2rem'}}>{money(t.reward_each)}</span></div>
         <p className="muted small" style={{margin: '6px 0 12px'}}>{t.description}</p>
         <div className="row wrap">
           {t.state === 'draft' && <Button tone="primary" small disabled={!ready} busy={busy} onClick={() => void act(async () => { await api('/tasks/' + t.id + '/publish', 'POST', {}); await refresh(); })}>{ready ? 'Publish and reserve budget' : 'Publish the programme first'}</Button>}
           {t.state === 'published' && <><Button tone="soft" small onClick={() => setReviewing(t.id)}>Review submissions</Button><Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/tasks/' + t.id + '/close', 'POST', {}); await refresh(); })}>Close task</Button></>}
         </div></div>)}
     </div>
-    <div className="panel"><h2>Submissions</h2>{!reviewing ? <p className="muted small">Choose "Review submissions" on a published task.</p> : subs.loading ? <Skeletons rows={2} h={80} /> : !(subs.value ?? []).length ? <p className="muted small">No submissions to review.</p> : <div className="col">{subs.value!.map(s => <div className="panel flat" key={s.id}><b>{s.display_name}</b> <span className="tag">{s.state}</span><p className="small" style={{margin: '8px 0', whiteSpace: 'pre-wrap'}}>{s.contribution}</p>
+    {reviewing && <div className="panel"><h2>Submissions</h2>{subs.loading ? <Skeletons rows={2} h={80} /> : !(subs.value ?? []).length ? <p className="muted small">No submissions to review.</p> : <div className="col">{subs.value!.map(s => <div className="panel flat" key={s.id}><b>{s.display_name}</b> <span className="tag">{s.state}</span><p className="small" style={{margin: '8px 0', whiteSpace: 'pre-wrap'}}>{s.contribution}</p>
       {s.state === 'submitted' && <div className="row wrap"><Button tone="mint" small busy={busy} onClick={() => void act(async () => { await api('/task-submissions/' + s.id + '/review', 'POST', {decision: 'approve'}); await subs.reload(); await refresh(); })}>Approve reward</Button><Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/task-submissions/' + s.id + '/review', 'POST', {decision: 'reject'}); await subs.reload(); await refresh(); })}>Reject</Button></div>}
-      {s.reward_state === 'approved_unpaid' && <p className="tiny faint">Approved, unpaid. Not spendable until it settles.</p>}</div>)}</div>}</div>
+      {s.reward_state === 'approved_unpaid' && <p className="tiny faint">Approved, unpaid. Not spendable until it settles.</p>}</div>)}</div>}</div>}
     <Sheet open={open} onClose={() => setOpen(false)} title="Create a funded task">
       <form className="form" onSubmit={e => { const v = form(e); void act(async () => { await api('/programmes/' + view.programme.id + '/tasks', 'POST', {title: v.title, description: v.description, rewardEach: ckbToShannons(v.rewardEach), maxAwards: Number(v.maxAwards), closesAt: v.closesAt || undefined}); await refresh(); setOpen(false); toast('Task draft created.'); }); }}>
         <label className="field">Title<input name="title" maxLength={120} required /></label>
@@ -273,12 +311,12 @@ function Readiness({profiles}: {profiles: {id: string; name: string; assets?: Pr
 /** First run for an independent expert: what happens, in order, and what to do now. */
 function ExpertStart() {
   return <section className="panel" aria-label="Get set up">
-    <h2 style={{margin: '0 0 4px'}}>Get paid to help customers succeed</h2>
-    <p className="muted" style={{margin: '0 0 18px'}}>Organizations fund your help for their customers, from a first success to getting unstuck. You are paid to your own payout account for delivered work.</p>
+    <h2 style={{margin: '0 0 4px'}}>Get paid to help customers</h2>
+    <p className="muted" style={{margin: '0 0 18px'}}>Businesses pay you for work you deliver to their customers.</p>
     <ol className="setup">
-      <li><div className="setup-n">1</div><div className="setup-b"><h3>Add where you get paid</h3><p className="small muted">Link the Fiber account that receives your earnings. To prove it is yours you sign a small test invoice in Payouts. You never pay it.</p><a className="btn primary small" href="/app/wallet?for=payout">Add payout account</a></div></li>
-      <li><div className="setup-n">2</div><div className="setup-b"><h3>Describe what you offer</h3><p className="small muted">A live session, a written review or a guide. Say what the customer receives and set your price. Available once your payout account is verified and its service connection is approved.</p></div></li>
-      <li><div className="setup-n">3</div><div className="setup-b"><h3>A sponsor approves it</h3><p className="small muted">Approved services are offered to the sponsor&apos;s customers, and their problems arrive here. If a sponsor invited you, open their invitation link first.</p></div></li>
+      <li><div className="setup-n">1</div><div className="setup-b"><h3>Add a payout account</h3><p className="small muted">You sign a small test invoice to prove it is yours. You never pay it.</p><a className="btn primary small" href="/app/wallet?for=payout">Add payout account</a></div></li>
+      <li><div className="setup-n">2</div><div className="setup-b"><h3>Create a service</h3><p className="small muted">A live session, a review or a guide, at your price.</p></div></li>
+      <li><div className="setup-n">3</div><div className="setup-b"><h3>A business approves it</h3><p className="small muted">Then their customers can ask for you. Have an invitation link? Open it first.</p></div></li>
     </ol>
   </section>;
 }

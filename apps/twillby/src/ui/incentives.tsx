@@ -94,9 +94,8 @@ export function Benefits({view}: {view: ProgrammeView}) {
   const back = () => { setPanel({k: 'home'}); reloadAll(); };
 
   return <div className="integ">
-    <header className="integ-h"><span className="eyebrow">Customer benefits</span><h2>Bring customers back with a benefit they earn</h2>
-      <p className="muted">Pick what a customer does, such as a purchase, a visit or a referral. When they have done it enough times, they unlock help paid for by you.</p>
-      <p className="small" style={{margin: 0}}>Paid in <b>{asset.symbol}</b>, the asset of this campaign's budget. Every benefit, service and payment in this campaign uses it.</p><AssetNote asset={asset} /></header>
+    <header className="integ-h"><h2>Benefits</h2>
+      <p className="muted">Customers come back and earn help you pay for. Paid in <b>{asset.symbol}</b>.</p><AssetNote asset={asset} /></header>
 
     {panel.k === 'new' && <NewBenefit key={panel.repeat?.id ?? 'new'} {...{view, offers, fee, room, business, path, asset}} repeat={panel.repeat} onCancel={back}
       onMade={(cycle) => { reloadAll(); setPanel(cycle.confirmationMode === 'merchant' ? {k: 'share', cycle} : {k: 'code', cycle, secret: cycle.secret}); }} copy={copy} />}
@@ -108,12 +107,12 @@ export function Benefits({view}: {view: ProgrammeView}) {
 
     {panel.k === 'home' && <>
       <div className="row wrap" style={{gap: 10}}>
-        <Button tone="primary" onClick={() => setPanel({k: 'new'})}><Icon name="plus" size={18} fill={false} />New benefit</Button>
+        {list.length > 0 && <Button tone="primary" onClick={() => setPanel({k: 'new'})}><Icon name="plus" size={18} fill={false} />New benefit</Button>}
         {openMerchant.length > 0 && <Button tone="soft" onClick={() => setPanel({k: 'confirm'})}>Confirm a visit</Button>}
       </div>
       {server.error && <p role="alert" className="notice warn"><Icon name="alert" size={20} /><span>Your benefits could not be loaded. <button className="link" onClick={() => void server.reload()}>Retry</button></span></p>}
       {server.loading && !server.value && <div className="skel" style={{height: 160}} />}
-      {server.value && !list.length && <section className="mcard"><h3>Start with one simple benefit</h3><p className="muted" style={{margin: 0}}>For example: after 5 visits, a customer unlocks help worth a few CKB. You choose what counts and how many customers can earn it. You pay only for services customers actually use.</p>
+      {server.value && !list.length && <section className="mcard"><h3>No benefits yet</h3><p className="muted" style={{margin: 0}}>Example: 5 visits unlock help. You pay only for what customers use.</p>
         <div><Button tone="primary" onClick={() => setPanel({k: 'new'})}>Create the first benefit</Button></div></section>}
       {list.length > 0 && <div className="mstats mcard" aria-label="All benefits"><div><b>{totals.customers}</b><small>customers started</small></div><div><b>{totals.unlocked}</b><small>benefits unlocked</small></div><div><b className="num">{money(String(totals.spent))}</b><small>spent so far</small></div><div><b className="num">{room !== null ? money(String(room > 0n ? room : 0n)) : '—'}</b><small>budget still free</small></div></div>}
       {(() => {

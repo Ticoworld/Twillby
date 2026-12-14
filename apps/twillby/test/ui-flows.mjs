@@ -30,7 +30,7 @@ const flows = {
     await p.getByRole('button', {name: 'Continue'}).click();
     await p.getByRole('button', {name: 'Open campaign'}).click();
     await p.getByRole('heading', {name: 'Your campaign is open'}).waitFor({timeout: 8000});
-    await p.getByText('Invite an expert').first().waitFor();
+    await p.getByText('Invite an expert').filter({visible: true}).first().waitFor();
     await s('live');
   },
   async 'invite-customer'(p, s) {
@@ -47,7 +47,7 @@ const flows = {
   async integration(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
     await p.getByRole('link', {name: 'Product'}).click();
-    await p.getByRole('heading', {name: 'Offer sponsored help where customers get stuck'}).waitFor();
+    await p.getByRole('heading', {name: 'Add help to your product'}).waitFor();
     await s('setup');
     await p.getByLabel(/Per request/).fill('20');
     await p.getByRole('button', {name: 'Create key'}).click();
@@ -60,7 +60,7 @@ const flows = {
     await p.getByRole('button', {name: 'Redirect the customer'}).click();
     await p.getByRole('button', {name: 'Accept and describe my problem'}).waitFor(); await s('demo');
     await p.getByRole('button', {name: 'Revoke'}).first().click();
-    await p.getByText('Revoked').first().waitFor();
+    await p.getByText('Revoked', {exact: true}).first().waitFor();
   },
   async 'invite-expert'(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
@@ -143,9 +143,9 @@ const flows = {
   async report(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);
     await p.getByRole('link', {name: 'Outcomes'}).click();
-    await p.getByText('Verified outcomes').first().waitFor();
+    await p.getByText('Verified results').first().waitFor();
     await p.getByText('Sponsor confirmed').first().waitFor();
-    await p.getByText('Time to activation').waitFor(); await p.getByText('Where the money went', {exact: true}).click(); await p.getByRole('region', {name: 'Where your budget went'}).waitFor(); await p.getByText('in sponsored service spend').waitFor(); await s('report');
+    await p.getByText('Time to verified result').waitFor(); await p.getByText('Where the money went', {exact: true}).click(); await p.getByRole('region', {name: 'Where your budget went'}).waitFor(); await p.getByText('in sponsored service spend').waitFor(); await s('report');
     await p.getByRole('button', {name: 'To review', exact: true}).click();
     await p.getByRole('button', {name: /Deploy fails on build step/}).click();
     await p.getByText('Has not reported yet').or(p.getByText('Says it is resolved')).first().waitFor();
@@ -245,7 +245,7 @@ const flows = {
   },
   async 'benefit-founder'(p, s) {
     await p.goto(`${origin}/app/organizer?tab=benefits&fixture=organizer`);
-    await p.getByRole('heading', {name: 'Bring customers back with a benefit they earn'}).waitFor();
+    await p.getByRole('heading', {name: 'Benefits', exact: true}).waitFor();
     await p.getByRole('button', {name: 'Create the first benefit'}).click();
     await p.getByRole('button', {name: 'Come back and use the product'}).click();
     await p.getByLabel('How many times').fill('3');

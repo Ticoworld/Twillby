@@ -91,12 +91,12 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
         await api('/member/account/connect', 'POST', {challengeId: proof.id, invoice: invoice.invoice});
         await api('/member/account/refresh', 'POST', {}); await reload(); notify('External account control and receiving liquidity verified.');
       }); }}>
-        <label className="field">Session authorization<input name="authorization" type="password" autoComplete="off" required /><small>Local devnet connector. It stays in this tab and the connector, and permits one approved 1 CKB purchase with zero routing fee.</small></label>
+        <label className="field">Session authorization<input name="authorization" type="password" autoComplete="off" required /><small>For the local devnet connector. Stays in this tab. Allows one approved 1 CKB purchase, no routing fee.</small></label>
         <Button tone="primary" busy={busy}>Connect local account</Button>
         {linkErr && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>{linkErr}</span></p>}
       </form>
       <Button tone="line" small style={{marginTop: 10}} onClick={() => guard(async () => { await externalWallet('/account'); await api('/member/account/refresh', 'POST', {}); await reload(); notify('Existing external session restored.'); })}>Check existing session</Button>
-      <p className="small muted" style={{marginTop: 10}}>You control this account through your own Fiber wallet or node. Its operator controls signing, backup and withdrawal; Twillby never receives its private keys.</p>
+      <p className="small muted" style={{marginTop: 10}}>Your wallet or node signs, backs up and withdraws. Twillby never receives your private keys.</p>
       <details style={{marginTop: 8}}><summary className="link small" style={{cursor: 'pointer'}}>Connect another wallet manually</summary>
         <form className="form" style={{marginTop: 10}} onSubmit={e => { const v = form(e); void act(async () => setChallenge(await api('/member/account/challenges', 'POST', {publicKey: v.publicKey}))); }}>
           <label className="field">External Fiber public key<input name="publicKey" pattern="(02|03)[0-9a-fA-F]{64}" required /></label><Button tone="soft" small>Create control challenge</Button></form>
@@ -237,7 +237,7 @@ export function ProviderEnroll({run, refresh, open, label = 'Enroll as a provide
 }
 
 /* Live programme allocation: exact ledger values; only the drawing uses bounded proportions. */
-export function Budget({id}: {id: string}) {
+export function Budget({id, quiet}: {id: string; quiet?: boolean}) {
   const b = useFetch(() => api<any>('/commerce/programmes/' + id + '/budget'), [id], 3000);
   const money = useAssetMoney(b.value?.settlementAssetId);
   if (!b.value) return b.loading ? <div className="skel" style={{height: 150}} /> : null;
@@ -251,13 +251,13 @@ export function Budget({id}: {id: string}) {
     {v.uncommitted_allocation != null && (() => {
       const promised = BigInt(v.unreserved_permissions ?? '0'), uncommitted = BigInt(v.uncommitted_allocation), free = uncommitted > promised ? uncommitted - promised : 0n;
       if (v.unreserved_permissions == null) return null;
-      const rows: [string, string, string][] = [['Promised to customers', v.unreserved_permissions, 'Allowances not spent yet'], ['Open for new customers', String(free), 'Safe to put into new invitations']];
+      const rows: [string, string, string][] = [['Promised to customers', v.unreserved_permissions, 'Not spent yet'], ['Available budget', String(free), 'For new invitations']];
       return <dl className="breakdown" style={{marginTop: 14}}>{rows.map(([k, val, hint]) => <div key={k}><dt>{k}{hint && <small>{hint}</small>}</dt><dd className="num">{money(val)}</dd></div>)}</dl>;
     })()}
-    {v.funded_liquidity != null && v.uncommitted_allocation != null && BigInt(v.funded_liquidity) < BigInt(v.uncommitted_allocation) && <p className="notice" role="status" style={{marginTop: 12}}>Your funding account can cover {money(v.funded_liquidity)} right now, less than the budget left. Add funds before inviting more customers.</p>}
+    {!quiet && v.funded_liquidity != null && v.uncommitted_allocation != null && BigInt(v.funded_liquidity) < BigInt(v.uncommitted_allocation) && <p className="notice" role="status" style={{marginTop: 12}}>Your funding account can cover {money(v.funded_liquidity)} right now, less than the budget left. Add funds before inviting more customers.</p>}
     {'chainCapacity' in v && v.settlementAssetId !== 'CKB' && <p className="small muted" style={{marginTop: 12}}>Channel collateral (CKB the account keeps for payments): {v.chainCapacity == null ? 'not observed yet' : formatUnits(v.chainCapacity, CKB)}.</p>}
     {v.outstanding_reward_shannons != null && BigInt(v.outstanding_reward_shannons) > 0n && <p className="notice" style={{marginTop: 12}}><b>{money(v.outstanding_reward_shannons)}</b> in approved rewards not yet paid out.</p>}
-    <p className="tiny faint" style={{marginTop: 12}}>The budget is your spending limit. Each payment also checks that your funding account can cover it. Customers who pay from their own account do not use it.</p>
+    <p className="tiny faint" style={{marginTop: 12}}>This is a spending limit. Your funding account must also cover each payment.</p>
     {!!v.recent?.length && <details className="more" style={{marginTop: 12}}><summary>Recent payments</summary>{v.recent.map((r: any) => <div className="item" key={r.id}><span className="grow">{r.label}<br /><small>{new Date(r.at).toLocaleString()}</small></span><b className="num">{money(r.amount)}</b></div>)}</details>}
   </div>;
 }

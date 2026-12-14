@@ -78,7 +78,7 @@ export function MyPasses({compact}: {compact?: boolean}) {
   const sorted = [...items].sort((a, b) => rank(a.status) - rank(b.status));
   const shown = compact ? sorted.slice(0, 3) : sorted;
   return <section className="section passes" aria-label="Your passes" style={compact ? {marginTop: 0} : undefined}>
-    <header><h2>{compact ? 'Your benefits' : 'Your passes'}</h2>{compact && items.length > 3 && <a href="/app/benefits">See all {items.length}</a>}</header>
+    <header>{compact && <h2>Your benefits</h2>}{compact && items.length > 3 && <a href="/app/benefits">See all {items.length}</a>}</header>
     {error && !items.length && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>Your passes could not be loaded. Check your connection and reopen this page.</span></p>}
     {shown.map(({pass, status}) => <PassCard key={pass.passId} pass={pass} status={status} open={() => go('/app/benefit/' + pass.cycleId)} />)}
   </section>;
@@ -86,7 +86,7 @@ export function MyPasses({compact}: {compact?: boolean}) {
 
 export function PassesPage() {
   const {items} = usePasses(15000);
-  return <div className="page narrow"><div className="page-head"><div><h1>Your passes</h1><p className="muted">Earn progress with each business. Benefits you unlock are paid for by them.</p></div></div>
+  return <div className="page narrow"><div className="page-head"><div><h1>Your passes</h1><p className="muted">Each business pays for the benefits you unlock.</p></div></div>
     {items && !items.length ? <Empty spot="search" title="No passes yet"><p>When a business gives you a link or code to join its programme, your pass is kept here.</p></Empty> : <MyPasses />}</div>;
 }
 

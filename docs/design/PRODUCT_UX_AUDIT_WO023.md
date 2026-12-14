@@ -135,3 +135,16 @@ Customers can now ask for an expert before the check exists (wallet, funding, ch
 Positioning chosen here, for the owner to confirm: lead with rescuing stuck customers; welcome and retention benefits are secondary.
 
 Not covered: benefits, product integration, experts and customers tabs, payouts and expert enrolment keep their previous layouts. Light theme was not reviewed on the redesigned screens. No human testing.
+
+## TW-WO-024: final design pass
+
+- **Customer help:** each service is one row (what, who, how long, who pays, action). Full terms open on demand. The receipt is three statuses: delivered, payment, result. A funding problem shared by several services is stated once.
+- **Business:** overview is numbers, items needing attention and latest cases. Outcomes is metric cards, a progress chart and a filterable case table; how each number is calculated sits behind its info button. Customers and Experts are tables.
+- **Expert:** waiting, active, finished and earned come first. "Earned" now reads the settlement ledger (what reached the expert), not case totals that include routing fees.
+- **Phones:** numbers sit two to a row, all seven business destinations fit the bottom bar, tables become labelled cards.
+- **Renamed:** "Time to activation" is "Time to verified result", "Cost per activation" is "Cost per verified result", "Open for new customers" is "Available budget", "What counts as success" is "Goal".
+- **Chart rule:** "Delivered" counts cases with a handover or settled paid work, the same rule the case table uses.
+
+Checks on fixture data: typecheck, 90 unit tests, 13 Receive-ready tests, build, 78 browser journeys, tour transition and tour accessibility, and an axe WCAG A/AA scan of every captured screen in dark and light at desktop and phone width (the test-only fixture banner is excluded). Not run here: the real-API and real-Fiber scripts. No independent human validation.
+
+Before and after images: `docs/evidence/screenshots/wo024/`.
