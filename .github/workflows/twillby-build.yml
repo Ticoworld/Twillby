@@ -1,5 +1,8 @@
 name: Twillby build and tests
 on:
+  push:
+    branches:
+      - codex/wo-026-release-candidate
   pull_request:
     paths:
       - 'apps/twillby/**'
