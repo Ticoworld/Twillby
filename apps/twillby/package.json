@@ -19,6 +19,7 @@
     "test:browser": "node test/browser-qualification.mjs",
     "qualify:sponsored:devnet": "node test/qualify-sponsored-devnet.mjs",
     "try": "npm run build && node test/try-local.mjs",
+    "try:portable": "npm run build && node test/try-local.mjs --portable",
     "dev:fixtures": "node test/dev-fixtures.mjs"
   },
   "dependencies": {

@@ -1,0 +1,28 @@
+name: Twillby build and tests
+on:
+  pull_request:
+    paths:
+      - 'apps/twillby/**'
+      - 'examples/**'
+      - 'packages/fiber-browser/**'
+      - '.github/workflows/twillby-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+          cache: npm
+          cache-dependency-path: apps/twillby/package-lock.json
+      - working-directory: apps/twillby
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - run: node --test examples/sponsor-relay/server.test.mjs examples/receive-ready/web.test.mjs examples/receive-ready/verifier.test.mjs

@@ -11,11 +11,12 @@ const additional=process.env.TWILLBY_ASSET_REVIEW_CONFIG
  ?JSON.parse(readFileSync(process.env.TWILLBY_ASSET_REVIEW_CONFIG,'utf8')):undefined;
 const demo=process.env.TWILLBY_LOCAL_PRODUCT_FIXTURE==='1';
 const frontend=demo&&process.env.TWILLBY_FRONTEND_REVIEW==='1';
-const database=frontend?'twillby_frontend_review_test':demo?'twillby_product_review_test':'twillby_activation_test';
-if(process.env.PGDATABASE!==database||process.env.PGHOST!=='127.0.0.1'||process.env.PGPORT!=='55440'||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable local database required');
+const portable=demo&&process.env.TWILLBY_PORTABLE_REVIEW==='1';
+const database=portable?'twillby_submission_review_test':frontend?'twillby_frontend_review_test':demo?'twillby_product_review_test':'twillby_activation_test';
+if(process.env.PGDATABASE!==database||process.env.PGHOST!=='127.0.0.1'||process.env.PGPORT!==(portable?'55446':'55440')||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Disposable local database required');
 if(additional&&!frontend)throw Error('Asset review must use the isolated frontend database');
-const appPort=frontend?18963:demo?18962:18961;
-const providerPort=frontend?19995:demo?19997:19998,dedicatedPort=frontend?19994:19996;
+const appPort=portable?18966:frontend?18963:demo?18962:18961;
+const providerPort=portable?19987:frontend?19995:demo?19997:19998,dedicatedPort=portable?19986:frontend?19994:19996;
 const mode=demo?'explicit-pudge-only':'explicit-devnet-only';
 const network=demo?'pudge-testnet':'isolated-devnet';
 const options=demo?{capacity:'2000000000000',rate:'500000000',reviewSeconds:300}:{};

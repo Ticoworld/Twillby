@@ -55,9 +55,13 @@ export class CommunityTreasuries{
   const provider=process.env.TWILLBY_TESTNET_GRANT_PROVIDER??'';
   if(!/^(02|03)[a-f0-9]{64}$/.test(provider)||
     !this.routes.some(r=>r.id===routeId&&!r.rewardOnly&&!r.claimByVerifiedSigner&&(r.assetId??'CKB')==='CKB'))throw Error('Invalid testnet funding configuration');
-  const simulated=process.env.NODE_ENV==='test'&&process.env.TWILLBY_TEST_DATABASE==='1'&&
-   ['twillby_product_review_test','twillby_frontend_review_test'].includes(process.env.PGDATABASE??'')&&process.env.PGHOST==='127.0.0.1'&&
-   process.env.PGPORT==='55440'&&process.env.TWILLBY_LOCAL_PRODUCT_FIXTURE==='1';
+  const legacyReviewDatabase = process.env.PGPORT === '55440' &&
+    ['twillby_product_review_test', 'twillby_frontend_review_test'].includes(process.env.PGDATABASE ?? '');
+  const portableReviewDatabase = process.env.PGPORT === '55446' &&
+    process.env.PGDATABASE === 'twillby_submission_review_test' && process.env.TWILLBY_PORTABLE_REVIEW === '1';
+  const simulated = process.env.NODE_ENV === 'test' && process.env.TWILLBY_TEST_DATABASE === '1' &&
+    process.env.PGHOST === '127.0.0.1' && process.env.TWILLBY_LOCAL_PRODUCT_FIXTURE === '1' &&
+    (legacyReviewDatabase || portableReviewDatabase);
   if(simulated)return {routeId,provider,perFounder:100_000_000_000n,total:2_000_000_000_000n,
    custody:'Shared simulated test funds for one local campaign.'};
   return {routeId,provider,perFounder:500000n,total:10000000n,custody:grantCustody};
