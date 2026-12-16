@@ -162,6 +162,7 @@ test('a sponsor backend issues an idempotent handoff under fixed campaign limits
   assert.equal((await activationAccess(f.pool,f.organizer,f.programme)).allowances[0].return_url,null);
   assert.deepEqual(await sponsorHandoff(f.pool,integration.secret,requestKey,true),{
    accepted:true,closed:false,spent_shannons:'0',paid_agreements:0,confirmed_resolution:false,
+   settlement_asset:{id:'CKB',symbol:'CKB',decimals:8},
   });
   await revokeSponsorIntegration(f.pool,f.organizer,f.programme,integration.id);
   await assert.rejects(sponsorHandoff(f.pool,integration.secret,requestKey),/credential/);

@@ -26,7 +26,7 @@ npm ci
 npm run try:portable
 ```
 
-Open the local origin printed by the launcher at [127.0.0.1:18966](http://127.0.0.1:18966). In separate browser profiles, use the printed sample customer and expert accounts. Open the sponsored case, request a review, deliver it from Expert Desk and return to the customer tab. The sandbox seeds both a shared and a dedicated sponsor. It stores application data in the two local databases and simulates Fiber transport and media usage. Stop the launcher with Ctrl+C.
+Open the local origin printed by the launcher at [127.0.0.1:18966](http://127.0.0.1:18966). In separate browser profiles, use the printed sample customer and expert accounts. Open the sponsored case, request a review, deliver it from Expert Desk and accept the delivery from the customer tab. The sandbox seeds both a shared and a dedicated sponsor. It stores application data in the two local databases and simulates Fiber transport and media usage. Stop the launcher with Ctrl+C.
 
 For real Pudge operation, see the [operations index](docs/operations/CURRENT_STATE.md) and the [Receive-ready deployment record](docs/operations/TW-WO-022-STAGING.md). Pudge requires admitted funded routes and provider identities, scoped RPC credentials, PostgreSQL, private configuration and HTTPS/WSS for browser use. Paired sessions additionally require LiveKit. Mainnet and production custody are outside this release.
 
