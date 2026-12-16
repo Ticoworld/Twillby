@@ -4,7 +4,7 @@ import type {UdtSettlementAsset} from './settlement-assets.js';
 import type {Pool} from 'pg';
 import type {CommercialReceipt} from './commerce-engine.js';
 import {PreimageVault} from './preimage-vault.js';
-import {commercialInvoicePolicy,reviewDeadline} from './review-policy.js';
+import {commercialInvoicePolicy,reviewDeadline,REVIEW_POLICY} from './review-policy.js';
 import {isUnresolvedFiberTlc} from './fiber-tlc-state.js';
 
 type Rpc=(method:string,params:unknown[])=>Promise<any>;
@@ -28,7 +28,7 @@ export class CommercialProviderService {
   return (await this.pool.query('INSERT INTO provider_digital_resources(id,host_identity,title,markdown,digest) VALUES($1,$2,$3,$4,$5) RETURNING id,title,digest',[id,host,title,markdown,hash(markdown)])).rows[0];
  }
  async agreement(input:any){
-  if(!uuid(input?.id)||!uuid(input.hostIdentity)||!uuid(input.memberIdentity)||!['session','review','resource'].includes(input.kind)||!['requester','organizer','provider_checker','product_verifier'].includes(input.authority)||!/^\d{1,19}$/.test(input.rate)||BigInt(input.rate)<=0n||!Number.isInteger(input.unitSeconds)||input.unitSeconds<5||input.unitSeconds>300||!Number.isInteger(input.maxUnits)||input.maxUnits<1||input.maxUnits>240||!Number.isInteger(input.reviewSeconds)||input.reviewSeconds<15||input.reviewSeconds>300||!Array.isArray(input.requirements)||input.requirements.length>12)throw Error('Invalid service agreement');
+  if(!uuid(input?.id)||!uuid(input.hostIdentity)||!uuid(input.memberIdentity)||!['session','review','resource'].includes(input.kind)||!['requester','organizer','provider_checker','product_verifier'].includes(input.authority)||!/^\d{1,19}$/.test(input.rate)||BigInt(input.rate)<=0n||!Number.isInteger(input.unitSeconds)||input.unitSeconds<5||input.unitSeconds>300||!Number.isInteger(input.maxUnits)||input.maxUnits<1||input.maxUnits>240||!Number.isInteger(input.reviewSeconds)||input.reviewSeconds<15||input.reviewSeconds>REVIEW_POLICY.maxReviewSeconds||!Array.isArray(input.requirements)||input.requirements.length>12)throw Error('Invalid service agreement');
   if(input.authority==='product_verifier'&&(input.kind!=='review'||!input.requirements.length))throw Error('Invalid service agreement');
   if((input.assetId??'CKB')!==this.assetId)throw Error('Provider settlement asset mismatch');
   if(input.kind==='resource'&&(!uuid(input.resourceId)||!(await this.pool.query('SELECT 1 FROM provider_digital_resources WHERE id=$1 AND host_identity=$2',[input.resourceId,input.hostIdentity])).rowCount))throw Error('Provider resource unavailable');
@@ -68,7 +68,7 @@ export class CommercialProviderService {
    const inserted=await this.pool.query(`INSERT INTO provider_commerce_units(id,agreement_id,sequence,amount_shannons,input,payment_hash,encrypted_preimage) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,[input.id,input.agreementId,input.sequence,input.amount,JSON.stringify(input.input??{}),paymentHash,sealed]);
    try{
     if(inserted.rowCount){
-     const policy=commercialInvoicePolicy(this.currency);
+     const policy=commercialInvoicePolicy(this.currency,agreement.kind==='review'?agreement.review_seconds:0);
      const invoice=await this.rpc('new_invoice',[{amount:'0x'+BigInt(input.amount).toString(16),currency:this.currency,description:'Twillby '+agreement.kind+' '+input.id,hash_algorithm:'sha256',allow_mpp:false,allow_trampoline_routing:!this.asset,...(this.asset?{udt_type_script:this.asset.script}:{}),expiry:'0x'+policy.invoiceSeconds.toString(16),final_expiry_delta:'0x'+policy.finalTlcMilliseconds.toString(16),...(agreement.kind==='review'?{payment_hash:paymentHash}:{payment_preimage:'0x'+preimage.toString('hex')})}]);
      await this.bindProviderInvoice(input.id,invoice);
     }
