@@ -42,7 +42,7 @@ export class Fiber {
 }
 `);
 
-const sim = {funded: false, channel: null, polls: 0, invoices: new Map(), paid: new Set(), sends: {customer: 0, verifier: 0}, count: 0};
+const sim = {pendingHash: null, paymentReads: 0, funded: false, channel: null, polls: 0, invoices: new Map(), paid: new Set(), sends: {customer: 0, verifier: 0}, count: 0};
 function issue(payee, amount, description) {
   const hash = '0x' + createHash('sha256').update(String(++sim.count)).digest('hex');
   const address = 'fibt-' + sim.count;
@@ -78,8 +78,12 @@ const browserNode = {
   },
   open: () => { sim.channel = 'opening'; return {}; },
   parse: p => ({invoice: sim.invoices.get(p.invoice)}),
-  pay: p => { sim.sends.customer++; sim.paid.add(sim.invoices.get(p.invoice).data.payment_hash); return {status: 'Created'}; },
-  payment: () => ({status: 'Success'}),
+  pay: p => { sim.sends.customer++; sim.pendingHash = sim.invoices.get(p.invoice).data.payment_hash; return {status: 'Created'}; },
+  payment: ({payment_hash}) => {
+    assert.equal(payment_hash, sim.pendingHash);
+    sim.paymentReads++;
+    return {status: sim.paid.has(payment_hash) ? 'Success' : 'Inflight'};
+  },
   invoice: p => issue(CUSTOMER, p.amount, p.description),
   ckb: () => ({result: {capacity: sim.funded ? '0x1176592e00' : '0x0'}}),
 };
@@ -149,14 +153,30 @@ try {
   await page.reload();
   await visible('Send and get paid');
 
+  const sendResponse = page.waitForResponse(response => response.url() === base + '/sim/pay');
   await press('Run the check');
+  await sendResponse;
+  const originalHash = sim.pendingHash;
+  assert.ok(originalHash);
+  assert.equal(sim.paid.has(originalHash), false);
+
+  // Reload while the original send is pending and prove the browser reads its status.
+  await page.reload();
+  await visible('Send and get paid');
+  const statusResponse = page.waitForResponse(response => response.url() === base + '/sim/payment');
+  await press('Continue my check');
+  assert.equal((await (await statusResponse).json()).status, 'Inflight');
+  assert.equal(sim.paymentReads, 1);
+  assert.deepEqual(sim.sends, {customer: 1, verifier: 0});
+  sim.paid.add(originalHash);
+
   await visible('Verified: your node received our payment');
   assert.deepEqual(sim.sends, {customer: 1, verifier: 1});
   await shot('receive-ready-5-verified');
 
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll on a phone');
   assert.deepEqual(errors, []);
-  console.log('Guided journey passed (simulated network): invite, node, funds, channel, one press to verified; sends', sim.sends);
+  console.log('Guided journey passed (simulated network): invite, node, funds, channel, pending reconnect to verified; sends', sim.sends);
 } catch (error) {
   if (errors.length) console.log('Page errors:', errors);
   throw error;

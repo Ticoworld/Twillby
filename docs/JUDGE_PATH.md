@@ -1,15 +1,12 @@
 # Judge path
 
-Open the [Relay sandbox](https://twillby-relay.getmatterkeep.com/) in a fresh browser profile. Use the private invitation and scoped expert account supplied with the submission. The customer needs no account or wallet for sponsored Relay help. The campaign needs a funded testnet allowance and an available expert.
+## Hosted access
 
-1. Enter the invitation code in Relay. Select **Replay and verify**. The initial inventory policy fails several checks.
-2. Select **Open sponsored expert help in Twillby**. The case carries the failing replay context. The customer pays 0 CKB.
-3. Select **Request** and **Send to the expert**.
-4. In a second browser profile, sign in with the expert account. In **Expert desk**, select **Open and deliver**, accept the terms and publish the review.
-5. Return to the customer profile. Copy the delivered configuration into Relay and select **Replay and verify**.
-6. Confirm the verified outcome and settled status. The sponsor can see spend and verification under **Business → Outcomes**.
+Open the [Relay sandbox](https://twillby-relay.getmatterkeep.com/) in a fresh browser profile and enter a privately distributed judge invitation. In the observed deployment the invitation opens a sponsored recovery guide. The customer needs no account or wallet. Select **Replay deliveries** to inspect the initial failures, then **Request sponsored help** to open the Twillby case. Use the case's return link to get back to Relay. The case shows the sponsor's testnet allowance.
 
-A failing replay leaves the review unpaid. Cancellation also leaves the expert unpaid, so use a separate authorized test case for that path.
+## Expert-review qualification path
+
+A separate campaign must expose the verifier-bound review and supply a scoped expert account. The current public judge campaign exposes the guide. For the review workflow, the customer requests a review, the expert publishes the delivery in Expert Desk and the customer applies the configuration in Relay and replays it. A passing product verification releases the conditional payment. A failing replay leaves the review unpaid. Use a separate authorized case to check cancellation.
 
 The [public sample tour](https://twillby.getmatterkeep.com/) can be opened without credentials. The [evidence page](https://twillby.getmatterkeep.com/?evidence) and [receipt download](https://twillby.getmatterkeep.com/assets/qualification-evidence.json) are public. The [local simulated sandbox](../README.md#run-locally) is available for independent inspection.
 
