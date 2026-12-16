@@ -277,10 +277,11 @@ export function Provider({member}: {member: Member}) {
   const profiles = useFetch(() => api<any[]>('/commerce/profiles'), []);
   const [sheet, setSheet] = useState(false);
   const enrolled = (profiles.value ?? []).length > 0;
+  const [alerts, setAlerts] = useState(() => 'Notification' in window ? Notification.permission : 'denied');
   const reload = async () => { await refresh(); await profiles.reload(); };
   const firstRun = !profiles.loading && !enrolled && incoming.length === 0 && mineOffers.length === 0;
   return <div className="page">
-    <div className="page-head"><h1>Expert desk</h1><Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
+    <div className="page-head"><h1>Expert desk</h1>{alerts === 'default' && <Button tone="soft" small onClick={() => void Notification.requestPermission().then(setAlerts)}>Alert me when a customer asks</Button>}<Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
     {firstRun ? <ExpertStart /> : <ExpertDesk cases={incoming} />}
     <div className="bench" style={{marginTop: 28}}>
       {!firstRun && <section><h2 style={{marginBottom: 10}}>Your services</h2>
