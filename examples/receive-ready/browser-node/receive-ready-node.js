@@ -146,7 +146,7 @@ const channelLine = make('p', '', running);
 channelLine.setAttribute('role', 'status');
 
 const funding = make('div', '', running);
-make('p', 'Copy your address, paste it into the faucet and ask for more than ' + ckb(channelAmount) + '.', funding);
+make('p', 'Copy your wallet address and open the free Pudge faucet. Paste the address into Send CKB to, choose an amount above ' + ckb(channelAmount) + ', then select Claim.', funding);
 const address = make('pre', '', funding);
 address.className = 'address';
 address.tabIndex = 0;
@@ -158,7 +158,7 @@ const faucet = make('a', 'Open the free faucet', make('p', '', funding));
 faucet.href = 'https://faucet.nervos.org/';
 faucet.target = '_blank';
 faucet.rel = 'noopener noreferrer';
-const balance = make('p', 'Waiting for the money. No need to refresh.', funding);
+const balance = make('p', 'After claiming, come back to this tab. Your balance updates automatically and Open channel becomes available when you have enough.', funding);
 balance.setAttribute('role', 'status');
 const open = button('Open channel', async () => {
   requireNode();
@@ -166,7 +166,7 @@ const open = button('Open channel', async () => {
   await fiber.openChannel({pubkey: config.verifierPubkey, funding_amount: hex(channelAmount), public: false});
   funding.hidden = true;
   step(3, 'Opening your channel');
-  channelLine.textContent = 'This takes a few minutes. Keep the tab open.';
+  channelLine.textContent = 'Keep this tab open while the channel confirms. This can take a few minutes.';
   watch();
 }, funding, balance);
 open.className = 'main';
@@ -182,8 +182,8 @@ async function checkFunds() {
   const capacity = BigInt(result?.capacity ?? 0);
   const enough = capacity > BigInt(channelAmount);
   if (!busy) open.disabled = !enough;
-  balance.textContent = enough ? ckb(capacity) + ' arrived.'
-    : capacity ? ckb(capacity) + ' arrived. You need more.' : 'Waiting for the money. No need to refresh.';
+  balance.textContent = enough ? ckb(capacity) + ' arrived. Select Open channel to continue.'
+    : capacity ? ckb(capacity) + ' arrived. You need more.' : 'After claiming, come back to this tab. Your balance updates automatically and Open channel becomes available when you have enough.';
 }
 
 // The one action that matters once the channel is ready.
@@ -213,7 +213,7 @@ async function showChannel() {
   else step(2, 'Add free test money');
   channelLine.textContent = !channel ? ''
     : ready ? 'Channel ready.'
-      : 'This takes a few minutes. Keep the tab open.';
+      : 'Keep this tab open while the channel confirms. This can take a few minutes.';
   if (!ready) watch();
   if (!channel) void checkFunds().catch(() => {});
   return ready;
