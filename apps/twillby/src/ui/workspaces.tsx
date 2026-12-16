@@ -209,6 +209,24 @@ function InviteExpert({view}: {view: ProgrammeView}) {
   </div>;
 }
 
+type ReadyService = {id: string; title: string; brief: string; host: string; rate: string};
+/** Guides whose experts agreed that any campaign may add them: one click, same price and terms. */
+function ReadyServices({view}: {view: ProgrammeView}) {
+  const {run, refresh, toast} = useApp();
+  const money = useAssetMoney(view.programme.settlementAssetId);
+  const [busy, act] = useAction(run);
+  const path = '/commerce/programmes/' + view.programme.id + '/ready-services';
+  const ready = useFetch(() => api<ReadyService[]>(path), [view.programme.id, view.offers.length]);
+  if (view.programme.status !== 'published' || !ready.value?.length) return null;
+  return <section className="wsb"><div className="wsb-h"><h2>Ready to add</h2></div>
+    <p className="small muted">These experts agreed that any campaign can use their guide. Adding one spends nothing until a customer gets it.</p>
+    <div className="panel list" style={{padding: '4px 16px'}}>{ready.value.map(o => <div className="item" key={o.id}>
+      <span className="dot"><Icon name={kindInfo.resource.icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{o.host} · {money(o.rate)} each</small>
+        <details className="sp-terms"><summary>What it covers</summary><p>{o.brief}</p></details></span>
+      <Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api(path + '/' + o.id, 'POST', {}); toast('Added. Customers can use it now.'); await refresh(); })}>Add</Button></div>)}</div>
+  </section>;
+}
+
 function OrgOffers({view}: {view: ProgrammeView}) {
   const {run, refresh} = useApp();
   const money = useAssetMoney(view.programme.settlementAssetId);
@@ -223,8 +241,9 @@ function OrgOffers({view}: {view: ProgrammeView}) {
       <td data-l="Status">{pending ? <Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api('/commerce/offers/' + o.id + '/publish', 'POST', {}); await refresh(); })}>Approve and publish</Button>
         : <Status tone={o.available === false ? 'bad' : 'good'}>{o.available === false ? 'Unavailable' : 'Live'}</Status>}</td></tr>)}
   </Table>;
-  if (!view.offers.length) return <div className="col" style={{gap: 18}}><Empty spot="community" title="Choose who helps your customers"><p>Experts publish services to your campaign and you approve them. Invite the people you trust, or offer a service yourself from the expert desk.</p><a className="btn soft" href="/app/provider">Offer a service myself</a></Empty><InviteExpert view={view} /></div>;
+  if (!view.offers.length) return <div className="col" style={{gap: 18}}><Empty spot="community" title="Choose who helps your customers"><p>Experts publish services to your campaign and you approve them. Invite the people you trust, or offer a service yourself from the expert desk.</p><a className="btn soft" href="/app/provider">Offer a service myself</a></Empty><ReadyServices view={view} /><InviteExpert view={view} /></div>;
   return <div className="col" style={{gap: 18}}>
+    <ReadyServices view={view} />
     <InviteExpert view={view} />
     {drafts.length > 0 && <section className="wsb"><div className="wsb-h"><h2>Waiting for your approval</h2></div>{services(drafts, true)}</section>}
     <section className="wsb"><div className="wsb-h"><h2>Approved</h2></div>{live.length ? services(live, false) : <p className="muted">None yet.</p>}</section>
@@ -277,6 +296,8 @@ export function Provider({member}: {member: Member}) {
   const profiles = useFetch(() => api<any[]>('/commerce/profiles'), []);
   const [sheet, setSheet] = useState(false);
   const enrolled = (profiles.value ?? []).length > 0;
+  const listed = useFetch(() => api<string[]>('/commerce/ready-services/mine'), []);
+  const [listing, list] = useAction(run);
   const [alerts, setAlerts] = useState(() => 'Notification' in window ? Notification.permission : 'denied');
   const reload = async () => { await refresh(); await profiles.reload(); };
   const firstRun = !profiles.loading && !enrolled && incoming.length === 0 && mineOffers.length === 0;
@@ -286,7 +307,7 @@ export function Provider({member}: {member: Member}) {
     <div className="bench" style={{marginTop: 28}}>
       {!firstRun && <section><h2 style={{marginBottom: 10}}>Your services</h2>
         {profiles.loading ? <Skeletons rows={2} h={64} /> : !mineOffers.length ? <div className="stub-empty"><Icon name="plus" size={22} fill={false} /><b>{enrolled ? 'Publish your first service' : 'No services yet'}</b>{enrolled ? <Button tone="primary" small onClick={() => setSheet(true)}>New service</Button> : <small>Add a payout account to start</small>}</div> :
-          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <a className="item" key={o.id} href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{assets.fmt(v.programme.settlementAssetId)(o.rateUnits ?? o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>)}</div>}</section>}
+          <div className="panel list" style={{padding: '4px 16px'}}>{mineOffers.map(({v, o}) => <React.Fragment key={o.id}><a className="item" href={'/app/communities/' + v.community.id + '/programmes/' + v.programme.id + '/services/' + o.id}><span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {v.community.name}</small></span><span className="num">{assets.fmt(v.programme.settlementAssetId)(o.rateUnits ?? o.rate_shannons)}</span><span className={'status ' + (o.state === 'published' ? 'on' : 'wait')}>{o.state === 'published' ? 'Live' : 'Awaiting approval'}</span></a>{o.kind === 'resource' && o.state === 'published' && listed.value && <label className="small muted row" style={{padding: '0 0 10px', gap: 8}}><input type="checkbox" disabled={listing} checked={listed.value.includes(o.id)} onChange={e => { const ready = e.target.checked; void list(async () => { await api('/commerce/offers/' + o.id + '/ready', 'POST', {ready}); await listed.reload(); }); }} />Let new businesses add this guide at the same price</label>}</React.Fragment>)}</div>}</section>}
       <section><div className="panel"><div className="row between"><b>Payout account</b><span className={'status ' + (enrolled ? 'on' : 'wait')}>{enrolled ? 'Verified' : 'Not added'}</span></div>
         {enrolled && <p className="small muted" style={{margin: '6px 0 0'}}>{(profiles.value ?? []).map(p => p.name).join(', ')}</p>}
         {enrolled && <Readiness profiles={profiles.value ?? []} />}
