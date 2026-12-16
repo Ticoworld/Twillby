@@ -11,7 +11,7 @@ Fiber settles the expert's payment on CKB Pudge. For outcome-conditioned reviews
 - [Receive-ready browser wallet staging](https://twillby-receive-staging.getmatterkeep.com/)
 - [Pudge qualification evidence](https://twillby.getmatterkeep.com/?evidence) and [downloadable receipts](https://twillby.getmatterkeep.com/assets/qualification-evidence.json)
 
-The funded judge path requires a privately supplied Relay invitation, a scoped expert login and available sponsor budget. Receive-ready staging requires its own invitation and a Pudge-funded browser channel. The public sample tour uses fixtures. The demonstration video is distributed with the submission.
+The hosted judge guide requires a privately supplied Relay invitation and available sponsor budget. The separate expert-review qualification also requires a scoped expert login. Receive-ready staging requires its own invitation and a Pudge-funded browser channel. The public sample tour uses fixtures. The demonstration video is distributed with the submission.
 
 ## Run locally
 

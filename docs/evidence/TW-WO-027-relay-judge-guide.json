@@ -1,0 +1,17 @@
+{
+  "network": "Pudge testnet",
+  "scenario": "Hosted Relay judge invitation, sponsored recovery guide and product replay",
+  "customerFreshBrowser": true,
+  "customerPaymentShannons": "0",
+  "paymentHash": "0x81a9ea527f51006e6d201b91d81fdc7fa355f889b309e7f5382b43344b5f036a",
+  "nativeSenderStatus": "Success",
+  "nativeProviderInvoiceStatus": "Paid",
+  "providerPrincipalShannons": "100000",
+  "routingFeeShannons": "0",
+  "sponsorExpenditureShannons": "100000",
+  "remainingReservationShannons": "0",
+  "ledgerAgreementState": "finished",
+  "productVerificationObservedAt": "2026-12-16T03:53:08.325613Z",
+  "productEvidence": "Relay inventory replay v1. A=9, B=3, writes=3, duplicates=2, stale=2, ignored=1.",
+  "hostedConditionalReviewQualified": false
+}
