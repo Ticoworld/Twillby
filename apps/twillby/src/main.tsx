@@ -20,6 +20,8 @@ async function start() {
   if (q.get('exit-tour')) { sessionStorage.removeItem('twillby:tour'); location.replace(exitTarget(q.get('next'))); return; }
   // The site root is never a sample screen: a stored tour must not survive a visit to the real landing page.
   if (location.pathname === '/' && !q.get('tour')) sessionStorage.removeItem('twillby:tour');
+  // A sponsor's handoff is a real case. A sample tour viewed earlier in this tab must not take it over.
+  if (location.hash.startsWith('#handoff=')) sessionStorage.removeItem('twillby:tour');
   // Development fixtures are compiled in only when VITE_TWILLBY_FIXTURES=1; production builds drop this branch.
   if (import.meta.env.VITE_TWILLBY_FIXTURES === '1') {
     fixture = q.get('fixture') ?? sessionStorage.getItem('twillby:fixture') ?? 'member';

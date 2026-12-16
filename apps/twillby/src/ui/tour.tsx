@@ -12,7 +12,7 @@ export const CHAPTERS: Chapter[] = [
   {key: 'rescue', n: 1, short: 'Customer rescue', title: 'A stuck customer gets help someone else pays for', path: '/app/sponsored?tour=sponsored',
     sees: 'This is what a customer sees after the business’s product sends them here: their problem, the services the business approved, and a clear “You pay 0”.',
     why: 'Customers who stall at the first result rarely come back. Here the help arrives at the moment they are stuck, within a limit the business set.',
-    live: {label: 'Try it live in the Relay demo', href: RELAY, note: 'A real rescue on the test network, inside a demo product. Trial places are limited. A live session needs an expert connected at that moment; guides and reviews do not.'}},
+    live: {label: 'Try it live in the Relay demo', href: RELAY, note: 'A real rescue on the test network, inside a demo product. Trial places are limited. Guides arrive at once. Live sessions and reviews need an expert available at that moment.'}},
   {key: 'expert', n: 2, short: 'Expert and payment', title: 'The expert delivers and is paid', path: '/app/provider?tour=provider',
     sees: 'The expert’s desk: the customer’s written problem, delivery progress, what was paid and the receipt. Payment shows delivered work, not a solved problem.',
     why: 'Experts are paid to their own account for delivered work, so a business can rely on people being willing to help.',

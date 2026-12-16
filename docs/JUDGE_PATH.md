@@ -1,20 +1,33 @@
-# Judge path
+# Judge and tester path
 
-## Hosted access
+Everything runs on the Pudge test network. Test funds have no monetary value.
 
-Open the [Relay sandbox](https://twillby-relay.getmatterkeep.com/) in a fresh browser profile and enter a privately distributed judge invitation. In the observed deployment the invitation opens a sponsored recovery guide. The customer needs no account or wallet. Select **Replay deliveries** to inspect the initial failures, then **Request sponsored help** to open the Twillby case. Use the case's return link to get back to Relay. The case shows the sponsor's testnet allowance.
+## 1. No code, no account, no wallet (about 3 minutes)
 
-## Funded expert review
+1. Open the [Relay recovery guide](https://twillby-relay.getmatterkeep.com/). Press **Replay deliveries**: the broken inventory consumer fails its checks.
+2. Press **Start the free sponsored trial**. Relay pays; you pay nothing.
+3. In Twillby, choose **Get** on the recovery guide. The expert is paid over Fiber and the guide opens.
+4. Apply the guide's steps back in Relay and replay. Relay checks the result itself.
 
-Open the [warehouse cutover Relay campaign](https://twillby-founder-relay.getmatterkeep.com/) and enter the private review invitation. The expert uses the scoped login on [Twillby Expert Desk](https://twillby-founder.getmatterkeep.com/app/provider) in a separate browser profile.
+Places are limited (the page shows how many are left), so please use one each.
 
-1. Select **Replay and verify** to see the initial failing checks.
-2. Open sponsored expert help in Twillby, select **Request**, add context and send the review to the expert.
-3. The expert opens the case, publishes the configuration fix and accepts the delivery terms.
-4. Return to Relay from Twillby, paste the delivered configuration and replay. Relay verifies the fix and displays native settlement and sponsor expenditure.
+## 2. Public record, nothing to sign in to
 
-The campaign uses Pudge SUSD and covers at most 0.01 SUSD for each scoped case. Use the allocated code and have the expert on hand for the review window. [Native browser qualification](evidence/TW-WO-028-relay-conditional-review.json)
+- [Sample tour](https://twillby.getmatterkeep.com/app/sponsored?tour=sponsored): all four roles with made-up data.
+- [What has actually settled](https://twillby.getmatterkeep.com/?evidence): dated payment records, and what is still unvalidated.
 
-The [public sample tour](https://twillby.getmatterkeep.com/) can be opened without credentials. The [evidence page](https://twillby.getmatterkeep.com/?evidence) and [receipt download](https://twillby.getmatterkeep.com/assets/qualification-evidence.json) are public. The [local simulated sandbox](../README.md#run-locally) is available for independent inspection.
+## 3. Conditional expert review (needs the private judge pack)
 
-[Receive-ready staging](https://twillby-receive-staging.getmatterkeep.com/) is a separate browser-wallet demonstration. It uses a separately supplied staging invitation, an isolated browser wallet, Pudge faucet funds and a funded Fiber channel. See the [staging record](operations/TW-WO-022-STAGING.md).
+The expert is paid only if Relay's own check passes. It needs an invitation code and the expert login, both supplied privately with the submission and never published. Use two browser profiles.
+
+1. Open the [warehouse review Relay](https://twillby-founder-relay.getmatterkeep.com/), enter the invitation code and open Twillby from Relay.
+2. Second profile: sign in as the expert and open **Expert desk** before requesting.
+3. Customer: choose **Request** for the review. The expert then has five minutes to deliver and Relay's check must pass inside that window.
+4. Expert: **Open and deliver**, accept the terms, publish the fix.
+5. Customer: paste the fix into Relay and press **Replay and verify**. The status changes to a settled payment.
+
+If the check fails, or the customer cancels, or time runs out, nothing is paid. Each code pays for one review.
+
+## Run it locally
+
+See the README. The local sandbox simulates Fiber transport and media usage.

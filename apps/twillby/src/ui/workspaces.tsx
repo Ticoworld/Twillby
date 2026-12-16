@@ -37,12 +37,14 @@ export function Organizer() {
   const d = data!;
   const orgs = d.communities.filter(c => c.role === 'organizer');
   const views = d.programmes.filter(v => v.community.role === 'organizer');
-  const [sel, setSel] = useState(''), [create, setCreate] = useState(false);
+  // Each tab renders the workspace afresh, so the chosen campaign is kept outside the component.
+  const [sel, setChosen] = useState(() => { try { return sessionStorage.getItem('twillby:campaign') ?? ''; } catch { return ''; } }), [create, setCreate] = useState(false);
+  const setSel = (id: string) => { setChosen(id); try { sessionStorage.setItem('twillby:campaign', id); } catch { /* private mode */ } };
   const tab = orgTab(search);
   // A link to one benefit (`?cycle=`) opens the campaign that owns it, which may not be the first one.
   const linkedCycle = new URLSearchParams(search).get('cycle');
   useEffect(() => {
-    if (!linkedCycle || sel) return;
+    if (!linkedCycle) return;
     let live = true;
     void Promise.all(views.map(async v => { try { return (await api<{id: string}[]>('/commerce/programmes/' + v.programme.id + '/activation/incentive-cycles')).some(c => c.id === linkedCycle) ? v.programme.id : ''; } catch { return ''; } }))
       .then(ids => { const hit = ids.find(Boolean); if (live && hit) setSel(hit); });

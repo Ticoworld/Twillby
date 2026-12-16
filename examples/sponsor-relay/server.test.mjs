@@ -284,3 +284,17 @@ test('the replay display agrees with the real verifiers for every policy', async
     assert.equal(last.shelf.south, r.south ?? null, JSON.stringify(policy));
   }
 });
+
+test('an invitation-only Relay can signpost the open trial', async () => {
+  const base = {origin: 'https://relay.example.test', twillby: 'https://twillby.example.test',
+    sponsorSecret: 's'.repeat(43), cookieKey: 'k'.repeat(43), accessCodes: ['p'.repeat(43)]};
+  assert.throws(() => referenceApp({...base, publicTrialLink: 'javascript:alert(1)'}), /Invalid public trial link/);
+  const home = async config => {
+    const server = referenceApp(config).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try { return await (await fetch('http://127.0.0.1:' + server.address().port + '/')).text(); }
+    finally { server.close(); await once(server, 'close'); }
+  };
+  assert.match(await home({...base, publicTrialLink: 'https://open.example.test/'}), /href="https:\/\/open\.example\.test\/">Try the free public trial/);
+  assert.doesNotMatch(await home(base), /Try the free public trial/);
+});

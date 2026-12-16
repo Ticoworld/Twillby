@@ -111,7 +111,7 @@ export function installFixtures(requested: string) {
     mk(93, {title: 'Live debugging session', offer_id: uuid(30), host_id: me.id, cap_shannons: '1200000', spent_shannons: '1200000', outcome: 'unresolved', member_id: uuid(6), blocker: brief('Webhook signature mismatch', 'Intermittent signature failures.', 'Webhooks')});
   }
   if (scenario === 'member' && !sponsoredPage) mk(94, {title: 'Live debugging session', offer_id: uuid(30), member_id: me.id, cap_shannons: '600000', spent_shannons: '300000', outcome: null, blocker: brief('Stock sync overwrites newer inventory', 'Callback returns to login.')});
-  if (scenario === 'member') { addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); addAllowance(me.id, uuid(21), 450000, {[uuid(35)]: '150000', [uuid(36)]: '300000'}); }
+  if (scenario === 'member') { addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '600000'}); addAllowance(me.id, uuid(21), 450000, {[uuid(35)]: '150000', [uuid(36)]: '300000'}); }
   if (scenario === 'organizer') { addAllowance(uuid(5), uuid(20), 3000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'}); addAllowance(uuid(6), uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
     invitations.push({id: uuid(950), programme_id: uuid(20), token: 'seed-1', expires_at: iso(3 * 86400e3), used_by: null, spending_limit: '1500000', allowance_expires_at: iso(14 * 86400e3), recipient_id: null, revoked_at: null, offers: [{offerId: uuid(30)}]}); }
   const rewards = scenario === 'member' || scenario === 'organizer' ? [
