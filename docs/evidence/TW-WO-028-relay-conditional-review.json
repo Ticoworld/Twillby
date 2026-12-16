@@ -1,0 +1,21 @@
+{
+  "network": "Pudge testnet",
+  "relay": "https://twillby-founder-relay.getmatterkeep.com",
+  "twillby": "https://twillby-founder.getmatterkeep.com",
+  "customerAndExpertSeparateCleanChromiumProfiles": true,
+  "initialReplayFailed": true,
+  "expertDelivered": true,
+  "customerReturnedFromTwillby": true,
+  "productVerifiedAt": "2026-12-16T04:10:04.358429Z",
+  "paymentHash": "0x1f516dd71f0509c232c77305ae50ecb9e16ac039158475a9af893493382f0b1e",
+  "senderStatus": "Success",
+  "providerInvoiceStatus": "Paid",
+  "asset": "SUSD",
+  "providerPrincipalBaseUnits": "1000000",
+  "routingFeeBaseUnits": "0",
+  "sponsorExpenditureBaseUnits": "1000000",
+  "agreementReservationBaseUnits": "0",
+  "programmeAllocationBaseUnits": "7000000",
+  "programmeSpentBaseUnitsAfterQualification": "3000000",
+  "programmeReservedBaseUnitsAfterQualification": "0"
+}

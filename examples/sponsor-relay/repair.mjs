@@ -126,7 +126,7 @@ function shownPolicy(raw) {
   return initialPolicy;
 }
 
-export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result, notice, progress, nonce, expenditure, restored = false}) {
+export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result, notice, progress, nonce, expenditure, receipt, restored = false}) {
   const outcome = progress?.verified_at;
   const review = progress?.product_review_status;
   const live = !!nonce && !['settled', 'unpaid'].includes(review);
@@ -168,7 +168,7 @@ ${notice && !result ? `<p class="rl-err" role="status">${esc(notice)}</p>` : ''}
 <p class="rl-sub">An independent expert traces the deliveries, sends a configuration patch and a checklist. Relay pays. You pay nothing and need no wallet.</p>
 <form action="/help" method="post"><button class="hot">Open sponsored expert help in Twillby</button></form>
 <div class="rl-st" aria-live="polite"><p id="rv">${status.verified}</p><p id="rp">${status.paid}</p><p id="rx">${expenditure ? esc("Reconciled sponsor expenditure: " + expenditure) : ""}</p></div>
-<p class="rl-note"><span id="rs">${live ? 'This page checks automatically.' : ''}</span> <a href="/repair">Refresh review status</a></p></section>
+<p class="rl-note"><span id="rs">${live ? 'This page checks automatically.' : ''}</span> <a href="/repair">Refresh review status</a>${receipt ? ' · <a href="/receipt" download>Download outcome receipt (JSON)</a>' : ''}</p></section>
 <section class="rl-card"><h2><span class="rl-n">3</span>What Relay checks</h2>
 ${historicalOnly ? '' : `<ul class="rl-checks">${checks}</ul>`}<p class="rl-verdict ${verdict[0]}" role="status">${esc(verdict[1])}</p>${notice && result ? `<p class="rl-note">${esc(notice)}</p>` : ''}</section></div></div>
 <p class="rl-foot"><a href="/">Back to the Relay sandbox</a></p></div>

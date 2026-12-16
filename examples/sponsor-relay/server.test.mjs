@@ -209,6 +209,7 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
   const repair = value => request('/repair',{configuration:JSON.stringify(value)});
   try {
     assert.equal((await request('/repair')).status,404);
+    assert.equal((await request('/receipt?case=repair-case')).status,404);
     const access = await request('/access',{code});
     assert.equal(access.status,303);
     assert.equal(access.headers.get('location'),'/repair');
@@ -238,6 +239,13 @@ test('private cutover verifies a real policy patch with stable, delivery-gated o
     const restored = await (await request('/repair')).text();
     assert.match(restored, /Twillby reports a settled payment/);
     assert.match(restored, /Showing the configuration and check results from the verified replay/);
+    assert.match(restored, /Download outcome receipt/);
+    const receipt = await request('/receipt?case=other-case');
+    assert.equal(receipt.headers.get('cache-control'), 'private, no-store');
+    const data = await receipt.json();
+    assert.equal(data.caseId, 'repair-case');
+    assert.equal(data.settlementAsset, 'SUSD');
+    assert.equal(data.spentShannons, '1000001');
     assert.match(restored, /Reconciled sponsor expenditure: 0\.01000001 SUSD/);
     assert.equal(JSON.parse(savedEvidence).configuration, JSON.stringify(good));
     savedEvidence = 'Legacy replay verified';

@@ -7,7 +7,7 @@ Fiber settles the expert's payment on CKB Pudge. For outcome-conditioned reviews
 ## Try the hosted product
 
 - [Twillby and the public sample tour](https://twillby.getmatterkeep.com/)
-- [Relay inventory repair demo](https://twillby-relay.getmatterkeep.com/) and [judge instructions](docs/JUDGE_PATH.md)
+- [Relay recovery guide](https://twillby-relay.getmatterkeep.com/) and [funded warehouse review](https://twillby-founder-relay.getmatterkeep.com/) with [judge instructions](docs/JUDGE_PATH.md)
 - [Receive-ready browser wallet staging](https://twillby-receive-staging.getmatterkeep.com/)
 - [Pudge qualification evidence](https://twillby.getmatterkeep.com/?evidence) and [downloadable receipts](https://twillby.getmatterkeep.com/assets/qualification-evidence.json)
 

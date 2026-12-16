@@ -33,13 +33,13 @@ function verifiedRepairRecord(evidence) {
   return null;
 }
 
-function trialReceipt(progress) {
+function outcomeReceipt(progress, legacyGuide) {
   if (!progress?.accepted || !progress.case_id) return null;
   return {
     caseId: progress.case_id,
     task: 'Make inventory sync reliable',
     network: 'Pudge testnet',
-    settlementAsset: 'CKB',
+    settlementAsset: progress.settlement_asset?.symbol ?? (legacyGuide ? 'CKB' : null),
     spentShannons: progress.spent_shannons,
     paidAgreements: progress.paid_agreements,
     verifiedAt: progress.verified_at,
@@ -271,11 +271,16 @@ export function referenceApp(config, readiness) {
     }
     const practiceVisitor = isPractice(key);
     const publicTrial = Boolean(key && isTrial(key) && !practiceVisitor);
+    const guideJudge = judgeKeys.has(key);
+    const receiptAllowed = publicTrial || guideJudge || isRepair(key);
+    const receiptProgress = current => guideJudge && current && !current.settlement_asset
+      ? {...current, settlement_asset: {symbol:'CKB', decimals:8}} : current;
     if (req.method === 'GET' && path === '/receipt') {
-      if (!publicTrial) { res.writeHead(404); return res.end(); }
+      res.setHeader('Cache-Control','private, no-store');
+      if (!receiptAllowed) { res.writeHead(404); return res.end(); }
       try {
         const {progress} = await supportStatus(key);
-        const receipt = trialReceipt(progress);
+        const receipt = outcomeReceipt(receiptProgress(progress), publicTrial);
         if (!receipt) { res.writeHead(404); return res.end(); }
         res.writeHead(200, {'Content-Type':'application/json; charset=utf-8',
           'Content-Disposition':'attachment; filename="relay-outcome-receipt.json"'});
@@ -404,7 +409,7 @@ export function referenceApp(config, readiness) {
       const restored = !repairInput && verifiedRepairRecord(progress?.verification_evidence);
       return res.end(repairPage({raw:restored ? restored.configuration : repairInput,
         result:restored ? restored.result : result,notice,progress,nonce:repairNonce,
-        expenditure:reconciledExpenditure(progress),restored:!!restored}));
+        expenditure:reconciledExpenditure(progress),receipt:!!outcomeReceipt(progress, false),restored:!!restored}));
     }
     if(key && (key===benefitKey || practiceVisitor) && !benefitProgress){
       try{benefitProgress=await incentive('status',key);}catch{notice='Benefit progress is temporarily unavailable.';}
@@ -412,7 +417,7 @@ export function referenceApp(config, readiness) {
       try{({progress}=await supportStatus(key));}
       catch{notice='Support status is temporarily unavailable. You can still run the inventory replay.';}
     }
-    const receipt = publicTrial ? trialReceipt(progress) : null;
+    const receipt = receiptAllowed ? outcomeReceipt(receiptProgress(progress), publicTrial) : null;
     const selected = (field, value) => policy?.[field] === value ? ' selected' : '';
     const homeSteps=replaySteps(deliveries,policy??DEFAULT_POLICY);
     const status=progress?(progress.accepted?'Sponsored access accepted':progress.closed?'Invitation closed':'Invitation issued'):'';
@@ -433,7 +438,7 @@ ${theatre({locs:HOME_LOCS,steps:homeSteps,rows:deliveries,unit:'units',nonce:rep
 <label class="rl-field">Process event types<select name="eventFilter"><option value="all">Every event type</option><option value="updates"${selected('eventFilter','updates')}>Stock updates only</option></select></label>
 <button class="rl-go">Replay deliveries</button></form></div>
 <div><section id="sponsored-help" class="rl-card"><h2><span class="rl-n">2</span>Stuck? Get expert help, paid for by Relay</h2><p>${key && (judgeKeys.has(key) || isTrial(key)) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet. Relay checks the fix itself.</p>${status?`<p class="state">${escape(status)}</p>`:''}
-${progress?.case_id&&!publicTrial?`<ul><li>Customer reported resolution: ${progress.customer_reported_resolution?'yes':'no'}</li><li>Sponsor confirmed resolution: ${progress.confirmed_resolution?'yes':'no'}</li><li>Relay verified inventory sync: ${progress.verified_at?'yes · '+Number(progress.time_to_milestone_seconds)+' seconds from invitation issuance':'pending'}</li><li>Reconciled sponsor expenditure: ${escape(reconciledExpenditure(progress) ?? 'Unavailable')}</li></ul>`:''}
+${progress?.case_id&&!publicTrial?`<ul><li>Customer reported resolution: ${progress.customer_reported_resolution?'yes':'no'}</li><li>Sponsor confirmed resolution: ${progress.confirmed_resolution?'yes':'no'}</li><li>Relay verified inventory sync: ${progress.verified_at?'yes · '+Number(progress.time_to_milestone_seconds)+' seconds from invitation issuance':'pending'}</li><li>Reconciled sponsor expenditure: ${escape(reconciledExpenditure(receiptProgress(progress)) ?? 'Unavailable')}</li></ul>`:''}
 ${!key ? ``:''}
 ${!practice && !key && trial && Date.now()<Date.parse(trial.endsAt) ? (()=>{const left=Math.max(0,trial.slots-trialClaims().length);return left>0?`<form action="/trial" method="post"><button>Start the free sponsored trial</button><p><small>${left} of ${trial.slots} places left. This is a test network: the test CKB Relay spends has no monetary value, and nothing real is charged to anyone.</small></p></form>`:'<p class="state" role="status"><b>All public places are taken.</b> You can still configure and replay the webhook consumer above. A private tester pass, if you have one, works below.</p>';})() : !key && trial && Date.now()>=Date.parse(trial.endsAt) ? '<p class="state" role="status"><b>The public trial has ended.</b> You can still configure and replay the webhook consumer above.</p>' : !key && practice ? '<p>Join the practice business above, then fix the replay. Passing it counts as one verified visit towards a benefit that Relay funds. Expert help is not needed to start.</p>' : ''}
 ${key?`${!publicTrial || receipt?.paidAgreements ? `<form action="/help" method="post"><button>${progress?'Reopen Twillby':'Request sponsored help'}</button></form>` : ''}<p><small>Your place is saved in this browser for 7 days. Come back with the same browser to continue where you left off.</small></p>`:
@@ -442,7 +447,7 @@ ${key && (judgeKeys.has(key) || isTrial(key))?'<p>Your pass covers the Inventory
 <p><small>Return here from Twillby to replay the webhook deliveries. Sponsored charges use Pudge test CKB, which has no monetary value. <a href="${twillby}/?evidence">See what Twillby has actually settled, and what is still unvalidated.</a></small></p></section>
 <section class="rl-card"><h2><span class="rl-n">3</span>What Relay checks</h2>${homeChecks(result)}</section></div></div>
 <details class="rl-doc"><summary>Delivery log and acceptance checks</summary><p>The final inventory must be A=9 and B=3, with exactly three writes, two duplicate deliveries, two stale revisions and one unrelated event.</p><pre>${deliveries.map(event=>escape(JSON.stringify(event))).join(String.fromCharCode(10))}</pre></details>
-${publicTrial ? `<section id="outcome-receipt"><h2>Outcome receipt</h2>${receipt ? `<dl><dt>Relay inventory verification</dt><dd>${receipt.verifiedAt ? 'Verified by Relay at '+escape(receipt.verifiedAt)+(Number.isFinite(receipt.elapsedSeconds) ? ' · '+receipt.elapsedSeconds+' seconds from invitation issuance' : '') : 'Awaiting a passing replay'}</dd><dt>Settled sponsor expenditure</dt><dd>${escape(receipt.spentShannons)} shannons on Pudge</dd><dt>Paid services</dt><dd>${escape(receipt.paidAgreements)}</dd>${receipt.costPerVerifiedOutcomeShannons != null ? `<dt>Cost per verified outcome</dt><dd>${escape(receipt.costPerVerifiedOutcomeShannons)} shannons</dd>` : ''}</dl><p><a href="/receipt" download>Download outcome receipt (JSON)</a></p>` : '<p>Open the sponsored guide first to start this case.</p>'}</section>` : ''}
+${publicTrial || guideJudge && receipt ? `<section id="outcome-receipt"><h2>Outcome receipt</h2>${receipt ? `<dl><dt>Relay inventory verification</dt><dd>${receipt.verifiedAt ? 'Verified by Relay at '+escape(receipt.verifiedAt)+(Number.isFinite(receipt.elapsedSeconds) ? ' · '+receipt.elapsedSeconds+' seconds from invitation issuance' : '') : 'Awaiting a passing replay'}</dd><dt>Settled sponsor expenditure</dt><dd>${escape(receipt.spentShannons)} shannons on Pudge</dd><dt>Paid services</dt><dd>${escape(receipt.paidAgreements)}</dd>${receipt.costPerVerifiedOutcomeShannons != null ? `<dt>Cost per verified outcome</dt><dd>${escape(receipt.costPerVerifiedOutcomeShannons)} shannons</dd>` : ''}</dl><p><a href="/receipt" download>Download outcome receipt (JSON)</a></p>` : '<p>Open the sponsored guide first to start this case.</p>'}</section>` : ''}
 ${key && (key===benefitKey || practiceVisitor) ? `<section><h2>Your benefit progress</h2>${benefitProgress ? `<p>${benefitProgress.progress} of ${benefitProgress.threshold} activities verified.</p><progress aria-label="Verified activities" value="${benefitProgress.progress}" max="${benefitProgress.threshold}"></progress>${benefitProgress.state==='unlocked' ? '<p>Your funded benefit is available. After redeeming it, return here and replay the deliveries again to verify the outcome.</p><form action="/help" method="post"><button>Use benefit in Twillby</button></form>' : benefitProgress.state==='expired' ? '<p>This benefit has expired.</p>' : benefitProgress.state==='capacity_exhausted' ? '<p>All funded benefits have been allocated.</p>' : '<p>Relay counts a successful verification once.</p>'}` : '<p>Progress is temporarily unavailable.</p>'}</section>` : ''}</div></body></html>`));
   });
 }

@@ -2,6 +2,7 @@ name: Twillby build and tests
 on:
   push:
     branches:
+      - main
       - codex/wo-026-release-candidate
   pull_request:
     paths:
