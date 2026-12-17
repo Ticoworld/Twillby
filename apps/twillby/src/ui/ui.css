@@ -312,7 +312,7 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
 .steps li.now{color:var(--ink)} .steps li.now::after{border-color:var(--violet);box-shadow:0 0 0 5px color-mix(in srgb,var(--violet) 22%,transparent);animation:blink 1.4s infinite}
 .steps li small{display:block;font-weight:500;color:var(--ink-3)}
 .steps li.bad::after{background:var(--rose);border-color:var(--rose)}
-.doc{line-height:1.65}.doc h1,.doc h2,.doc h3{margin:1.2em 0 .4em}.doc pre{overflow:auto;padding:14px;border-radius:14px;background:var(--surface-2)}.doc code{background:var(--surface-2);padding:1px 5px;border-radius:6px}.doc pre code{padding:0;background:none}
+.doc{line-height:1.65}.doc h1,.doc h2,.doc h3{margin:1.2em 0 .4em}.doc pre{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border-radius:14px;background:var(--surface-2)}.doc code{background:var(--surface-2);padding:1px 5px;border-radius:6px}.doc pre code{padding:0;background:none}
 .doc table{border-collapse:collapse}.doc td,.doc th{border:1px solid var(--line-2);padding:6px 10px}
 
 /* receipts */
