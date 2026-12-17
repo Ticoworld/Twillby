@@ -1,4 +1,5 @@
 import React, {Suspense, lazy, useEffect, useRef, useState} from 'react';
+import {usePresence} from './presence.js';
 import {api} from '../api.js';
 import {invitationCode, programmePath} from '../consumer-routes.js';
 import {stopOwnerService} from '../owner-wallet-browser.js';
@@ -46,6 +47,7 @@ function Shell({member}: {member: Member}) {
   const mode = section === 'operator' ? 'operator' : section === 'organizer' ? 'campaigns' : section === 'provider' || payout || hosting ? 'expert' : 'customer';
   const isFounder = !!data?.communities.some(c => c.role === 'organizer');
   const isExpert = !!data?.programmes.some(v => v.offers.some(o => o.host_id === member.id));
+  usePresence(isExpert);
   useEffect(() => {
     if (!data || path !== '/app' || (!isFounder && !isExpert) || mine.length > 0) return;
     let chose = false; try { chose = !!sessionStorage.getItem(CUSTOMER_VIEW); } catch { /* private mode */ }
