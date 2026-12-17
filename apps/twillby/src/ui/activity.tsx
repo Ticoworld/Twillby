@@ -147,7 +147,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         {terminal && !unused && agreement.state === 'finished' && agreement.blocker && isMember && <AgreementOutcome blockerId={agreement.blocker.id} programmeId={programmeId} />}
         {/* live session stage */}
         {kind === 'session' && !terminal && <div className="stage-live">
-          <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />{!media ? 'Not connected yet' : host ? 'Earning as you go' : 'Charging as you go'}</span>}</div>
+          <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />{!media ? 'Not connected yet' : host ? 'Paid only while you are heard' : 'Charged only while the expert is on'}</span>}</div>
           <div className="meter">
             <Ring value={Number(spent)} max={Number(cap)} size={150}><div><small className="tiny" style={{color: '#cfc6ff', display: 'block'}}>{host ? 'EARNED' : 'SPENT'}</small><b className="num">{money(String(spent))}</b></div></Ring>
             <div className="col" style={{gap: 10}}>
@@ -164,7 +164,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
           {roomError && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span><b>We could not open the video room.</b> Nothing is charged until you and the {host ? 'customer' : 'expert'} are both connected. Try again, or stop the session.</span></p>}
           <p className="small" style={{color: '#cfc6ff'}}>{host ? 'You are paid only for time when you and the customer are both connected.' : 'You are charged only while you and the expert are both connected.'}</p>
         </div>}
-        {media?.url && <div className="lk"><Suspense fallback={<Skeletons rows={1} h={300} />}><Room url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (isMember && consenting.current && !stopped.current) void run(stop); }} /></Suspense></div>}
+        {media?.url && <div className="lk"><Suspense fallback={<Skeletons rows={1} h={300} />}><Room host={host} url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (isMember && consenting.current && !stopped.current) void run(stop); }} /></Suspense></div>}
         {host && kind === 'session' && !terminal && <form className="panel form" onSubmit={e => { e.preventDefault(); void act(async () => { await api('/commerce/agreements/' + id + '/notes', 'POST', {notes}); }); }}>
           <label className="field">Shared notes and next steps<textarea rows={5} value={notes} onChange={e => setNotes(e.target.value)} required /></label><Button tone="soft" busy={busy}>Share notes</Button></form>}
 
