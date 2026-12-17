@@ -148,7 +148,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
       {verifiedN != null && <>
         <Metric label="Time to verified result" value={timeTo != null ? duration(timeTo) : 'No data yet'} na={timeTo == null} sub={timeTo != null ? 'median' : undefined}
           info={'Median time from the help request to your product’s confirmation, over verified cases where the customer asked for help (' + cases(timed) + ' here).'} />
-        <Metric label="Cost per verified result" value={m.cost_per_verified_milestone_shannons ? money(whole(m.cost_per_verified_milestone_shannons)) : 'No data yet'} na={!m.cost_per_verified_milestone_shannons} sub={m.cost_per_verified_milestone_shannons ? 'settled spend' : undefined}
+        <Metric label="Cost per verified result" value={m.cost_per_verified_milestone_shannons ? money(whole(m.cost_per_verified_milestone_shannons)) : 'No data yet'} na={!m.cost_per_verified_milestone_shannons} sub={m.cost_per_verified_milestone_shannons ? 'paid so far' : undefined}
           info={'What you paid on confirmed fixes, divided by the number of confirmed fixes.' + (noHelp ? ' Includes ' + cases(noHelp) + ' that needed no paid help.' : '')} />
       </>}
       <Metric label="Spent on help" value={money(m.blocker_linked_spent_shannons)} sub="payments made" info="Payments made for help on customer requests. Money only set aside is not counted." />

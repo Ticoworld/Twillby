@@ -146,7 +146,7 @@ function Journey({onClose}: {onClose: () => void}) {
             <div><dt>Campaign</dt><dd>{f.name || '—'}</dd></div><div><dt>Goal</dt><dd>{f.milestone || '—'}</dd></div>
             <div><dt>Budget</dt><dd className="num">{show(f.budget || '0')}</dd></div>
             <div><dt>Per customer</dt><dd className="num">{show(f.terms.limit || '0')} · {fits} {fits === 1 ? 'customer' : 'customers'}</dd></div>
-            <div><dt>Invitation defaults</dt><dd>Link {f.terms.inviteDays} {f.terms.inviteDays === 1 ? 'day' : 'days'} · allowance {f.terms.allowDays} days</dd></div></dl>}
+            <div><dt>Invitation defaults</dt><dd>Link {f.terms.inviteDays} {f.terms.inviteDays === 1 ? 'day' : 'days'} · sponsored help for {f.terms.allowDays} days</dd></div></dl>}
           {started && <ol className="phases">{phases.map(p => <li key={p.id} className={p.state}><span className="ico">{p.state === 'done' ? <Icon name="check" size={16} /> : p.state === 'failed' ? <Icon name="alert" size={16} /> : p.state === 'doing' ? <i className="spin" /> : null}</span><span>{p.label}{p.error && <small role="alert">{p.error}</small>}</span></li>)}</ol>}
           {finished && <ol className="next"><li><b>Invite an expert</b><small>On the Experts tab, create a private link.</small></li><li><b>Add it to your product</b><small>On the Product tab, create a key.</small></li><li><b>Or invite customers directly</b><small>On the Customers tab, create an invitation.</small></li><li><b>Watch the results</b><small>On the Results tab.</small></li></ol>}
           {failed && <ErrorPanel message={failed.error ?? 'A step did not complete.'} retry={() => void activate()} />}
@@ -165,7 +165,7 @@ function Journey({onClose}: {onClose: () => void}) {
       <aside className="wz-pass" aria-label="Customer preview"><span className="eyebrow">What your users see</span>
         <div className="pass"><span className="mark"><Mark size={30} /></span>
           <span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored by {community?.name || f.sponsor || 'you'}</span>
-          <span className="display" style={{fontSize: '2.2rem'}}>{per > 0n ? show(f.terms.limit) : 'Your allowance'}</span>
+          <span className="display" style={{fontSize: '2.2rem'}}>{per > 0n ? show(f.terms.limit) : 'Your sponsored help'}</span>
           <p>{f.milestone || 'to get unstuck'}</p>
           <small style={{opacity: .75}}>Customers can use it for {f.terms.allowDays} days</small></div>
         <ul className="pv-list"></ul>
