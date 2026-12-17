@@ -366,7 +366,7 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
 function Report({c, run, reload}: {c: Case; run: Run; reload: () => Promise<Case>}) {
   const b = c.blocker, mine = [...b.outcomes].reverse().find(o => o.kind === 'customer_report');
   const [edit, setEdit] = useState(false), [busy, setBusy] = useState(false);
-  if (mine && !edit) return <section className="sp-card"><h2>{mine.status === 'resolved' ? 'You said this is resolved' : 'You said it is not resolved yet'}</h2><p className="muted">{mine.evidence}</p><Button tone="line" small onClick={() => setEdit(true)}>Change my answer</Button></section>;
+  if (mine && !edit) return <section className="sp-card"><h2>{mine.status === 'resolved' ? 'You said this is resolved' : 'You said it is not resolved yet'}</h2><p className="muted">{mine.evidence && !/^Customer answered (yes|not yet)\.$/.test(mine.evidence) ? mine.evidence : mine.status === 'resolved' ? 'Thanks. Your answer is shared with the business.' : 'You can try another kind of help below.'}</p><Button tone="line" small onClick={() => setEdit(true)}>Change my answer</Button></section>;
   return <section className="sp-card"><h2>Did this get you unstuck?</h2>
     <CustomerFeedback busy={busy} onAnswer={(status, evidence) => {
       setBusy(true);
