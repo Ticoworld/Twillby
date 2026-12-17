@@ -8,7 +8,7 @@ import {durationText, maxSessionIntervals, sessionRate} from './terms.js';
 import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotals, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
 import {AssetNote, useAssetMoney, useAssets} from './assets.js';
-import {ActivityRow, ExpertRow, Ticket} from './widgets.js';
+import {ActivityRow, ExpertRow, Ticket, presenceRank} from './widgets.js';
 import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker, isOpen, loadDraft, saveDraft, type Draft} from './blocker.js';
 import {issueTitle, useMyBlockers} from './activation.js';
 import {MyProblems, TaskHero} from './problems.js';
@@ -68,10 +68,11 @@ export function Home({member}: {member: Member}) {
   const myTasks = useMyBlockers(0).items.length > 0;
   const inflight = myTasks ? undefined : mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
   const unpaid = earn.summary ? BigInt(earn.summary.rewards.approved_unpaid_shannons) + BigInt(earn.summary.rewards.payout_pending_shannons) : 0n;
-  const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session');
+  const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session').sort((x, y) => presenceRank(x.offer) - presenceRank(y.offer));
   const reviews = sponsoredFirst.filter(l => l.offer.kind === 'review');
   const tools = sponsoredFirst.filter(l => l.offer.kind === 'resource');
-  const helpNow = sessions.find(l => sponsoredFor(d, l.offer)) ?? sessions[0];
+  // The help sheet offers a guide when no expert is online, so it is worth opening whenever either exists.
+  const helpNow = sessions.length > 0 || tools.length > 0;
   const sponsors = [...new Set(d.programmes.filter(v => v.offers.some(o => o.host_id !== member.id && allowanceFor(d, o).left > 0n)).map(v => v.community.name))];
   return <div className="page">
     <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
