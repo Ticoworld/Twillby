@@ -4,6 +4,7 @@ import {invitationCode, programmePath} from '../consumer-routes.js';
 import type {Offer, ProgrammeView} from '../consumer-data.js';
 import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, Mark, Spot, useTilt} from './art.js';
+import {durationText, sessionRate} from './terms.js';
 import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotals, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
 import {AssetNote, useAssetMoney, useAssets} from './assets.js';
@@ -215,7 +216,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
       </div>
       <aside className="panel" style={{position: 'sticky', top: 84}}>
         <div className="num" style={{fontSize: '2rem', margin: '0 0 2px'}}>{money(offer.rateUnits ?? offer.rate_shannons)}</div>{token && <AssetNote asset={money.asset} who="customer" />}
-        <p className="muted small" style={{marginBottom: 14}}>{offer.kind === 'session' ? `per ${offer.unit_seconds} seconds, only while it runs` : offer.kind === 'review' ? 'per review, released on acceptance' : 'one-time purchase'}</p>
+        <p className="muted small" style={{marginBottom: 14}}>{offer.kind === 'session' ? `${sessionRate(offer.unit_seconds)}, only while it runs` : offer.kind === 'review' ? 'per review, released on acceptance' : 'one-time purchase'}</p>
         {existing ? <a className="btn primary block" href={receiptPath(view, existing.id)} onClick={() => rememberPlanner(existing.id)}>Continue {info.label.toLowerCase()}</a>
           : offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' ? <p className="notice warn" role="status"><Icon name="alert" size={20} />This expert is not reachable right now. Try again in a moment, or pick someone else.</p>
           : offer.available === false ? <p className="notice warn" role="status"><Icon name="alert" size={20} />{offer.availabilityReason ?? 'This service is not available right now.'}</p>
@@ -293,9 +294,9 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
         <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady || token} onChange={() => setFunding('personal')} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{token ? 'Not available for ' + (money.asset?.symbol ?? 'this asset') : d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
       </div>
       {offer.kind === 'session' && <div><div className="stepper">
-        <button type="button" aria-label="Fewer blocks" disabled={units <= 1} onClick={() => setUnits(u => Math.max(1, u - 1))}>−</button>
-        <div className="v"><b>{units} {units === 1 ? 'block' : 'blocks'}</b><small className="muted">up to {units * offer.unit_seconds} seconds</small></div>
-        <button type="button" aria-label="More blocks" disabled={units >= Math.min(offer.max_units, maxFit)} onClick={() => setUnits(u => Math.min(offer.max_units, u + 1))}>+</button>
+        <button type="button" aria-label="Shorten session" disabled={units <= 1} onClick={() => setUnits(u => Math.max(1, u - 1))}>−</button>
+        <div className="v"><b>{durationText(units * offer.unit_seconds)}</b><small className="muted">Longest time</small></div>
+        <button type="button" aria-label="Lengthen session" disabled={units >= Math.min(offer.max_units, maxFit)} onClick={() => setUnits(u => Math.min(offer.max_units, u + 1))}>+</button>
       </div><p className="small faint" style={{marginTop: 8}}>You only pay for time you actually use.</p></div>}
       {funding === 'sponsored' ? <div className="panel flat col" style={{gap: 6}}><div className="row between"><span>You pay</span><b className="num">0 {money.asset?.symbol ?? ''}</b></div><div className="row between muted small"><span>{view.community.name} covers up to{token ? '' : ' (fees included)'}</span><span className="num">{money(cap)}</span></div></div>
         : <div className="panel flat row between"><span className="muted">Most you can be charged, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>}

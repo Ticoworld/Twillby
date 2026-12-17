@@ -218,11 +218,11 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         {!(isMember && sponsored && kind !== 'session') && <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? (host ? view.community.name + (kind === 'session' ? ' pays you for each half-minute you are both connected.' : kind === 'review' ? (agreement.outcome_authority === 'product_verifier' ? ' pays you when its product verifies the agreed result.' : ' pays you when the agreed reviewer accepts your review.') : ' pays you when the resource is delivered.') : view.community.name + ' pays the expert. You pay nothing.') : 'Paid from your own account. This limit is permission to spend, not a balance.'}</span></div>}
         {!!agreement.units?.length && <div><h3 style={{marginBottom: 12}}>Receipts</h3>
           {agreement.units.map((u: any) => <div className="receipt" key={u.id}>
-            <div className="row between"><b>{kind === 'session' ? 'Block ' + u.sequence : kind === 'resource' ? 'Resource' : 'Review'}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span></div>
+            <div className="row between"><b>{kind === 'session' ? 'Session payment ' + u.sequence : kind === 'resource' ? 'Guide' : 'Review'}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span></div>
             {!['settled', 'failed', 'held'].includes(u.state) && <p className="small muted" style={{marginTop: 6}}>Payment pending. We keep checking; nothing is retried for you. <button className="link" onClick={() => void load().catch(() => {})}>Check now</button></p>}
             <div className="num" style={{fontSize: '1.2rem', marginTop: 4}}>{money(u.amount_shannons)}</div>
-            <details style={{marginTop: 10}}><summary className="small link" style={{cursor: 'pointer'}}>Payment details</summary>
-              <dl><dt>Network fee</dt><dd>{u.actual_fee_shannons != null ? money(u.actual_fee_shannons) : 'Not finalized'}</dd><dt>Network</dt><dd>{agreement.network === 'isolated-devnet' ? 'Isolated devnet' : 'Pudge testnet'}</dd><dt>Expert’s receipt</dt><dd>{u.provider_receipt ? 'Retained' : 'Awaiting'}</dd></dl>{u.payment_hash && <code>{u.payment_hash}</code>}</details>
+            <div className="small muted" style={{marginTop: 10, overflowWrap: 'anywhere'}}>
+              <dl><dt>Network fee</dt><dd>{u.actual_fee_shannons != null ? money(u.actual_fee_shannons) : 'Not finalized'}</dd><dt>Network</dt><dd>{agreement.network === 'isolated-devnet' ? 'Isolated devnet' : 'Pudge testnet'}</dd><dt>Expert’s receipt</dt><dd>{u.provider_receipt ? 'Available' : 'Waiting'}</dd></dl>{u.payment_hash && <code>{u.payment_hash}</code>}</div>
           </div>)}</div>}
       </aside>
     </div></div>;
