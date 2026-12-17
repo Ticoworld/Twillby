@@ -7,11 +7,11 @@ Fiber settles the expert's payment on CKB Pudge. For outcome-conditioned reviews
 ## Try the hosted product
 
 - [Twillby and the public sample tour](https://twillby.getmatterkeep.com/)
-- [Relay recovery guide](https://twillby-relay.getmatterkeep.com/) and [funded warehouse review](https://twillby-founder-relay.getmatterkeep.com/) with [judge instructions](docs/JUDGE_PATH.md)
+- [Public Relay review](https://twillby-relay.getmatterkeep.com/) and [founder Relay](https://twillby-founder-relay.getmatterkeep.com/) with [judge instructions](docs/TESTING_GUIDE.md)
 - [Receive-ready browser wallet staging](https://twillby-receive-staging.getmatterkeep.com/)
 - [Pudge qualification evidence](https://twillby.getmatterkeep.com/?evidence) and [downloadable receipts](https://twillby.getmatterkeep.com/assets/qualification-evidence.json)
 
-The recovery guide has a free public trial with limited places: no invitation, account or wallet. The conditional expert review on the warehouse Relay needs a privately supplied invitation and an expert login. Receive-ready staging requires its own invitation and a Pudge-funded browser channel. The public sample tour uses fixtures. The demonstration video is distributed with the submission.
+The main Relay offers a free public trial for a product-verified review, subject to available places and expert availability. The customer needs no invitation, account or wallet. The separate founder walkthrough uses the access pack the team provides. Receive-ready staging requires its own invitation and a Pudge-funded browser channel. The public sample tour uses fixtures. The demonstration video is distributed with the submission. See [known limitations](docs/KNOWN_LIMITATIONS.md).
 
 ## Run locally
 
