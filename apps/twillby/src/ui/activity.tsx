@@ -141,7 +141,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
 
   return <div className="page">{plannerChallenge ? <ExternalProgress agreement={agreement} error={plannerError} onRetry={() => void returnToPlanner()} onCheck={() => void load().catch(() => {})} /> : crumbs}
     <div className="row wrap between" style={{marginBottom: 18}}>
-      <div><div className="row wrap" style={{marginBottom: 8}}>{statusTag}<span className={'pay ' + (sponsored ? 'sponsored' : 'personal')}>{sponsored ? 'Paid by ' + view.community.name : 'Your funds'}</span>{host && <span className="tag violet">Expert view</span>}</div><h1>{agreement.title}</h1></div>
+      <div><h1>{agreement.title}</h1><div className="row wrap" style={{marginTop: 8, gap: 10}}>{statusTag}<span className="small muted">{sponsored ? 'Paid by ' + view.community.name : 'Paid from your funds'}{host ? ' · you are the expert' : ''}</span></div></div>
       {terminal && returnUrl && <a className="btn primary" href={returnUrl} rel="noreferrer">Back to {new URL(returnUrl).hostname}</a>}
     </div>
 
@@ -156,7 +156,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         {kind === 'session' && !terminal && <div className="stage-live">
           <div className="row between"><span className="eyebrow">{agreement.state === 'active' ? 'Session is running' : agreement.state === 'stopping' ? 'Stopped' : 'Ready to join'}</span>{agreement.state === 'active' && <span className="tag live" style={{background: 'rgba(255,255,255,.14)', color: '#fff'}}><i />{!media ? 'Not connected yet' : host ? 'Paid only while you are heard' : 'Charged only while the expert is on'}</span>}</div>
           <div className="meter">
-            <Ring value={paid} max={Number(agreement.max_units) || 1} size={150}><div><small className="tiny" style={{color: '#cfc6ff', display: 'block'}}>{host ? 'EARNED' : 'SPENT'}</small><b className="num">{money(String(spent))}</b></div></Ring>
+            <Ring value={paid} max={Number(agreement.max_units) || 1} size={150}><div><small className="tiny" style={{color: '#cfc6ff', display: 'block'}}>{host ? 'Earned' : 'Spent'}</small><b className="num">{money(String(spent))}</b></div></Ring>
             <div className="col" style={{gap: 10}}>
               {/* Time is what the customer chose. The cap also holds a network-fee allowance per half-minute, returned unused, so showing it as a limit misleads. */}
               <div className="stat"><small>Time used</small><b>{durationText(paid * Number(agreement.unit_seconds))} of {durationText(Number(agreement.max_units) * Number(agreement.unit_seconds))}</b></div>
@@ -223,15 +223,15 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
       <aside className="col" style={{gap: 16}}>
         {kind !== 'session' && isMember && sponsored && <div className="panel"><div className="eyebrow">You pay</div><div className="num" style={{fontSize: '1.6rem'}}>0 {money.asset?.symbol ?? ''}</div><div className="small muted">{view.community.name} covers up to {money(String(cap))}{spent > 0n ? ' and has paid ' + money(String(spent)) : ''}.</div></div>}
         {kind !== 'session' && !(isMember && sponsored) && <div className="panel"><div className="eyebrow">{host ? 'Most you can earn' : 'Spending limit'}</div><div className="num" style={{fontSize: '1.6rem'}}>{money(String(cap))}</div><div className="small muted">{host ? 'Paid' : 'Spent'} <b>{money(String(spent))}</b>{!terminal && <> · {sponsored ? 'reserved' : 'authorized'} {money(agreement.reserved_shannons)}</>}</div></div>}
-        {!(isMember && sponsored && kind !== 'session') && <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? (host ? view.community.name + (kind === 'session' ? ' pays you for each half-minute you are both connected.' : kind === 'review' ? (agreement.outcome_authority === 'product_verifier' ? ' pays you when its product verifies the agreed result.' : ' pays you when the agreed reviewer accepts your review.') : ' pays you when the resource is delivered.') : view.community.name + ' pays the expert. You pay nothing.') : 'Paid from your own account. This limit is permission to spend, not a balance.'}</span></div>}
-        {!!agreement.units?.length && <div><h3 style={{marginBottom: 12}}>Receipts</h3>
-          {agreement.units.map((u: any) => <div className="receipt" key={u.id}>
-            <div className="row between"><b>{kind === 'session' ? 'Session payment ' + u.sequence : kind === 'resource' ? 'Guide' : 'Review'}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span></div>
-            {!['settled', 'failed', 'held'].includes(u.state) && <p className="small muted" style={{marginTop: 6}}>Payment pending. We keep checking; nothing is retried for you. <button className="link" onClick={() => void load().catch(() => {})}>Check now</button></p>}
-            <div className="num" style={{fontSize: '1.2rem', marginTop: 4}}>{money(u.amount_shannons)}</div>
-            <div className="small muted" style={{marginTop: 10, overflowWrap: 'anywhere'}}>
-              <dl><dt>Network fee</dt><dd>{u.actual_fee_shannons != null ? money(u.actual_fee_shannons) : 'Not finalized'}</dd><dt>Network</dt><dd>{agreement.network === 'isolated-devnet' ? 'Isolated devnet' : 'Pudge testnet'}</dd><dt>Expert’s receipt</dt><dd>{u.provider_receipt ? 'Available' : 'Waiting'}</dd></dl>{u.payment_hash && <code>{u.payment_hash}</code>}</div>
-          </div>)}</div>}
+        {!(isMember && sponsored && kind !== 'session') && !(kind === 'session' && !terminal) && <div className={'notice ' + (sponsored ? 'warn' : 'good')}><Icon name={sponsored ? 'shield' : 'lock'} size={20} /><span>{sponsored ? (host ? view.community.name + (kind === 'session' ? ' pays you for each half-minute you are both connected.' : kind === 'review' ? (agreement.outcome_authority === 'product_verifier' ? ' pays you when its product verifies the agreed result.' : ' pays you when the agreed reviewer accepts your review.') : ' pays you when the resource is delivered.') : view.community.name + ' pays the expert. You pay nothing.') : 'Paid from your own account. This limit is permission to spend, not a balance.'}</span></div>}
+        {!!agreement.units?.length && <section className="panel pays"><h3>Payments</h3>
+          <ol>{agreement.units.map((u: any) => <li key={u.id}>
+            <span className="grow">{kind === 'session' ? 'Half-minute ' + u.sequence : kind === 'resource' ? 'Guide' : 'Review'}{u.payment_hash && <button type="button" className="hash" title={'Fiber payment ' + u.payment_hash + ' (copy)'} onClick={() => void navigator.clipboard?.writeText(u.payment_hash)}>{u.payment_hash.slice(0, 8)}…{u.payment_hash.slice(-4)}</button>}</span>
+            <b className="num">{money(u.amount_shannons)}</b><span className={'tag ' + (u.state === 'settled' ? 'mint' : u.state === 'failed' ? '' : 'sun')}>{unitState(u.state)}</span>
+            {!['settled', 'failed', 'held'].includes(u.state) && <small className="muted full">Still confirming. <button className="link" onClick={() => void load().catch(() => {})}>Check now</button></small>}
+          </li>)}</ol>
+          <small className="muted">{agreement.network === 'isolated-devnet' ? 'Isolated devnet' : 'Pudge testnet'} · paid over Fiber{agreement.units.some((u: any) => u.actual_fee_shannons != null && u.actual_fee_shannons !== '0') ? '' : ' · no network fees'}</small>
+        </section>}
       </aside>
     </div></div>;
 }

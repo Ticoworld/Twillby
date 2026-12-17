@@ -66,8 +66,8 @@ export function PassCard({pass, status, open}: {pass: Pass; status?: PassStatus;
   const s = status ?? {progress: pass.progress, threshold: pass.threshold, state: 'earning' as const, redeemBy: pass.redeemBy, awardUnits: undefined, passId: pass.passId, cycleId: pass.cycleId, label: pass.label};
   return <button type="button" className={'mpass ' + s.state} onClick={open}>
     <Ring done={s.progress} total={s.threshold} state={s.state} />
-    <span className="grow">{pass.businessName && <small>{pass.businessName} pays</small>}<b>{pass.label}</b>
-      <span className="muted small">{status ? stateLine(s, pass.label) : 'Checking…'}</span></span>
+    <span className="grow"><b>{pass.label}</b>
+      <span className="muted small">{pass.businessName ? pass.businessName + ' · ' : ''}{status ? stateLine(s, pass.label) : 'Checking…'}</span></span>
     {s.state === 'unlocked' ? <span className="btn primary small" aria-hidden="true">Use</span> : <Icon name="chevron" size={20} />}
   </button>;
 }

@@ -67,7 +67,7 @@ export function Operator({tab}: {tab: OpTab}) {
   const o = q.value, items = attention(o);
   const title = OP_NAV.find(([k]) => k === tab)![1];
   return <div className="page operator">
-    <div className="page-head"><div><span className="eyebrow">Operator console · read only</span><h1>{tab === 'overview' ? 'Platform overview' : title}</h1>
+    <div className="page-head"><div><h1>{tab === 'overview' ? 'Platform overview' : title}</h1>
       <p className="muted small" style={{margin: '4px 0 0'}}>{o.network === 'pudge-testnet' ? 'Pudge testnet' : o.network} · build {o.build.commit} · updated {ago(o.generatedAt)}</p></div>
       <Button tone="soft" small onClick={() => void q.reload()}><Icon name="refresh" size={16} fill={false} />Refresh</Button></div>
     {q.error && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>The latest refresh failed, so this may be out of date. <button className="link" onClick={() => void q.reload()}>Retry</button></span></p>}
