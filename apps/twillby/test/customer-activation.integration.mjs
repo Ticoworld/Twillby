@@ -281,7 +281,7 @@ test('a service approved later can be added to an existing customer allowance', 
   await define(f);
   const invite=await issue(f,terms([{offerId:f.offer}],'210'));
   const {allowanceId}=await redeemActivationInvite(f.pool,f.member,invite.token);
-  const later=await addOffer(f,'resource');
+  const later=await addOffer(f,'session');
   await assert.rejects(authorize(f,later),/sponsor|allowance|unavailable|limit/i);
   await assert.rejects(addCustomerAllowanceOffer(f.pool,f.member,allowanceId,{offerId:later}),/organizer|Organizer|not/i);
   const [one,two]=await Promise.all([addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:later}),addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:later})]);
@@ -293,7 +293,7 @@ test('a service approved later can be added to an existing customer allowance', 
   assert.equal(a.allowance_id,allowanceId);
   await assert.rejects(addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:randomUUID()}),/unavailable/);
   await revokeCustomerAllowance(f.pool,f.organizer,allowanceId,f.queue);
-  await assert.rejects(addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:await addOffer(f,'resource')}),/cannot be adjusted/);
+  await assert.rejects(addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:await addOffer(f,'session')}),/cannot be adjusted/);
  }finally{await f.cleanup();}
 });
 
