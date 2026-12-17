@@ -6,7 +6,7 @@ import {Icon, Logo} from './art.js';
 import {Button, kindInfo} from './core.js';
 import {AssetNote, useAssetMoney, useAssets} from './assets.js';
 import {issueTitle, EVIDENCE_MAX, type Blocker} from './activation.js';
-import {taskPhase} from './problems.js';
+import {emptyAttempt, taskPhase} from './problems.js';
 import type {Offer} from '../consumer-data.js';
 import {explain} from './explain.js';
 
@@ -75,7 +75,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
   const verified = !!c.verifiedAt;
   const phase = t.phase === 'working' ? 'help' : t.phase === 'done' && !verified ? 'check' : t.phase;
   const at = STEPS.findIndex(([k]) => k === phase);
-  const focus = (c.activeAgreement && b.assistance.find(a => a.id === c.activeAgreement?.id)) || t.active || t.delivered || b.assistance.filter(a => a.state !== 'failed').at(-1);
+  const focus = (c.activeAgreement && b.assistance.find(a => a.id === c.activeAgreement?.id)) || t.active || t.delivered || b.assistance.filter(a => !emptyAttempt(a)).at(-1);
   const left = BigInt(c.allowance.remaining);
   const fee = BigInt(c.maxFeeUnits ?? c.maxFeeShannons ?? '0');
   const expired = Date.parse(c.allowance.expires_at) <= Date.now();
@@ -98,7 +98,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
     {notice && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>{notice}</span></p>}
     <External c={c} fee={fee} run={run} reload={reload} />
     {focus && <Agreement key={focus.id} id={focus.id} c={c} run={run} reload={reload} />}
-    {!t.active && !gone && !spentAll && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} reward={used ? 'more' : 'first'} retry={b.assistance.some(a => a.state === 'failed')} />}
+    {!t.active && !gone && !spentAll && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} reward={used ? 'more' : 'first'} retry={b.assistance.some(emptyAttempt)} />}
     <div className="sp-actions">
       {back && <a className={'btn ' + (used ? 'primary' : 'soft')} href={back.url} rel="noreferrer">Back to {back.host || c.sponsorName}</a>}
       <button className="link small" onClick={onLogout}>End this session</button>
@@ -123,7 +123,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
 
     {focus && <Agreement key={focus.id} id={focus.id} c={c} run={run} reload={reload} />}
 
-    {phase === 'help' && !t.active && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} retry={b.assistance.some(a => a.state === 'failed')} />}
+    {phase === 'help' && !t.active && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} retry={b.assistance.some(emptyAttempt)} />}
     {phase === 'check' && !verified && c.blocker.assistance.some(a => a.has_delivery) && <NextStep c={c} back={back} />}
     {(phase === 'check' || phase === 'done') && !c.incentive && <Receipt c={c} />}
     {!c.incentive && (phase === 'check' || phase === 'done') && <Report c={c} run={run} reload={reload} phase={phase} />}
@@ -305,11 +305,10 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
 
     {kind === 'review' && a.state === 'authorized' && <form className="form" onSubmit={e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget).entries()); void act(async () => {
         consenting.current = true; await api(S + '/commerce/agreements/' + id + '/start', 'POST', {...v, title: issueTitle(c.blocker.issue), question: c.blocker.issue}); await refresh(); }); }}>
-      {c.blocker.issue.length >= 40 ? <label className="field">Anything else the expert should see? <span className="muted">(optional)</span><textarea name="body" rows={5} minLength={40} maxLength={12000} placeholder="The expert already has the problem above. Add code, config or logs only if it helps. Remove keys and passwords first." /></label>
+      {c.blocker.issue.length >= 40 ? <label className="field">Anything else the expert should see? <span className="muted">(optional)</span><textarea name="body" rows={5} minLength={40} maxLength={12000} placeholder="The expert sees the problem you described. Add code, config or logs only if it helps. Remove keys and passwords first." /></label>
         : <label className="field">Paste the code, config or logs the expert should look at<textarea name="body" autoFocus rows={8} minLength={40} maxLength={12000} required placeholder="A few lines is enough. Remove keys, passwords and tokens first." /><small>The expert reads this together with the task above.</small></label>}
       <label className="field">What are you sending?<select name="kind"><option value="code">Code or config</option><option value="document">Document</option><option value="design">Design</option><option value="learning">Learning assignment</option></select></label>
       <Button tone="primary" busy={busy}>Send to the expert</Button></form>}
-    {kind !== 'session' && terminal && !(a.units ?? []).length && <p className="sp-state" role="status">This request closed before it was sent, so nothing was charged. Go back and ask again when you are ready.</p>}
     {kind === 'review' && unit && !unit.decision && !unit.delivery && !terminal && a.state !== 'authorized' && (unit.state !== 'held' ? <p className="sp-state" role="status">Securing the payment. This takes a few seconds.</p>
       : late ? <p className="notice warn" role="status"><Icon name="clock" size={20} /><span><b>Review deadline passed.</b> Twillby is checking the held funds.</span></p>
       : <div className="sp-wait" role="status"><b className="sp-clock num">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</b><strong>Your expert is working on it</strong><span>Your answer appears here. If time runs out, nothing is paid.</span></div>)}

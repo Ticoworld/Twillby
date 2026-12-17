@@ -127,10 +127,12 @@ const heroOf = (items: MyBlocker[]) => items.find(x => isOpen(x.blocker)) ?? ite
 const ENDED = ['failed', 'cancelled', 'expired', 'declined'];
 type Phase = 'describe' | 'help' | 'working' | 'check' | 'done';
 /** Where the customer is on their own task, from the records the server already keeps. */
+/** Help that ended before anything was delivered or paid, such as a request that timed out. It never moves the task forward. */
+export const emptyAttempt = (a: Blocker['assistance'][number]) => a.state === 'failed' || (a.state === 'finished' && !a.has_delivery && BigInt(a.spent_shannons || '0') === 0n);
 export function taskPhase(b: Blocker): {phase: Phase; active?: Blocker['assistance'][number]; delivered?: Blocker['assistance'][number]} {
   const r = resolution(b);
   const active = b.assistance.find(a => ['authorized', 'active', 'stopping'].includes(a.state));
-  const delivered = b.assistance.find(a => a.state === 'finished');
+  const delivered = b.assistance.find(a => a.state === 'finished' && !emptyAttempt(a));
   if (r.customer === 'resolved' || r.sponsor === 'resolved') return {phase: 'done', delivered};
   if (active) return {phase: 'working', active};
   if (delivered) return {phase: 'check', delivered};
