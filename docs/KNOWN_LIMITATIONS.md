@@ -5,5 +5,5 @@
 - The founder site runs an older build. Use the main site for the current product. The founder walkthrough remains a separate environment.
 - The acceptance handoff records a pre-existing `e2e-simulated` failure, `sends 0 !== 1`, on both `559b894` and the handoff revision.
 - Main-site product verification and payment were observed on 17 December. Relay verified the review and the expert received 0.002 CKB once. The acceptance report also records live business onboarding and sponsored guide delivery.
-- The repository records prior automated Pudge sessions and benefit redemptions. The current live drop and reconnect, cancellation, expiry, rewards and external checkout rehearsals need separate verification. The sample tour uses fixtures, and the local stack simulates Fiber transport and media.
+- A sponsored live session was run on the main site on 17 December. Each paid half-minute settled in about 3 seconds, and the session stopped at the time the customer chose. The customer closed the tab mid-call, came back 20 seconds later, pressed Rejoin and continued. Nothing was charged while they were away. Cancellation, expiry, rewards and external checkout rehearsals still need separate live verification. The sample tour uses fixtures, and the local stack simulates Fiber transport and media.
 - No independent user validation was recorded in the acceptance review.
