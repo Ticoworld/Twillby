@@ -31,7 +31,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
   const {fmt} = useAssets();
   const token = invited ? path.split('/join/')[1]?.split('/')[0] ?? '' : '';
   useEffect(() => { if (token) void invitePreview(token).then(setOffer); }, [token]);
-  useEffect(() => { void api<Preview>('/preview').then(setPreview).catch(() => {}); }, []);
+  useEffect(() => { void api<Preview | null>('/preview').then(p => { if (p) setPreview(p); }).catch(() => {}); }, []);
   const site = !invited && !desk && !pass;
   const start = (mode: boolean) => { if (token && offer) { try { sessionStorage.setItem('twillby:invite-consent', token); } catch { /* private mode */ } } setSignIn(mode); setOpen(true); };
   const [scrolled, setScrolled] = useState(false);
