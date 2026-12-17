@@ -51,8 +51,9 @@ export function usePasses(every = 0) {
     try {
       const list = await api<Pass[]>('/commerce/merchant-benefits');
       const statuses = await Promise.all(list.map(p => api<PassStatus>('/commerce/merchant-benefits/' + p.cycleId).catch(() => undefined)));
-      setItems(list.map((pass, i) => ({pass, status: statuses[i]}))); setError(false);
-    } catch { setError(true); setItems(s => s ?? []); }
+      setItems(previous => list.map((pass, i) => ({pass, status: statuses[i] ?? previous?.find(item => item.pass.cycleId === pass.cycleId)?.status})));
+      setError(statuses.some(status => status === undefined));
+    } catch { setError(true); }
   };
   useEffect(() => { void load(); if (!every) return; const t = setInterval(() => { if (!document.hidden) void load(); }, every); return () => clearInterval(t); }, []);
   return {items, error, reload: load};
@@ -71,23 +72,34 @@ export function PassCard({pass, status, open}: {pass: Pass; status?: PassStatus;
   </button>;
 }
 
+export function passesDisplay(count: number | undefined, error: boolean) {
+  if (error) return count ? 'stale' : 'error';
+  if (count === undefined) return 'loading';
+  return count ? 'ready' : 'empty';
+}
+
+function PassLoadError({stale, retry}: {stale: boolean; retry: () => void}) {
+  return <div className="notice warn" role="status"><span>{stale ? 'Your pass progress may be out of date.' : 'We couldn’t load your passes.'}</span><Button tone="soft" onClick={retry}>Retry</Button></div>;
+}
+
 export function MyPasses({compact}: {compact?: boolean}) {
   const {go} = useApp();
-  const {items, error} = usePasses(15000);
-  if (!items || (!items.length && !error && compact)) return null;
-  const sorted = [...items].sort((a, b) => rank(a.status) - rank(b.status));
+  const {items, error, reload} = usePasses(15000);
+  const state = passesDisplay(items?.length, error);
+  if (state === 'loading') return compact ? null : <p role="status">Loading your passes…</p>;
+  if (state === 'empty') return compact ? null : <Empty spot="search" title="No passes yet"><p>When a business gives you a link or code, your pass is kept here.</p></Empty>;
+  const sorted = [...(items ?? [])].sort((a, b) => rank(a.status) - rank(b.status));
   const shown = compact ? sorted.slice(0, 3) : sorted;
   return <section className="section passes" aria-label="Your passes" style={compact ? {marginTop: 0} : undefined}>
-    <header>{compact && <h2>Your benefits</h2>}{compact && items.length > 3 && <a href="/app/benefits">See all {items.length}</a>}</header>
-    {error && !items.length && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>Your passes could not be loaded. Check your connection and reopen this page.</span></p>}
+    <header>{compact && <h2>Your benefits</h2>}{compact && items && items.length > 3 && <a href="/app/benefits">See all {items.length}</a>}</header>
+    {error && <PassLoadError stale={state === 'stale'} retry={() => void reload()} />}
     {shown.map(({pass, status}) => <PassCard key={pass.passId} pass={pass} status={status} open={() => go('/app/benefit/' + pass.cycleId)} />)}
   </section>;
 }
 
 export function PassesPage() {
-  const {items} = usePasses(15000);
   return <div className="page narrow"><div className="page-head"><div><h1>Your passes</h1><p className="muted">Each business pays for the benefits you unlock.</p></div></div>
-    {items && !items.length ? <Empty spot="search" title="No passes yet"><p>When a business gives you a link or code to join its campaign, your pass is kept here.</p></Empty> : <MyPasses />}</div>;
+    <MyPasses /></div>;
 }
 
 /** A single pass: join if new, see progress, show the code to the business, and use the benefit once it unlocks. */
@@ -96,25 +108,28 @@ export function PassPage({cycleId}: {cycleId: string}) {
   const [status, setStatus] = useState<PassStatus | null>(null);
   const money = useAssetMoney(status?.settlementAssetId), asset = money.asset;
   const [name, setName] = useState('');
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState(false), [error, setError] = useState(false);
   const [busy, act] = useAction(async fn => { try { await fn(); } catch (e) { toast(((e as Error).message === 'Incentive award required' ? 'Your benefit is not unlocked yet.' : 'That did not work. Try again.'), 'bad'); } });
   const [seen, setSeen] = useState(0);
   const load = async (join?: boolean) => {
     try {
       const s = join ? await api<PassStatus>('/commerce/merchant-benefits/' + cycleId + '/join', 'POST', {}) : await api<PassStatus>('/commerce/merchant-benefits/' + cycleId);
       setStatus(prev => { if (prev && s.progress > prev.progress) setSeen(s.progress); return s; });
-    } catch { setGone(true); }
+      setGone(false); setError(false);
+    } catch (cause) { setGone((cause as {status?: number}).status === 404); setError(true); }
   };
   useEffect(() => {
     void load(true).then(() => api<Pass[]>('/commerce/merchant-benefits')).then(l => setName(l.find(p => p.cycleId === cycleId)?.businessName ?? '')).catch(() => {});
     const t = setInterval(() => { if (!document.hidden) void load(); }, 5000); return () => clearInterval(t);
   }, [cycleId]);
   if (gone && !status) return <div className="page narrow"><Empty spot="offline" title="This campaign is not open"><p>The link may be old, or the business has closed it. Ask them for a current link.</p><a className="btn soft" href="/app">Back home</a></Empty></div>;
+  if (!status && error) return <div className="page narrow"><PassLoadError stale={false} retry={() => void load(true)} /></div>;
   if (!status) return <div className="page narrow" role="status" aria-busy="true"><h1>Opening your pass</h1><div className="skel" style={{height: 280}} /></div>;
   const s = status, who = name || 'the business', unlocked = s.state === 'unlocked';
   const use = () => act(async () => { const r = await api<{path: string}>('/commerce/merchant-benefits/' + cycleId + '/handoff', 'POST', {}); location.assign(r.path); });
   return <div className="page narrow passpage">
     <a className="link small" href="/app/benefits">All passes</a>
+    {error && <PassLoadError stale retry={() => void load()} />}
     <section className={'pass-hero ' + s.state} aria-label="Your pass">
       <span className="eyebrow">{name || 'Benefit'}</span>
       <h1>{unlocked ? 'You unlocked a benefit' : s.state === 'earning' ? s.label : s.state === 'expired' ? 'This campaign has ended' : 'This campaign is full'}</h1>
@@ -124,7 +139,7 @@ export function PassPage({cycleId}: {cycleId: string}) {
         <p className="pass-gift"><b className="num">{money(s.awardUnits ?? s.awardShannons)}</b> of help, paid for by {who}. You pay <b>0 {asset?.symbol ?? ''}</b>.</p>
         <AssetNote asset={asset} who="customer" />
         {s.activeAgreement && <p className="notice" role="status" style={{margin: 0, textAlign: 'left'}}><Icon name="clock" size={18} fill={false} /><span><b>{s.activeAgreement.kind === 'session' ? 'Your live session is still open.' : s.activeAgreement.kind === 'review' ? 'Your review request is in progress.' : 'Your request is in progress.'}</b> {s.activeAgreement.state === 'stopping' ? 'It is closing; nothing new is charged.' : s.activeAgreement.kind === 'session' ? 'Rejoin it to carry on. You are charged only while you and the expert are both connected.' : 'Open it to follow its progress.'}</span></p>}
-        <Button tone="primary" block busy={busy} onClick={() => void use()}><Icon name={s.activeAgreement ? 'refresh' : 'gift'} size={18} fill={false} />{s.activeAgreement ? (s.activeAgreement.kind === 'session' ? 'Resume session' : 'Continue service') : 'Choose a service'}</Button>
+        <Button tone="primary" block busy={busy} disabled={error} onClick={() => void use()}><Icon name={s.activeAgreement ? 'refresh' : 'gift'} size={18} fill={false} />{s.activeAgreement ? (s.activeAgreement.kind === 'session' ? 'Resume session' : 'Continue service') : 'Choose a service'}</Button>
         <p className="tiny muted">{s.activeAgreement ? 'Your benefit stays set aside for it.' : 'Nothing is charged until you approve a service.'} Available until {dateOf(s.redeemBy)}.</p></>}
       {s.state === 'earning' && <p className="tiny muted">{who} confirms each one. When you reach {s.threshold}, you unlock help they pay for, until {dateOf(s.redeemBy)}.</p>}
     </section>
