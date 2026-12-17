@@ -121,7 +121,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     if (host || kind === 'session' || !unit) return kind === 'review' && isMember && agreement.state === 'authorized' ? {tone: 'warn', icon: 'clock', title: 'Next step.', body: 'Send the material below so the expert can start.'} : null;
     if (kind !== 'review' || !isMember) return null;
     if (agreement.state === 'authorized') return {tone: 'warn', icon: 'clock', title: 'Next step.', body: 'Send the material below so the expert can start.'};
-    if (unit.decision === 'cancel' && unit.state !== 'failed') return {tone: 'warn', icon: 'clock', title: 'Cancellation requested.', body: 'The money stays set aside for a few minutes while the network confirms the payment did not go through.'};
+    if (unit.decision === 'cancel' && unit.state !== 'failed') return {tone: 'warn', icon: 'clock', title: 'Cancellation requested.', body: 'The money stays held while the network checks the payment.'};
     if (unit.state === 'failed') return {tone: '', icon: 'alert', title: 'Cancelled.', body: 'The funds were released. Nothing was paid to the expert.'};
     if (unit.state === 'settled' && agreement.outcome_authority === 'product_verifier' && unit.decision !== 'settle') return {tone: 'warn', icon: 'alert', title: 'Paid before the sponsor’s product confirmed the fix.', body: 'Contact the sponsor about this review.'};
     if (unit.state === 'settled') return {tone: 'good', icon: 'check', title: 'Accepted and paid.', body: 'Tell us below whether it solved your problem.'};
@@ -156,7 +156,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
               <div className="stat"><small>Time paid</small><b>{paid}{offer ? ` · ${offer.unit_seconds}s each` : ''}</b></div>
             </div>
           </div>
-          {(agreement.units?.length ?? 0) > 0 && <div className="blocks" aria-label="Payment blocks">{agreement.units.map((u: any) => <i key={u.id} className={u.state === 'settled' ? 'paid' : 'wait'} title={unitState(u.state)} />)}</div>}
+          {(agreement.units?.length ?? 0) > 0 && <div className="blocks" aria-label="Payment status">{agreement.units.map((u: any) => <i key={u.id} className={u.state === 'settled' ? 'paid' : 'wait'} title={unitState(u.state)} />)}</div>}
           <div className="row wrap">
             {agreement.state === 'stopping' ? <span className="checking" role="status"><i />Confirming payments. Nothing new is charged.</span> : <Button tone="primary" busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect audio' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
             {(host || isMember) && agreement.state !== 'stopping' && <Button tone="danger" onClick={() => { stopped.current = true; consenting.current = false; setMedia(null); void run(stop); }}><Icon name="stop" size={18} fill={false} />Stop</Button>}
@@ -166,12 +166,12 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
         </div>}
         {media?.url && <div className="lk"><Suspense fallback={<Skeletons rows={1} h={300} />}><Room url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (isMember && consenting.current && !stopped.current) void run(stop); }} /></Suspense></div>}
         {host && kind === 'session' && !terminal && <form className="panel form" onSubmit={e => { e.preventDefault(); void act(async () => { await api('/commerce/agreements/' + id + '/notes', 'POST', {notes}); }); }}>
-          <label className="field">Shared notes and next steps<textarea rows={5} value={notes} onChange={e => setNotes(e.target.value)} required /></label><Button tone="soft" busy={busy}>Publish checkpoint notes</Button></form>}
+          <label className="field">Shared notes and next steps<textarea rows={5} value={notes} onChange={e => setNotes(e.target.value)} required /></label><Button tone="soft" busy={busy}>Share notes</Button></form>}
 
         {/* resource */}
         {kind === 'resource' && isMember && agreement.state === 'authorized' && <div className="panel" style={{textAlign: 'center'}}><Spot name="success" /><h2>Ready to unlock</h2><p className="muted" style={{margin: '6px 0 14px'}}>Your guide unlocks as soon as the payment goes through.</p>
           <Button tone="primary" busy={busy} onClick={() => void act(async () => { await beginConsent(); })}>Confirm and receive resource</Button></div>}
-        {kind === 'resource' && !terminal && agreement.state !== 'authorized' && !agreement.units?.some((u: any) => u.delivery?.markdown) && <Pending title="Verifying payment"><p>Confirming payment. Your guide appears here in a few seconds.</p></Pending>}
+        {kind === 'resource' && !terminal && agreement.state !== 'authorized' && !agreement.units?.some((u: any) => u.delivery?.markdown) && <Pending title="Verifying payment"><p>Your guide appears here once payment is confirmed.</p></Pending>}
 
         {/* review */}
         {kind === 'review' && isMember && agreement.state === 'authorized' && <form className="panel form" onSubmit={e => { const v = readForm(e); void act(async () => { await beginConsent(v); }); }}>

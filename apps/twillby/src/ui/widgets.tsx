@@ -2,6 +2,7 @@ import React from 'react';
 import type {ConsumerData, ProgrammeView, Activity} from '../consumer-data.js';
 import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, useTilt} from './art.js';
+import {sessionRate} from './terms.js';
 import {useAssetMoney} from './assets.js';
 import {allowanceFor, earnPath, kindInfo, receiptPath, servicePath, statusText, sponsoredFor, type Listing} from './core.js';
 
@@ -20,7 +21,7 @@ export function OfferCard({l, data, feature, mini, i = 0}: {l: Listing; data: Co
         <div className="meta">{info.label} · {offer.host}{l.also.length > 0 ? ` · in ${l.also.length + 1} communities` : ''}</div>
         <p>{offer.brief}</p>
         <div className="foot">
-          <span className="price">{money(offer.rateUnits ?? offer.rate_shannons)}{offer.kind === 'session' && <small> / {offer.unit_seconds}s</small>}</span>
+          <span className="price">{money(offer.rateUnits ?? offer.rate_shannons)}{offer.kind === 'session' && <small> {sessionRate(offer.unit_seconds)}</small>}</span>
           {sponsored && <span className="pay sponsored">{view.community.name} pays</span>}
         </div>
       </div>
@@ -64,7 +65,7 @@ export function BudgetBar({assetId, allocation, spent, held, tasks}: {assetId?: 
   const money = useAssetMoney(assetId);
   const free = allocation - spent - held - tasks;
   const pct = (v: bigint) => (allocation > 0n ? Number((v > 0n ? v : 0n) * 10000n / allocation) / 100 : 0);
-  const parts = [['Paid to experts', spent, 'var(--violet)'], ['Reserved for ongoing work', held, 'var(--sun)'], ['Reserved for rewards', tasks, 'var(--mint)'], ['Left to use', free, 'var(--surface-2)']] as const;
+  const parts = [['Paid to experts', spent, 'var(--violet)'], ['Held for ongoing work', held, 'var(--sun)'], ['Set aside for rewards', tasks, 'var(--mint)'], ['Left to use', free, 'var(--surface-2)']] as const;
   return <>
     <div className="bar" role="img" aria-label={parts.map(([n, v]) => `${n}: ${money(String(v > 0n ? v : 0n))}`).join('. ')}>{parts.map(([n, v, c]) => <i key={n} style={{width: pct(v) + '%', background: c}} />)}</div>
     <div className="legend" style={{marginTop: 10}}>{parts.map(([n, v, c]) => <span key={n}><i style={{background: c, boxShadow: n === 'Left to use' ? 'inset 0 0 0 1px var(--line-2)' : undefined}} />{n} <b className="num" style={{color: 'var(--ink)'}}>{money(String(v > 0n ? v : 0n))}</b></span>)}</div>
@@ -83,7 +84,7 @@ export function SponsorNote({data, offer}: {data: ConsumerData; offer: Parameter
   const a = allowanceFor(data, offer);
   const money = useAssetMoney(offer.settlementAssetId);
   if (a.left <= 0n) return null;
-  return <span className="pay sponsored">{money(String(a.left))} sponsored allowance left</span>;
+  return <span className="pay sponsored">{money(String(a.left))} in sponsored help left</span>;
 }
 
 /** Expert discovery row: who, what they help with, the rate and who pays. Availability is not modelled by the API, so none is claimed. */
@@ -91,12 +92,12 @@ export function ExpertRow({l, data, i = 0, as = 'a'}: {l: Listing; data: Consume
   const {offer, view} = l;
   const money = useAssetMoney(view.programme.settlementAssetId);
   const sponsored = sponsoredFor(data, offer);
-  const blocks = offer.max_units ?? undefined;
+  const maxSeconds = offer.max_units * offer.unit_seconds;
   const Tag = as as 'a';
   return <Tag className="expert enter" style={{['--i' as string]: Math.min(i, 8)}} {...(as === 'a' ? {href: servicePath(view, offer.id), 'aria-label': `${offer.title}, ${offer.host}`} : {})}>
     <span className="face"><Art seed={offer.host_id || offer.id} kind="session" /></span>
     <span className="who"><b>{offer.title}</b><span>{kindInfo[offer.kind].label} · {offer.host}</span>{offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' && <small className="away">Not reachable right now</small>}</span>
-    <span className="rate"><b className="num">{money(offer.rateUnits ?? offer.rate_shannons)}</b><small>{offer.kind === 'session' ? `per ${offer.unit_seconds}s${blocks ? ` · up to ${blocks} block${blocks === 1 ? "" : "s"}` : ''}` : offer.kind === 'review' ? 'fixed price · written review' : 'one-time'}</small>
+    <span className="rate"><b className="num">{money(offer.rateUnits ?? offer.rate_shannons)}</b><small>{offer.kind === 'session' ? `${sessionRate(offer.unit_seconds)}${maxSeconds ? ` · up to ${maxSeconds} seconds` : ''}` : offer.kind === 'review' ? 'fixed price · written review' : 'one-time'}</small>
       <small className={sponsored ? 'by' : ''}>{sponsored ? view.community.name + ' pays' : (view.programme.settlementAssetId ?? 'CKB') !== 'CKB' ? 'Needs ' + view.community.name + ' cover' : 'You pay'}</small></span>
   </Tag>;
 }
