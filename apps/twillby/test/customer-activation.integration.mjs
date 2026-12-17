@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import express from 'express';
 import {commerceFixture} from './commerce-fixture.mjs';
-import {activationAccess,activationInvitePreview,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,redeemActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration,recordSponsorMilestone,sponsorHandoff} from '../build/customer-activation.js';
+import {activationAccess,activationInvitePreview,addCustomerAllowanceOffer,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,redeemActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration,recordSponsorMilestone,sponsorHandoff} from '../build/customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from '../build/activation-outcomes.js';
 import {authorizeCommerce,commitCommerceUnit,consentCommerce,decideReview,expireCommerceSponsorship,getCommerceAgreement,revokeCommerceSponsorship,stopCommerce} from '../build/commerce-engine.js';
 import {startCommerceWorker,tickCommerce} from '../build/commerce-worker.js';
@@ -272,6 +272,28 @@ test('restricted invite redemption is atomic, single-use and walletless', {skip}
   assert.equal(await activationInvitePreview(f.pool,another.token),undefined);
   await assert.rejects(redeemActivationInvite(f.pool,f.member,another.token),/invalid or used/);
   assert.equal((await authorize(f,f.offer)).allowance_id,results[0].allowanceId);
+ }finally{await f.cleanup();}
+});
+
+test('a service approved later can be added to an existing customer allowance', {skip}, async()=>{
+ const f=await commerceFixture('resource');
+ try{
+  await define(f);
+  const invite=await issue(f,terms([{offerId:f.offer}],'210'));
+  const {allowanceId}=await redeemActivationInvite(f.pool,f.member,invite.token);
+  const later=await addOffer(f,'resource');
+  await assert.rejects(authorize(f,later),/sponsor|allowance|unavailable|limit/i);
+  await assert.rejects(addCustomerAllowanceOffer(f.pool,f.member,allowanceId,{offerId:later}),/organizer|Organizer|not/i);
+  const [one,two]=await Promise.all([addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:later}),addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:later})]);
+  assert.equal(one.sponsorshipId,two.sponsorshipId);
+  assert.equal([one.added,two.added].filter(Boolean).length,1);
+  const entry=(await allowance(f)).offers.find(o=>o.offer_id===later);
+  assert.ok(entry?.eligible);
+  const a=await authorize(f,later);
+  assert.equal(a.allowance_id,allowanceId);
+  await assert.rejects(addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:randomUUID()}),/unavailable/);
+  await revokeCustomerAllowance(f.pool,f.organizer,allowanceId,f.queue);
+  await assert.rejects(addCustomerAllowanceOffer(f.pool,f.organizer,allowanceId,{offerId:await addOffer(f,'resource')}),/cannot be adjusted/);
  }finally{await f.cleanup();}
 });
 
