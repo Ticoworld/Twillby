@@ -1,6 +1,10 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import Twillby from './ui/app.js';
+import {installChunkRecovery} from './chunk-recovery.js';
+import {ErrorBoundary} from './ui/resilience.js';
+
+installChunkRecovery(window, import.meta.url, () => sessionStorage, () => location.reload());
 
 if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('/service-worker.js').catch(() => {}); });
 
@@ -34,6 +38,9 @@ async function start() {
       (await import('./ui/fixtures/mock-api.js')).installFixtures(wanted);
     }
   }
-  createRoot(document.getElementById('root')!).render(<Twillby fixture={fixture} tour={tour} />);
+  root.render(<ErrorBoundary><Twillby fixture={fixture} tour={tour} /></ErrorBoundary>);
 }
-void start();
+const root = createRoot(document.getElementById('root')!);
+void start().catch(() => {
+  root.render(<main className="page narrow" role="alert"><h1>We couldn’t open Twillby</h1><p>Reload the page to try again.</p><button className="btn primary" onClick={() => location.reload()}>Reload</button></main>);
+});
