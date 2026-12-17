@@ -59,7 +59,7 @@ export function Organizer() {
   if (!orgs.length) return <AssetScope assetId={undefined}><div className="page"><section className="start" aria-label="Start">
     <h1>Create your first campaign</h1>
     <p className="muted">Set a budget, choose who helps, and send help to your customers.</p>
-    <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create campaign</Button></section>
+    <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
     {/* Holds the place of the full page's middle block: React keeps the wizard's state by position when the first campaign appears. */}
     {null}
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;

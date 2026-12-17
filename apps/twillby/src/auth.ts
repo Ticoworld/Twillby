@@ -130,6 +130,8 @@ export function createAuth(pool: Pool) {
       customRules: {
         '/sign-up/email': { window: 60 * 60, max: 10 },
         '/sign-in/email': { window: 60, max: 5 },
+        '/request-password-reset': { window: 60 * 60, max: 3 },
+        '/reset-password': { window: 60, max: 5 },
       },
     },
     emailAndPassword: {
@@ -137,6 +139,10 @@ export function createAuth(pool: Pool) {
       minPasswordLength: 12,
       maxPasswordLength: 200,
       requireEmailVerification: false,
+      // No email is sent. The request is stored by Better Auth and the operator console shows a one-time link to hand over.
+      sendResetPassword: async () => {},
+      resetPasswordTokenExpiresIn: 60 * 60,
+      revokeSessionsOnPasswordReset: true,
       password: { hash: hashPassword, verify: verifyPassword },
     },
   });

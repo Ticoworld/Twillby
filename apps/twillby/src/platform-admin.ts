@@ -55,6 +55,7 @@ export function platformAdmin(pool:Pool,options:{
  trialConfigFile?:string;
  console?:boolean;
  buildCommit?:string;
+ origin?:string;
 }){
  const router=Router();
  if(!isAbsolute(options.allowlistFile))throw Error('Platform administrator allowlist requires an absolute path');
@@ -113,6 +114,22 @@ export function platformAdmin(pool:Pool,options:{
    }catch{return res.status(503).json({error:'Administrative read unavailable'});}
   });
  }
+ if(options.console)router.get('/recovery',async(req,res)=>{
+  res.set({'Cache-Control':'no-store','Vary':'Cookie'});
+  try{
+   const actor=await options.authenticate(req);
+   if(!actor)return res.status(401).json({error:'Operator access required'});
+   const allowlist:unknown=JSON.parse(await readFile(options.allowlistFile,'utf8'));
+   if(!Array.isArray(allowlist)||!allowlist.includes(actor))return res.status(403).json({error:'Operator access required'});
+   const rows=(await pool.query(`SELECT v.identifier, v.created_at, v.expires_at, u.email, u.display_name
+     FROM auth_verifications v JOIN users u ON u.id::text=v.value
+     WHERE v.identifier LIKE 'reset-password:%' AND v.expires_at>now() ORDER BY v.created_at DESC LIMIT 50`)).rows;
+   console.info(JSON.stringify({event:'operator_recovery_read',actor,count:rows.length,at:new Date().toISOString()}));
+   const origin=(options.origin??'').replace(/\/$/,'');
+   return res.json({items:rows.map(r=>({email:r.email,name:r.display_name,requestedAt:r.created_at,expiresAt:r.expires_at,
+    link:origin+'/app/reset?token='+encodeURIComponent(String(r.identifier).slice('reset-password:'.length))}))});
+  }catch{return res.status(503).json({error:'Password reset list unavailable'});}
+ });
  return router;
 }
 

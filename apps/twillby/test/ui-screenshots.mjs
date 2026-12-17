@@ -24,7 +24,7 @@ async function shot(name, scenario, size, path, steps, scheme = 'light') {
 }
 const plan = [
   ['landing', 'signedout', '/', null],
-  ['landing-signup', 'signedout', '/', async p => { await p.getByRole('button', {name: 'Create a campaign'}).click(); }],
+  ['landing-signup', 'signedout', '/', async p => { await p.getByText('Fund customer help').first().click(); }],
   ['home', 'member', '/app', null],
   ['home-new', 'new', '/app', null],
   ['home-public', 'public', '/app', null],
