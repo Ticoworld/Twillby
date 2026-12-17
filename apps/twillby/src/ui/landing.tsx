@@ -136,9 +136,9 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
       <p className="lede" style={{['--d' as string]: 1}}>Pay an independent expert to get them through. You set the limit, and your product tells you whether they made it.</p>
       <div className="row wrap lp-cta" style={{['--d' as string]: 2}}>
         <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
-        <a className="btn line" href={CHAPTERS[0].path}>See a rescue</a>
+        <a className="btn line" href={RELAY} rel="noreferrer">Try it live</a>
       </div>
-      <p className="small muted" style={{['--d' as string]: 3}}>Sample tour needs no sign-up. For sponsored help, customers pay nothing and need no wallet.</p>
+      <p className="small muted" style={{['--d' as string]: 3}}>A real test-network payment, no sign-up. Or take the <a className="link" href={CHAPTERS[0].path}>sample tour</a> of every role.</p>
     </div>
     <HeroScene />
   </section>;
