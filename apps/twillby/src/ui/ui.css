@@ -104,6 +104,7 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .btn.danger{--bg-btn:var(--rose);--fg-btn:#fff}
 .btn.sun{--bg-btn:var(--sun);--fg-btn:#2a1a00} .btn.mint{--bg-btn:var(--mint);--fg-btn:#03281d}
 .btn.small{min-height:36px;padding:0 14px;font-size:.88rem} .btn.block{width:100%}
+@media (max-width:560px){button.btn.small,a.btn.small{min-height:44px;min-width:44px}}
 .btn.busy{pointer-events:none}
 .btn.busy::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);background-size:220% 100%;animation:sheen 1s linear infinite}
 @keyframes sheen{from{background-position:120% 0}to{background-position:-120% 0}}

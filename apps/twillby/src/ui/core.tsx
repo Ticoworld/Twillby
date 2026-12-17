@@ -32,7 +32,7 @@ export const useApp = () => useContext(Context);
 export function useFetch<T>(load: () => Promise<T>, deps: unknown[], every?: number) {
   const [state, set] = useState<{value?: T; error?: string; loading: boolean}>({loading: true});
   const reload = useCallback(async () => {
-    try { const value = await load(); set({value, loading: false}); } catch (e) { set(s => ({...s, error: (e as Error).message, loading: false})); }
+    try { const value = await load(); set({value, loading: false}); } catch (e) { set(s => ({...s, error: explain((e as Error).message, 'We couldn’t load this. Check your connection and try again.'), loading: false})); }
   }, deps);
   useEffect(() => { set(s => ({...s, loading: true})); void reload(); if (!every) return; const t = setInterval(() => { if (!document.hidden) void reload(); }, every); return () => clearInterval(t); }, [reload]);
   return {...state, reload};
@@ -74,7 +74,7 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
       const loaded = await (outcomesOnly ? businessCampaignData() : consumerData());
       if (attempt === refreshSequence.current) { setData(loaded); setError(''); }
     } catch (e) {
-      if (attempt === refreshSequence.current) setError((e as Error).message);
+      if (attempt === refreshSequence.current) setError(explain((e as Error).message, 'We couldn’t load Twillby. Check your connection and try again.'));
     } finally {
       if (attempt === refreshSequence.current) setLoading(false);
     }
@@ -85,7 +85,7 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
     const id = ++seq.current; setToasts(t => [...t.slice(-2), {id, text, tone}]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), tone ? 7000 : 4200);
   }, []);
-  const run: Run = useCallback(async operation => { try { await operation(); } catch (e) { toast(explain((e as Error).message) || 'Something went wrong', 'bad'); } }, [toast]);
+  const run: Run = useCallback(async operation => { try { await operation(); } catch (e) { toast(explain((e as Error).message), 'bad'); } }, [toast]);
   const signOut = useCallback(async () => { try { await api('/auth/sign-out', 'POST', {}); } catch { /* signed out locally regardless */ } onSignOut(); history.pushState(null, '', '/'); }, [onSignOut]);
 
   const views = useMemo(() => data?.programmes.filter(v => v.programme.status === 'published') ?? [], [data]);

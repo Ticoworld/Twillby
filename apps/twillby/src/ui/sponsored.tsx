@@ -56,7 +56,7 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
     setGate(result.gate);
   }, [acceptCase]);
   useEffect(() => { void open(); }, [open]);
-  const run = useCallback(async (fn: () => Promise<unknown>) => { setNotice(''); try { await fn(); } catch (e) { const s = (e as {status?: number}).status; if (s === 401) setGate('ended'); else setNotice(explain((e as Error).message) || 'Something went wrong. Nothing was charged without your action.'); } }, []);
+  const run = useCallback(async (fn: () => Promise<unknown>) => { setNotice(''); try { await fn(); } catch (e) { const s = (e as {status?: number}).status; if (s === 401) setGate('ended'); else setNotice(explain((e as Error).message, 'We couldn’t confirm what happened. Check this page before trying again.')); } }, []);
   const assetsLoaded = useAssets().loaded;
   const back = c?.returnUrl ? {url: c.returnUrl, host: hostOf(c.returnUrl)} : null;
 
