@@ -177,6 +177,7 @@ if(process.env.TWILLBY_PLATFORM_ADMIN_ALLOWLIST_FILE){
   health:()=>({network:live?.networkCode??null,commerceWorker:Boolean(commercialQueue),paymentWorker:Boolean(reconciliationQueue)}),
   trialConfigFile:process.env.TWILLBY_PLATFORM_ADMIN_TRIAL_CONFIG_FILE,
   buildCommit:process.env.TWILLBY_RELEASE_COMMIT,
+  origin:process.env.TWILLBY_ORIGIN,
  };
  app.use('/api/platform-admin',platformAdmin(pool,adminOptions));
  app.use('/api/operator',platformAdmin(pool,{...adminOptions,console:true}));

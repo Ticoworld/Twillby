@@ -6,6 +6,7 @@ import {Button, Sheet, kindInfo, money, type Member} from './core.js';
 import {CHAPTERS, RELAY} from './tour.js';
 import {invitePreview, type InvitePreview} from './activation.js';
 import {HeroScene, Layers, Reveal, StepArt} from './landing-visuals.js';
+import {ForgotPassword} from './reset.js';
 import roadPhoto from './img/road.webp';
 import businessPhoto from './img/business.webp';
 import customerPhoto from './img/customer.webp';
@@ -87,6 +88,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
 }
 
 function AuthForm({signIn, onSwitch, onAuth}: {signIn: boolean; onSwitch: () => void; onAuth: (m: Member) => void}) {
+  const [forgot, setForgot] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
@@ -97,6 +99,7 @@ function AuthForm({signIn, onSwitch, onAuth}: {signIn: boolean; onSwitch: () => 
     try { await api(signIn ? '/auth/sign-in/email' : '/auth/sign-up/email', 'POST', credentials); onAuth(await api<Member>('/me')); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
+  if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />;
   return <form className="form" onSubmit={submit}>
     {!signIn && <label className="field">Your name<input name="name" autoComplete="name" required /></label>}
     <label className="field">Email<input name="email" type="email" autoComplete="email" required /></label>
@@ -105,6 +108,7 @@ function AuthForm({signIn, onSwitch, onAuth}: {signIn: boolean; onSwitch: () => 
         <button type="button" className="link small" style={{position: 'absolute', right: 14, top: 14}} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>
       {!signIn && <small>At least 12 characters.</small>}
     </label>
+    {signIn && <button type="button" className="link small" style={{alignSelf: 'flex-start', marginTop: -6}} onClick={() => setForgot(true)}>Forgot password?</button>}
     {error && <p className="notice bad" role="alert">{error}</p>}
     <Button tone="primary" block busy={busy}>{busy ? 'One moment…' : signIn ? 'Sign in' : 'Create account'}</Button>
     <button type="button" className="link" onClick={onSwitch}>{signIn ? 'New here? Create an account' : 'Have an account? Sign in'}</button>

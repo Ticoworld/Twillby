@@ -17,7 +17,7 @@ export type Overview = {
   trial: {state?: string; places: number; claimed: number; remaining: number; claimsEndAt: string | null; perCaseCap: string; combinedCap: string; spent: string};
 };
 
-export const OP_NAV = [['overview', 'Overview', 'home'], ['businesses', 'Businesses', 'store'], ['providers', 'Providers', 'bolt'], ['money', 'Money', 'money'], ['health', 'Health', 'shield']] as const;
+export const OP_NAV = [['overview', 'Overview', 'home'], ['businesses', 'Businesses', 'store'], ['providers', 'Providers', 'bolt'], ['money', 'Money', 'money'], ['health', 'Health', 'shield'], ['recovery', 'Password resets', 'link']] as const;
 export type OpTab = (typeof OP_NAV)[number][0];
 export const opTab = (search: string): OpTab => { const t = new URLSearchParams(search).get('tab'); return OP_NAV.some(([k]) => k === t) ? t as OpTab : 'overview'; };
 
@@ -149,6 +149,7 @@ export function Operator({tab}: {tab: OpTab}) {
               <span role="cell" data-label="Status"><Tag tone={i.phase === 'earning' ? 'mint' : i.phase === 'redeeming' ? 'sun' : ''}>{({earning: 'Open', redeeming: 'Redeeming', ended: 'Ended', stopped: 'Stopped'})[i.phase]}</Tag></span></div>)}</div>}</section>
     </>}
 
+    {tab === 'recovery' && <Recovery />}
     {tab === 'health' && <>
       <section className="panel col" style={{gap: 10}} aria-label="Checks"><h2 style={{margin: 0}}>Checks</h2>
         <ul className="olist">{o.health.map(h => <li key={h.key} className="top"><span className={'dot ' + ({ok: 'mint', degraded: 'sun', down: 'rose', unknown: ''}[h.state])} aria-hidden="true" /><span className="grow"><b>{h.label}</b>{h.detail && <small className="muted" style={{display: 'block'}}>{h.detail}</small>}</span><span className="col" style={{alignItems: 'flex-end', gap: 2}}><Tag tone={STATE_TAG[h.state][1]}>{STATE_TAG[h.state][0]}</Tag><small className="faint">{h.checkedAt ? 'checked ' + ago(h.checkedAt) : 'no timestamp'}</small></span></li>)}</ul></section>
@@ -158,4 +159,18 @@ export function Operator({tab}: {tab: OpTab}) {
       <p className="tiny faint">Build {o.build.commit} · migration {o.build.migrations} · {o.network}</p>
     </>}
   </div>;
+}
+
+/** Open password reset requests. Twillby sends no email: the operator copies the one-time link and sends it to the person. */
+function Recovery() {
+  const q = useFetch(() => api<{items: {email: string; name: string; requestedAt: string; expiresAt: string; link: string}[]}>('/operator/recovery'), [], 30000);
+  const [copied, setCopied] = useState('');
+  if (q.error) return <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>Reset requests could not be loaded. <button className="link" onClick={() => void q.reload()}>Retry</button></span></p>;
+  const items = q.value?.items ?? [];
+  return <section className="panel col" style={{gap: 10}} aria-label="Password resets">
+    <p className="muted small" style={{margin: 0}}>Email the link to the person who asked. Each link works once, for one hour.</p>
+    {!q.value ? <p className="muted">Loading…</p> : !items.length ? <p className="muted">No open requests.</p> :
+      <ul className="olist">{items.map(r => <li key={r.link} className="top"><span className="grow"><b>{r.email}</b><small className="muted"> · {r.name} · asked {ago(r.requestedAt)} · expires {new Date(r.expiresAt).toLocaleTimeString()}</small></span>
+        <Button tone="soft" small onClick={() => void navigator.clipboard.writeText(r.link).then(() => setCopied(r.link))}>{copied === r.link ? 'Copied' : 'Copy link'}</Button></li>)}</ul>}
+  </section>;
 }
