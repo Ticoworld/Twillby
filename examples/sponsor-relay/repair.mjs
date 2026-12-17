@@ -194,7 +194,7 @@ ${notice && !result ? `<p class="rl-err" role="status">${esc(notice)}</p>` : ''}
 <fieldset class="rl-group"><legend>A delivery is a repeat when these match</legend><div class="rl-opts">${chip('receiptKey', 'shop', 'Shop', has('receiptKey', 'shop'))}${chip('receiptKey', 'warehouse', 'Warehouse', has('receiptKey', 'warehouse'))}${chip('receiptKey', 'id', 'Delivery number', has('receiptKey', 'id'))}${chip('receiptKey', 'sku', 'Product', has('receiptKey', 'sku'))}</div></fieldset>
 <fieldset class="rl-group"><legend>Accept</legend><div class="rl-opts">${chip('eventTypes', 'inventory.snapshot', 'Stock snapshots', has('eventTypes', 'inventory.snapshot'))}${chip('eventTypes', 'catalog.updated', 'Catalog changes', has('eventTypes', 'catalog.updated'))}</div></fieldset>
 <fieldset class="rl-group"><legend>Apply a delivery</legend><div class="rl-opts">${chip('revision', 'arrival', 'In the order it arrives', policy.revision === 'arrival', 'radio')}${chip('revision', 'increasing', 'Only if it is newer', policy.revision === 'increasing', 'radio')}</div></fieldset></div></details></form>`}
-<section class="rl-card${stage === 3 ? ' now' : ''}"><h2><span class="rl-n">3</span>Relay verifies and pays</h2>
+<section class="rl-card${stage === 3 ? ' now' : ''}"${stage === 3 ? ' style="order:-1"' : ''}><h2><span class="rl-n">3</span>Relay verifies and pays</h2>
 <p class="rl-verdict ${verdict[0]}" role="status">${esc(verdict[1])}</p>${notice && result ? `<p class="rl-note">${esc(notice)}</p>` : ''}
 ${historicalOnly ? '' : `<ul class="rl-checks">${checks}</ul>`}
 <div class="rl-st" aria-live="polite"><p id="rv">${status.verified}</p><p id="rp">${status.paid}</p><p id="rx">${expenditure ? esc("Reconciled sponsor expenditure: " + expenditure) : ""}</p></div>
