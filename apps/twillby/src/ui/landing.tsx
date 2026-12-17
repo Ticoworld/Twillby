@@ -12,6 +12,10 @@ import businessPhoto from './img/business.webp';
 import customerPhoto from './img/customer.webp';
 import expertPhoto from './img/expert.webp';
 import deskPhoto from './img/expert-desk.webp';
+import shotBusiness from './img/shot-business.webp';
+import shotCustomer from './img/shot-customer.webp';
+import shotExpert from './img/shot-expert.webp';
+import shotResults from './img/shot-results.webp';
 import './landing.css';
 
 type Preview = {name: string; offers: {title: string; brief: string; kind: keyof typeof kindInfo; amount: string; unitSeconds: number}[]};
@@ -133,22 +137,24 @@ function Showcase() {
 }
 
 function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) => void}) {
-  return <section className="hero lp-hero lp-hero-photo" aria-labelledby="lp-h1">
-    <img className="lp-hero-bg" src={deskPhoto} alt="" fetchPriority="high" />
-    <div className="lp-copy">
-      <h1 id="lp-h1">Don&apos;t lose the customer who got <em>stuck.</em></h1>
-      <p className="lede" style={{['--d' as string]: 1}}>Pay an expert to get them unstuck. You set the budget, and your product confirms they made it.</p>
-      <div className="row wrap lp-cta" style={{['--d' as string]: 2}}>
-        <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
-        <a className="btn line" href={RELAY} rel="noreferrer">Try it live</a>
+  return <>
+    <section className="lp-hero2" aria-labelledby="lp-h1">
+      <img className="h2-bg" src={deskPhoto} alt="" fetchPriority="high" />
+      <div className="h2-copy">
+        <h1 id="lp-h1">Don&apos;t lose the customer who got <em>stuck.</em></h1>
+        <p className="lede">Pay an expert to get them unstuck. You set the budget, and your product confirms they made it.</p>
+        <div className="row wrap lp-cta">
+          <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
+          <a className="btn line" href={RELAY} rel="noreferrer">Try it live</a>
+        </div>
+        <p className="small">A real test payment, no sign-up. Or take the <a className="link" href={CHAPTERS[0].path}>sample tour</a>.</p>
       </div>
-      <p className="small muted" style={{['--d' as string]: 3}}>Try it live with a real test payment, no sign-up. Or take the <a className="link" href={CHAPTERS[0].path}>sample tour</a>.</p>
-    </div>
-    <div className="lp-hero-proof" aria-label="Example from the Relay demo">
-      <div className="hp"><span className="hp-ic r">R</span><div><b>Relay sponsors this</b><span>The customer pays 0 CKB</span></div></div>
-      <div className="hp ok"><span className="hp-ic"><Icon name="check" size={18} /></span><div><b>Verified by Relay</b><span>Solved in 14 min · expert paid</span></div></div>
-    </div>
-  </section>;
+    </section>
+    <figure className="h2-shot">
+      <img src={shotBusiness} alt="Twillby business view: verified results, budget left, money spent on help, and each customer case with its result" width={1600} height={1075} />
+      <figcaption>Your business view · sample data</figcaption>
+    </figure>
+  </>;
 }
 
 const FAQ: [string, string][] = [
@@ -165,44 +171,41 @@ const P = ({k, c = ''}: {k: string; c?: string}) => <i className={`pt pt-${k} ${
 /** The product site: the problem, how it is solved, what you get back, and who it is for. */
 function Marketing({start}: {start: (signIn: boolean) => void}) {
   return <div className="lp">
-    <section id="how" className="lp-sec lp-how" aria-labelledby="lp-how">
+    <section id="how" className="lp-sec jr" aria-labelledby="lp-how">
       <Reveal className="lp-head"><h2 id="lp-how">From stuck to sorted.</h2></Reveal>
-      <ol className="lp-steps lp-steps-3 lp-flow">
-        <Reveal as="li" d={0} className="lp-step"><div className="lp-art lp-ui" aria-hidden="true">
-          <span className="ui-bar"><i /><i /><i /><em>relay.app/inventory</em></span>
-          <p className="ui-msg">Stock sync broke after the warehouse cutover.</p>
-          <span className="ui-btn">Get help</span>
-          <span className="ui-cap">Paid by Relay · you pay 0 CKB</span>
-        </div><span className="lp-sn">01</span><h3>They hit a wall</h3><p>Help appears inside your product, or in a link you send.</p></Reveal>
-        <Reveal as="li" d={1} className="lp-step"><div className="lp-art lp-ui" aria-hidden="true">
-          <span className="ui-who"><span className="ui-av">MO</span><span><b>Maya Okafor</b><small>Integration expert</small></span><span className="ui-chip">Review sent</span></span>
-          <p className="ui-reply">Ignore stale webhooks and add an idempotency key. Then replay the last hour.</p>
-        </div><span className="lp-sn">02</span><h3>An expert steps in</h3><p>A live session, a written review or a guide, from people you approve.</p></Reveal>
-        <Reveal as="li" d={2} className="lp-step"><div className="lp-art lp-ui" aria-hidden="true">
-          <span className="ui-goal"><Icon name="check" size={16} />Goal reached</span>
-          <dl className="ui-rows"><div><dt>Expert paid</dt><dd>0.0021 CKB</dd></div><div><dt>Customer paid</dt><dd>0 CKB</dd></div><div><dt>Confirmed by</dt><dd>Your product</dd></div></dl>
-        </div><span className="lp-sn">03</span><h3>You see who got there</h3><p>The expert is paid for delivered work. Your product confirms the goal.</p></Reveal>
-      </ol>
+      <Reveal as="ol" className="jr-line" aria-label="The four steps">
+        <li><span className="jr-dot">1</span><b>Stuck</b><small>Your customer asks for help</small></li>
+        <li><span className="jr-dot">2</span><b>Sponsored</b><small>You cover it, they pay nothing</small></li>
+        <li><span className="jr-dot">3</span><b>Helped</b><small>An expert you approved delivers</small></li>
+        <li className="win"><span className="jr-dot"><Icon name="check" size={16} /></span><b>Verified</b><small>Your product confirms the goal</small></li>
+      </Reveal>
+      <div className="jr-tiles">
+        <Reveal as="article" d={0} className="jr-tile"><div className="jr-t"><h3>Help, right where they are stuck</h3><p>A help button in your product, or a link you send. No account and no wallet for the customer.</p></div><div className="jr-img"><img src={shotCustomer} alt="A customer's case: the problem, who paid, and the steps to resolved" loading="lazy" /></div></Reveal>
+        <Reveal as="article" d={1} className="jr-tile"><div className="jr-t"><h3>An expert you approved steps in</h3><p>A live session paid by the half-minute, or a review held until the work is accepted.</p></div><div className="jr-img"><img src={shotExpert} alt="The expert desk: waiting customers, active sessions and what the expert earned" loading="lazy" /></div></Reveal>
+        <Reveal as="article" d={2} className="jr-tile wide"><div className="jr-t"><h3>You see who actually got there</h3><p>Every case shows what was paid and whether your product confirmed the goal.</p></div><div className="jr-img"><img src={shotResults} alt="Latest cases, each with what was paid and its result: verified, confirmed, not resolved" loading="lazy" /></div></Reveal>
+      </div>
       <p className="lp-evline">Payments go straight to the expert over <b>Fiber</b>, CKB&apos;s payment network: small enough to pay by the half-minute, or held until the work is accepted.</p>
     </section>
 
-    <section id="proof" className="lp-sec lp-proof" aria-labelledby="lp-proof">
-      <div className="lp-frame">
-        <P k="hatch" c="a" />
-        <Reveal className="lp-proof-l"><h2 id="lp-proof">A finished session isn&apos;t a fixed customer.</h2><Layers /></Reveal>
-        <Reveal d={1} className="lp-proof-r">
-          <figure className="oc" aria-label="Sample case record">
-            <figcaption><span>One customer helped</span><em>Sample</em></figcaption><span className="oc-stamp" aria-hidden="true">Verified</span>
-            <div className="oc-big"><b>0.03</b><span>CKB spent</span></div>
-            <dl className="oc-case">
-              <div><dt>Problem</dt><dd>Stock sync overwrites newer inventory</dd></div>
-              <div><dt>Paid to</dt><dd>Maya Okafor, live session</dd></div>
-              <div><dt>Result</dt><dd>Confirmed by the product</dd></div>
-            </dl>
-          </figure>
-          <p className="small muted"><a className="link" href="/?evidence">See the real test-network records</a></p>
+    <section id="proof" className="lp-sec pf" aria-labelledby="lp-proof">
+      <div className="pf-grid">
+        <Reveal className="pf-l">
+          <h2 id="lp-proof">A finished session isn&apos;t a fixed customer.</h2>
+          <p>Sessions end and customers say thanks. Twillby waits for your own product to confirm the goal, so you count only the customers who really got there.</p>
+        </Reveal>
+        <Reveal d={1} as="ol" className="pf-feed" aria-label="One sample case">
+          <li className="dim"><time>14:02</time><div><b>Session ended</b><span>12 minutes with an expert</span></div><em>Not proof</em></li>
+          <li className="dim"><time>14:03</time><div><b>Customer: “Solved, thanks!”</b><span>Good to hear</span></div><em>Not proof</em></li>
+          <li className="win"><time>14:09</time><div><b>Your product: stock counts match</b><span>Goal reached. Now it counts as a result.</span></div><em><Icon name="check" size={15} />Counts</em></li>
         </Reveal>
       </div>
+      <Reveal className="pf-stats" aria-label="Our own test-network runs">
+        <div><b>72</b><span>payments settled over Fiber</span></div>
+        <div><b>55</b><span>help cases paid by a sponsor</span></div>
+        <div><b>0.13 CKB</b><span>paid to experts in total</span></div>
+        <div><b>0</b><span>wallets the customer needed</span></div>
+        <p>Our own runs on the Pudge test network, 7 to 17 December 2026. Test funds, not outside customers. <a className="link" href="/?evidence">See the records</a></p>
+      </Reveal>
     </section>
 
     <section id="roles" className="lp-sec" aria-labelledby="lp-roles">
