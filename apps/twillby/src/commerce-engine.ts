@@ -23,6 +23,18 @@ async function organizer(client:Pick<Pool,'query'>,user:string,programme:string)
 export async function listCommerceOffers(pool:Pool,user:string,programme:string){
  return (await pool.query(`SELECT o.*,u.display_name AS host,pr.destination,pr.network,p.settlement_asset_id,pa.review_enabled,pa.session_enabled FROM commerce_offers o JOIN users u ON u.id=o.host_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN programmes p ON p.id=o.programme_id LEFT JOIN commerce_provider_settlement_assets pa ON pa.profile_id=pr.id AND pa.asset_id=p.settlement_asset_id JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND (o.state='published' OR o.host_id=$2 OR m.role='organizer') ORDER BY o.created_at DESC`,[programme,user])).rows;
 }
+/** Stop offering a service. Closed terms are final by design; history, receipts and work already in progress are kept. */
+export async function retireCommerceOffer(pool:Pool,user:string,id:string){
+ return transaction(pool,async client=>{
+  const row=(await client.query('SELECT * FROM commerce_offers WHERE id=$1 FOR UPDATE',[id])).rows[0];if(!row)throw Error('Commercial offer not found');
+  if(row.host_id!==user)await organizer(client,user,row.programme_id);
+  if(row.state==='closed')return row;
+  if(row.state!=='published')throw Error('Only a published service can be retired');
+  const busy=await client.query("SELECT 1 FROM commerce_agreements WHERE offer_id=$1 AND state IN ('authorized','active','stopping') LIMIT 1",[id]);
+  if(busy.rowCount)throw Error('Finish the work in progress before retiring this service');
+  return (await client.query("UPDATE commerce_offers SET state='closed' WHERE id=$1 RETURNING *",[id])).rows[0];
+ });
+}
 export async function publishCommerceOffer(pool:Pool,user:string,id:string){
  return transaction(pool,async client=>{
   const row=(await client.query('SELECT * FROM commerce_offers WHERE id=$1 FOR UPDATE',[id])).rows[0];if(!row)throw Error('Commercial offer not found');await organizer(client,user,row.programme_id);
