@@ -199,6 +199,8 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
   };
   const intervalPrice = (o: Offer) => BigInt(o.rateUnits ?? o.rate_shannons) + fee;
   const intervals = (o: Offer) => o.kind !== 'session' ? 1 : maxSessionIntervals(o.max_units, remainingFor(o), intervalPrice(o));
+  // After help was delivered, offer only what the customer can still use; an option they cannot afford is noise there.
+  const trim = more && !reward, list = trim ? offers.filter(o => !(remainingFor(o) < intervalPrice(o) || gone || o.available === false)) : offers;
   const start = async (o: Offer) => { setBusy(o.id); await run(async () => {
     const key = 'twillby:sponsored:' + c.caseId + ':' + o.id, cap = String(intervalPrice(o) * BigInt(intervals(o)));
     let saved = JSON.parse(localStorage.getItem(key) || 'null');
@@ -218,11 +220,12 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
   const reasons = offers.map(why).filter(Boolean);
   const shared = reasons.find((r, i) => reasons.indexOf(r) !== i);
   if (!offers.length) return <section className="sp-card"><h2>No help is available right now</h2><p className="muted">{c.sponsorName} has not made a service available for this task, or has paused it. Go back to {c.sponsorName} to ask for it. Your task is saved.</p></section>;
+  if (trim && !list.length) return null;
   return <section className="sp-card" aria-label="Help available">
     {(!!reward || more || retry || offers.length > 1) && <h2>{reward === 'more' ? 'Use more of your benefit' : reward ? 'Choose how to use your benefit' : more ? 'More help' : retry ? 'Try another way' : 'Choose your help'}</h2>}
     {retry && <p className="muted">The last attempt did not complete and you were not charged.</p>}
     {shared && left > 0n && <p className="sp-warn" role="status">{shared}</p>}
-    <div className="sp-offers">{offers.map((o, oi) => { const room = remainingFor(o), charge = intervalPrice(o), short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
+    <div className="sp-offers">{list.map((o, oi) => { const room = remainingFor(o), charge = intervalPrice(o), short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
       const span = (sec: number) => sec >= 120 ? Math.round(sec / 60) + ' min' : sec + ' s';
       const time = o.kind === 'session' ? 'Up to ' + span(intervals(o) * o.unit_seconds) : o.kind === 'review' ? 'Within ' + span(o.review_seconds) : 'Instant';
       return <div className="sp-offer" key={o.id}>
