@@ -37,7 +37,10 @@ From `apps/twillby`:
 ```powershell
 npm run build
 npm test
+npm run test:journeys
 ```
+
+The browser checks start the existing local fixtures in Chromium at 1280px and 375px. They write screenshots under `docs/screenshots/journeys/` and report console errors, phone overflow, primary actions, visible terms, serious or critical axe findings and primary touch targets below 44px. Set `TWILLBY_CHROME_EXECUTABLE` if Chromium is installed outside the default locations.
 
 From the repository root:
 
