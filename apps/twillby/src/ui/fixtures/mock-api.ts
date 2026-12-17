@@ -158,6 +158,8 @@ export function installFixtures(requested: string) {
       if (p === '/sponsored/receipt' && state === 'check-noreceipt') return reply({error: 'Receipt unavailable'}, 503);
       if (p === '/sponsored/receipt') return reply({caseId: uuid(310), settlementAssetId: programmeAsset(uuid(20)) ?? 'CKB', sponsorExpenditureUnits: '160000', providerPrincipalUnits: '160000', routingFeeUnits: '0', settledPayments: state === 'check' ? 1 : 0, pendingPayments: 0, failedPayments: 0, payoutStatus: state === 'check' ? 'settled' : 'not_started', productOutcome: {status: state === 'verified' ? 'verified' : 'pending', verifiedAt: state === 'verified' ? iso(-3600e3) : null}});
       if (p === '/sponsored/case') {
+        // A direct Planner return without an active sponsored case must show the first-visit gate.
+        if (new URLSearchParams(location.search).has('planner') && !state) return reply({error: 'Sponsored session required'}, 401);
         const reward = state === 'reward' || state === 'reward-gone';
         const b: Json = reward ? (blockers.find(x => x.member_id === me.id && x.issue.startsWith('Redeem the sponsored')) ?? addBlocker(me.id, uuid(20), 'Redeem the sponsored benefit earned for order.completed.', undefined, 10)) : blockers.find(x => x.member_id === me.id) ?? addBlocker(me.id, uuid(20), 'Stock sync overwrites newer inventory' + String.fromCharCode(10) + 'Older webhook deliveries replace newer stock counts, and the same event is written twice.', undefined, 10);
         const al = mineAllowance(uuid(20)) ?? addAllowance(me.id, uuid(20), 2000000, {[uuid(30)]: '1200000', [uuid(31)]: '600000', [uuid(32)]: '300000'});
