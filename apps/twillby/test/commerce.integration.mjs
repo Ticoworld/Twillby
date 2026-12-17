@@ -84,6 +84,57 @@ test('failed or expired review outcome cancels without preimage release and rest
  }finally{await f.cleanup();}
 });
 
+test('cancelling a held review before delivery releases the budget and pays nothing',{skip:!eligible},async()=>{
+ const f=await commerceFixture('review');try{
+  const agreement=await authorize(f,randomUUID(),'105');
+  await consentCommerce(f.pool,f.member,agreement.id);
+  const unit=await prepared(f,agreement);
+  await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);
+  await tickCommerce(f.pool,agreement.id,deps(f),f.queue);
+  assert.equal((await f.provider.inspect(unit.id)).state,'Received');
+  await decideReview(f.pool,f.member,unit.id,'cancel',f.queue);
+  for(let attempt=0;attempt<3;attempt++)await tickCommerce(f.pool,agreement.id,deps(f),f.queue);
+  assert.equal((await f.provider.inspect(unit.id)).state,'Cancelled');
+  assert.deepEqual((await f.pool.query('SELECT reserved,spent FROM programmes WHERE id=$1',[f.programme])).rows[0],{reserved:'0',spent:'0'});
+  assert.deepEqual(f.metrics(),{sends:1,settlements:0,cancellations:1});
+ }finally{await f.cleanup();}
+});
+
+test('a paid guide waits for delivery and recovers without another send',{skip:!eligible},async()=>{
+ const f=await commerceFixture('resource');try{
+  const agreement=await authorize(f,randomUUID(),'105');
+  await consentCommerce(f.pool,f.member,agreement.id);
+  const unit=await prepared(f,agreement);
+  await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);
+  const withoutDelivery={...f.provider,inspect:async id=>{
+   const receipt=await f.provider.inspect(id);
+   assert.equal(receipt.state,'Paid');
+   return {...receipt,delivery:undefined};
+  }};
+  await tickCommerce(f.pool,agreement.id,{treasury:f.treasury,provider:()=>withoutDelivery},f.queue);
+  assert.notEqual((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'settled');
+  assert.equal(f.metrics().sends,1);
+  await tickCommerce(f.pool,agreement.id,deps(f),f.queue);
+  assert.equal((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'settled');
+  assert.equal(f.metrics().sends,1);
+ }finally{await f.cleanup();}
+});
+
+test('a session with budget for two intervals stops before a third charge',{skip:!eligible},async()=>{
+ const f=await commerceFixture('session','isolated-devnet',{capacity:'210'});try{
+  const agreement=await authorize(f,randomUUID(),'210');
+  await consentCommerce(f.pool,f.member,agreement.id);
+  for(let interval=0;interval<2;interval++){
+   const unit=await prepared(f,agreement);
+   await dispatchCommerceUnit(f.pool,f.treasury,unit.id,f.queue);
+   await tickCommerce(f.pool,agreement.id,deps(f),f.queue);
+  }
+  await assert.rejects(commitCommerceUnit(f.pool,agreement.id,f.proof(),{},f.queue),/stopped|cap/);
+  assert.deepEqual((await f.pool.query('SELECT reserved,spent FROM programmes WHERE id=$1',[f.programme])).rows[0],{reserved:'0',spent:'204'});
+  assert.equal(f.metrics().sends,2);
+ }finally{await f.cleanup();}
+});
+
 test('authenticated webhooks deduplicate, reject altered bodies, and never replace authoritative media measurement',{skip:!eligible},async(t)=>{
  const f=await commerceFixture();let eventId;
  try{
