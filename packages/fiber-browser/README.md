@@ -42,7 +42,7 @@ unchanged pinned SDK independently authorized preimage release. Sender Success,
 receiver Paid and native LSP delivery `succeeded` were independently audited. The
 opening fee was 710 shannons and receive forwarding fee 10000. Root-only reopening
 into an empty store failed, and exclusive signer handoff between tabs retained the
-identity. See `docs/evidence/TW-WO-006A.md` at the repository root.
+identity. See `docs/evidence/remote-accounts-check.md` at the repository root.
 
 This is a native/browser candidate qualification, not a funded contribution or
 public product journey. Outbound qualification exposed two adapter defects: a

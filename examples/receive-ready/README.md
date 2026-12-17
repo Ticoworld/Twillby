@@ -35,5 +35,5 @@ Evidence is a JSON string carrying a type, network, verifier and receiving publi
 | `accept_twillby_case`, `awaiting_expert_delivery` | Open the scoped handoff or wait for delivery, then run verify again. |
 | `verification_failure`, `twillby_rejected_*` | Check case binding, worker readiness, integration configuration and the original hash. |
 
-A crash in the interval between storing the dispatch claim and native admission requires operator reconciliation. The verifier preserves the original claim and refuses an automatic resend. A terminal failed payment currently requires a new case. The maintainer can use the existing WO-014A hold and payout statuses documented in [Product Verified Review](../../docs/ARCHITECTURE.md).
+A crash in the interval between storing the dispatch claim and native admission requires operator reconciliation. The verifier preserves the original claim and refuses an automatic resend. A terminal failed payment currently requires a new case. The maintainer can use the existing hold and payout statuses documented in [Product Verified Review](../../docs/ARCHITECTURE.md).
 
