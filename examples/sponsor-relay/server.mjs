@@ -170,7 +170,7 @@ export function referenceApp(config, readiness) {
   const isTrial = key => trialClaims().some(claim => claim?.key === key);
   const claimTrial = client => {
     const address = mac('trial-ip:' + client);
-    if (trialClaims().filter(claim => claim?.address === address).length >= slotsPerAddress) return;
+    if (trialClaims().filter(claim => claim?.address === address).length >= slotsPerAddress) return {full: false};
     for (let slot = 0; slot < trial.slots; slot++) {
       let fd;
       try { fd = openSync(join(trial.directory, String(slot)), 'wx', 0o600); }
@@ -183,11 +183,17 @@ export function referenceApp(config, readiness) {
           const directory = openSync(trial.directory, 'r');
           try { fsyncSync(directory); } finally { closeSync(directory); }
         }
-        return key;
+        return {key};
       } finally { closeSync(fd); }
     }
+    return {full: true};
   };
-  const page = (status, title, message) => ({status, html: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | Relay</title><body style="font:16px system-ui;background:#f0f5f7;color:#132d38;margin:0"><main style="max-width:560px;margin:12vh auto;padding:0 20px"><h1 style="font-size:28px">${title}</h1><p>${message}</p><p><a href="/" style="color:#075f69">Back to the Relay sandbox</a></p></main></body></html>`});
+  // The newest trial already started from this connection, so a returning visitor can carry on instead of being refused.
+  const ownTrial = client => {
+    const address = mac('trial-ip:' + client);
+    return trialClaims().filter(claim => claim?.address === address).at(-1)?.key;
+  };
+  const page = (status, title, message, action = '') => ({status, html: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | Relay</title><style>${pageCss}.rl-note{max-width:560px;margin:8vh auto 0}.rl-note h1{font-size:clamp(28px,4vw,40px);max-width:none;color:var(--ink)}.rl-note p{margin:12px 0 0;color:#2d3646;font-size:17px}.rl-note form{margin:22px 0 0}.rl-note .rl-back{display:inline-block;margin-top:18px;color:var(--mute);font-weight:700}.rl-note .rl-free{margin-top:16px;font-size:14px;color:var(--mute)}</style><body><div class="rl"><div class="rl-top"><span class="rl-mark">${markSvg}Relay</span></div><main class="rl-card rl-note"><h1>${title}</h1><p>${message}</p>${action}<p class="rl-free">Nothing was charged.</p><a class="rl-back" href="/">Back to the Relay sandbox</a></main></div></body></html>`});
   const equal = (left,right) => left.length===right.length && timingSafeEqual(Buffer.from(left),Buffer.from(right));
   async function sponsor(path,body,credential=config.sponsorSecret) {
     const endpoint=path.startsWith('/incentives/')?path.slice(1):path==='/session'?'session':'handoff'+path;
@@ -314,11 +320,21 @@ export function referenceApp(config, readiness) {
         const fields=new URLSearchParams(body);
         if(path==='/trial' && trial){
           if(Date.now()>=Date.parse(trial.endsAt)){const d=page(410,'The public trial has ended','The free sponsored trial is closed. You can still configure and replay the webhook consumer here. If you were given a private tester pass, open the sandbox and enter it under sponsored help.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(linkLocal(d.html));}
-          if(!key){
-            key=claimTrial(client);
-            if(!key){const d=page(409,'No trial place available','Either every public place has been claimed, or this connection has already used its share. Nothing was charged. If you were given a private tester pass, enter it under sponsored help on the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(linkLocal(d.html));}
-            res.setHeader('Set-Cookie',cookieName+'='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
+          const had=key;
+          if(!key && fields.get('continue')==='1')key=ownTrial(client);
+          else if(!key){
+            const claimed=claimTrial(client);
+            key=claimed.key;
+            if(!key){
+              const d=claimed.full
+                ?page(409,'All trial places are taken','Every free trial place has been used. If you were given a private tester pass, enter it under sponsored help on the sandbox page.')
+                :page(409,'You already have a trial','A free trial was already started from this internet connection. Continue it here.','<form action="/trial" method="post"><input type="hidden" name="continue" value="1"><button class="hot">Continue your trial</button></form>');
+              res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(d.html);
+            }
           }
+          if(!key){const d=page(409,'No trial found','There is no trial to continue from this connection. Start one from the sandbox page.');res.writeHead(d.status,{'Content-Type':'text/html; charset=utf-8'});return res.end(d.html);}
+          if(key!==had)
+            res.setHeader('Set-Cookie',cookieName+'='+key+'.'+mac('cookie:'+key)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800');
           res.writeHead(303,{Location:prefix+'/resume'});
           return res.end();
         }else if(path==='/access'){

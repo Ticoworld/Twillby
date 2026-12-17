@@ -46,11 +46,11 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
       await once(server, 'close');
     }
   }
-  const request = (path, address, cookie, requestOrigin = origin) => fetchLocal(
+  const request = (path, address, cookie, requestOrigin = origin, body = '') => fetchLocal(
     'http://127.0.0.1:' + server.address().port + path,
     {method: 'POST', redirect: 'manual', headers: {
       origin: requestOrigin, 'cf-connecting-ip': address, ...(cookie ? {cookie} : {}),
-    }, body: path === '/access' ? new URLSearchParams({code: privateCode}) : ''},
+    }, body: path === '/access' ? new URLSearchParams({code: privateCode}) : body},
   );
   const cookie = response => response.headers.get('set-cookie')?.split(';')[0];
 
@@ -67,7 +67,7 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
     assert.notEqual(cookie(first), cookie(shared));
     const refused = await request('/trial', '192.0.2.1');
     assert.equal(refused.status, 409);
-    assert.match(await refused.text(), /No trial place available[\s\S]*Back to the Relay sandbox/);
+    assert.match(await refused.text(), /You already have a trial[\s\S]*Continue your trial[\s\S]*Nothing was charged[\s\S]*Back to the Relay sandbox/);
     const entry = await fetchLocal('http://127.0.0.1:' + server.address().port + '/', {headers: {'cf-connecting-ip': '192.0.2.9'}});
     const html = await entry.text();
     assert.match(html, /places left/); assert.match(html, /no monetary value/); assert.match(html, /\/\?evidence"/); assert.match(html, /<details class="pass"><summary>Were you given an invitation code?/);
@@ -77,8 +77,17 @@ test('public trial bounds issuance and preserves isolated scoped cases across re
     const second = await request('/trial', '192.0.2.2');
     assert.equal(second.status, 303);
     assert.notEqual(cookie(first), cookie(second));
-    assert.equal((await request('/trial', '192.0.2.4')).status, 303);
-    assert.equal((await request('/trial', '192.0.2.3')).status, 409);
+    const fourth = await request('/trial', '192.0.2.4');
+    assert.equal(fourth.status, 303);
+    const resumed = await request('/trial', '192.0.2.4', null, origin, 'continue=1');
+    assert.equal(resumed.status, 303);
+    assert.equal(cookie(resumed), cookie(fourth));
+    const stranger = await request('/trial', '192.0.2.8', null, origin, 'continue=1');
+    assert.equal(stranger.status, 409);
+    assert.match(await stranger.text(), /No trial found/);
+    const full = await request('/trial', '192.0.2.3');
+    assert.equal(full.status, 409);
+    assert.match(await full.text(), /All trial places are taken/);
     const handoff = await request('/help', '192.0.2.1', cookie(first));
     assert.equal(handoff.status, 303);
     assert.match(handoff.headers.get('location'), /\/app\/sponsored#handoff=/);
