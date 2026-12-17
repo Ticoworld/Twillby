@@ -1,4 +1,7 @@
-# Receive-ready integration contract for Claude
+# Receive-ready integration
+
+This example shows a product opening a scoped Twillby handoff and verifying a delivered result. The browser and verifier tests use it as an integration fixture.
+
 
 Receive-ready is an external, operator-assisted Pudge integration on the WO-014A verifier candidate. Run the verifier with Node 22.13 or newer. Its three commands accept inputs from a trusted operator. A customer-facing web service can wrap these commands after it adds customer authentication and issuance limits.
 

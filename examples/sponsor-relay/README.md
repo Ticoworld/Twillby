@@ -1,4 +1,7 @@
-# Relay API integration example
+# Sponsor Relay
+
+This example shows a sponsor product replaying inventory events, opening a scoped Twillby support case and verifying the returned fix.
+
 
 Relay is a runnable sample sponsor application. Its inventory sandbox lets a tester reproduce bad stock updates, request sponsored help, apply expert guidance and replay the deliveries. Relay checks the outcome and reads support status from Twillby server to server.
 
