@@ -99,7 +99,7 @@ export function useMyBlockers(every = 20000) {
   const ids = data ? Object.entries(data.activation).filter(([, a]) => a.allowances.length > 0).map(([id]) => id) : [];
   const key = ids.join(',');
   const res = useFetch(async () => {
-    const lists = await Promise.all(ids.map(async id => (await activationApi.blockers(id).catch(() => [])).map(b => ({programmeId: id, blocker: b}))));
+    const lists = await Promise.all(ids.map(async id => (await activationApi.blockers(id)).map(b => ({programmeId: id, blocker: b}))));
     return lists.flat().sort((a, b) => Date.parse(b.blocker.created_at) - Date.parse(a.blocker.created_at));
   }, [key], every);
   useEffect(() => { const f = () => void res.reload(); window.addEventListener('twillby:blockers', f); return () => window.removeEventListener('twillby:blockers', f); }, [res.reload]);

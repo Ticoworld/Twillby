@@ -4,7 +4,7 @@ import {useAssetMoney} from './assets.js';
 import type {Activation, ProgrammeView, SponsorIntegration} from '../consumer-data.js';
 import {Icon, Mark} from './art.js';
 import {activationApi, explain} from './activation.js';
-import {Button, Empty, Segmented, useApp, useAction, useFetch} from './core.js';
+import {Button, Empty, ErrorPanel, Segmented, useApp, useAction, useFetch} from './core.js';
 import {api} from '../api.js';
 
 const short = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
@@ -93,10 +93,14 @@ export function Integration({view}: {view: ProgrammeView}) {
   if (!asset) return <Empty spot="community" title="This campaign’s currency is not recognised"><p>Amounts are hidden rather than guessed. Reload, or ask the Twillby team.</p></Empty>;
   if (view.programme.status !== 'published') return <Empty spot="community" title="Activate the campaign first"><p>The campaign needs a goal and at least one approved expert before customers can be sent here.</p></Empty>;
 
+  if (act1.error && !act1.value) return <ErrorPanel message="We couldn’t load your product keys and campaign goal." retry={() => void act1.reload()} />;
+  if (!act1.value) return <p role="status">Loading your product settings…</p>;
+
   return <div className="integ">
     <header className="integ-h"><h2>Add help to your product</h2>
       <p className="muted">When a customer is stuck, your product asks Twillby for a help link. You pay only for help you approved, up to your limit.</p></header>
 
+    {act1.error && <p className="notice warn" role="status">Your product settings may be out of date. <button className="link" onClick={() => void act1.reload()}>Try again</button></p>}
     {!ready && <p className="notice" role="status"><Icon name="alert" size={18} /><span>{!milestone ? 'Set a goal on Overview. ' : ''}{offers.length === 0 ? 'Approve an expert on the Experts tab. ' : ''}Then you can create a key.</span></p>}
 
     <div className="integ-grid">
