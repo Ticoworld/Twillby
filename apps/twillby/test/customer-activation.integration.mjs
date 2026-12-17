@@ -126,6 +126,32 @@ for(const outcome of ['settle','cancel']){
   }
  });
 }
+test('an unstarted review times out and leaves the customer free to request that review again',{skip},async(t)=>{
+ const f=await commerceFixture('review','isolated-devnet',{authority:'product_verifier'});try{
+  await define(f);
+  const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,{name:'Review retry',spendingLimit:'315',offers:[{offerId:f.offer}]});
+  const link=await issueSponsoredSession(f.pool,integration.secret,{requestKey:randomUUID(),subject:randomUUID(),issue:'Check why inventory falls out of sync.'});
+  const session=await exchangeSponsoredCode(f.pool,link.code);
+  const {userId,blockerId}=await getSponsoredAccess(f.pool,session.token);
+  const guest={...f,member:userId};
+  const first=await authorize(guest,f.offer,'105',{blockerId});
+  const future=Date.now()+15*60_000+1000;
+  const clock=t.mock.method(Date,'now',()=>future);
+  try{await tick(f,first.id);}finally{clock.mock.restore();}
+  const expired=await getCommerceAgreement(f.pool,userId,first.id);
+  assert.equal(expired.spent_shannons,'0');
+  assert.equal(expired.reserved_shannons,'0');
+  assert.equal(expired.units.length,0);
+  const next=await authorize(guest,f.offer,'105',{blockerId});
+  assert.notEqual(next.id,first.id);
+  assert.equal(next.state,'authorized');
+  assert.equal(f.metrics().sends,0);
+ }finally{
+  await f.pool.query('DELETE FROM product_verified_reviews WHERE case_id IN (SELECT c.id FROM sponsor_activation_cases c JOIN sponsor_integrations i ON i.id=c.integration_id WHERE i.programme_id=$1)',[f.programme]);
+  await f.cleanup();
+ }
+});
+
 const reviewInput={title:'Check the first request',body:'Reproduce the failed first HTTP request and identify the misconfigured header.'};
 const reviewDelivery={
  summary:'The request failed because the header selected the wrong test environment.',
