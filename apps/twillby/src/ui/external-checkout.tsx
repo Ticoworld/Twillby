@@ -56,7 +56,7 @@ export function ExternalProgress({agreement, error, onRetry, onCheck}: {agreemen
   return <div className={'xprog' + (failed ? ' bad' : '')} role="status" aria-live="polite">
     <ol>{STEPS.map((s, i) => <li key={s} className={failed && i === at ? 'bad' : i < at ? 'done' : i === at ? 'now' : ''}><span>{i < at ? <Icon name="check" size={14} /> : failed && i === at ? <Icon name="alert" size={14} /> : i === at && at < 3 ? <i className="spin" /> : i + 1}</span>{s}</li>)}</ol>
     {failed && <p><b>The payment did not go through.</b> Nothing was granted and nothing was charged to you. <button className="link" onClick={onCheck}>Check status again</button></p>}
-    {error && !failed && <p><b>Payment settled, but we could not hand you back.</b> Your receipt is below. <button className="link" onClick={onRetry}>Try again</button></p>}
+    {error && !failed && <p><b>Paid, but we could not send you back automatically.</b> Your receipt is below. <button className="link" onClick={onRetry}>Try again</button></p>}
     {!failed && !error && at === 3 && <p>Returning you to the app…</p>}
   </div>;
 }

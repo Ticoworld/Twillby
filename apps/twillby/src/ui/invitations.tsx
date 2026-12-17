@@ -24,10 +24,10 @@ export function termsProblem(t: Terms, headroom?: bigint, asset: Asset = CKB) {
   const units = (v: string) => { try { return BigInt(parseUnits(v, asset)); } catch { return null; } };
   if (!t.limit.trim()) return 'Set how much each customer can use.';
   const limit = units(t.limit);
-  if (limit === null) return 'Enter the allowance as a ' + asset.symbol + ' amount above zero, with up to ' + asset.decimals + ' decimal places.';
+  if (limit === null) return 'Enter the amount as a ' + asset.symbol + ' amount above zero, with up to ' + asset.decimals + ' decimal places.';
   if (t.offers.length === 0) return 'Choose at least one expert.';
-  if (t.allowDays < t.inviteDays) return 'The allowance must last at least as long as the invitation.';
-  for (const id of t.offers) { const c = t.caps[id]; if (!c) continue; const cap = units(c); if (cap === null) return 'An expert limit must be a positive amount.'; if (cap > limit) return 'An expert limit is higher than the customer allowance.'; }
+  if (t.allowDays < t.inviteDays) return 'The funding must last at least as long as the invitation.';
+  for (const id of t.offers) { const c = t.caps[id]; if (!c) continue; const cap = units(c); if (cap === null) return 'An expert limit must be a positive amount.'; if (cap > limit) return 'An expert limit is higher than the amount for this customer.'; }
   if (headroom !== undefined && limit > headroom) return 'That is more than the campaign budget has left.';
   return '';
 }
@@ -67,11 +67,11 @@ export function TermsFields({t, set, view, people}: {t: Terms; set: (p: Partial<
     <div className="field"><span>What they can get help with</span>
       {live.length === 0 ? <p className="notice">Approve an expert first. Approved services appear here.</p> : <div className="picks">{live.map(o => { const on = t.offers.includes(o.id); return <label key={o.id} className={'pick' + (on ? ' on' : '')}><input type="checkbox" checked={on} onChange={() => toggle(o.id)} />
         <span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {money(o.rateUnits ?? o.rate_shannons)}{o.kind === 'session' ? ` per ${o.unit_seconds}s` : ''} · {o.host}</small></span></label>; })}</div>}</div>
-    <label className="field">Allowance for this customer<span className="unit"><input value={t.limit} onChange={e => set({limit: e.target.value})} inputMode="decimal" placeholder={suggestText || 'e.g. 20'} autoFocus /><i>{symbol}</i></span>
+    <label className="field">Amount for this customer<span className="unit"><input value={t.limit} onChange={e => set({limit: e.target.value})} inputMode="decimal" placeholder={suggestText || 'e.g. 20'} autoFocus /><i>{symbol}</i></span>
       <small>{suggestText ? <>The selected services cost {suggestText} {symbol} in total. <button type="button" className="link" onClick={() => set({limit: suggestText})}>Use {suggestText} {symbol}</button>. </> : ''}Shared across every service above. Whatever is not used stays in your budget.</small></label>
     <div className="two">
       <label className="field">Invitation link is valid for<select value={t.inviteDays} onChange={e => { const inviteDays = Number(e.target.value); set({inviteDays, allowDays: Math.max(t.allowDays, inviteDays)}); }}>{INVITE_DAYS.map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'} to accept</option>)}</select></label>
-      <label className="field">Allowance can be used for<select value={t.allowDays} onChange={e => set({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= t.inviteDays).map(n => <option key={n} value={n}>{n} days after accepting</option>)}</select></label></div>
+      <label className="field">Can be used for<select value={t.allowDays} onChange={e => set({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= t.inviteDays).map(n => <option key={n} value={n}>{n} days after accepting</option>)}</select></label></div>
     <details className="more" open={caps || undefined}><summary>Limit how much one service can use (optional)</summary>
       <div className="col" style={{gap: 10, marginTop: 10}}>{live.filter(o => t.offers.includes(o.id)).map(o => <label key={o.id} className="field">{o.title}<span className="unit"><input aria-label={'Limit for ' + o.title} value={t.caps[o.id] ?? ''} onChange={e => set({caps: {...t.caps, [o.id]: e.target.value}})} inputMode="decimal" placeholder="No separate limit" /><i>{symbol}</i></span></label>)}</div></details>
     {people && <label className="field">Who can use it<select value={t.recipient} onChange={e => set({recipient: e.target.value})}><option value="">Anyone with the link (single use)</option>{people.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>}
@@ -86,7 +86,7 @@ export function InviteSheet({view, open, onClose, milestone, onIssued}: {view: P
   const [out, setOut] = useState<{url: string; expiresAt: string} | null>(null);
   const people = useFetch(() => api<{id: string; display_name: string}[]>('/communities/' + view.community.id + '/members'), [view.community.id]);
   const money = useAssetMoney(view.programme.settlementAssetId), asset = money.asset;
-  const problem = asset ? termsProblem(t, undefined, asset) : 'This campaign uses an asset this version does not recognise.';
+  const problem = asset ? termsProblem(t, undefined, asset) : 'This campaign pays in a currency Twillby does not recognise.';
   const close = () => { setOut(null); setT(loadTermsDefaults(view.programme.id)); onClose(); };
   return <Sheet open={open} onClose={close} title={out ? 'Invitation ready' : 'Invite a customer'}>
     {out ? <><p className="muted" style={{margin: 0}}>{asset ? money(parseUnits(t.limit, asset)) : ''} for {t.offers.length} {t.offers.length === 1 ? 'service' : 'services'}. The link works once and expires in {t.inviteDays} {t.inviteDays === 1 ? 'day' : 'days'}; the allowance lasts {t.allowDays} days after it is accepted.</p><LinkOut url={out.url} expiresAt={out.expiresAt} /><Button tone="line" onClick={close}>Done</Button></> :
@@ -120,10 +120,10 @@ export function Recipients({view}: {view: ProgrammeView}) {
   const submitAdjust = () => act(async () => {
     if (!adj) return; setAdjError('');
     try {
-      if (!asset) throw Error('This campaign uses an asset this version does not recognise.');
+      if (!asset) throw Error('This campaign pays in a currency Twillby does not recognise.');
       const amount = parseUnits(adjAmount.trim(), asset);
       await activationApi.adjust(adj.id, {kind: adj.kind, amount, key: adj.key, ...(adj.kind === 'renew' ? {expiresAt: inDays(adjDays)} : {})});
-      setAdj(null); await a.reload(); await refresh(); toast(adj.kind === 'top_up' ? 'Budget added' : 'Allowance renewed');
+      setAdj(null); await a.reload(); await refresh(); toast(adj.kind === 'top_up' ? 'Budget added' : 'Funding renewed');
     } catch (e) { setAdjError(explain((e as Error).message) || (e as Error).message); }
   });
   if (a.loading && !a.value) return <Skeletons rows={3} h={84} />;
@@ -133,7 +133,7 @@ export function Recipients({view}: {view: ProgrammeView}) {
   return <div className="col" style={{gap: 18}}>
     <div className="wsb-h"><h2>Customers</h2><Button tone="primary" small onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}><Icon name="plus" size={16} fill={false} />Invite a customer</Button></div>
     {view.programme.status !== 'published' && <p className="notice">Activate the campaign to invite customers.</p>}
-    {act1.allowances.length === 0 ? (waiting.length ? <p className="muted" style={{margin: 0}}>No one has accepted yet. Customers appear here once they sign in with an invitation.</p> : <Empty spot="activity" title="No customers yet"><p>Each invitation gives one customer an allowance.</p><Button tone="primary" onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}>Invite a customer</Button></Empty>) :
+    {act1.allowances.length === 0 ? (waiting.length ? <p className="muted" style={{margin: 0}}>No one has accepted yet. Customers appear here once they sign in with an invitation.</p> : <Empty spot="activity" title="No customers yet"><p>Each invitation gives one customer an amount of sponsored help.</p><Button tone="primary" onClick={() => setInvite(true)} disabled={view.programme.status !== 'published'}>Invite a customer</Button></Empty>) :
       <Table label="Customers" head={['Customer', 'Status', 'Left to use', 'Until', '']}>{act1.allowances.map(al => { const limit = BigInt(al.spending_limit); const used = BigInt(al.spent), held = BigInt(al.reserved); const st = allowanceState(al); const experts = al.offers.filter(o => !o.revoked_at).length;
         return <React.Fragment key={al.id}><tr>
           <td><b>{name(al.member_id, al.member_display_name)}</b><small>{experts} {experts === 1 ? 'expert' : 'experts'}</small></td>
@@ -144,15 +144,15 @@ export function Recipients({view}: {view: ProgrammeView}) {
           <td><div className="actions">
               {st === 'Active' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'top_up')}>Add budget</Button>}
               {st === 'Expired' && <Button tone="soft" small onClick={() => openAdjust(al.id, 'renew')}>Renew</Button>}
-              {st === 'Active' && confirm !== al.id && <Button tone="line" small onClick={() => setConfirm(al.id)}>Revoke allowance</Button>}
+              {st === 'Active' && confirm !== al.id && <Button tone="line" small onClick={() => setConfirm(al.id)}>Stop this funding</Button>}
           </div></td></tr>
           {(adj?.id === al.id || (st === 'Active' && confirm === al.id)) && <tr className="extra"><td colSpan={5}>
             {adj?.id === al.id ? <form className="row wrap" style={{gap: 8, width: '100%'}} onSubmit={e => { e.preventDefault(); void submitAdjust(); }}>
-              <label className="field" style={{flex: '1 1 140px', margin: 0}}>{adj.kind === 'top_up' ? 'Add (' + symbol + ')' : 'Fresh allowance (' + symbol + ')'}<input inputMode="decimal" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} placeholder="0.00001" autoFocus /></label>
+              <label className="field" style={{flex: '1 1 140px', margin: 0}}>{adj.kind === 'top_up' ? 'Add (' + symbol + ')' : 'New amount (' + symbol + ')'}<input inputMode="decimal" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} placeholder="0.00001" autoFocus /></label>
               {adj.kind === 'renew' && <label className="field" style={{flex: '0 1 120px', margin: 0}}>Valid for<select value={adjDays} onChange={e => setAdjDays(Number(e.target.value))}>{[7, 14, 30].map(d => <option key={d} value={d}>{d} days</option>)}</select></label>}
               <Button busy={busy} tone="primary" small disabled={!adjAmount.trim()}>{adj.kind === 'top_up' ? 'Add budget' : 'Renew'}</Button><Button type="button" tone="line" small onClick={() => setAdj(null)}>Cancel</Button>
               {adjError && <p className="notice bad" role="alert" style={{flexBasis: '100%', margin: 0}}>{adjError}</p>}</form>
-              : <div className="row wrap" style={{gap: 8}}><span className="small muted">Stops new charges. Held payments are settled first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Revoke allowance</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></div>}
+              : <div className="row wrap" style={{gap: 8}}><span className="small muted">Stops new charges. Payments already under way finish first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Stop this funding</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></div>}
           </td></tr>}
         </React.Fragment>; })}</Table>}
     {waiting.length > 0 && <section className="wsb"><div className="wsb-h"><h2>Invitations</h2></div><Table label="Invitations" head={['For', 'Allowance', 'Status', 'Expires', '']}>{waiting.map(i => { const st = inviteState(i); return <tr key={i.id}>

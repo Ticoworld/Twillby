@@ -77,7 +77,7 @@ export function Home({member}: {member: Member}) {
     {d.communities.length === 0 ? (hasPass ? <MyPasses compact /> : <><MyPasses compact /><Welcome /></>) : <>
       {inflight && <a className="resume" href={receiptPath(inflight.view, inflight.item.id)}>
         <span className="pulse" aria-hidden="true" />
-        <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Authorized. Nothing has been charged yet.' : <>Spent so far <b className="num">{fmt(inflight.view.programme.settlementAssetId)(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
+        <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Approved. Nothing has been charged yet.' : <>Spent so far <b className="num">{fmt(inflight.view.programme.settlementAssetId)(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
       <TaskHero />
       <MyPasses compact />
@@ -96,8 +96,8 @@ export function Home({member}: {member: Member}) {
               {helpNow && <Button tone="primary" onClick={() => setHelp(true)}>Get help</Button>}</>
               : (() => {
                 const ended = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, name: d.programmes.find(v => v.programme.id === pid)?.community.name ?? 'Your sponsor'}))).find(x => x.al.revoked_at || Date.parse(x.al.expires_at) <= Date.now());
-                return ended ? <><b>{ended.al.revoked_at ? 'Allowance withdrawn' : 'Allowance ended'}</b><p className="small muted" style={{margin: 0}}>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
-                  : <><b>No active allowance</b><p className="small muted" style={{margin: 0}}>Open a sponsor invitation to get started.</p></>; })()}
+                return ended ? <><b>{ended.al.revoked_at ? 'Your sponsor withdrew this help' : 'Sponsored help ended'}</b><p className="small muted" style={{margin: 0}}>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
+                  : <><b>No sponsored help yet</b><p className="small muted" style={{margin: 0}}>Open a sponsor invitation to get started.</p></>; })()}
           </div>
           {(earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n ? <div className="panel col"><span className="eyebrow">Rewards earned</span><b className="num allow-n">{money(earn.summary?.rewards.settled_lifetime_shannons ?? '0')}</b>{unpaid > 0n && <p className="small muted" style={{margin: 0}}>{money(String(unpaid))} on its way</p>}</div> : null}
           {mine.length > 0 && <section><header className="side-h"><h2>Recent help</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mine.slice(0, 5).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
@@ -106,7 +106,7 @@ export function Home({member}: {member: Member}) {
               <button className="link small" onClick={() => setJoin(true)}>Use an invitation</button></div></section>
         </aside>
       </div>
-      {views.some(v => v.degraded) && <p className="notice warn" style={{marginTop: 22}}>Some programmes did not load completely. Pull to refresh in a moment.</p>}
+      {views.some(v => v.degraded) && <p className="notice warn" style={{marginTop: 22}}>Some campaigns did not load. Refresh in a moment.</p>}
       <JoinSheet open={join} onClose={() => setJoin(false)} />
       <HelpSheet open={help} onClose={() => setHelp(false)} />
     </>}
@@ -173,7 +173,7 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
     </div>
     {!programmeId && all.filter(v => v.programme.status === 'published').length > 1 && <div className="chips" style={{marginBottom: 18}}>{all.filter(v => v.programme.status === 'published').map(v => <a key={v.programme.id} className="chip" href={base(v)}>{v.programme.name}</a>)}</div>}
     {[...leftBy].filter(([, n]) => n > 0n).map(([id, n]) => <p className="notice warn" key={id} style={{marginBottom: 20}}><Icon name="shield" size={20} /><span><b>{fmtAsset(id)(String(n))} sponsored</b> for you. {community.name} pays the expert directly.</span></p>)}
-    {found.length === 0 && tasks.length === 0 ? (organizer ? <Empty spot="community" title="Nothing published yet"><p>Publish a programme, a service or a funded task so members have something to do.</p><a className="btn primary" href="/app/organizer">Open organizer workspace</a></Empty> : <Empty spot="community" title="Nothing here yet"><p>Your organizer has not published services or rewards. They will show up here.</p></Empty>) : <>
+    {found.length === 0 && tasks.length === 0 ? (organizer ? <Empty spot="community" title="Nothing published yet"><p>Publish a campaign, a service or a paid task so members have something to do.</p><a className="btn primary" href="/app/organizer">Open organizer workspace</a></Empty> : <Empty spot="community" title="Nothing here yet"><p>Your organizer has not published services or rewards. They will show up here.</p></Empty>) : <>
       {found.length > 0 && <div className="experts">{found.map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div>}
       {tasks.length > 0 && <section className="section"><header><h2>Ways to earn</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))'}}>{tasks.map(({v, task}) => <Ticket key={task.id} task={task} view={v} />)}</div></section>}
       {mineHere.length > 0 && <section className="section"><header><h2>Your activity here</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mineHere.slice(0, 6).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
@@ -183,8 +183,8 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
 
 /* ───────── Service detail + checkout ───────── */
 const HOW: Record<string, [string, string][]> = {
-  session: [['check', 'Authorize a spending limit'], ['live', 'Join live, charged per block'], ['stop', 'Stop any time']],
-  review: [['check', 'Funds are held, not spent'], ['review', 'The provider delivers a review'], ['receipt', 'Pay only if it is accepted']],
+  session: [['check', 'Set a spending limit'], ['live', 'Join live, charged by the half-minute'], ['stop', 'Stop any time']],
+  review: [['check', 'Funds are held, not spent'], ['review', 'The expert delivers a review'], ['receipt', 'Pay only if it is accepted']],
   resource: [['check', 'Payment is verified'], ['resource', 'Delivered instantly'], ['receipt', 'Keep the receipt']],
 };
 export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: Offer; member: Member}) {
@@ -215,17 +215,17 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
       </div>
       <aside className="panel" style={{position: 'sticky', top: 84}}>
         <div className="num" style={{fontSize: '2rem', margin: '0 0 2px'}}>{money(offer.rateUnits ?? offer.rate_shannons)}</div>{token && <AssetNote asset={money.asset} who="customer" />}
-        <p className="muted small" style={{marginBottom: 14}}>{offer.kind === 'session' ? `per ${offer.unit_seconds}-second block, only while it runs` : offer.kind === 'review' ? 'per review, released on acceptance' : 'one-time purchase'}</p>
+        <p className="muted small" style={{marginBottom: 14}}>{offer.kind === 'session' ? `per ${offer.unit_seconds} seconds, only while it runs` : offer.kind === 'review' ? 'per review, released on acceptance' : 'one-time purchase'}</p>
         {existing ? <a className="btn primary block" href={receiptPath(view, existing.id)} onClick={() => rememberPlanner(existing.id)}>Continue {info.label.toLowerCase()}</a>
           : offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' ? <p className="notice warn" role="status"><Icon name="alert" size={20} />This expert is not reachable right now. Try again in a moment, or pick someone else.</p>
           : offer.available === false ? <p className="notice warn" role="status"><Icon name="alert" size={20} />{offer.availabilityReason ?? 'This service is not available right now.'}</p>
           : own ? <p className="notice">This is your own offer. Manage it in your <a className="link" href="/app/provider">provider workspace</a>.</p>
           : allow.covers || d.personalReady ? <>
-              {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>{view.community.name} pays.</b> {money(String(allow.pool))} left in your allowance.</span></p>
+              {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>{view.community.name} pays.</b> {money(String(allow.pool))} left from your sponsor.</span></p>
                 : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
               <Button tone="primary" block onClick={() => setSheet(true)}>{info.verb}</Button></>
-          : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>{allow.shared ? <><b>{allow.reason || 'Your sponsored allowance does not cover this.'}.</b> You have {money(String(allow.left))} left. Ask {view.community.name} to top it up{token ? '.' : ', or set up your own account to pay.'}</> : token ? 'This service is paid in ' + (money.asset?.symbol ?? 'another asset') + ', which only a sponsor can cover. Ask ' + view.community.name + ' to sponsor it for you.' : 'Ask an organizer to sponsor this service for you, or set up your own account to pay.'}</span></p>{!token && <a className="btn soft block" href="/app/wallet">Set up my account</a>}</div>}
-        <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before anything is authorized.'}</p>
+          : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>{allow.shared ? <><b>{allow.reason || 'Your sponsor does not cover this.'}.</b> You have {money(String(allow.left))} left. Ask {view.community.name} to top it up{token ? '.' : ', or set up your own account to pay.'}</> : token ? 'This service is paid in ' + (money.asset?.symbol ?? 'another asset') + ', which only a sponsor can cover. Ask ' + view.community.name + ' to sponsor it for you.' : 'Ask an organizer to sponsor this service for you, or set up your own account to pay.'}</span></p>{!token && <a className="btn soft block" href="/app/wallet">Set up my account</a>}</div>}
+        <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before you approve anything.'}</p>
       </aside>
     </div>
     {!existing && !own && offer.available !== false && !(offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable') && (allow.covers || (d.personalReady && !token)) && <div className="buybar"><span className="num">{money(offer.rateUnits ?? offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}
@@ -239,7 +239,7 @@ export async function authorize({view, offer, member, funding, cap, brief, block
   const key = 'twillby:commerce-authorization:' + offer.id + ':' + member.id;
   let saved = JSON.parse(localStorage.getItem(key) || 'null');
   if (saved && view.activity.some(a => a.idempotency_key === saved.key && ['finished', 'failed'].includes(a.state))) saved = null;
-  if (saved && (saved.cap !== cap || saved.funding !== funding)) throw Error('Check the earlier authorization before changing the funding or limit.');
+  if (saved && (saved.cap !== cap || saved.funding !== funding)) throw Error('Check your earlier request before changing the funding or limit.');
   if (!saved) { saved = {key: crypto.randomUUID(), cap, funding}; localStorage.setItem(key, JSON.stringify(saved)); }
   let linked = funding === 'sponsored' ? blockerId : undefined;
   if (!linked && funding === 'sponsored' && brief) linked = await ensureBlocker(view.programme.id, brief);
@@ -289,19 +289,19 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
     <form className="form" onSubmit={submit}>
       {needsBrief && briefed && <div className="brief-chip"><span className="grow"><small>Your problem</small><b>{chosen ? issueTitle(chosen.issue) : issueTitle(brief.issue)}</b></span><button type="button" className="link small" onClick={() => setPhase('brief')}>Edit</button></div>}
       <div className="choice" role="radiogroup" aria-label="Who pays">
-        <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => setFunding('sponsored')} /><span className="sw sponsored" /><span className="grow"><b>Sponsored by {view.community.name}</b><br /><small className="muted">{sponsoredOk ? `${money(String(allow.pool))} left in your allowance${allow.shared ? ' · until ' + new Date(allow.shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}` : allow.reason || 'Not sponsored for you'}</small></span></label>
+        <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => setFunding('sponsored')} /><span className="sw sponsored" /><span className="grow"><b>Sponsored by {view.community.name}</b><br /><small className="muted">{sponsoredOk ? `${money(String(allow.pool))} left from your sponsor${allow.shared ? ' · until ' + new Date(allow.shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}` : allow.reason || 'Not sponsored for you'}</small></span></label>
         <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady || token} onChange={() => setFunding('personal')} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{token ? 'Not available for ' + (money.asset?.symbol ?? 'this asset') : d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
       </div>
       {offer.kind === 'session' && <div><div className="stepper">
         <button type="button" aria-label="Fewer blocks" disabled={units <= 1} onClick={() => setUnits(u => Math.max(1, u - 1))}>−</button>
         <div className="v"><b>{units} {units === 1 ? 'block' : 'blocks'}</b><small className="muted">up to {units * offer.unit_seconds} seconds</small></div>
         <button type="button" aria-label="More blocks" disabled={units >= Math.min(offer.max_units, maxFit)} onClick={() => setUnits(u => Math.min(offer.max_units, u + 1))}>+</button>
-      </div><p className="small faint" style={{marginTop: 8}}>You only pay for blocks that actually run.</p></div>}
+      </div><p className="small faint" style={{marginTop: 8}}>You only pay for time you actually use.</p></div>}
       {funding === 'sponsored' ? <div className="panel flat col" style={{gap: 6}}><div className="row between"><span>You pay</span><b className="num">0 {money.asset?.symbol ?? ''}</b></div><div className="row between muted small"><span>{view.community.name} covers up to{token ? '' : ' (fees included)'}</span><span className="num">{money(cap)}</span></div></div>
         : <div className="panel flat row between"><span className="muted">Most you can be charged, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>}
       {funding === 'sponsored' && !covering && <p className="notice warn" role="status">Choose a shorter session to fit your sponsorship.</p>}
-      <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Sending…' : funding === 'sponsored' ? (offer.kind === 'resource' ? 'Get resource' : offer.kind === 'session' ? 'Start session' : 'Request help') : 'Authorize payment'}</Button>
-      <p className="tiny faint" style={{textAlign: 'center'}}>{offer.kind === 'review' ? 'Funds are held and paid only if you accept the review.' : offer.kind === 'resource' ? 'You are charged once, when it is delivered.' : 'Nothing is charged until the session runs.'}{funding === 'sponsored' ? ' Unused allowance stays with your sponsor.' : ''}</p>
+      <Button tone="primary" block busy={busy} disabled={blocked || (needsBrief && !briefed)}>{busy ? 'Sending…' : funding === 'sponsored' ? (offer.kind === 'resource' ? 'Get resource' : offer.kind === 'session' ? 'Start session' : 'Request help') : 'Approve payment'}</Button>
+      <p className="tiny faint" style={{textAlign: 'center'}}>{offer.kind === 'review' ? 'Funds are held and paid only if you accept the review.' : offer.kind === 'resource' ? 'You are charged once, when it is delivered.' : 'Nothing is charged until the session runs.'}{funding === 'sponsored' ? ' Anything unused stays with your sponsor.' : ''}</p>
     </form>
   </Sheet>;
 }
@@ -313,14 +313,14 @@ export function ContributionPage({task, view, member}: {task: CommunityTask; vie
   const active = task.state === 'published' && (!task.closes_at || Date.parse(task.closes_at) > Date.now()) && task.approved_awards < task.max_awards;
   const step = task.my_reward_state === 'paid' ? 4 : task.my_reward_state === 'approved_unpaid' ? 3 : task.my_submission_state === 'submitted' ? 2 : task.my_submission_state ? 2 : 1;
   const rejected = task.my_submission_state === 'rejected';
-  const steps: [string, string][] = [['Submit your work', 'No wallet needed'], ['Organizer reviews', 'You will see the decision here'], ['Reward approved', 'Promised, not yet in your account'], ['Reward received', 'Settled, and yours to keep']];
+  const steps: [string, string][] = [['Submit your work', 'No wallet needed'], ['Organizer reviews', 'You will see the decision here'], ['Reward approved', 'Promised, not yet in your account'], ['Reward received', 'Paid, and yours to keep']];
   return <div className="page"><Crumbs items={[['Sponsors', '/app/communities'], [view.community.name, base(view)], [task.title]]} />
     <div className="cockpit">
       <div className="col" style={{gap: 18}}>
         <div className="ticket" style={{minHeight: 150}}><div className="stub" style={{width: 150}}><span className="num" style={{fontSize: '2rem'}}>{money(task.reward_each).replace(' CKB', '')}</span><small>CKB per approved contribution</small></div>
           <div className="info"><span className="tag mint" style={{alignSelf: 'flex-start'}}><Icon name="task" size={14} fill={false} />Funded contribution</span><h1 style={{fontSize: '1.5rem'}}>{task.title}</h1><span className="small faint">{view.community.name} · {task.max_awards - task.approved_awards} of {task.max_awards} rewards left</span></div></div>
         <div><h2>The brief</h2><p style={{marginTop: 8, whiteSpace: 'pre-line', color: 'var(--ink-2)'}}>{task.description}</p></div>
-        {task.my_submission_state ? <p className={'notice ' + (rejected ? 'bad' : 'good')} role="status"><Icon name={rejected ? 'alert' : 'check'} size={20} /><span>{task.my_reward_state === 'paid' ? 'Reward received. It is yours.' : task.my_reward_state === 'approved_unpaid' ? 'Approved. Your payout appears in Money once it settles; until then it is not spendable.' : rejected ? 'This contribution was not accepted.' : 'Submitted. The organizer will review it.'}</span></p>
+        {task.my_submission_state ? <p className={'notice ' + (rejected ? 'bad' : 'good')} role="status"><Icon name={rejected ? 'alert' : 'check'} size={20} /><span>{task.my_reward_state === 'paid' ? 'Reward received. It is yours.' : task.my_reward_state === 'approved_unpaid' ? 'Approved. It appears in Money once the payment completes.' : rejected ? 'This contribution was not accepted.' : 'Submitted. The organizer will review it.'}</span></p>
           : active && view.community.role === 'member' ? <form className="form panel" onSubmit={e => { e.preventDefault(); if (busy) return; const work = String(new FormData(e.currentTarget).get('work')); void act(async () => {
               const key = 'twillby:submission:' + task.id + ':' + member.id; const idempotencyKey = localStorage.getItem(key) ?? crypto.randomUUID(); localStorage.setItem(key, idempotencyKey);
               await api('/tasks/' + task.id + '/submissions', 'POST', {idempotencyKey, contribution: work}); await refresh(); toast('Submitted. The organizer will review it.');

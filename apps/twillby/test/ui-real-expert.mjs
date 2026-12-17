@@ -23,7 +23,7 @@ await x.getByRole('link',{name:'Start step 1'}).waitFor({timeout:15000});await s
 await x.getByRole('link',{name:'Start step 1'}).click();await x.waitForTimeout(1500);await shot('profile-setup');
 console.log('buttons:',(await x.getByRole('button').allInnerTexts()).join(' | '));
 console.log('fields:',(await x.locator('input,textarea,select').evaluateAll(e=>e.map(i=>(i.labels?.[0]?.innerText||i.getAttribute('aria-label')||i.name||i.type)))).join(' | '));
-await x.getByText('Add payout account',{exact:true}).first().click();await x.waitForTimeout(1200);await shot('payout-form');
+await x.getByText('Add where you get paid',{exact:true}).first().click();await x.waitForTimeout(1200);await shot('payout-form');
 console.log('fields:',(await x.locator('input,textarea,select').evaluateAll(e=>e.map(i=>(i.labels?.[0]?.innerText||i.getAttribute('aria-label')||i.name||i.type)))).join(' | '));
 console.log('buttons:',(await x.getByRole('button').allInnerTexts()).join(' | '));
 await x.locator('input[type=password]').fill('not-a-real-session');await x.getByRole('button',{name:'Connect local account'}).click();await x.waitForTimeout(2500);await shot('payout-bad-session');

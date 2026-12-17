@@ -65,10 +65,10 @@ export function Money({value, assetId, exact}: {value: unknown; assetId?: string
 
 /** Plain-words notice for assets that are not real money or that need a provider to opt in. Renders nothing for ordinary CKB. */
 export function AssetNote({asset, who = 'business'}: {asset?: Asset; who?: 'business' | 'customer' | 'provider'}) {
-  if (!asset) return <p className="notice" role="note" style={{margin: 0}}><Icon name="alert" size={20} /><span>This programme uses an asset this version of Twillby does not recognise, so amounts are hidden rather than guessed.</span></p>;
+  if (!asset) return <p className="notice" role="note" style={{margin: 0}}><Icon name="alert" size={20} /><span>This campaign pays in a currency Twillby does not recognise, so amounts are hidden rather than guessed.</span></p>;
   if (asset.kind === 'native' && asset.id === CKB_ID) return null;
-  const test = asset.testnet ? (who === 'customer' ? `${asset.symbol} here is a test currency with no real-world value.` : `${asset.symbol} is a test asset on a test network. It has no real-world value and cannot be exchanged.`) : '';
-  const reach = who === 'business' ? ` Only providers who have enabled ${asset.symbol} can be paid in it, and services priced in other assets are not offered with it.`
-    : who === 'provider' ? ` You can publish here once your payout account can receive ${asset.symbol}.` : '';
+  const test = asset.testnet ? (who === 'customer' ? `${asset.symbol} here is a test currency with no real-world value.` : `${asset.symbol} is a test currency on a test network. It has no real-world value and cannot be exchanged.`) : '';
+  const reach = who === 'business' ? ` Only experts set up to receive ${asset.symbol} can be paid in it.`
+    : who === 'provider' ? ` You can publish here once your payout wallet can receive ${asset.symbol}.` : '';
   return <p className="notice" role="note" style={{margin: 0}}><Icon name="shield" size={20} /><span>{(test + reach).trim()}</span></p>;
 }

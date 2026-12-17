@@ -13,7 +13,7 @@ const GOALS = ['A successful first API request in production', 'First project de
 const STEPS = ['Goal', 'Budget', 'Review'] as const;
 type F = {sponsor: string; name: string; milestone: string; budget: string; terms: Terms};
 type Phase = {id: 'programme' | 'publish' | 'goal'; label: string; state: 'todo' | 'doing' | 'done' | 'failed'; error?: string};
-const PHASES: Phase[] = [{id: 'programme', label: 'Reserve the budget', state: 'todo'}, {id: 'publish', label: 'Open the campaign', state: 'todo'}, {id: 'goal', label: 'Save the goal', state: 'todo'}];
+const PHASES: Phase[] = [{id: 'programme', label: 'Set the budget aside', state: 'todo'}, {id: 'publish', label: 'Open the campaign', state: 'todo'}, {id: 'goal', label: 'Save the goal', state: 'todo'}];
 
 /** Full-screen campaign journey. Left: the steps. Right: the pass a recipient will actually receive, updating as you type. */
 export function CampaignWizard({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -129,15 +129,15 @@ function Journey({onClose}: {onClose: () => void}) {
             {usedGrant && <div className="panel col fund-choice"><b>Your shared testnet funding already backs a campaign</b><small className="muted">It supports one campaign. To open another, connect your own funded account.</small>
               <TreasuryPanel compact communityId={communityId} run={run} refresh={async () => { await refresh(); await treasuries.reload(); }} /></div>}
             <label className="field">Total budget<span className="unit"><input value={f.budget} onChange={e => set({budget: e.target.value})} inputMode="decimal" placeholder="e.g. 500" autoFocus /><i>{asset?.symbol ?? '?'}</i></span><small>A spending limit, in {asset?.symbol ?? 'the treasury asset'}. The campaign is paid in this asset for good. Each payment also checks real treasury capacity.</small></label>
-            <label className="field">Allowance per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder={assetId === CKB_ID ? 'e.g. 0.002' : 'e.g. 0.02'} /><i>{asset?.symbol ?? '?'}</i></span><small>What one customer can spend across every approved service.</small></label>
+            <label className="field">Most per customer<span className="unit"><input value={f.terms.limit} onChange={e => setT({limit: e.target.value})} inputMode="decimal" placeholder={assetId === CKB_ID ? 'e.g. 0.002' : 'e.g. 0.02'} /><i>{asset?.symbol ?? '?'}</i></span><small>What one customer can spend across every approved service.</small></label>
             <div className="two">
               <label className="field">Link works for<select value={f.terms.inviteDays} onChange={e => { const n = Number(e.target.value); setT({inviteDays: n, allowDays: Math.max(f.terms.allowDays, n)}); }}>{INVITE_DAYS.map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}</select></label>
-              <label className="field">Allowance lasts<select value={f.terms.allowDays} onChange={e => setT({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= f.terms.inviteDays).map(n => <option key={n} value={n}>{n} days</option>)}</select></label></div>
+              <label className="field">Customers can use it for<select value={f.terms.allowDays} onChange={e => setT({allowDays: Number(e.target.value)})}>{ALLOW_DAYS.filter(n => n >= f.terms.inviteDays).map(n => <option key={n} value={n}>{n} days</option>)}</select></label></div>
             {asset && assetId !== CKB_ID && <AssetNote asset={asset} />}
             {!asset && <AssetNote asset={undefined} />}
-            {per > budget && budget > 0n && <p className="notice bad" role="alert">One customer's allowance is more than the whole budget.</p>}
+            {per > budget && budget > 0n && <p className="notice bad" role="alert">The amount per customer is more than the whole budget.</p>}
             {per > 0n && budget >= per && <p className="fits"><b>{fits}</b> {fits === 1 ? 'customer' : 'customers'} can be fully covered.</p>}
-            {tre.length > 1 && <label className="field">Funding treasury<select value={treasuryId} onChange={e => setTreasuryId(e.target.value)}>{tre.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description} · {get(treasuryAsset(x))?.symbol ?? 'unknown asset'}</option>)}</select></label>}
+            {tre.length > 1 && <label className="field">Paid from<select value={treasuryId} onChange={e => setTreasuryId(e.target.value)}>{tre.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description} · {get(treasuryAsset(x))?.symbol ?? 'unknown asset'}</option>)}</select></label>}
           </>}
         </section>}
 
@@ -148,7 +148,7 @@ function Journey({onClose}: {onClose: () => void}) {
             <div><dt>Per customer</dt><dd className="num">{show(f.terms.limit || '0')} · {fits} {fits === 1 ? 'customer' : 'customers'}</dd></div>
             <div><dt>Invitation defaults</dt><dd>Link {f.terms.inviteDays} {f.terms.inviteDays === 1 ? 'day' : 'days'} · allowance {f.terms.allowDays} days</dd></div></dl>}
           {started && <ol className="phases">{phases.map(p => <li key={p.id} className={p.state}><span className="ico">{p.state === 'done' ? <Icon name="check" size={16} /> : p.state === 'failed' ? <Icon name="alert" size={16} /> : p.state === 'doing' ? <i className="spin" /> : null}</span><span>{p.label}{p.error && <small role="alert">{p.error}</small>}</span></li>)}</ol>}
-          {finished && <ol className="next"><li><b>Invite an expert</b><small>On the Experts tab, create a private link.</small></li><li><b>Add it to your product</b><small>On the Product tab, create a key.</small></li><li><b>Or invite customers directly</b><small>On the Customers tab, create an invitation.</small></li><li><b>Watch the outcomes</b><small>On the Outcomes tab.</small></li></ol>}
+          {finished && <ol className="next"><li><b>Invite an expert</b><small>On the Experts tab, create a private link.</small></li><li><b>Add it to your product</b><small>On the Product tab, create a key.</small></li><li><b>Or invite customers directly</b><small>On the Customers tab, create an invitation.</small></li><li><b>Watch the results</b><small>On the Results tab.</small></li></ol>}
           {failed && <ErrorPanel message={failed.error ?? 'A step did not complete.'} retry={() => void activate()} />}
         </section>}
 
@@ -167,7 +167,7 @@ function Journey({onClose}: {onClose: () => void}) {
           <span className="eyebrow" style={{color: 'inherit', opacity: .75}}>Sponsored by {community?.name || f.sponsor || 'you'}</span>
           <span className="display" style={{fontSize: '2.2rem'}}>{per > 0n ? show(f.terms.limit) : 'Your allowance'}</span>
           <p>{f.milestone || 'to get unstuck'}</p>
-          <small style={{opacity: .75}}>Allowance lasts {f.terms.allowDays} days</small></div>
+          <small style={{opacity: .75}}>Customers can use it for {f.terms.allowDays} days</small></div>
         <ul className="pv-list"></ul>
       </aside>
     </div>

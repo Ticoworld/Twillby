@@ -8,7 +8,7 @@ import {AssetNote, useAssetMoney} from './assets.js';
 /** A merchant pass: the customer's own account keeps it, the business confirms activity against it, and a funded benefit unlocks at the threshold. */
 export type Pass = {passId: string; cycleId: string; label: string; activity?: string; threshold: number; redeemBy: string; name: string; businessName: string; settlementAssetId?: string; progress: number; unlocked?: boolean};
 export type PassStatus = {cycleId: string; passId: string; label: string; progress: number; threshold: number; state: 'earning' | 'unlocked' | 'capacity_exhausted' | 'expired'; redeemBy: string; awardUnits?: string; awardShannons?: string; settlementAssetId?: string; confirmationMode?: string;
-  /** A paid service this customer already started with the benefit and has not finished (docs/architecture/ASSET_AWARE_FRONTEND.md, "Resume a sponsored agreement"). */
+  /** A paid service this customer already started with the benefit and has not finished (docs/architecture/ASSET_AWARE_FRONTEND.md, "Resume sponsored help"). */
   activeAgreement?: {id: string; kind: 'session' | 'review' | 'resource'; state: string; consentUntil?: string | null} | null};
 
 export const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
@@ -38,8 +38,8 @@ const left = (s: {progress: number; threshold: number}) => Math.max(0, s.thresho
 
 export function stateLine(s: PassStatus, activity: string) {
   if (s.state === 'unlocked') return 'Unlocked. Choose how to use it before ' + dateOf(s.redeemBy) + '.';
-  if (s.state === 'capacity_exhausted') return 'All places in this programme were taken before you reached it.';
-  if (s.state === 'expired') return 'This programme has ended.';
+  if (s.state === 'capacity_exhausted') return 'All places in this campaign were taken before you reached it.';
+  if (s.state === 'expired') return 'This campaign has ended.';
   return left(s) + ' more ' + (left(s) === 1 ? 'time' : 'times') + ' to unlock: ' + activity.toLowerCase() + '.';
 }
 
@@ -87,7 +87,7 @@ export function MyPasses({compact}: {compact?: boolean}) {
 export function PassesPage() {
   const {items} = usePasses(15000);
   return <div className="page narrow"><div className="page-head"><div><h1>Your passes</h1><p className="muted">Each business pays for the benefits you unlock.</p></div></div>
-    {items && !items.length ? <Empty spot="search" title="No passes yet"><p>When a business gives you a link or code to join its programme, your pass is kept here.</p></Empty> : <MyPasses />}</div>;
+    {items && !items.length ? <Empty spot="search" title="No passes yet"><p>When a business gives you a link or code to join its campaign, your pass is kept here.</p></Empty> : <MyPasses />}</div>;
 }
 
 /** A single pass: join if new, see progress, show the code to the business, and use the benefit once it unlocks. */
@@ -109,7 +109,7 @@ export function PassPage({cycleId}: {cycleId: string}) {
     void load(true).then(() => api<Pass[]>('/commerce/merchant-benefits')).then(l => setName(l.find(p => p.cycleId === cycleId)?.businessName ?? '')).catch(() => {});
     const t = setInterval(() => { if (!document.hidden) void load(); }, 5000); return () => clearInterval(t);
   }, [cycleId]);
-  if (gone && !status) return <div className="page narrow"><Empty spot="offline" title="This programme is not open"><p>The link may be old, or the business has closed it. Ask them for a current link.</p><a className="btn soft" href="/app">Back home</a></Empty></div>;
+  if (gone && !status) return <div className="page narrow"><Empty spot="offline" title="This campaign is not open"><p>The link may be old, or the business has closed it. Ask them for a current link.</p><a className="btn soft" href="/app">Back home</a></Empty></div>;
   if (!status) return <div className="page narrow" role="status" aria-busy="true"><h1>Opening your pass</h1><div className="skel" style={{height: 280}} /></div>;
   const s = status, who = name || 'the business', unlocked = s.state === 'unlocked';
   const use = () => act(async () => { const r = await api<{path: string}>('/commerce/merchant-benefits/' + cycleId + '/handoff', 'POST', {}); location.assign(r.path); });
@@ -117,15 +117,15 @@ export function PassPage({cycleId}: {cycleId: string}) {
     <a className="link small" href="/app/benefits">All passes</a>
     <section className={'pass-hero ' + s.state} aria-label="Your pass">
       <span className="eyebrow">{name || 'Benefit'}</span>
-      <h1>{unlocked ? 'You unlocked a benefit' : s.state === 'earning' ? s.label : s.state === 'expired' ? 'This programme has ended' : 'This programme is full'}</h1>
+      <h1>{unlocked ? 'You unlocked a benefit' : s.state === 'earning' ? s.label : s.state === 'expired' ? 'This campaign has ended' : 'This campaign is full'}</h1>
       <Ring done={s.progress} total={s.threshold} state={s.state} />
       <p className={'pass-line' + (seen === s.progress && s.progress > 0 ? ' fresh' : '')} role="status" aria-live="polite">{stateLine(s, s.label)}</p>
       {unlocked && <>
         <p className="pass-gift"><b className="num">{money(s.awardUnits ?? s.awardShannons)}</b> of help, paid for by {who}. You pay <b>0 {asset?.symbol ?? ''}</b>.</p>
         <AssetNote asset={asset} who="customer" />
-        {s.activeAgreement && <p className="notice" role="status" style={{margin: 0, textAlign: 'left'}}><Icon name="clock" size={18} fill={false} /><span><b>{s.activeAgreement.kind === 'session' ? 'Your live session is still open.' : s.activeAgreement.kind === 'review' ? 'Your review request is in progress.' : 'Your request is in progress.'}</b> {s.activeAgreement.state === 'stopping' ? 'It is being closed and settled; nothing new is charged.' : s.activeAgreement.kind === 'session' ? 'Rejoin it to carry on. You are charged only while you and the expert are both connected.' : 'Open it to follow its progress.'}</span></p>}
+        {s.activeAgreement && <p className="notice" role="status" style={{margin: 0, textAlign: 'left'}}><Icon name="clock" size={18} fill={false} /><span><b>{s.activeAgreement.kind === 'session' ? 'Your live session is still open.' : s.activeAgreement.kind === 'review' ? 'Your review request is in progress.' : 'Your request is in progress.'}</b> {s.activeAgreement.state === 'stopping' ? 'It is closing; nothing new is charged.' : s.activeAgreement.kind === 'session' ? 'Rejoin it to carry on. You are charged only while you and the expert are both connected.' : 'Open it to follow its progress.'}</span></p>}
         <Button tone="primary" block busy={busy} onClick={() => void use()}><Icon name={s.activeAgreement ? 'refresh' : 'gift'} size={18} fill={false} />{s.activeAgreement ? (s.activeAgreement.kind === 'session' ? 'Resume session' : 'Continue service') : 'Choose a service'}</Button>
-        <p className="tiny muted">{s.activeAgreement ? 'Your benefit stays reserved for it.' : 'Nothing is charged until you approve a service.'} Available until {dateOf(s.redeemBy)}.</p></>}
+        <p className="tiny muted">{s.activeAgreement ? 'Your benefit stays set aside for it.' : 'Nothing is charged until you approve a service.'} Available until {dateOf(s.redeemBy)}.</p></>}
       {s.state === 'earning' && <p className="tiny muted">{who} confirms each one. When you reach {s.threshold}, you unlock help they pay for, until {dateOf(s.redeemBy)}.</p>}
     </section>
     {s.state === 'earning' && <section className="panel col pass-code" aria-label="Show this to the business" style={{alignItems: 'center', gap: 10}}>

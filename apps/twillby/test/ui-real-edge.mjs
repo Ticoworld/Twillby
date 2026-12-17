@@ -32,7 +32,7 @@ async function invite(sp, limit) {
   const goal = sp.getByLabel('What counts as activated?');
   if (await goal.count()) { await goal.fill('A successful first request in production'); const save = sp.getByRole('button', {name: 'Save goal'}); if (await save.isEnabled()) { await save.click({timeout: 5000}).catch(() => {}); await sp.getByText('Goal saved').waitFor({timeout: 5000}).catch(() => {}); } }
   await sp.getByRole('button', {name: 'Invite a customer'}).first().click();
-  await sp.getByLabel('Allowance for this customer').fill(limit);
+  await sp.getByLabel('Amount for this customer').fill(limit);
   await sp.getByRole('button', {name: 'Create invitation'}).click();
   return new URL(await sp.getByLabel('Invitation link', {exact: true}).inputValue()).pathname;
 }
@@ -68,7 +68,7 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     await a.shot('home-after-spend');
     /* withdrawn: sponsor withdraws, the customer sees it and cannot start new help */
     await sp.goto(origin + '/app/organizer'); await sp.getByRole('link', {name: 'Customers'}).click();
-    await sp.getByRole('button', {name: 'Revoke allowance'}).first().click(); await sp.getByRole('button', {name: 'Revoke allowance'}).first().click();
+    await sp.getByRole('button', {name: 'Stop this funding'}).first().click(); await sp.getByRole('button', {name: 'Stop this funding'}).first().click();
     await sp.getByText('Allowance withdrawn').waitFor({timeout: 10000}); await sp.shot('withdrawn');
     await a.reload(); await a.getByText(/Good (morning|afternoon|evening)|Still up/).waitFor(); await a.shot('home-withdrawn');
     await a.goto(origin + '/app/wallet'); await a.getByText(/Withdrawn by your sponsor|Expired/).first().waitFor({timeout: 15000}); await a.shot('funds-withdrawn');

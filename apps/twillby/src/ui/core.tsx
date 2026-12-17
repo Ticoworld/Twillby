@@ -248,12 +248,12 @@ export function allowanceFor(data: ConsumerData, offer: Offer) {
   const shared = sharedAllowance(data, offer.id);
   if (shared) {
     const entry = shared.allowance.offers.find(o => o.offer_id === offer.id);
-    const gone = shared.allowance.revoked_at ? 'Withdrawn by your sponsor' : Date.parse(shared.allowance.expires_at) <= Date.now() ? 'Your allowance has expired' : '';
+    const gone = shared.allowance.revoked_at ? 'Withdrawn by your sponsor' : Date.parse(shared.allowance.expires_at) <= Date.now() ? 'Your sponsored help has expired' : '';
     if (gone) return {left: 0n, pool: 0n, shared: shared.allowance, milestone: shared.milestone, covers: false, reason: gone};
     const own = entry && !entry.revoked_at ? pos(BigInt(entry.spending_limit) - BigInt(entry.spent) - BigInt(entry.reserved)) : 0n;
     const pool = BigInt(shared.allowance.remaining);
     const left = own < pool ? own : pool;
-    return {left, pool, shared: shared.allowance, milestone: shared.milestone, covers: !!entry?.eligible && left >= price + fee, reason: !entry ? 'Not included in your allowance' : entry.revoked_at ? 'Removed by your sponsor' : !entry.eligible ? 'Unavailable right now' : left < price + fee ? 'Allowance too low for this service' : ''};
+    return {left, pool, shared: shared.allowance, milestone: shared.milestone, covers: !!entry?.eligible && left >= price + fee, reason: !entry ? 'Not covered by your sponsor' : entry.revoked_at ? 'Removed by your sponsor' : !entry.eligible ? 'Unavailable right now' : left < price + fee ? 'Not enough sponsored funding left for this' : ''};
   }
   const left = pos(data.access.filter(g => g.offer_id === offer.id).reduce((s, g) => s + (BigInt(g.spending_limit) - BigInt(g.spent) - BigInt(g.reserved)), 0n));
   return {left, pool: left, shared: undefined, milestone: null as {id: string; definition: string} | null, covers: left >= price + fee, reason: ''};

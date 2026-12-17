@@ -61,7 +61,7 @@ function CaseSheet({view, blocker, who, milestone, onClose, reload}: {view: Prog
           ['Invitation issued', b.verified_milestone.invitation_issued_at],
           ['Assistance requested', b.verified_milestone.assistance_requested_at],
           ['Product verified', b.verified_milestone.observed_at],
-          ['Payment reconciled', b.verified_milestone.payment_reconciled_at],
+          ['Payment confirmed', b.verified_milestone.payment_reconciled_at],
         ] as const).map(([label, timestamp]) => <React.Fragment key={label}><dt>{label}</dt><dd>{timestamp ? new Date(timestamp).toLocaleString() : 'No timestamp recorded'}</dd></React.Fragment>)}</dl>
       </section>}
       {milestone && !b.verified_milestone && <Confirm reload={reload} blocker={b} kind="milestone" title="Did they reach the goal?" hint="What you observed, e.g. first live request in production" options={[['achieved', 'Goal reached'], ['not_achieved', 'Not reached']]} />}
@@ -80,7 +80,7 @@ function SpendLedger({view, metrics}: {view: ProgrammeView; metrics: Metrics | u
   const total = metrics.sponsored_commerce_spent_shannons;
   return <section className="panel" aria-label="Where your budget went">
     <div className="row between wrap"><h2 style={{margin: 0}}>Where your budget went</h2><span className="num"><b>{money(String(total))}</b> <span className="muted small">in sponsored service spend</span></span></div>
-    <p className="small muted" style={{margin: '4px 0 10px'}}>Settled sponsor expenditure across all service agreements in this programme.</p>
+    <p className="small muted" style={{margin: '4px 0 10px'}}>Everything paid for help in this campaign.</p>
     <div className="olist" role="table" aria-label="Spend by service">
       {rows.map(r => <div className="spend-row" role="row" key={r.offerId}>
         <span role="cell"><b>{r.title}</b><small className="muted" style={{display: 'block'}}>{r.kind ? (kindInfo[r.kind as keyof typeof kindInfo]?.label ?? r.kind) + ' · ' : ''}{r.host}</small></span>
@@ -118,7 +118,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
   const reload = report.reload;
 
   if (report.loading && !report.value) return <Skeletons rows={3} h={110} />;
-  if (report.error && !report.value) return <ErrorPanel message="Outcomes could not be loaded right now." retry={() => { void reload(); }} />;
+  if (report.error && !report.value) return <ErrorPanel message="Results could not be loaded right now." retry={() => { void reload(); }} />;
   const m = report.value?.metrics;
   const rows = blockers.map(b => ({b, r: resolution(b)}));
   const confirmed = rows.filter(x => x.r.sponsor === 'resolved');
@@ -149,9 +149,9 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
         <Metric label="Time to verified result" value={timeTo != null ? duration(timeTo) : 'No data yet'} na={timeTo == null} sub={timeTo != null ? 'median' : undefined}
           info={'Median time from the help request to your product’s confirmation, over verified cases where the customer asked for help (' + cases(timed) + ' here).'} />
         <Metric label="Cost per verified result" value={m.cost_per_verified_milestone_shannons ? money(whole(m.cost_per_verified_milestone_shannons)) : 'No data yet'} na={!m.cost_per_verified_milestone_shannons} sub={m.cost_per_verified_milestone_shannons ? 'settled spend' : undefined}
-          info={'Settled spend on verified cases, divided by the number of verified cases.' + (noHelp ? ' Includes ' + cases(noHelp) + ' that needed no paid help.' : '')} />
+          info={'What you paid on confirmed fixes, divided by the number of confirmed fixes.' + (noHelp ? ' Includes ' + cases(noHelp) + ' that needed no paid help.' : '')} />
       </>}
-      <Metric label="Spent on help" value={money(m.blocker_linked_spent_shannons)} sub="settled payments" info="Settled payments for help linked to customer requests. Money only held or reserved is not included." />
+      <Metric label="Spent on help" value={money(m.blocker_linked_spent_shannons)} sub="settled payments" info="Payments made for help on customer requests. Money only set aside is not counted." />
       {!!report.value?.benefits.length && benefitTotals && <Metric label="Customers came back" value={benefitTotals.unlocked} sub={benefitTotals.redeemed + ' used their benefit'} info="Customers who unlocked a benefit by returning." />}
     </section> : <p className="notice">Numbers are unavailable right now.</p>}
     {rows.length === 0 ? <Empty spot="activity" title="No customer requests yet"><p>Requests appear here when customers ask for help.</p><a className="btn primary" href="/app/organizer?tab=customers">Invite a customer</a></Empty> : <>

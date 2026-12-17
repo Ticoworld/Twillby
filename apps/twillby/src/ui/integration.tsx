@@ -90,8 +90,8 @@ export function Integration({view}: {view: ProgrammeView}) {
     catch (e) { toast(explain((e as Error).message)); }
   });
 
-  if (!asset) return <Empty spot="community" title="This campaign's asset is not recognised"><p>Amounts are hidden rather than guessed. Reload, or ask the Twillby team.</p></Empty>;
-  if (view.programme.status !== 'published') return <Empty spot="community" title="Activate the campaign first"><p>Integrations create sponsored invitations, so the campaign has to be active with a goal and approved experts.</p></Empty>;
+  if (!asset) return <Empty spot="community" title="This campaign’s currency is not recognised"><p>Amounts are hidden rather than guessed. Reload, or ask the Twillby team.</p></Empty>;
+  if (view.programme.status !== 'published') return <Empty spot="community" title="Activate the campaign first"><p>The campaign needs a goal and at least one approved expert before customers can be sent here.</p></Empty>;
 
   return <div className="integ">
     <header className="integ-h"><h2>Add help to your product</h2>
@@ -129,7 +129,7 @@ export function Integration({view}: {view: ProgrammeView}) {
 
         <section className="panel"><h3 style={{margin: '0 0 6px'}}>Your keys</h3>
           {keys.length === 0 ? <p className="muted small" style={{margin: 0}}>No keys created for this campaign yet.</p> : <div className="list">{keys.map(k => <div className="item" key={k.id}><span className="dot"><Icon name="shield" size={18} /></span><span className="grow"><b>{k.name}</b><small>{k.revoked_at ? 'Revoked' : Date.parse(k.expires_at) <= Date.now() ? 'Expired' : 'Expires ' + short(k.expires_at)}</small></span>{!k.revoked_at && <Button tone="line" small busy={busy} disabled={!!secret} onClick={() => void rotate(k)}>Rotate</Button>}{!k.revoked_at && <Button tone="line" small busy={busy} onClick={() => void revoke(k)}>Revoke</Button>}</div>)}</div>}
-          <p className="tiny faint" style={{margin: '10px 0 0'}}>Revoking stops new requests. Invitations and allowances already issued keep their terms.</p></section>
+          <p className="tiny faint" style={{margin: '10px 0 0'}}>Turning the key off stops new requests. Customers already helped keep what they were given.</p></section>
       </div>
 
       <Demo company={view.community.name} milestone={milestone} limit={amount} fmt={money} />
@@ -148,12 +148,12 @@ function Demo({company, milestone, limit, fmt}: {company: string; milestone: str
       {i === 0 && <div className="app-win"><div className="app-bar"><i /><i /><i /><b>Workshop Planner</b></div>
         <div className="app-body"><p className="err"><Icon name="alert" size={16} /> Your agenda will not download</p><p className="muted small">The planner is a sample product. Any product can offer this at the moment a customer is stuck.</p>
           <button type="button" className="btn primary small" onClick={() => setI(1)}><Icon name="gift" size={16} fill={false} />Get expert help, paid by {company}</button></div></div>}
-      {i === 1 && <div className="trace"><code>POST /api/sponsor-integrations/handoff</code><code>Authorization: Bearer ••••  {'{'} "requestKey": "ticket-…", "issue": "Stock webhook retries overwrite inventory" {'}'}</code><code className="ok">200 {'{'} "url": "…/app/join/Qjdf…" {'}'}</code><p className="muted small">Your server sends a request key and a short description of the blocker. The link expires in 30 minutes and works once.</p><button type="button" className="btn primary small" onClick={() => setI(2)}>Redirect the customer</button></div>}
+      {i === 1 && <div className="trace"><code>POST /api/sponsor-integrations/handoff</code><code>Authorization: Bearer ••••  {'{'} "requestKey": "ticket-…", "issue": "Stock webhook retries overwrite inventory" {'}'}</code><code className="ok">200 {'{'} "url": "…/app/join/Qjdf…" {'}'}</code><p className="muted small">Your server sends a request ID and a short description of the problem. The link expires in 30 minutes and works once.</p><button type="button" className="btn primary small" onClick={() => setI(2)}>Redirect the customer</button></div>}
       {i === 2 && <div className="tw-win"><span className="mark"><Mark size={26} /></span><h3>{company} will pay an expert to get you unstuck.</h3>
         <p className="num">{limit ? fmt(limit) : '…'}</p><p className="muted small">set aside for you{milestone ? <>. The goal: <b>{milestone}</b></> : ''}. You never pay.</p>
         <button type="button" className="btn primary small" onClick={() => setI(3)}>Accept and describe my problem</button></div>}
       {i === 3 && <div className="tw-win"><span className="tick"><Icon name="check" size={20} /></span><h3>Back to building</h3>
-        <p className="muted small">The customer described the blocker, picked an expert and got help. Your product then verifies the task works and reports it. That shows on the Outcomes tab as verified, apart from what the customer and you say.</p>
+        <p className="muted small">The customer described the problem, picked an expert and got help. Your product then verifies the task works and reports it. That shows on the Outcomes tab as verified, apart from what the customer and you say.</p>
         <button type="button" className="btn soft small" onClick={() => setI(0)}>Start over</button></div>}
     </div>
   </aside>;

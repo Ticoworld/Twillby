@@ -22,7 +22,7 @@ export function phaseOf(c: Cycle): 'earning' | 'redeeming' | 'ended' | 'stopped'
 const PHASE = {earning: ['Open', 'mint'], redeeming: ['Closed to new progress', 'sun'], ended: ['Ended', ''], stopped: ['Stopped', 'rose']} as const;
 
 export const friendlyConfirm = (message: string) => ({
-  'Incentive cycle unavailable': 'That pass does not belong to this programme, or the programme is no longer open. Check which programme is selected.',
+  'Incentive cycle unavailable': 'That pass does not belong to this campaign, or the campaign is closed. Check which campaign is selected.',
   'Incentive event conflict': 'That receipt or order number already counted for a different customer.',
   'Invalid activation input': 'That is not a valid pass code. Scan the customer’s code again, or paste it.',
 } as Record<string, string>)[message] ?? 'That did not go through. Try again.';
@@ -102,7 +102,7 @@ export function ConfirmPanel({cycles, start, onClose}: {cycles: Cycle[]; start?:
   const submit = () => act(async () => {
     setError('');
     if (!parsed || !cycle) return;
-    if (parsed.cycle && parsed.cycle !== cycle.id) { setError('This pass belongs to another programme.'); return; }
+    if (parsed.cycle && parsed.cycle !== cycle.id) { setError('This pass belongs to another campaign.'); return; }
     const pending = pendingVisit.current;
     const reference = ref.trim() || (pending?.cycleId === cycle.id && pending.passId === parsed.pass ? pending.reference : refId());
     pendingVisit.current = {cycleId: cycle.id, passId: parsed.pass, reference};

@@ -28,7 +28,7 @@ const ago = (iso: string | null | undefined) => {
 };
 const pct = (part: string, whole: string) => BigInt(whole) > 0n ? Math.min(100, Number(BigInt(part) * 100n / BigInt(whole))) : 0;
 const RECEIVING: Record<Overview['providers'][number]['receiving'], [string, string]> = {
-  ready: ['Can be paid', 'mint'], control_verified: ['Verified, not ready to receive', 'sun'], provisioning: ['Being set up', 'sun'], none: ['No payout account', ''], blocked: ['Blocked', 'rose'],
+  ready: ['Can be paid', 'mint'], control_verified: ['Verified, not ready to receive', 'sun'], provisioning: ['Being set up', 'sun'], none: ['No payout wallet', ''], blocked: ['Blocked', 'rose'],
 };
 const STATE_TAG: Record<Health['state'], [string, string]> = {ok: ['Healthy', 'mint'], degraded: ['Degraded', 'sun'], down: ['Down', 'rose'], unknown: ['Not measured', '']};
 
@@ -41,7 +41,7 @@ export function attention(o: Overview): Item[] {
   for (const p of o.providers) if (p.services > 0 && p.receiving !== 'ready') items.push({level: 'medium', where: 'providers', text: `${p.name} has ${p.services} published ${p.services === 1 ? 'service' : 'services'} but cannot be paid yet (${RECEIVING[p.receiving][0].toLowerCase()}).`});
   for (const b of o.businesses) if (b.state === 'live' && BigInt(b.allocated) > 0n && pct(String(BigInt(b.spent) + BigInt(b.reserved)), b.allocated) >= 90) items.push({level: 'medium', where: 'businesses', text: `${b.name} has used ${pct(String(BigInt(b.spent) + BigInt(b.reserved)), b.allocated)}% of its budget.`});
   if ((!o.trial.state || o.trial.state === 'open') && o.trial.remaining <= 1) items.push({level: 'medium', where: 'health', text: o.trial.remaining === 0 ? 'No public trial places are left.' : 'One public trial place is left.'});
-  if (o.reconciliation.openAgreements > 0) items.push({level: 'medium', where: 'money', text: `${o.reconciliation.openAgreements} agreement${o.reconciliation.openAgreements === 1 ? ' is' : 's are'} still open.`});
+  if (o.reconciliation.openAgreements > 0) items.push({level: 'medium', where: 'money', text: `${o.reconciliation.openAgreements} help request${o.reconciliation.openAgreements === 1 ? ' is' : 's are'} still open.`});
   return items.sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high'));
 }
 
@@ -75,7 +75,7 @@ export function Operator({tab}: {tab: OpTab}) {
     {tab === 'overview' && <>
       <section className="panel col" aria-label="Needs attention" style={{gap: 10}}>
         <h2 style={{margin: 0}}>Needs attention</h2>
-        {items.length === 0 ? <p className="muted" style={{margin: 0}}><Icon name="check" size={16} fill={false} /> Nothing needs attention. Every payment is reconciled and every check is healthy.</p>
+        {items.length === 0 ? <p className="muted" style={{margin: 0}}><Icon name="check" size={16} fill={false} /> Nothing needs attention. Every payment is accounted for.</p>
           : <ul className="olist">{items.map((i, n) => <li key={n}><span className={'dot ' + (i.level === 'high' ? 'rose' : 'sun')} aria-hidden="true" /><span className="grow">{i.text}</span><a className="link small" href={'/app/operator?tab=' + i.where}>Open</a></li>)}</ul>}
       </section>
       <section className="ostats" aria-label="Totals">
@@ -85,7 +85,7 @@ export function Operator({tab}: {tab: OpTab}) {
         {o.totals.byAsset?.length ? o.totals.byAsset.map(t => <React.Fragment key={t.settlementAssetId}>
           <Stat n={m(t.committed, t.settlementAssetId)} label={'committed in ' + sym(t.settlementAssetId)} sub={m(t.unallocated, t.settlementAssetId) + ' unused · ' + t.programmes + (t.programmes === 1 ? ' programme' : ' programmes')} />
           <Stat n={m(t.spent, t.settlementAssetId)} label={'spent in ' + sym(t.settlementAssetId)} sub={m(t.reserved, t.settlementAssetId) + ' reserved'} /></React.Fragment>) : <>
-        <Stat n={money(o.totals.committed)} label="committed by businesses" sub={money(o.totals.unallocated) + ' unused programme budget'} />
+        <Stat n={money(o.totals.committed)} label="committed by businesses" sub={money(o.totals.unallocated) + ' unused campaign budget'} />
         <Stat n={money(o.totals.spent)} label="spent" sub={money(o.totals.reserved) + ' reserved'} /></>}
         {o.totals.settled?.map(t => <Stat key={'s' + t.settlementAssetId} n={m(t.principal, t.settlementAssetId)} label={'settled to providers in ' + sym(t.settlementAssetId)} sub={m(t.routingFee, t.settlementAssetId) + ' routing fees'} />)}
       </section>
@@ -101,10 +101,10 @@ export function Operator({tab}: {tab: OpTab}) {
     </>}
 
     {tab === 'businesses' && <>
-      <p className="muted" style={{margin: 0}}>Each business sets its own budget. Commitments are money set aside for its customers; spent is what has settled to providers.</p>
+      <p className="muted" style={{margin: 0}}>Each business sets its own budget. Commitments are money set aside for its customers; spent is what experts have been paid.</p>
       {o.businesses.length === 0 ? <Empty spot="community" title="No businesses yet"><p>They appear here when someone creates a campaign.</p></Empty> :
         <div className="otable" role="table" aria-label="Businesses">
-          <div className="orow ohead" role="row"><span role="columnheader">Business</span><span role="columnheader">Status</span><span role="columnheader">Customers</span><span role="columnheader">Budget used</span><span role="columnheader">Benefits and rewards reserved</span><span role="columnheader">Last activity</span></div>
+          <div className="orow ohead" role="row"><span role="columnheader">Business</span><span role="columnheader">Status</span><span role="columnheader">Customers</span><span role="columnheader">Budget used</span><span role="columnheader">Benefits and rewards set aside</span><span role="columnheader">Last activity</span></div>
           {o.businesses.map(b => <div className="orow" role="row" key={b.id}>
             <span role="cell" data-label="Business"><b>{b.name}</b><small>{b.programmes} {b.programmes === 1 ? 'programme' : 'programmes'}</small></span>
             <span role="cell" data-label="Status"><Tag tone={b.state === 'live' ? 'mint' : b.state === 'paused' ? 'sun' : ''}>{b.state[0].toUpperCase() + b.state.slice(1)}</Tag></span>
@@ -116,10 +116,10 @@ export function Operator({tab}: {tab: OpTab}) {
     </>}
 
     {tab === 'providers' && <>
-      <p className="muted" style={{margin: 0}}>A provider can be paid only when its payout account is verified and ready to receive. A published service without that is a business expecting help that cannot be paid for.</p>
-      {o.providers.length === 0 ? <Empty spot="community" title="No providers yet"><p>They appear when someone publishes a service.</p></Empty> :
+      <p className="muted" style={{margin: 0}}>An expert can be paid only when their payout wallet is checked and ready. A published service without that is a business expecting help that cannot be paid for.</p>
+      {o.providers.length === 0 ? <Empty spot="community" title="No experts yet"><p>They appear when someone publishes a service.</p></Empty> :
         <div className="otable" role="table" aria-label="Providers">
-          <div className="orow ohead" role="row"><span role="columnheader">Provider</span><span role="columnheader">Payout readiness</span><span role="columnheader">Live sessions</span><span role="columnheader">Services</span><span role="columnheader">Settled</span><span role="columnheader">Pending</span></div>
+          <div className="orow ohead" role="row"><span role="columnheader">Expert</span><span role="columnheader">Ready to be paid</span><span role="columnheader">Live sessions</span><span role="columnheader">Services</span><span role="columnheader">Paid</span><span role="columnheader">Pending</span></div>
           {o.providers.map(p => <div className="orow" role="row" key={p.id}>
             <span role="cell" data-label="Provider"><b>{p.name}</b><small>last paid {ago(p.lastSettledAt)}</small></span>
             <span role="cell" data-label="Payout readiness"><Tag tone={RECEIVING[p.receiving][1]}>{RECEIVING[p.receiving][0]}</Tag></span>
@@ -132,14 +132,14 @@ export function Operator({tab}: {tab: OpTab}) {
 
     {tab === 'money' && <>
       <section className="ostats" aria-label="Reconciliation">
-        <Stat n={o.reconciliation.settled} label="settled" /><Stat n={o.reconciliation.inflight} label="open dispatch claims" /><Stat n={o.reconciliation.failed} label="failed" /><Stat n={o.reconciliation.ambiguous} label="ambiguous" sub="status-only, not retried" /><Stat n={o.reconciliation.openAgreements} label="open agreements" sub={'last backup ' + ago(o.reconciliation.lastBackupAt)} />
+        <Stat n={o.reconciliation.settled} label="settled" /><Stat n={o.reconciliation.inflight} label="open dispatch claims" /><Stat n={o.reconciliation.failed} label="failed" /><Stat n={o.reconciliation.ambiguous} label="ambiguous" sub="status-only, not retried" /><Stat n={o.reconciliation.openAgreements} label="open help requests" sub={'last backup ' + ago(o.reconciliation.lastBackupAt)} />
       </section>
       <section className="panel col" style={{gap: 10}} aria-label="Payments to review"><h2 style={{margin: 0}}>Payments to review</h2>
-        {o.reconciliation.attention.length === 0 ? <p className="muted" style={{margin: 0}}>None. Every payment is settled or cleanly failed.</p> :
+        {o.reconciliation.attention.length === 0 ? <p className="muted" style={{margin: 0}}>None. Every payment has finished.</p> :
           <ul className="olist">{o.reconciliation.attention.map(a => <li key={a.agreement} className="top"><span className="dot rose" aria-hidden="true" /><span className="grow"><b>…{a.agreement}</b> · {a.state} · {m(a.amount, a.settlementAssetId)}<small className="muted" style={{display: 'block'}}>{a.business} → {a.provider} · {ago(a.updatedAt)}. {a.note}</small></span></li>)}</ul>}</section>
-      <section className="panel col" style={{gap: 10}} aria-label="Benefit programmes"><h2 style={{margin: 0}}>Benefit programmes</h2>
-        {o.incentives.length === 0 ? <p className="muted" style={{margin: 0}}>No benefit programmes yet.</p> :
-          <div className="otable" role="table" aria-label="Benefit programmes"><div className="orow ohead" role="row"><span role="columnheader">Programme</span><span role="columnheader">Confirmed by</span><span role="columnheader">Unlocked</span><span role="columnheader">Committed</span><span role="columnheader">Spent</span><span role="columnheader">Status</span></div>
+      <section className="panel col" style={{gap: 10}} aria-label="Benefit campaigns"><h2 style={{margin: 0}}>Benefit campaigns</h2>
+        {o.incentives.length === 0 ? <p className="muted" style={{margin: 0}}>No benefit campaigns yet.</p> :
+          <div className="otable" role="table" aria-label="Benefit campaigns"><div className="orow ohead" role="row"><span role="columnheader">Campaign</span><span role="columnheader">Confirmed by</span><span role="columnheader">Unlocked</span><span role="columnheader">Committed</span><span role="columnheader">Spent</span><span role="columnheader">Status</span></div>
             {o.incentives.map(i => <div className="orow" role="row" key={i.cycleId}>
               <span role="cell" data-label="Programme"><b>{i.label}</b><small>{i.business}</small></span>
               <span role="cell" data-label="Confirmed by">{i.mode === 'merchant' ? 'The business' : 'Its product'}</span>

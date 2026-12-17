@@ -83,7 +83,7 @@ function Source({t, r}: {t: Treasury; r: Reading}) {
       <dl className="breakdown">
         <div><dt>Available now{asset && id !== CKB_ID ? <small>{asset.symbol} balance</small> : null}</dt><dd className="num">{amount(available)}</dd></div>
         <div><dt>Held for open help</dt><dd className="num">{amount(reserved)}</dd></div>
-        {!legacy && <div><dt>Channel collateral<small>CKB the account keeps for payments</small></dt><dd className="num">{r.d.chainCapacity == null ? 'Not observed yet' : fmt(CKB_ID)(r.d.chainCapacity)}</dd></div>}
+        {!legacy && <div><dt>Locked in payment channels<small>CKB the account keeps for payments</small></dt><dd className="num">{r.d.chainCapacity == null ? 'Not observed yet' : fmt(CKB_ID)(r.d.chainCapacity)}</dd></div>}
       </dl>
       <p className="small muted">{r.d.observedAt ? `Read live from the payment network at ${new Date(r.d.observedAt).toLocaleTimeString()}. ` : 'Not yet read from the payment network. '}Only your campaigns draw on this account. {t.custody_description}</p>
       {addr && <div className="deposit"><small className="muted">Top up by sending test {asset?.symbol ?? 'funds'} on {r.d.network} to</small>

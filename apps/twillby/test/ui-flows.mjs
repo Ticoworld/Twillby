@@ -42,7 +42,7 @@ const flows = {
     await s('goal');
     await p.getByRole('button', {name: 'Continue'}).click();
     await p.getByLabel('Total budget').fill('0.5');
-    await p.getByLabel('Allowance per customer').fill('0.05');
+    await p.getByLabel('Most per customer').fill('0.05');
     await p.getByText(/10 customers can be fully covered/).waitFor();
     await s('budget');
     await p.getByRole('button', {name: 'Continue'}).click();
@@ -56,7 +56,7 @@ const flows = {
     await p.getByRole('link', {name: 'Customers'}).click();
     await p.getByText('Anyone with the link').first().waitFor(); await s('recipients');
     await p.getByRole('button', {name: 'Invite a customer'}).click();
-    await p.getByLabel('Allowance for this customer').fill('0.05');
+    await p.getByLabel('Amount for this customer').fill('0.05');
     await s('terms');
     await p.getByRole('button', {name: 'Create invitation'}).click();
     if (!(await p.getByLabel('Invitation link', {exact: true}).inputValue()).includes('/app/join/')) throw Error('no invite link');
@@ -354,7 +354,7 @@ const flows = {
   },
   async 'provider-enroll'(p, s) {
     await p.goto(`${origin}/app/provider?fixture=new`);
-    await p.locator('summary', {hasText: 'Add payout account'}).click();
+    await p.locator('summary', {hasText: 'Add where you get paid'}).click();
     await p.getByText('Your account matches an approved service connection').waitFor(); await s('matched');
     await p.getByLabel('Provider name').fill('Fixture Studio'); await p.getByRole('button', {name: 'Verify and enroll'}).click();
     await p.getByText('Fixture Studio').first().waitFor(); await s('enrolled');
@@ -422,7 +422,7 @@ const flows = {
   async 'asset-provider'(p, s) {
     // A provider approved for both assets sees each earning line in its own denomination, with the routing fee separate.
     await p.goto(`${origin}/app/provider?fixture=provider&asset=susd`);
-    await p.getByText('Settled earnings').waitFor(); await p.getByText('1.2 SUSD').first().waitFor(); await p.getByText(/0.0045 CKB/).first().waitFor();
+    await p.getByText('Earnings paid to you').waitFor(); await p.getByText('1.2 SUSD').first().waitFor(); await p.getByText(/0.0045 CKB/).first().waitFor();
     await p.getByText(/routing fee, paid by the sponsor/).first().waitFor(); await s('earnings');
     await p.getByLabel('Receiving by asset').getByText('Ready to receive').first().waitFor();
     // Mixed: approved for CKB only, so the token asset is shown as not enabled and cannot be published into.
@@ -438,7 +438,7 @@ const flows = {
     await p.getByLabel('Your company or project').fill('Harbour Barbers'); await p.getByLabel('Campaign name').fill('First visit');
     await p.getByRole('button', {name: 'First project deployed and live'}).click(); await p.getByRole('button', {name: 'Continue'}).click();
     await p.getByText(/A spending limit, in SUSD/).last().waitFor(); await p.getByText('SUSD is a test asset on a test network').last().waitFor();
-    await p.getByLabel('Total budget').fill('0.5'); await p.getByLabel('Allowance per customer').fill('0.05');
+    await p.getByLabel('Total budget').fill('0.5'); await p.getByLabel('Most per customer').fill('0.05');
     await p.getByText(/10 customers can be fully covered/).waitFor(); await s('budget-susd');
     await p.getByRole('button', {name: 'Continue'}).click();
     await p.getByText('0.5 SUSD').first().waitFor(); await p.getByText('0.05 SUSD').first().waitFor(); await s('review-susd');

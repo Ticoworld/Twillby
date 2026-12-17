@@ -99,10 +99,10 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
       <p className="small muted" style={{marginTop: 10}}>Your wallet or node signs, backs up and withdraws. Twillby never receives your private keys.</p>
       <details style={{marginTop: 8}}><summary className="link small" style={{cursor: 'pointer'}}>Connect another wallet manually</summary>
         <form className="form" style={{marginTop: 10}} onSubmit={e => { const v = form(e); void act(async () => setChallenge(await api('/member/account/challenges', 'POST', {publicKey: v.publicKey}))); }}>
-          <label className="field">External Fiber public key<input name="publicKey" pattern="(02|03)[0-9a-fA-F]{64}" required /></label><Button tone="soft" small>Create control challenge</Button></form>
+          <label className="field">Your Fiber wallet’s public key<input name="publicKey" pattern="(02|03)[0-9a-fA-F]{64}" required /></label><Button tone="soft" small>Create control challenge</Button></form>
         {challenge && <form className="form" style={{marginTop: 12}} onSubmit={e => { const v = form(e); void act(async () => { await api('/member/account/connect', 'POST', {challengeId: challenge.id, invoice: v.invoice}); setChallenge(null); await reload(); notify('Account control verified. Receiving readiness still needs independent verification.'); }); }}>
-          <p className="small">In your external account, create a signed 1-shannon invoice with this exact description. <b>Do not pay it.</b> Expires {new Date(challenge.expires_at).toLocaleTimeString()}.</p><code style={{display: 'block', whiteSpace: 'pre-wrap'}}>{challenge.description}</code>
-          <label className="field">Signed proof invoice<textarea name="invoice" required maxLength={10000} /></label><Button tone="soft" small>Verify control</Button></form>}
+          <p className="small">In your Fiber wallet, create a payment request for 1 shannon (the smallest amount) with exactly this description. Nothing is paid. <b>Do not pay it.</b> Expires {new Date(challenge.expires_at).toLocaleTimeString()}.</p><code style={{display: 'block', whiteSpace: 'pre-wrap'}}>{challenge.description}</code>
+          <label className="field">The payment request you created<textarea name="invoice" required maxLength={10000} /></label><Button tone="soft" small>Verify control</Button></form>}
       </details>
     </details>
     {hasAccount && <Recovery act={act} busy={busy} reload={reload} notify={notify} summary={summary} guard={guard} linkErr={linkErr} />}
