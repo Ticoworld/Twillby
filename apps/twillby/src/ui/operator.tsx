@@ -61,7 +61,9 @@ export function Operator({tab}: {tab: OpTab}) {
   const assets = useAssets(), m = (v: string, id?: string) => assets.fmt(id)(v), sym = (id?: string) => assets.get(id)?.symbol ?? 'an unknown asset';
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 15000); return () => clearInterval(t); }, []);
-  const forbidden = /operator access/i.test(q.error ?? '');
+  // Ask the access endpoint directly: fetch errors are reworded for people, so their text cannot say why a read failed.
+  const access = useFetch(() => api<{operator: boolean}>('/operator/access'), []);
+  const forbidden = access.value?.operator === false;
   if (forbidden) return <div className="page"><Empty spot="offline" title="You do not have operator access"><p>This area is for the people who run this Twillby deployment. Your own businesses and services are in the other workspaces.</p><a className="btn soft" href="/app">Back home</a></Empty></div>;
   if (!q.value) return <div className="page"><h1>Operator console</h1>{q.error ? <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>The operator overview could not be loaded. <button className="link" onClick={() => void q.reload()}>Retry</button></span></p> : <div role="status" aria-label="Loading operator overview" aria-busy="true"><div className="skel" style={{height: 220, marginTop: 16}} /></div>}</div>;
   const o = q.value, items = attention(o);
