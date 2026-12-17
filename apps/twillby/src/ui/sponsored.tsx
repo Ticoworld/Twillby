@@ -166,7 +166,12 @@ function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload
   const [app, setApp] = useState<{name: string; origin: string} | null | undefined>(offerId && challenge && req ? undefined : null), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
   useEffect(() => { if (!offerId || !challenge || !req) return; api<{external_app: {name: string; origin: string}}>(S + '/commerce/external-checkout/context', 'POST', {offerId, challenge, plannerRequest: req}).then(r => setApp(r.external_app)).catch(() => setApp(null)); }, []);
   const offer = c.offers.find(o => o.id === offerId);
-  if (!offerId || !challenge || !offer || done) return null;
+  if (!offerId || !challenge || done) return null;
+  if (!offer) return <section className="sp-card" aria-label="Purchase not covered">
+    <h2>{c.sponsorName} doesn&apos;t cover this purchase</h2>
+    <p className="muted">{app ? hostOf(app.origin) : 'The app you came from'} asked to buy something that is not part of this help. Nothing was charged. Your help below is unchanged.</p>
+    <Button tone="line" small onClick={() => { history.replaceState(null, '', location.pathname); setDone(true); }}>OK</Button>
+  </section>;
   const charge = BigInt(offer.rate_shannons) + fee;
   return <section className="sp-card" aria-label="Approve purchase">
     <h2>{offer.title}</h2>
