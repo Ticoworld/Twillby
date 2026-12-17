@@ -336,7 +336,7 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
 .choice .sw.sponsored{background:linear-gradient(135deg,var(--sun-2),var(--sun))}.choice .sw.personal{background:linear-gradient(135deg,var(--mint-2),var(--mint))}
 
 .workspace-tabs{margin:2px 0 22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.fixture-bar{position:relative;z-index:200;text-align:center;padding:3px 10px;background:var(--rose);color:#fff;font-size:.68rem;font-weight:800;letter-spacing:.06em}
+.fixture-bar{position:relative;z-index:200;text-align:center;padding:3px 10px;background:#9a1748;color:#fff;font-size:.68rem;font-weight:800;letter-spacing:.06em}
 .profile{position:relative}
 .menu{position:absolute;right:0;top:calc(100% + 8px);min-width:230px;padding:8px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow-3);border:1px solid var(--line);z-index:60;animation:pop .45s var(--spring) both}
 .menu a,.menu button{display:flex;width:100%;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;border:0;background:none;text-align:left;font-weight:650}

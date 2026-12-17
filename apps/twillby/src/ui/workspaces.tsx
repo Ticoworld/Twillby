@@ -72,7 +72,7 @@ export function Organizer() {
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       {tab === 'overview' && <Overview view={view} onGo={t => go('/app/organizer' + (t === 'overview' ? '' : '?tab=' + t))} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
-      {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><Access key={view.programme.id} view={view} /></div>}
+      {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><Access key={'access:' + view.programme.id} view={view} /></div>}
       {tab === 'experts' && <OrgOffers view={view} />}
       {tab === 'product' && <Integration key={view.programme.id} view={view} />}
       {tab === 'benefits' && <Benefits key={view.programme.id} view={view} />}
