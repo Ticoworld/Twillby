@@ -19,4 +19,4 @@ for(const [port,key] of Object.entries(identities)){
  channels.push({port:Number(port),channels:observed.result.channels.map(channel=>({channelId:channel.channel_id,state:channel.state?.state_name,enabled:channel.enabled,localShannons:BigInt(channel.local_balance).toString(),remoteShannons:BigInt(channel.remote_balance).toString(),pendingHashes:(channel.pending_tlcs||[]).map(tlc=>tlc.payment_hash)}))});
 }
 const receipt={network:'isolated-devnet',checkedAt:new Date().toISOString(),scope:'Native signature/scope enforcement on three retained identities; no payment, invoice or channel mutation',results,channels};
-writeFileSync('../../docs/evidence/receipts/TW-WO-004-native-rpc-isolation-r1.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(receipt));
+writeFileSync('../../docs/evidence/receipts/payout-safety-native-rpc-isolation-r1.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(receipt));

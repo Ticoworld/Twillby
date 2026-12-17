@@ -1,6 +1,6 @@
 // Local WASM verification using a retained public invoice. No native RPC or spend.
 import {chromium} from 'playwright-core';import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
-const record=JSON.parse(readFileSync('../../.runtime/transactions/TW-WO-006A-browser-devnet-r3.json'));
+const record=JSON.parse(readFileSync('../../.runtime/transactions/remote-accounts-browser-devnet-r3.json'));
 const invoice=record.spend.receiver,encoded=record.spend.invoice;
 assert.equal(typeof encoded,'string');
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});

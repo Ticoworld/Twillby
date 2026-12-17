@@ -3,7 +3,7 @@
 This example shows a product opening a scoped Twillby handoff and verifying a delivered result. The browser and verifier tests use it as an integration fixture.
 
 
-Receive-ready is an external, operator-assisted Pudge integration on the WO-014A verifier candidate. Run the verifier with Node 22.13 or newer. Its three commands accept inputs from a trusted operator. A customer-facing web service can wrap these commands after it adds customer authentication and issuance limits.
+Receive-ready is an external, operator-assisted Pudge integration on the product verifier. Run the verifier with Node 22.13 or newer. Its three commands accept inputs from a trusted operator. A customer-facing web service can wrap these commands after it adds customer authentication and issuance limits.
 
 | Operator command | Input | Response |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Evidence is a JSON string carrying a type, network, verifier and receiving publi
 
 ## Run the customer journey
 
-1. On the isolated WO-014A runtime, create a dedicated sponsor programme and define the receiving milestone. Enroll the existing provider and approve a metered assistance offer. Set the integration’s allowance and callback credential in Twillby. Enable and fund a product-verified review offer only if the sponsor chooses that existing hold-invoice mechanism. For the hold path, configure `purpose` as `product_review`. The programme needs the existing verifier-key and worker configuration.
+1. On an isolated runtime, create a dedicated sponsor programme and define the receiving milestone. Enroll the existing provider and approve a metered assistance offer. Set the integration’s allowance and callback credential in Twillby. Enable and fund a product-verified review offer only if the sponsor chooses that existing hold-invoice mechanism. For the hold path, configure `purpose` as `product_review`. The programme needs the existing verifier-key and worker configuration.
 2. Put the verifier settings in a private JSON file. Supply `twillbyOrigin`, `sponsorTokenFile`, `fiberRpc`, `fiberTokenFile` if needed, `database`, `issue`, `invoiceSeconds`, `outboundAmount`, `inboundAmount` and `maxFee`. Use decimal strings in the selected asset’s base units. For UDT, also supply `assetScript` and the corresponding `encodedAssetScript`. Keep the state and token files in a directory accessible only to the operator. Keep the same settings and verifier node while the state database contains active cases.
 3. Set `RECEIVE_READY_CONFIG_FILE` to the private file. Run `node examples/receive-ready/verifier.mjs start <customer-public-key>`, then `node examples/receive-ready/verifier.mjs handoff <request-key>`. Open the returned handoff URL. Use the case’s paid assistance as needed.
 4. Run the customer node on Pudge and open or reuse a compatible channel. Check current wallet funds, channel state, remote capacity and fee constraints on both ends. Use a reachable funded peer. A direct channel to the verifier reduces routing dependencies. The official browser-node runtime is an option where its UI can create a signed invoice with the full challenge description and exact amount. [Fiber Browser Node Lab](https://www.fiber.world/labs/browser-node)

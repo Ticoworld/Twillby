@@ -14,7 +14,7 @@ try{
  await page.getByRole('button',{name:'Verify returned funds on CKB',exact:true}).click();
  await page.getByText('Account closure and returned outputs independently verified on CKB.',{exact:false}).waitFor();
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);if(overflow){console.log(JSON.stringify(await page.evaluate(()=>Array.from(document.querySelectorAll('*')).filter(element=>element.getBoundingClientRect().right>innerWidth+1).map(element=>({tag:element.tagName,className:element.className,width:element.getBoundingClientRect().width,right:element.getBoundingClientRect().right})).slice(-15))));throw Error('Closed account page overflows the mobile viewport');}
- const target=resolve('../../docs/evidence/screenshots/TW-WO-004-member-closed-live.png'),pending=resolve('../../docs/evidence/screenshots/TW-WO-004-member-close-pending-live.png');
+ const target=resolve('../../docs/evidence/screenshots/payout-safety-member-closed-live.png'),pending=resolve('../../docs/evidence/screenshots/payout-safety-member-close-pending-live.png');
  if(!existsSync(pending))renameSync(target,pending);
  await page.screenshot({path:target,fullPage:true});
  console.log(JSON.stringify({statusOnlyScreenshot:'closed account and live returned outputs',mobileOverflow:false,financialDispatches:0}));

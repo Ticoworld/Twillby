@@ -26,5 +26,5 @@ await request('payer','node_info',false);await request('payer','settle_invoice',
 await request('invoice-manager','node_info',true);await request('invoice-manager','send_payment_with_router',false);
 for(const role of Object.keys(roles))await request(role,'shutdown_channel',false);
 const receipt={network:'isolated-devnet',checkedAt:new Date().toISOString(),scope:'Real native RC2 authorization plus official WASM/CLI wire compatibility. No payment, invoice or channel mutation.',results};
-writeFileSync('../../docs/evidence/receipts/TW-WO-004-scoped-rpc-auth-r1.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
+writeFileSync('../../docs/evidence/receipts/payout-safety-scoped-rpc-auth-r1.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify(receipt));

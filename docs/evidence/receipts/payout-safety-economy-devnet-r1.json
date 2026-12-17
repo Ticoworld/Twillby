@@ -1,0 +1,639 @@
+{
+  "network": "isolated-devnet",
+  "chainHash": "0x94ace61b1135ccfeafe58addfbf55b9135e661f79cc1c24fe897f76ad824ef19",
+  "accountArchitecture": "External native account with separate keys and constrained owner-operated connector; NOT built-in browser account qualification",
+  "stage": "integrated-journey-complete",
+  "startedAt": "2026-12-06T10:55:33.245Z",
+  "events": [
+    {
+      "stage": "member-joined-without-connected-account",
+      "at": "2026-12-06T10:55:35.035Z",
+      "preprovisionedExternalAccount": true
+    },
+    {
+      "stage": "sponsored-dispatch-about-to-be-authorized",
+      "at": "2026-12-06T10:55:38.372Z"
+    },
+    {
+      "stage": "sponsored-service-delivered",
+      "at": "2026-12-06T10:55:39.668Z"
+    },
+    {
+      "stage": "funded-contribution-approved",
+      "at": "2026-12-06T10:55:45.614Z"
+    },
+    {
+      "stage": "external-account-control-and-liquidity-verified",
+      "at": "2026-12-06T10:55:47.381Z"
+    },
+    {
+      "stage": "reward-dispatch-about-to-be-authorized",
+      "at": "2026-12-06T10:55:47.604Z"
+    },
+    {
+      "stage": "real-member-reward-settled",
+      "at": "2026-12-06T10:55:48.316Z"
+    },
+    {
+      "stage": "personal-purchase-invoice-bound",
+      "at": "2026-12-06T10:55:50.902Z"
+    },
+    {
+      "stage": "earned-funds-purchase-delivered",
+      "at": "2026-12-06T10:55:51.590Z"
+    },
+    {
+      "stage": "reload-and-idempotency-verified",
+      "at": "2026-12-06T10:55:53.498Z"
+    },
+    {
+      "stage": "cooperative-withdrawal-about-to-be-authorized",
+      "at": "2026-12-06T10:55:53.551Z"
+    },
+    {
+      "stage": "withdrawal-confirmed-on-ckb",
+      "at": "2026-12-06T10:55:56.970Z"
+    },
+    {
+      "stage": "integrated-journey-complete",
+      "at": "2026-12-06T10:56:00.719Z"
+    }
+  ],
+  "screenshots": [
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-sponsored-mobile-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-organizer-approved-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-owned-account-before-reward-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-member-earned-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-personal-provider-delivery-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-member-remaining-funds-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-member-closed-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-organizer-final-accounting-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-provider-a-receipt-live.png",
+    "C:\\Users\\timot\\Desktop\\2026\\CKB\\Twillby\\docs\\evidence\\screenshots\\payout-safety-provider-b-receipt-live.png"
+  ],
+  "balancesBefore": {
+    "treasury": {
+      "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+      "channels": [
+        {
+          "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+          "peer": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f00000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+          "peer": "03032b99943822e721a651c5a5b9621043017daa9dc3ec81d83215fd2e25121187",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 1,
+          "channelOutpoint": "0xe804052102d5e0b9dcc64090b1ed4f253772dc9655bc55d6fcac0ede8d70439900000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "peer": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "9700000000",
+          "remoteShannons": "300000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "providerA": {
+      "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+      "channels": [
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "peer": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "300000000",
+          "remoteShannons": "9700000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "member": {
+      "publicKey": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+      "channels": [
+        {
+          "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "peer": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe00000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+          "peer": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "providerB": {
+      "publicKey": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+      "channels": [
+        {
+          "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "peer": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    }
+  },
+  "communityId": "83fdddbf-1ee2-4768-a8ee-6eb1eca183db",
+  "programmeId": "631ea7c4-0a70-4b8e-ba54-47646e379d64",
+  "serviceA": "3c529714-0594-43d1-9fb5-4369a19005b8",
+  "serviceB": "3495444b-debf-48f8-9dde-ef82aa0858c7",
+  "passId": "7e4ddefb-e934-4d8b-9d78-9c1f2dc056c5",
+  "taskId": "03d74af0-82b8-44da-bb71-71f933a90109",
+  "sponsoredOrderId": "6619a577-559a-4dc3-9584-a4858bd62f40",
+  "sponsoredPayment": {
+    "payment_hash": "0x97453b5de8f0069d9a204571b03d3f9835aec9436e260ee0062c16ccddff8e09",
+    "fee_shannons": "0"
+  },
+  "sponsoredSenderStatus": "Success",
+  "sponsoredReceiverStatus": "Paid",
+  "rewardId": "b35acdfd-4efe-40b8-a161-30b3b3b3f8c9",
+  "controlProof": {
+    "network": "isolated-devnet",
+    "fiber_public_key": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+    "account_kind": "external_fiber",
+    "control_verified_at": "2026-12-06T10:55:47.073Z",
+    "verification_evidence": {
+      "custody": "External account operator controls signing, recovery and withdrawal. Twillby does not hold its keys.",
+      "challengeId": "043baaf4-3eaf-41bf-8ade-ba6c61579d9a",
+      "controlProof": "signed-invoice-challenge-v1",
+      "proofPaymentHash": "0x723721b3d34b371b60f3a970496763797a6824f5697a64eb4d22c11897dfc7c1",
+      "receivingReadiness": "not-verified",
+      "independentObservation": {
+        "network": "isolated-devnet",
+        "publicKey": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+        "channelIds": [
+          "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198"
+        ],
+        "observedAt": "2026-12-06T10:55:47.108Z",
+        "localShannons": "20000000000",
+        "inboundShannons": "20000000000"
+      }
+    }
+  },
+  "rewardAttemptId": "072fe76f-e212-4423-9e77-41105bf4961e",
+  "rewardPayment": {
+    "payment_hash": "0xfcd416fd369c98661c19d5c19c9f0924cd4835236cb5413eaf86919efc2c92df",
+    "amount_shannons": "200000000",
+    "fee_shannons": "0",
+    "state": "settled",
+    "evidence": {
+      "network": "isolated-devnet",
+      "accountId": "1a677fdf-6c48-4bfb-bc49-4ed781c312d5",
+      "paymentHash": "0xfcd416fd369c98661c19d5c19c9f0924cd4835236cb5413eaf86919efc2c92df"
+    }
+  },
+  "rewardElapsedMs": 633,
+  "rewardReceiverStatus": "Paid",
+  "balancesAfterReward": {
+    "treasury": {
+      "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+      "channels": [
+        {
+          "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+          "peer": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "9800000000",
+          "remoteShannons": "10200000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f00000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+          "peer": "03032b99943822e721a651c5a5b9621043017daa9dc3ec81d83215fd2e25121187",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 1,
+          "channelOutpoint": "0xe804052102d5e0b9dcc64090b1ed4f253772dc9655bc55d6fcac0ede8d70439900000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "peer": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "9600000000",
+          "remoteShannons": "400000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "providerA": {
+      "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+      "channels": [
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "peer": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "400000000",
+          "remoteShannons": "9600000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "member": {
+      "publicKey": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+      "channels": [
+        {
+          "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "peer": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe00000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+          "peer": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10200000000",
+          "remoteShannons": "9800000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "providerB": {
+      "publicKey": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+      "channels": [
+        {
+          "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "peer": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    }
+  },
+  "personalOrderId": "d94894c3-4c3a-4d3c-8739-bea955e3a08c",
+  "personalPaymentHash": "0x5ef81e6be523e1752f879f1aa677db085165be7019f82dd1ca7076728aadd44e",
+  "personalDelivery": {
+    "id": "d94894c3-4c3a-4d3c-8739-bea955e3a08c",
+    "state": "delivered",
+    "delivery": {
+      "title": "Community experiment planning kit",
+      "content": [
+        "Write one falsifiable learning goal and name its audience.",
+        "Design a 30-minute exercise with a concrete output members can review.",
+        "State the expected result, the observation method and one failure condition.",
+        "Pair contributors for independent reproduction before organizer review.",
+        "Publish the result, limitations and a repeatable checklist for the next cohort."
+      ]
+    },
+    "feeShannons": "0"
+  },
+  "purchaseElapsedMs": 639,
+  "personalReceiverStatus": "Paid",
+  "balancesAfterPurchase": {
+    "treasury": {
+      "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+      "channels": [
+        {
+          "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+          "peer": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "9800000000",
+          "remoteShannons": "10200000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f00000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+          "peer": "03032b99943822e721a651c5a5b9621043017daa9dc3ec81d83215fd2e25121187",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 1,
+          "channelOutpoint": "0xe804052102d5e0b9dcc64090b1ed4f253772dc9655bc55d6fcac0ede8d70439900000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "peer": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "9600000000",
+          "remoteShannons": "400000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "providerA": {
+      "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+      "channels": [
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "peer": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "400000000",
+          "remoteShannons": "9600000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "member": {
+      "publicKey": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+      "channels": [
+        {
+          "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "peer": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "9900000000",
+          "remoteShannons": "10100000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe00000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+          "peer": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10200000000",
+          "remoteShannons": "9800000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "providerB": {
+      "publicKey": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+      "channels": [
+        {
+          "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "peer": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10100000000",
+          "remoteShannons": "9900000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    }
+  },
+  "exit": {
+    "state": "closed",
+    "outputs": [
+      {
+        "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+        "transactionHash": "0xc82f46625737cc533af685c5f8b9ce22154464f9d07939e76f9036f4f1a53a00",
+        "outputIndex": 0,
+        "capacityShannons": "19899999472",
+        "transactionFeeShannons": "528",
+        "destination": {
+          "args": "0x7ab6f941f1275ee0652aef4dbc6eed901dd9f174",
+          "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+          "hash_type": "type"
+        },
+        "live": true,
+        "committed": true
+      },
+      {
+        "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+        "transactionHash": "0x4c3240a47c8159bb9c9a2cbfea245018ffc9b38e493c827a2a57b3d6ab505ba1",
+        "outputIndex": 0,
+        "capacityShannons": "20199999472",
+        "transactionFeeShannons": "528",
+        "destination": {
+          "args": "0x7ab6f941f1275ee0652aef4dbc6eed901dd9f174",
+          "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+          "hash_type": "type"
+        },
+        "live": true,
+        "committed": true
+      }
+    ],
+    "returnedShannons": "40099998944"
+  },
+  "finalProgramme": {
+    "id": "631ea7c4-0a70-4b8e-ba54-47646e379d64",
+    "name": "Community learning programme",
+    "status": "published",
+    "allocation": "500000000",
+    "reserved": "0",
+    "spent": "300000000",
+    "task_reserved": "0",
+    "custody_description": "Organizer-operated isolated-devnet treasury. Member funds use a separate external native account."
+  },
+  "finalMemberSummary": {
+    "accounts": [
+      {
+        "state": "closed",
+        "network": "isolated-devnet",
+        "verifiedAt": "2026-12-06T11:55:57.072938+01:00",
+        "accountKind": "external_fiber",
+        "controlVerifiedAt": "2026-12-06T11:55:47.073986+01:00",
+        "observedLocalShannons": "20100000000",
+        "inboundCapacityShannons": "0"
+      }
+    ],
+    "rewards": {
+      "payout_pending_shannons": "0",
+      "approved_unpaid_shannons": "0",
+      "settled_lifetime_shannons": "200000000",
+      "needs_reconciliation_shannons": "0"
+    },
+    "rewardPayoutEnabled": true
+  },
+  "balancesAfterClosure": {
+    "treasury": {
+      "publicKey": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+      "channels": [
+        {
+          "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+          "peer": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+          "state": {
+            "state_name": "Closed",
+            "state_flags": "COOPERATIVE"
+          },
+          "localShannons": "9800000000",
+          "remoteShannons": "10200000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f00000000",
+          "closeTransactionHash": "0x4c3240a47c8159bb9c9a2cbfea245018ffc9b38e493c827a2a57b3d6ab505ba1"
+        },
+        {
+          "channelId": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+          "peer": "03032b99943822e721a651c5a5b9621043017daa9dc3ec81d83215fd2e25121187",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "10000000000",
+          "remoteShannons": "10000000000",
+          "pendingCount": 1,
+          "channelOutpoint": "0xe804052102d5e0b9dcc64090b1ed4f253772dc9655bc55d6fcac0ede8d70439900000000",
+          "closeTransactionHash": null
+        },
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "peer": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "9600000000",
+          "remoteShannons": "400000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "providerA": {
+      "publicKey": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+      "channels": [
+        {
+          "channelId": "0xa92db8bb006596a880892be8e80b1e8d40a9005e048e032e0744bbc7bb0d019e",
+          "peer": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "state": {
+            "state_name": "ChannelReady"
+          },
+          "localShannons": "400000000",
+          "remoteShannons": "9600000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x3af3330031e4d9663ed136842aebdc674bc92f23993f6bdf19576d3781d5c4ae00000000",
+          "closeTransactionHash": null
+        }
+      ]
+    },
+    "member": {
+      "publicKey": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+      "channels": [
+        {
+          "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "peer": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+          "state": {
+            "state_name": "Closed",
+            "state_flags": "COOPERATIVE"
+          },
+          "localShannons": "9900000000",
+          "remoteShannons": "10100000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe00000000",
+          "closeTransactionHash": "0xc82f46625737cc533af685c5f8b9ce22154464f9d07939e76f9036f4f1a53a00"
+        },
+        {
+          "channelId": "0x6e3e27f425b0675dc6f2a77073a89b9e199edb5d3196aa2cabd758ffc92aa198",
+          "peer": "02a64b8993f33b2ebd37a4de1c9441f491291a4e779da8e519bcfb7c1f3f56c9c0",
+          "state": {
+            "state_name": "Closed",
+            "state_flags": "COOPERATIVE"
+          },
+          "localShannons": "10200000000",
+          "remoteShannons": "9800000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0x753fdc446f25d85895afa3800cf5b1530e528fa866f40a7d65666e9d72a0549f00000000",
+          "closeTransactionHash": "0x4c3240a47c8159bb9c9a2cbfea245018ffc9b38e493c827a2a57b3d6ab505ba1"
+        }
+      ]
+    },
+    "providerB": {
+      "publicKey": "021ecc0d2931f381c57229a9004c3654fb0549f203ef62bd1e088b17c45607bc61",
+      "channels": [
+        {
+          "channelId": "0x90f9ea1c03f04c8cbd1bc6633be03721305c065be8a5c0d687362c7a436dbccf",
+          "peer": "02a7be775d9b0c7664e3aa33b939e155c346dc4c5ae5aabd3180a4ff36ae3ee1a2",
+          "state": {
+            "state_name": "Closed",
+            "state_flags": "COOPERATIVE"
+          },
+          "localShannons": "10100000000",
+          "remoteShannons": "9900000000",
+          "pendingCount": 0,
+          "channelOutpoint": "0xf9d810fb728cece6aa33832ef668b56b34bbc2e9fee2e730c954b1f3df1c2cbe00000000",
+          "closeTransactionHash": "0xc82f46625737cc533af685c5f8b9ce22154464f9d07939e76f9036f4f1a53a00"
+        }
+      ]
+    }
+  },
+  "finishedAt": "2026-12-06T10:56:00.719Z",
+  "result": "COMPLETE_EXTERNAL_ACCOUNT_JOURNEY_ON_ISOLATED_DEVNET"
+}

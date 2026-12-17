@@ -43,6 +43,6 @@ try{
  const finalNodes=[];for(const name of ['treasury','provider','member']){const info=await rpc(name,'node_info');assert.equal(info.chain_hash,prior.genesis);assert.equal(info.pubkey,nodes[name].info.pubkey);const channels=(await rpc(name,'list_channels',[{only_pending:false}])).channels;assert.ok(channels.every(c=>BigInt(c.offered_tlc_balance)===0n&&BigInt(c.received_tlc_balance)===0n&&!(c.pending_tlcs??[]).some(isUnresolvedFiberTlc)));finalNodes.push({name,channels});}
  const programme=(await pool.query('SELECT id,reserved,task_reserved,spent FROM programmes WHERE id=$1',[prior.programme.id])).rows[0];assert.equal(programme.reserved,'0');assert.equal(programme.task_reserved,'0');
  const evidence=strip({network:'pudge-testnet',genesis:prior.genesis,observedAt:new Date().toISOString(),publicJourney,cloud,audit:{results,mediaEvents,finalNodes,programme}});
- writeFileSync('../../docs/evidence/receipts/TW-WO-005B-public-access-r1.json',JSON.stringify(evidence,null,2)+'\n',{flag:'wx'});
+ writeFileSync('../../docs/evidence/receipts/public-testnet-public-access-r1.json',JSON.stringify(evidence,null,2)+'\n',{flag:'wx'});
  console.log(JSON.stringify({settledPublicPayments:results.reduce((a,r)=>a+r.payments.length,0),verifiedCloudWebhookEvents:mediaEvents.reduce((a,r)=>a+r.events.length,0),programmeSpent:programme.spent,unresolvedTlcs:0}));
 }finally{await Promise.all([pool.end(),provider.end()]);}

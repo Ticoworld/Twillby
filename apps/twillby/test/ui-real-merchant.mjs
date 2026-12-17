@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
 const seed=JSON.parse(fs.readFileSync(process.env.SEED??'seed.json','utf8')),api=seed.origin,ui=process.env.UI??'http://127.0.0.1:18967';
-const out='../../docs/evidence/screenshots/merchant-real/';fs.mkdirSync(out,{recursive:true});
+const out='../../docs/evidence/screenshots/merchant/';fs.mkdirSync(out,{recursive:true});
 const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const signIn=async(p,e)=>{await p.goto(ui+'/');await p.evaluate(async([e,x])=>fetch('/api/auth/sign-in/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:x})}),[e,seed.password]);};
 const F=await (await b.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'})).newPage();

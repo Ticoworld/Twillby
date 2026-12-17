@@ -49,7 +49,7 @@ The response contains `observed_at` and `time_to_milestone_seconds`. This legacy
 
 POST `/api/sponsor-integrations/handoff/status` with the request key to check acceptance, the two resolution reports, verification time, and attributed settled expenditure. Amounts are in the smallest unit of the campaign's asset (shannons for CKB), and the campaign's asset is shown in your Results tab; amounts in different assets are never added together. Cost per verified milestone includes reconciled expenditure from sponsored agreements attached to verified cases, including actual fees. Unresolved commitments are excluded until settlement. The sponsor's product attests to the task result. Review payment status and product verification are reported separately.
 
-### Product-verified review (WO-014A candidate)
+### Product-verified review
 
 Use a review offer whose acceptance authority is **The sponsor’s product verifies the result**. Publish explicit requirements and a narrow, objective check. The provider agrees to the fixed fee, acceptance condition and deadline when submitting the review. Use an ordinary paid review for substantial work or checks the expert cannot reasonably influence.
 

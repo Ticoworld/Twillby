@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import {RemoteTreasury} from '../build/remote-treasury.js';
 if(!process.argv.includes('--inspect-authority-checkpoint')||process.env.PGDATABASE!=='twillby_economy_test'||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Explicit isolated checkpoint inspection required');
 const root='../../.runtime/local/twillby-test-20261206/',origin='http://127.0.0.1:18884';
-const commerce=JSON.parse(readFileSync('../../docs/evidence/receipts/TW-WO-004-authority-commerce-devnet-r1.json','utf8'));assert.equal(commerce.stage,'completed-authority-commerce-checkpoint');
-const prior=JSON.parse(readFileSync('../../docs/evidence/receipts/TW-WO-004-economy-devnet-r1.json','utf8'));
+const commerce=JSON.parse(readFileSync('../../docs/evidence/receipts/payout-safety-authority-commerce-devnet-r1.json','utf8'));assert.equal(commerce.stage,'completed-authority-commerce-checkpoint');
+const prior=JSON.parse(readFileSync('../../docs/evidence/receipts/payout-safety-economy-devnet-r1.json','utf8'));
 const physicalId=commerce.accounting.canonicalPhysicalId;
 const scopeRoot='\\\\wsl.localhost\\Ubuntu\\home\\timot\\twillby-work\\tw-wo004-authority\\secrets\\';
 const observer=readFileSync(scopeRoot+'gateway-observer.biscuit','utf8').trim(),payer=readFileSync(scopeRoot+'gateway-payer.biscuit','utf8').trim();
@@ -45,10 +45,10 @@ try{
    await page.getByRole('button',{name:'Tasks & rewards',exact:true}).click();await page.getByRole('heading',{name:'Your account and rewards',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    assert.equal(await page.locator('details.account-details[open]').count(),0);
-   const accountScreenshot='../../docs/evidence/screenshots/TW-WO-004-authority-member-account-final-live.png';await page.screenshot({path:accountScreenshot,fullPage:true});record.screenshots.push(accountScreenshot);
+   const accountScreenshot='../../docs/evidence/screenshots/payout-safety-authority-member-account-final-live.png';await page.screenshot({path:accountScreenshot,fullPage:true});record.screenshots.push(accountScreenshot);
   }
   await context.close();
  }
  record.result='completed-authority-checkpoint-final-inspection';record.finishedAt=new Date().toISOString();
- writeFileSync('../../docs/evidence/receipts/TW-WO-004-authority-final-inspection-r1.json',JSON.stringify(record,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(record));
+ writeFileSync('../../docs/evidence/receipts/payout-safety-authority-final-inspection-r1.json',JSON.stringify(record,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(record));
 }finally{await browser?.close();await pool.end();await legacy.end();await registry.end();}

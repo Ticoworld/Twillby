@@ -28,5 +28,5 @@ const field=p.getByLabel('Customer’s pass');
 await p.waitForFunction(([sel,id])=>[...document.querySelectorAll('input')].some(i=>i.value===id),['',pass],{timeout:15000}).catch(()=>{});
 const got=await field.inputValue();console.log('scanned value:',got);
 console.log(got===pass?'PASS camera scan':'FAIL camera scan (BarcodeDetector present: '+await p.evaluate(()=>'BarcodeDetector' in window)+')');
-await p.screenshot({path:'../../docs/evidence/screenshots/merchant-real/camera-scan.png'});
+await p.screenshot({path:'../../docs/evidence/screenshots/merchant/camera-scan.png'});
 await b.close();process.exit(got===pass?0:1);

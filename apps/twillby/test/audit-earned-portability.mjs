@@ -2,7 +2,7 @@
 import pg from 'pg';import assert from 'node:assert/strict';import {readFileSync,writeFileSync} from 'node:fs';import {ownerFundingContext} from '../build/member-wallet-connection.js';
 if(process.env.PGDATABASE!=='twillby_economy_test'||process.env.TWILLBY_TEST_DATABASE!=='1')throw Error('Retained test ledger required');
 const run=process.argv.includes('--pinned-source-run-r3')?'r3':process.argv.includes('--followup-balanced-evidence')?'r2':'r1';
-const r=JSON.parse(readFileSync('../../.runtime/transactions/TW-WO-005B-earned-journey-'+run+'.json','utf8')),old=JSON.parse(readFileSync('../../docs/evidence/receipts/TW-WO-005A-generalized-devnet-r1.json','utf8')),pool=new pg.Pool();
+const r=JSON.parse(readFileSync('../../.runtime/transactions/TW-WO-005B-earned-journey-'+run+'.json','utf8')),old=JSON.parse(readFileSync('../../docs/evidence/receipts/earnings-build-generalized-devnet-r1.json','utf8')),pool=new pg.Pool();
 const strip=value=>Array.isArray(value)?value.map(strip):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([key])=>!/preimage|password|secret|token|credential|cookie/i.test(key)).map(([key,value])=>[key,strip(value)])):value;
 try{
  const reward=(await pool.query('SELECT id,member_id,state,amount_shannons FROM member_rewards WHERE id=$1',[r.reward.id])).rows[0];assert.equal(reward.state,'paid');

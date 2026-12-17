@@ -21,5 +21,5 @@ try{
  await request('/capacity','payer',{kind:'sponsored_order'},403);
  const after=(await pool.query('SELECT state,count(*)::int AS count FROM treasury_dispatch_claims GROUP BY state ORDER BY state')).rows;assert.deepEqual(after,before);
  const receipt={network:'isolated-devnet',checkedAt:new Date().toISOString(),scope:'Direct gateway HTTP authorization after audience restriction; settled claim is never redispatched; no new payment',results,before,after};
- writeFileSync('../../docs/evidence/receipts/TW-WO-004-gateway-audience-r1.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(receipt));
+ writeFileSync('../../docs/evidence/receipts/payout-safety-gateway-audience-r1.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(receipt));
 }finally{await pool.end();}

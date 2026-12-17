@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {isUnresolvedFiberTlc} from '../build/fiber-tlc-state.js';
 if(process.env.PGDATABASE!=='twillby_economy_test'||process.env.TWILLBY_TEST_DATABASE!=='1'||!process.argv.includes('--qualify-isolated-owner-commerce'))throw Error('Explicit isolated owner commerce required');
-const root='../../.runtime/local/twillby-test-20261206/',origin='http://127.0.0.1:18884',path='../../docs/evidence/receipts/TW-WO-004-personal-commerce-devnet-r1.json',baseline=JSON.parse(readFileSync('../../docs/evidence/receipts/TW-WO-004-commerce-devnet-r1.json','utf8'));
+const root='../../.runtime/local/twillby-test-20261206/',origin='http://127.0.0.1:18884',path='../../docs/evidence/receipts/payout-safety-personal-commerce-devnet-r1.json',baseline=JSON.parse(readFileSync('../../docs/evidence/receipts/payout-safety-commerce-devnet-r1.json','utf8'));
 const record=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):{network:'isolated-devnet',startedAt:new Date().toISOString(),checks:[],screenshots:[]};
 const save=()=>writeFileSync(path,JSON.stringify(record,null,2)+'\n');save();
 const observer=readFileSync('\\\\wsl.localhost\\Ubuntu\\home\\timot\\twillby-work\\tw-wo004-authority\\secrets\\observer.biscuit','utf8').trim(),pool=new pg.Pool();let browser;

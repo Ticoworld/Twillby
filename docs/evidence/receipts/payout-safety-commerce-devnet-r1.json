@@ -1,0 +1,1985 @@
+{
+  "network": "isolated-devnet",
+  "startedAt": "2026-12-06T22:05:19.738Z",
+  "stage": "completed-sponsored-sessions-reviews-devnet-checkpoint",
+  "checks": [
+    "actual-review-received-delivery-requester-acceptance-paid-reconciled",
+    "three-real-metered-payments-cap-exhaustion-no-new-consent",
+    "actual-media-stop-disconnect-reload-no-new-charge-units",
+    "actual-held-payment-application-interruption-deadline-cancellation-restored-liquidity",
+    "actual-requester-cancellation-released-capacity-zero-spend",
+    "current-code-live-inflight-restart-same-hash-explicit-cancel-no-redispatch",
+    "fresh-unfunded-native-open-to-expired-no-tlc-no-spend",
+    "host-publishing-organizer-sponsorship-member-review-brief-deadline-cancellation-through-ui",
+    "human-media-labels-mobile-controls-room-retirement-with-prior-token",
+    "final-canonical-accounting-unique-terminal-dispatch-claims-provider-db-isolation-role-boundaries"
+  ],
+  "screenshots": [
+    "../../docs/evidence/screenshots/payout-safety-commerce-review-paid-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-member-session-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-provider-session.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-live-stop-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-live-disconnect-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-live-reload-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-deadline-cancelled-review-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-cancelled-review-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-worker-recovered-cancellation-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-host-publishing-inspect.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-host-publishing.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-organizer-sponsorship.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-review-awaiting-delivery-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-review-deadline-refund-mobile.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-host-media-mobile-probe.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-host-media-mobile-final.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-member-final.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-review-final.png",
+    "../../docs/evidence/screenshots/payout-safety-commerce-organizer-final.png"
+  ],
+  "host": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+  "before": {
+    "treasury": {
+      "localShannons": "9400000000",
+      "remoteShannons": "600000000",
+      "pending": 0
+    },
+    "provider": {
+      "localShannons": "600000000",
+      "remoteShannons": "9400000000",
+      "pending": 0
+    }
+  },
+  "lastError": {
+    "name": "AssertionError",
+    "message": "All media controls must fit the mobile control bar",
+    "at": "2026-12-06T23:01:44.535Z"
+  },
+  "programmeId": "2418fa38-dd31-4097-a42f-e4fc2134bd4c",
+  "hostJoined": true,
+  "hostAccountId": "470e35e8-cade-4768-b7af-8106bb62fd8b",
+  "controlProof": {
+    "challengeId": "764c25f6-e333-437b-9e18-346f37712bbf",
+    "paymentHash": "0x3763409aa8a4fdc4c5517a03f7eafaa91f3a6e9a6dcb55c978efa3c83bc7d97a",
+    "paid": false,
+    "account": {
+      "id": "470e35e8-cade-4768-b7af-8106bb62fd8b",
+      "state": "provisioning",
+      "accountKind": "external_fiber",
+      "controlVerified": true,
+      "receivingReady": false
+    }
+  },
+  "offers": {
+    "session": "a6d9652e-3bcc-4b56-81a6-897c4d6b3280",
+    "review": "cbb19f52-04ef-42af-a122-4f211aff16ff"
+  },
+  "after": {
+    "treasury": {
+      "localShannons": "9399200000",
+      "remoteShannons": "600800000",
+      "pending": 0,
+      "retainedAcknowledgedRemovals": 1,
+      "offeredTlcShannons": "0x0",
+      "receivedTlcShannons": "0x0"
+    },
+    "provider": {
+      "localShannons": "600800000",
+      "remoteShannons": "9399200000",
+      "pending": 0,
+      "retainedAcknowledgedRemovals": 1,
+      "offeredTlcShannons": "0x0",
+      "receivedTlcShannons": "0x0"
+    }
+  },
+  "lastCompletedPhase": "post-checkpoint-inspection",
+  "updatedAt": "2026-12-06T23:19:14.916Z",
+  "sessionId": "d6313c58-97c7-4b40-97ea-05628ddb6c84",
+  "reviewId": "215ce593-0a56-44d8-9421-d422d0454bc6",
+  "reviewReceived": [
+    {
+      "id": "51fb0eef-a1c8-43f4-95e5-9bb5a3421584",
+      "sequence": 1,
+      "payment_hash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569",
+      "amount_shannons": "200000",
+      "actual_fee_shannons": null,
+      "state": "held",
+      "provider_receipt": {
+        "state": "Received",
+        "amount": "200000",
+        "currency": "Fibd",
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Received",
+          "receivedAt": "2026-12-06T22:09:51.565Z",
+          "tlcExpiries": [
+            "2026-12-16T06:20:49.677Z"
+          ],
+          "pendingCount": 1,
+          "deliveryDigest": null,
+          "outcomeDeadline": "2026-12-06T22:12:51.565Z"
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569"
+      },
+      "delivery": null,
+      "usage_evidence": {
+        "id": "review:215ce593-0a56-44d8-9421-d422d0454bc6",
+        "evidence": {
+          "source": "Explicit funded review request"
+        },
+        "connected": true,
+        "observedAt": "2026-12-06T22:09:47.860Z",
+        "activeMilliseconds": 0
+      },
+      "received_at": "2026-12-06T22:09:51.565Z",
+      "outcome_deadline": "2026-12-06T22:12:51.565Z",
+      "decision": null,
+      "sender": {
+        "status": "Inflight",
+        "fee": "0x0",
+        "createdAt": "0x1a24d67fa69",
+        "updatedAt": "0x1a24d67fa69"
+      },
+      "receiver": {
+        "status": "Received",
+        "hash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569",
+        "amount": "200000"
+      }
+    }
+  ],
+  "sessionAudioId": "c7437abf-b820-4526-8fe0-e483c1aff79c",
+  "reviewFinal": {
+    "id": "215ce593-0a56-44d8-9421-d422d0454bc6",
+    "offer_id": "cbb19f52-04ef-42af-a122-4f211aff16ff",
+    "programme_id": "2418fa38-dd31-4097-a42f-e4fc2134bd4c",
+    "member_id": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db",
+    "funding": "sponsored",
+    "member_account_id": null,
+    "physical_account_id": "ae269cf1-59f0-409c-af46-bb418bb17e4a",
+    "idempotency_key": "commercial-2b76620c-b2dd-48f9-8027-bdd380a5a0a6",
+    "cap_shannons": "200000",
+    "max_fee_shannons": "0",
+    "rate_shannons": "200000",
+    "unit_seconds": 5,
+    "max_units": 1,
+    "authorized_units": 1,
+    "reserved_shannons": "0",
+    "spent_shannons": "200000",
+    "state": "finished",
+    "lease_until": null,
+    "stopped_at": "2026-12-06T22:14:27.478Z",
+    "stop_reason": "Spending cap reached",
+    "created_at": "2026-12-06T22:09:47.798Z",
+    "sponsorship_id": "f4235068-87ba-4f74-8a6d-86b435e2ef2a",
+    "title": "Practical code review and verification plan",
+    "brief": "Work with an experienced community mentor to isolate a defect, improve the implementation and leave with concrete verification steps.",
+    "kind": "review",
+    "host_id": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+    "review_seconds": 180,
+    "outcome_authority": "requester",
+    "requirements": [
+      "Actionable steps",
+      "Verification plan"
+    ],
+    "community_id": "83fdddbf-1ee2-4768-a8ee-6eb1eca183db",
+    "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+    "endpoint": "http://127.0.0.1:18888",
+    "network": "isolated-devnet",
+    "units": [
+      {
+        "id": "51fb0eef-a1c8-43f4-95e5-9bb5a3421584",
+        "sequence": 1,
+        "input": {
+          "body": "function reserve(balance, amount) { return balance - Number(amount); }\n// Inputs can be negative, fractional or larger than available funds.",
+          "kind": "code",
+          "title": "Bound a community contribution request",
+          "question": "How should this function reject invalid amounts and preserve integer accounting?"
+        },
+        "amount_shannons": "200000",
+        "max_fee_shannons": "0",
+        "state": "settled",
+        "payment_hash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569",
+        "received_at": "2026-12-06T22:09:51.565Z",
+        "outcome_deadline": "2026-12-06T22:12:51.565Z",
+        "decision": "settle",
+        "delivery": {
+          "title": "Structured review",
+          "criteria": [
+            {
+              "met": true,
+              "note": "Concrete integer validation and atomic reservation changes supplied.",
+              "requirement": "Actionable steps"
+            },
+            {
+              "met": true,
+              "note": "Normal, negative, fractional and over-balance cases listed for independent reproduction.",
+              "requirement": "Verification plan"
+            }
+          ],
+          "markdown": "## Summary\nThe function converts arbitrary input to a floating point number and allows negative amounts to increase the apparent balance. Validate a positive integer amount and compare it with the available balance before reserving.\n\n## What works\nThe isolated function makes the boundary and expected accounting effect easy to test independently.\n\n## Recommended next steps\nRepresent shannons with BigInt. Reject non-decimal integer strings and zero or negative values. Reject amount greater than balance. Add tests for valid, negative, fractional, oversized and repeated requests; serialize the durable reservation transaction.",
+          "authorityDisclosure": "A named human outcome authority evaluates acceptance. Fiber proves settlement, not review quality."
+        },
+        "provider_receipt": {
+          "state": "Paid",
+          "amount": "200000",
+          "currency": "Fibd",
+          "delivery": {
+            "title": "Structured review",
+            "criteria": [
+              {
+                "met": true,
+                "note": "Concrete integer validation and atomic reservation changes supplied.",
+                "requirement": "Actionable steps"
+              },
+              {
+                "met": true,
+                "note": "Normal, negative, fractional and over-balance cases listed for independent reproduction.",
+                "requirement": "Verification plan"
+              }
+            ],
+            "markdown": "## Summary\nThe function converts arbitrary input to a floating point number and allows negative amounts to increase the apparent balance. Validate a positive integer amount and compare it with the available balance before reserving.\n\n## What works\nThe isolated function makes the boundary and expected accounting effect easy to test independently.\n\n## Recommended next steps\nRepresent shannons with BigInt. Reject non-decimal integer strings and zero or negative values. Reject amount greater than balance. Add tests for valid, negative, fractional, oversized and repeated requests; serialize the durable reservation transaction.",
+            "authorityDisclosure": "A named human outcome authority evaluates acceptance. Fiber proves settlement, not review quality."
+          },
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Paid",
+            "receivedAt": "2026-12-06T22:09:51.565Z",
+            "tlcExpiries": [],
+            "pendingCount": 0,
+            "deliveryDigest": "b572eb1e431ff884bdf1f0e147c6b04239de145aa3d1faa3c4ad3b6988b509d9",
+            "outcomeDeadline": "2026-12-06T22:12:51.565Z"
+          },
+          "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "paymentHash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569"
+        },
+        "actual_fee_shannons": "0",
+        "created_at": "2026-12-06T22:09:47.861Z",
+        "finalized_at": "2026-12-06T22:14:27.478Z"
+      }
+    ]
+  },
+  "reviewPaid": [
+    {
+      "id": "51fb0eef-a1c8-43f4-95e5-9bb5a3421584",
+      "sequence": 1,
+      "payment_hash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569",
+      "amount_shannons": "200000",
+      "actual_fee_shannons": "0",
+      "state": "settled",
+      "provider_receipt": {
+        "state": "Paid",
+        "amount": "200000",
+        "currency": "Fibd",
+        "delivery": {
+          "title": "Structured review",
+          "criteria": [
+            {
+              "met": true,
+              "note": "Concrete integer validation and atomic reservation changes supplied.",
+              "requirement": "Actionable steps"
+            },
+            {
+              "met": true,
+              "note": "Normal, negative, fractional and over-balance cases listed for independent reproduction.",
+              "requirement": "Verification plan"
+            }
+          ],
+          "markdown": "## Summary\nThe function converts arbitrary input to a floating point number and allows negative amounts to increase the apparent balance. Validate a positive integer amount and compare it with the available balance before reserving.\n\n## What works\nThe isolated function makes the boundary and expected accounting effect easy to test independently.\n\n## Recommended next steps\nRepresent shannons with BigInt. Reject non-decimal integer strings and zero or negative values. Reject amount greater than balance. Add tests for valid, negative, fractional, oversized and repeated requests; serialize the durable reservation transaction.",
+          "authorityDisclosure": "A named human outcome authority evaluates acceptance. Fiber proves settlement, not review quality."
+        },
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Paid",
+          "receivedAt": "2026-12-06T22:09:51.565Z",
+          "tlcExpiries": [],
+          "pendingCount": 0,
+          "deliveryDigest": "b572eb1e431ff884bdf1f0e147c6b04239de145aa3d1faa3c4ad3b6988b509d9",
+          "outcomeDeadline": "2026-12-06T22:12:51.565Z"
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569"
+      },
+      "delivery": {
+        "title": "Structured review",
+        "criteria": [
+          {
+            "met": true,
+            "note": "Concrete integer validation and atomic reservation changes supplied.",
+            "requirement": "Actionable steps"
+          },
+          {
+            "met": true,
+            "note": "Normal, negative, fractional and over-balance cases listed for independent reproduction.",
+            "requirement": "Verification plan"
+          }
+        ],
+        "markdown": "## Summary\nThe function converts arbitrary input to a floating point number and allows negative amounts to increase the apparent balance. Validate a positive integer amount and compare it with the available balance before reserving.\n\n## What works\nThe isolated function makes the boundary and expected accounting effect easy to test independently.\n\n## Recommended next steps\nRepresent shannons with BigInt. Reject non-decimal integer strings and zero or negative values. Reject amount greater than balance. Add tests for valid, negative, fractional, oversized and repeated requests; serialize the durable reservation transaction.",
+        "authorityDisclosure": "A named human outcome authority evaluates acceptance. Fiber proves settlement, not review quality."
+      },
+      "usage_evidence": {
+        "id": "review:215ce593-0a56-44d8-9421-d422d0454bc6",
+        "evidence": {
+          "source": "Explicit funded review request"
+        },
+        "connected": true,
+        "observedAt": "2026-12-06T22:09:47.860Z",
+        "activeMilliseconds": 0
+      },
+      "received_at": "2026-12-06T22:09:51.565Z",
+      "outcome_deadline": "2026-12-06T22:12:51.565Z",
+      "decision": "settle",
+      "sender": {
+        "status": "Success",
+        "fee": "0x0",
+        "createdAt": "0x1a24d67fa69",
+        "updatedAt": "0x1a24d6819e0"
+      },
+      "receiver": {
+        "status": "Paid",
+        "hash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569",
+        "amount": "200000"
+      }
+    }
+  ],
+  "unstartedSessions": [
+    {
+      "id": "eef095b6-4c79-4748-adaa-0a27c363401f",
+      "state": "finished",
+      "spent": "0",
+      "reason": "Session was not started"
+    },
+    {
+      "id": "15474fad-1070-46df-a8cf-8ce5758bf18b",
+      "state": "finished",
+      "spent": "0",
+      "reason": "Session was not started"
+    },
+    {
+      "id": "6cf384a7-c966-432a-b6f7-a8a5bbfc7f6c",
+      "state": "finished",
+      "spent": "0",
+      "reason": "Session was not started"
+    }
+  ],
+  "sessionUnits": [
+    {
+      "id": "392adbcd-d7d3-4bff-899e-9b84a7d022ca",
+      "sequence": 1,
+      "payment_hash": "0x171cbc0409f01f7d9b3183ec559786eb8df8aedd1df680d8d79759d9e91f836e",
+      "amount_shannons": "100000",
+      "actual_fee_shannons": "0",
+      "state": "settled",
+      "provider_receipt": {
+        "state": "Paid",
+        "amount": "100000",
+        "currency": "Fibd",
+        "delivery": {
+          "title": "Session checkpoint 1",
+          "markdown": "## Session checkpoint 1\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+          "sequence": 1,
+          "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+        },
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Paid",
+          "receivedAt": null,
+          "tlcExpiries": [],
+          "pendingCount": 0,
+          "deliveryDigest": "93163f0be383c93cc16e63f6de7d8d5f047749c29369568767ed7bfe89234e21",
+          "outcomeDeadline": null
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0x171cbc0409f01f7d9b3183ec559786eb8df8aedd1df680d8d79759d9e91f836e"
+      },
+      "delivery": {
+        "title": "Session checkpoint 1",
+        "markdown": "## Session checkpoint 1\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+        "sequence": 1,
+        "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+      },
+      "usage_evidence": {
+        "id": "bab2b9848d96cc4bc8bcf061e4578bbbd215a0a75fe20310cfcf66c793a12c2a",
+        "room": "twillby-c7437abf-b820-4526-8fe0-e483c1aff79c",
+        "evidence": {
+          "host": {
+            "sid": "PA_CsJ8cV5jxVYQ",
+            "state": 2,
+            "identity": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+            "publishedTracks": 1
+          },
+          "member": {
+            "sid": "PA_QFeGaP4mrkmF",
+            "state": 2,
+            "identity": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db"
+          },
+          "source": "LiveKit RoomService.listParticipants",
+          "creditedMilliseconds": 2010,
+          "sampleGapMilliseconds": 2010
+        },
+        "connected": true,
+        "observedAt": "2026-12-06T22:22:17.096Z",
+        "activeMilliseconds": 6046
+      },
+      "received_at": null,
+      "outcome_deadline": null,
+      "decision": null,
+      "sender": {
+        "status": "Success",
+        "fee": "0x0",
+        "createdAt": "0x1a24d736a99",
+        "updatedAt": "0x1a24d736b57"
+      },
+      "receiver": {
+        "status": "Paid",
+        "hash": "0x171cbc0409f01f7d9b3183ec559786eb8df8aedd1df680d8d79759d9e91f836e",
+        "amount": "100000"
+      }
+    },
+    {
+      "id": "c108a1c5-368f-4157-b757-7e855f5574d0",
+      "sequence": 2,
+      "payment_hash": "0x366f95525766de1c9e0f102a7184c6f69eb35c1801a041a1685c1a8f0ab84e4c",
+      "amount_shannons": "100000",
+      "actual_fee_shannons": "0",
+      "state": "settled",
+      "provider_receipt": {
+        "state": "Paid",
+        "amount": "100000",
+        "currency": "Fibd",
+        "delivery": {
+          "title": "Session checkpoint 2",
+          "markdown": "## Session checkpoint 2\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+          "sequence": 2,
+          "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+        },
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Paid",
+          "receivedAt": null,
+          "tlcExpiries": [],
+          "pendingCount": 0,
+          "deliveryDigest": "968d5f31d0e2bb93d13e465c700b5ca15de633f8b702e34c075c26cd7628a4d7",
+          "outcomeDeadline": null
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0x366f95525766de1c9e0f102a7184c6f69eb35c1801a041a1685c1a8f0ab84e4c"
+      },
+      "delivery": {
+        "title": "Session checkpoint 2",
+        "markdown": "## Session checkpoint 2\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+        "sequence": 2,
+        "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+      },
+      "usage_evidence": {
+        "id": "559e40fe12a0f520af39183070b21acb2655609a888489b9451eac2cb537858a",
+        "room": "twillby-c7437abf-b820-4526-8fe0-e483c1aff79c",
+        "evidence": {
+          "host": {
+            "sid": "PA_CsJ8cV5jxVYQ",
+            "state": 2,
+            "identity": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+            "publishedTracks": 1
+          },
+          "member": {
+            "sid": "PA_QFeGaP4mrkmF",
+            "state": 2,
+            "identity": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db"
+          },
+          "source": "LiveKit RoomService.listParticipants",
+          "creditedMilliseconds": 2022,
+          "sampleGapMilliseconds": 2022
+        },
+        "connected": true,
+        "observedAt": "2026-12-06T22:22:27.201Z",
+        "activeMilliseconds": 11998
+      },
+      "received_at": null,
+      "outcome_deadline": null,
+      "decision": null,
+      "sender": {
+        "status": "Success",
+        "fee": "0x0",
+        "createdAt": "0x1a24d7391ec",
+        "updatedAt": "0x1a24d73929f"
+      },
+      "receiver": {
+        "status": "Paid",
+        "hash": "0x366f95525766de1c9e0f102a7184c6f69eb35c1801a041a1685c1a8f0ab84e4c",
+        "amount": "100000"
+      }
+    },
+    {
+      "id": "a3d26ced-a422-4fe1-86fa-5d64c779c710",
+      "sequence": 3,
+      "payment_hash": "0xbfc5e78a7083938b66ea33e140a1b234f733827c3fc46df19c1272e2db9aa473",
+      "amount_shannons": "100000",
+      "actual_fee_shannons": "0",
+      "state": "settled",
+      "provider_receipt": {
+        "state": "Paid",
+        "amount": "100000",
+        "currency": "Fibd",
+        "delivery": {
+          "title": "Session checkpoint 3",
+          "markdown": "## Session checkpoint 3\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+          "sequence": 3,
+          "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+        },
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Paid",
+          "receivedAt": null,
+          "tlcExpiries": [],
+          "pendingCount": 0,
+          "deliveryDigest": "d5d98f88cf27980112b5e7a8e3802b8549639bafd49ad61fc77fdc922a50492d",
+          "outcomeDeadline": null
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0xbfc5e78a7083938b66ea33e140a1b234f733827c3fc46df19c1272e2db9aa473"
+      },
+      "delivery": {
+        "title": "Session checkpoint 3",
+        "markdown": "## Session checkpoint 3\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+        "sequence": 3,
+        "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+      },
+      "usage_evidence": {
+        "id": "b3653c35d116c44ae465a76691eeed24b9e206ec0e7637db155cdbb8259c4589",
+        "room": "twillby-c7437abf-b820-4526-8fe0-e483c1aff79c",
+        "evidence": {
+          "host": {
+            "sid": "PA_CsJ8cV5jxVYQ",
+            "state": 2,
+            "identity": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+            "publishedTracks": 1
+          },
+          "member": {
+            "sid": "PA_QFeGaP4mrkmF",
+            "state": 2,
+            "identity": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db"
+          },
+          "source": "LiveKit RoomService.listParticipants",
+          "creditedMilliseconds": 2015,
+          "sampleGapMilliseconds": 2015
+        },
+        "connected": true,
+        "observedAt": "2026-12-06T22:22:35.273Z",
+        "activeMilliseconds": 15917
+      },
+      "received_at": null,
+      "outcome_deadline": null,
+      "decision": null,
+      "sender": {
+        "status": "Success",
+        "fee": "0x0",
+        "createdAt": "0x1a24d73b16e",
+        "updatedAt": "0x1a24d73b20d"
+      },
+      "receiver": {
+        "status": "Paid",
+        "hash": "0xbfc5e78a7083938b66ea33e140a1b234f733827c3fc46df19c1272e2db9aa473",
+        "amount": "100000"
+      }
+    }
+  ],
+  "sessionFinal": {
+    "id": "c7437abf-b820-4526-8fe0-e483c1aff79c",
+    "offer_id": "a6d9652e-3bcc-4b56-81a6-897c4d6b3280",
+    "programme_id": "2418fa38-dd31-4097-a42f-e4fc2134bd4c",
+    "member_id": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db",
+    "funding": "sponsored",
+    "member_account_id": null,
+    "physical_account_id": "ae269cf1-59f0-409c-af46-bb418bb17e4a",
+    "idempotency_key": "commercial-bf9160cf-744d-4ad8-bfa1-a2b38887229b",
+    "cap_shannons": "300000",
+    "max_fee_shannons": "0",
+    "rate_shannons": "100000",
+    "unit_seconds": 5,
+    "max_units": 3,
+    "authorized_units": 3,
+    "reserved_shannons": "0",
+    "spent_shannons": "300000",
+    "state": "finished",
+    "lease_until": null,
+    "stopped_at": "2026-12-06T22:22:39.405Z",
+    "stop_reason": "Spending cap reached",
+    "created_at": "2026-12-06T22:22:00.993Z",
+    "sponsorship_id": "04a9f08f-f1b4-4931-8aae-b9e3de34317b",
+    "title": "Debug together: reproducible community software",
+    "brief": "Work with an experienced community mentor to isolate a defect, improve the implementation and leave with concrete verification steps.",
+    "kind": "session",
+    "host_id": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+    "review_seconds": 180,
+    "outcome_authority": "requester",
+    "requirements": [
+      "Actionable steps",
+      "Verification plan"
+    ],
+    "community_id": "83fdddbf-1ee2-4768-a8ee-6eb1eca183db",
+    "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+    "endpoint": "http://127.0.0.1:18888",
+    "network": "isolated-devnet",
+    "units": [
+      {
+        "id": "392adbcd-d7d3-4bff-899e-9b84a7d022ca",
+        "sequence": 1,
+        "input": {},
+        "amount_shannons": "100000",
+        "max_fee_shannons": "0",
+        "state": "settled",
+        "payment_hash": "0x171cbc0409f01f7d9b3183ec559786eb8df8aedd1df680d8d79759d9e91f836e",
+        "received_at": null,
+        "outcome_deadline": null,
+        "decision": null,
+        "delivery": {
+          "title": "Session checkpoint 1",
+          "markdown": "## Session checkpoint 1\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+          "sequence": 1,
+          "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+        },
+        "provider_receipt": {
+          "state": "Paid",
+          "amount": "100000",
+          "currency": "Fibd",
+          "delivery": {
+            "title": "Session checkpoint 1",
+            "markdown": "## Session checkpoint 1\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+            "sequence": 1,
+            "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+          },
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Paid",
+            "receivedAt": null,
+            "tlcExpiries": [],
+            "pendingCount": 0,
+            "deliveryDigest": "93163f0be383c93cc16e63f6de7d8d5f047749c29369568767ed7bfe89234e21",
+            "outcomeDeadline": null
+          },
+          "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "paymentHash": "0x171cbc0409f01f7d9b3183ec559786eb8df8aedd1df680d8d79759d9e91f836e"
+        },
+        "actual_fee_shannons": "0",
+        "created_at": "2026-12-06T22:22:17.102Z",
+        "finalized_at": "2026-12-06T22:22:21.222Z"
+      },
+      {
+        "id": "c108a1c5-368f-4157-b757-7e855f5574d0",
+        "sequence": 2,
+        "input": {},
+        "amount_shannons": "100000",
+        "max_fee_shannons": "0",
+        "state": "settled",
+        "payment_hash": "0x366f95525766de1c9e0f102a7184c6f69eb35c1801a041a1685c1a8f0ab84e4c",
+        "received_at": null,
+        "outcome_deadline": null,
+        "decision": null,
+        "delivery": {
+          "title": "Session checkpoint 2",
+          "markdown": "## Session checkpoint 2\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+          "sequence": 2,
+          "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+        },
+        "provider_receipt": {
+          "state": "Paid",
+          "amount": "100000",
+          "currency": "Fibd",
+          "delivery": {
+            "title": "Session checkpoint 2",
+            "markdown": "## Session checkpoint 2\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+            "sequence": 2,
+            "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+          },
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Paid",
+            "receivedAt": null,
+            "tlcExpiries": [],
+            "pendingCount": 0,
+            "deliveryDigest": "968d5f31d0e2bb93d13e465c700b5ca15de633f8b702e34c075c26cd7628a4d7",
+            "outcomeDeadline": null
+          },
+          "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "paymentHash": "0x366f95525766de1c9e0f102a7184c6f69eb35c1801a041a1685c1a8f0ab84e4c"
+        },
+        "actual_fee_shannons": "0",
+        "created_at": "2026-12-06T22:22:27.208Z",
+        "finalized_at": "2026-12-06T22:22:31.320Z"
+      },
+      {
+        "id": "a3d26ced-a422-4fe1-86fa-5d64c779c710",
+        "sequence": 3,
+        "input": {},
+        "amount_shannons": "100000",
+        "max_fee_shannons": "0",
+        "state": "settled",
+        "payment_hash": "0xbfc5e78a7083938b66ea33e140a1b234f733827c3fc46df19c1272e2db9aa473",
+        "received_at": null,
+        "outcome_deadline": null,
+        "decision": null,
+        "delivery": {
+          "title": "Session checkpoint 3",
+          "markdown": "## Session checkpoint 3\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+          "sequence": 3,
+          "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+        },
+        "provider_receipt": {
+          "state": "Paid",
+          "amount": "100000",
+          "currency": "Fibd",
+          "delivery": {
+            "title": "Session checkpoint 3",
+            "markdown": "## Session checkpoint 3\n\n## Reproduce before changing code\n1. Capture the exact failing input and expected result.\n2. Reduce the request to one boundary case.\n3. Validate the amount with integer arithmetic before dispatch.\n4. Verify normal, negative and repeated requests; keep the original payment reference.\n\nNext exercise: add a failing boundary test, fix the guard, and ask a peer to repeat it independently.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+            "sequence": 3,
+            "notesDigest": "a037846c3e702a3e4f438f32ea7b4482817dd27f7497f8742ea6e38fabd1d407"
+          },
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Paid",
+            "receivedAt": null,
+            "tlcExpiries": [],
+            "pendingCount": 0,
+            "deliveryDigest": "d5d98f88cf27980112b5e7a8e3802b8549639bafd49ad61fc77fdc922a50492d",
+            "outcomeDeadline": null
+          },
+          "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "paymentHash": "0xbfc5e78a7083938b66ea33e140a1b234f733827c3fc46df19c1272e2db9aa473"
+        },
+        "actual_fee_shannons": "0",
+        "created_at": "2026-12-06T22:22:35.279Z",
+        "finalized_at": "2026-12-06T22:22:39.405Z"
+      }
+    ]
+  },
+  "controls": {
+    "stop": {
+      "agreementId": "bc6d9920-e4de-4952-a24b-4cec269a3650",
+      "beforeUnits": 1,
+      "beforeSpent": "100000",
+      "actionAt": "2026-12-06T22:24:55.810Z",
+      "completed": true,
+      "afterUnits": 1,
+      "afterSpent": "100000",
+      "stopReason": "Member stopped the session",
+      "units": [
+        {
+          "id": "abd0933a-ea1b-4149-8ae2-49e18449090a",
+          "sequence": 1,
+          "payment_hash": "0x9a1c4ed26659f5c2eafe3b9606ef2ad1dd636b42cd479377b5bab8f3f9582374",
+          "amount_shannons": "100000",
+          "actual_fee_shannons": "0",
+          "state": "settled",
+          "provider_receipt": {
+            "state": "Paid",
+            "amount": "100000",
+            "currency": "Fibd",
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\n## Working checkpoint\nValidate positive integer input before changing the reserved balance. Use an atomic durable operation and repeat the negative and concurrent cases independently.\n\nNext action: write the boundary examples before implementing the guard.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "7217ccb14bfb49c67b55d3a9be285be4b10d18a76ce788fc0c3df10310541f52"
+            },
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Paid",
+              "receivedAt": null,
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": "b4a148536f5fb12f0da1de4a184e7ab502a724e6814e153d0b85e702d5660ed3",
+              "outcomeDeadline": null
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0x9a1c4ed26659f5c2eafe3b9606ef2ad1dd636b42cd479377b5bab8f3f9582374"
+          },
+          "delivery": {
+            "title": "Session checkpoint 1",
+            "markdown": "## Session checkpoint 1\n\n## Working checkpoint\nValidate positive integer input before changing the reserved balance. Use an atomic durable operation and repeat the negative and concurrent cases independently.\n\nNext action: write the boundary examples before implementing the guard.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+            "sequence": 1,
+            "notesDigest": "7217ccb14bfb49c67b55d3a9be285be4b10d18a76ce788fc0c3df10310541f52"
+          },
+          "usage_evidence": {
+            "id": "4faff7dc36a54bb9c88f5d42f0869847612fcbd222ba64444d72bfc40f3945f7",
+            "room": "twillby-bc6d9920-e4de-4952-a24b-4cec269a3650",
+            "evidence": {
+              "host": {
+                "sid": "PA_RYqmFLGXxK3g",
+                "state": 2,
+                "identity": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+                "publishedTracks": 1
+              },
+              "member": {
+                "sid": "PA_PBA4N4T37YxN",
+                "state": 2,
+                "identity": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db"
+              },
+              "source": "LiveKit RoomService.listParticipants",
+              "creditedMilliseconds": 1977,
+              "sampleGapMilliseconds": 1977
+            },
+            "connected": true,
+            "observedAt": "2026-12-06T22:24:52.126Z",
+            "activeMilliseconds": 6046
+          },
+          "received_at": null,
+          "outcome_deadline": null,
+          "decision": null,
+          "sender": {
+            "status": "Success",
+            "fee": "0x0",
+            "createdAt": "0x1a24d75c46e",
+            "updatedAt": "0x1a24d75c508"
+          },
+          "receiver": {
+            "status": "Paid",
+            "hash": "0x9a1c4ed26659f5c2eafe3b9606ef2ad1dd636b42cd479377b5bab8f3f9582374",
+            "amount": "100000"
+          }
+        }
+      ],
+      "recovery": "Same persisted agreement and sequence; no replacement invoice"
+    },
+    "disconnect": {
+      "agreementId": "03c524d9-6372-4f08-9743-fae0103764ac",
+      "beforeUnits": 1,
+      "beforeSpent": "100000",
+      "actionAt": "2026-12-06T22:25:17.137Z",
+      "completed": true,
+      "afterUnits": 1,
+      "afterSpent": "100000",
+      "stopReason": "Host or participant disconnected",
+      "units": [
+        {
+          "id": "c5e356df-2e4b-4126-be59-f0bdb84a0f09",
+          "sequence": 1,
+          "payment_hash": "0xe53c18f9d99d94a0f86f4d40bf6c9c78046a7e51d3de05542afd01a13cf1decf",
+          "amount_shannons": "100000",
+          "actual_fee_shannons": "0",
+          "state": "settled",
+          "provider_receipt": {
+            "state": "Paid",
+            "amount": "100000",
+            "currency": "Fibd",
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\n## Working checkpoint\nValidate positive integer input before changing the reserved balance. Use an atomic durable operation and repeat the negative and concurrent cases independently.\n\nNext action: write the boundary examples before implementing the guard.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "7217ccb14bfb49c67b55d3a9be285be4b10d18a76ce788fc0c3df10310541f52"
+            },
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Paid",
+              "receivedAt": null,
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": "b4a148536f5fb12f0da1de4a184e7ab502a724e6814e153d0b85e702d5660ed3",
+              "outcomeDeadline": null
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0xe53c18f9d99d94a0f86f4d40bf6c9c78046a7e51d3de05542afd01a13cf1decf"
+          },
+          "delivery": {
+            "title": "Session checkpoint 1",
+            "markdown": "## Session checkpoint 1\n\n## Working checkpoint\nValidate positive integer input before changing the reserved balance. Use an atomic durable operation and repeat the negative and concurrent cases independently.\n\nNext action: write the boundary examples before implementing the guard.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+            "sequence": 1,
+            "notesDigest": "7217ccb14bfb49c67b55d3a9be285be4b10d18a76ce788fc0c3df10310541f52"
+          },
+          "usage_evidence": {
+            "id": "bf366323076a729ecbc65d95e95aa7e3561c14bc671993243607406eb79928b8",
+            "room": "twillby-03c524d9-6372-4f08-9743-fae0103764ac",
+            "evidence": {
+              "host": {
+                "sid": "PA_VPBtvJ9Z6GrN",
+                "state": 2,
+                "identity": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+                "publishedTracks": 1
+              },
+              "member": {
+                "sid": "PA_i5VNcoBpVjtU",
+                "state": 2,
+                "identity": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db"
+              },
+              "source": "LiveKit RoomService.listParticipants",
+              "creditedMilliseconds": 2010,
+              "sampleGapMilliseconds": 2010
+            },
+            "connected": true,
+            "observedAt": "2026-12-06T22:25:12.274Z",
+            "activeMilliseconds": 6043
+          },
+          "received_at": null,
+          "outcome_deadline": null,
+          "decision": null,
+          "sender": {
+            "status": "Success",
+            "fee": "0x0",
+            "createdAt": "0x1a24d7616bf",
+            "updatedAt": "0x1a24d76175f"
+          },
+          "receiver": {
+            "status": "Paid",
+            "hash": "0xe53c18f9d99d94a0f86f4d40bf6c9c78046a7e51d3de05542afd01a13cf1decf",
+            "amount": "100000"
+          }
+        }
+      ],
+      "recovery": "Same persisted agreement and sequence; no replacement invoice"
+    },
+    "reload": {
+      "agreementId": "b0476356-dea6-40f3-974d-b2ae62866350",
+      "beforeUnits": 1,
+      "beforeSpent": "100000",
+      "actionAt": "2026-12-06T22:25:41.407Z",
+      "completed": true,
+      "afterUnits": 1,
+      "afterSpent": "100000",
+      "stopReason": "Member stopped the session",
+      "units": [
+        {
+          "id": "c9f87862-7b9d-4ac6-9f3a-771eaf64a92d",
+          "sequence": 1,
+          "payment_hash": "0x0c4b0351010bfb0bc4f203b63cba38d885ca8cf701ab227ae51623547a438be7",
+          "amount_shannons": "100000",
+          "actual_fee_shannons": "0",
+          "state": "settled",
+          "provider_receipt": {
+            "state": "Paid",
+            "amount": "100000",
+            "currency": "Fibd",
+            "delivery": {
+              "title": "Session checkpoint 1",
+              "markdown": "## Session checkpoint 1\n\n## Working checkpoint\nValidate positive integer input before changing the reserved balance. Use an atomic durable operation and repeat the negative and concurrent cases independently.\n\nNext action: write the boundary examples before implementing the guard.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+              "sequence": 1,
+              "notesDigest": "7217ccb14bfb49c67b55d3a9be285be4b10d18a76ce788fc0c3df10310541f52"
+            },
+            "evidence": {
+              "source": "Independent provider Fiber get_invoice",
+              "status": "Paid",
+              "receivedAt": null,
+              "tlcExpiries": [],
+              "pendingCount": 0,
+              "deliveryDigest": "b4a148536f5fb12f0da1de4a184e7ab502a724e6814e153d0b85e702d5660ed3",
+              "outcomeDeadline": null
+            },
+            "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+            "paymentHash": "0x0c4b0351010bfb0bc4f203b63cba38d885ca8cf701ab227ae51623547a438be7"
+          },
+          "delivery": {
+            "title": "Session checkpoint 1",
+            "markdown": "## Session checkpoint 1\n\n## Working checkpoint\nValidate positive integer input before changing the reserved balance. Use an atomic durable operation and repeat the negative and concurrent cases independently.\n\nNext action: write the boundary examples before implementing the guard.\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.",
+            "sequence": 1,
+            "notesDigest": "7217ccb14bfb49c67b55d3a9be285be4b10d18a76ce788fc0c3df10310541f52"
+          },
+          "usage_evidence": {
+            "id": "1f752c902de090e4b351844188745a0481bbdf2bb172d6b6fb1dd93ec1506b27",
+            "room": "twillby-b0476356-dea6-40f3-974d-b2ae62866350",
+            "evidence": {
+              "host": {
+                "sid": "PA_v9RKKxd9TuAV",
+                "state": 2,
+                "identity": "362b05b3-3575-40db-bdc4-4c54cdc501c1",
+                "publishedTracks": 1
+              },
+              "member": {
+                "sid": "PA_kWQH7EjfzTuo",
+                "state": 2,
+                "identity": "3ee47783-d0a3-4d58-92ab-e4ffbfe326db"
+              },
+              "source": "LiveKit RoomService.listParticipants",
+              "creditedMilliseconds": 2014,
+              "sampleGapMilliseconds": 2014
+            },
+            "connected": true,
+            "observedAt": "2026-12-06T22:25:36.474Z",
+            "activeMilliseconds": 6044
+          },
+          "received_at": null,
+          "outcome_deadline": null,
+          "decision": null,
+          "sender": {
+            "status": "Success",
+            "fee": "0x0",
+            "createdAt": "0x1a24d767583",
+            "updatedAt": "0x1a24d767625"
+          },
+          "receiver": {
+            "status": "Paid",
+            "hash": "0x0c4b0351010bfb0bc4f203b63cba38d885ca8cf701ab227ae51623547a438be7",
+            "amount": "100000"
+          }
+        }
+      ],
+      "recovery": "Same persisted agreement and sequence; no replacement invoice"
+    }
+  },
+  "stopSessionId": "bc6d9920-e4de-4952-a24b-4cec269a3650",
+  "disconnectSessionId": "03c524d9-6372-4f08-9743-fae0103764ac",
+  "reloadSessionId": "b0476356-dea6-40f3-974d-b2ae62866350",
+  "cancelReviewId": "6f61fc37-202c-4269-82ba-1a05c7838510",
+  "cancelBefore": {
+    "balances": {
+      "treasury": {
+        "localShannons": "9399200000",
+        "remoteShannons": "600800000",
+        "pending": 1
+      },
+      "provider": {
+        "localShannons": "600800000",
+        "remoteShannons": "9399200000",
+        "pending": 1
+      }
+    },
+    "unit": [
+      {
+        "id": "1f3948dc-035f-481c-9f2f-b1ee91df3e40",
+        "sequence": 1,
+        "payment_hash": "0x207e8c015527ce14461f85931a0041bbf215f5156da54fa8e79230c6ae889b3a",
+        "amount_shannons": "200000",
+        "actual_fee_shannons": null,
+        "state": "held",
+        "provider_receipt": {
+          "state": "Received",
+          "amount": "200000",
+          "currency": "Fibd",
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Received",
+            "receivedAt": "2026-12-06T22:27:19.066Z",
+            "tlcExpiries": [
+              "2026-12-12T18:38:17.187Z"
+            ],
+            "pendingCount": 1,
+            "deliveryDigest": null,
+            "outcomeDeadline": "2026-12-06T22:30:19.066Z"
+          },
+          "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "paymentHash": "0x207e8c015527ce14461f85931a0041bbf215f5156da54fa8e79230c6ae889b3a"
+        },
+        "delivery": null,
+        "usage_evidence": {
+          "id": "review:6f61fc37-202c-4269-82ba-1a05c7838510",
+          "evidence": {
+            "source": "Explicit funded review request"
+          },
+          "connected": true,
+          "observedAt": "2026-12-06T22:27:15.743Z",
+          "activeMilliseconds": 0
+        },
+        "received_at": "2026-12-06T22:27:19.066Z",
+        "outcome_deadline": "2026-12-06T22:30:19.066Z",
+        "decision": null,
+        "sender": {
+          "status": "Inflight",
+          "fee": "0x0",
+          "createdAt": "0x1a24d77f640",
+          "updatedAt": "0x1a24d77f640"
+        },
+        "receiver": {
+          "status": "Received",
+          "hash": "0x207e8c015527ce14461f85931a0041bbf215f5156da54fa8e79230c6ae889b3a",
+          "amount": "200000"
+        }
+      }
+    ],
+    "reserved": "200000"
+  },
+  "workerRestart": {
+    "startedAt": "2026-12-06T22:27:19.488Z",
+    "agreementId": "6f61fc37-202c-4269-82ba-1a05c7838510",
+    "hash": "0x207e8c015527ce14461f85931a0041bbf215f5156da54fa8e79230c6ae889b3a",
+    "observedRecovered": true,
+    "harnessIssue": "Synchronous helper pipe remained open after application restart; original caller was terminated without touching financial services. Independent provider deadline cancelled the original held payment; restarted worker finalized it."
+  },
+  "cancelAfter": {
+    "balances": {
+      "treasury": {
+        "localShannons": "9399200000",
+        "remoteShannons": "600800000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      },
+      "provider": {
+        "localShannons": "600800000",
+        "remoteShannons": "9399200000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      }
+    },
+    "unit": [
+      {
+        "id": "1f3948dc-035f-481c-9f2f-b1ee91df3e40",
+        "sequence": 1,
+        "payment_hash": "0x207e8c015527ce14461f85931a0041bbf215f5156da54fa8e79230c6ae889b3a",
+        "amount_shannons": "200000",
+        "actual_fee_shannons": "0",
+        "state": "failed",
+        "provider_receipt": null,
+        "delivery": null,
+        "usage_evidence": {
+          "id": "review:6f61fc37-202c-4269-82ba-1a05c7838510",
+          "evidence": {
+            "source": "Explicit funded review request"
+          },
+          "connected": true,
+          "observedAt": "2026-12-06T22:27:15.743Z",
+          "activeMilliseconds": 0
+        },
+        "received_at": "2026-12-06T22:27:19.066Z",
+        "outcome_deadline": "2026-12-06T22:30:19.066Z",
+        "decision": null,
+        "sender": {
+          "status": "Failed",
+          "fee": "0x0",
+          "createdAt": "0x1a24d77f640",
+          "updatedAt": "0x1a24d7abdee"
+        },
+        "receiver": {
+          "status": "Cancelled",
+          "hash": "0x207e8c015527ce14461f85931a0041bbf215f5156da54fa8e79230c6ae889b3a",
+          "amount": "200000"
+        }
+      }
+    ],
+    "reserved": "0",
+    "spent": "0"
+  },
+  "manualCancelReviewId": "8f997527-4db2-4407-8ba0-702ee652d0a7",
+  "manualCancelReceived": [
+    {
+      "id": "dbe33617-f3fa-4d49-a1d4-10e78b591898",
+      "sequence": 1,
+      "payment_hash": "0x5322124ab7fa4a15d6ef4225c665206a591e4a99b8b102ae0ea9a209cae61018",
+      "amount_shannons": "200000",
+      "actual_fee_shannons": null,
+      "state": "held",
+      "provider_receipt": {
+        "state": "Received",
+        "amount": "200000",
+        "currency": "Fibd",
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Received",
+          "receivedAt": "2026-12-06T22:38:31.955Z",
+          "tlcExpiries": [
+            "2026-12-17T14:49:30.112Z"
+          ],
+          "pendingCount": 1,
+          "deliveryDigest": null,
+          "outcomeDeadline": "2026-12-06T22:41:31.955Z",
+          "acknowledgedRemovalCount": 0
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0x5322124ab7fa4a15d6ef4225c665206a591e4a99b8b102ae0ea9a209cae61018"
+      },
+      "delivery": null,
+      "usage_evidence": {
+        "id": "review:8f997527-4db2-4407-8ba0-702ee652d0a7",
+        "evidence": {
+          "source": "Explicit funded review request"
+        },
+        "connected": true,
+        "observedAt": "2026-12-06T22:38:28.440Z",
+        "activeMilliseconds": 0
+      },
+      "received_at": "2026-12-06T22:38:31.955Z",
+      "outcome_deadline": "2026-12-06T22:41:31.955Z",
+      "decision": null,
+      "sender": {
+        "status": "Inflight",
+        "fee": "0x0",
+        "createdAt": "0x1a24d823add",
+        "updatedAt": "0x1a24d823add"
+      },
+      "receiver": {
+        "status": "Received",
+        "hash": "0x5322124ab7fa4a15d6ef4225c665206a591e4a99b8b102ae0ea9a209cae61018",
+        "amount": "200000"
+      }
+    }
+  ],
+  "manualCancel": {
+    "before": {
+      "treasury": {
+        "localShannons": "9399200000",
+        "remoteShannons": "600800000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      },
+      "provider": {
+        "localShannons": "600800000",
+        "remoteShannons": "9399200000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      }
+    },
+    "after": {
+      "treasury": {
+        "localShannons": "9399200000",
+        "remoteShannons": "600800000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      },
+      "provider": {
+        "localShannons": "600800000",
+        "remoteShannons": "9399200000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      }
+    },
+    "unit": [
+      {
+        "id": "dbe33617-f3fa-4d49-a1d4-10e78b591898",
+        "sequence": 1,
+        "payment_hash": "0x5322124ab7fa4a15d6ef4225c665206a591e4a99b8b102ae0ea9a209cae61018",
+        "amount_shannons": "200000",
+        "actual_fee_shannons": "0",
+        "state": "failed",
+        "provider_receipt": null,
+        "delivery": null,
+        "usage_evidence": {
+          "id": "review:8f997527-4db2-4407-8ba0-702ee652d0a7",
+          "evidence": {
+            "source": "Explicit funded review request"
+          },
+          "connected": true,
+          "observedAt": "2026-12-06T22:38:28.440Z",
+          "activeMilliseconds": 0
+        },
+        "received_at": "2026-12-06T22:38:31.955Z",
+        "outcome_deadline": "2026-12-06T22:41:31.955Z",
+        "decision": "cancel",
+        "sender": {
+          "status": "Failed",
+          "fee": "0x0",
+          "createdAt": "0x1a24d823add",
+          "updatedAt": "0x1a24d8252d4"
+        },
+        "receiver": {
+          "status": "Cancelled",
+          "hash": "0x5322124ab7fa4a15d6ef4225c665206a591e4a99b8b102ae0ea9a209cae61018",
+          "amount": "200000"
+        }
+      }
+    ],
+    "reserved": "0",
+    "spent": "0"
+  },
+  "cleanRestartReviewId": "9cd8f6af-d69e-42fa-8d2d-6d10611c6e84",
+  "cleanRestartBefore": {
+    "at": "2026-12-06T22:40:29.717Z",
+    "unit": [
+      {
+        "id": "73712881-c701-46fc-9545-2a46060837c4",
+        "sequence": 1,
+        "payment_hash": "0x335edd1f3023788aee011580b56fcf84417f026cb97b66c77d2e52ac58ad6868",
+        "amount_shannons": "200000",
+        "actual_fee_shannons": null,
+        "state": "held",
+        "provider_receipt": {
+          "state": "Received",
+          "amount": "200000",
+          "currency": "Fibd",
+          "evidence": {
+            "source": "Independent provider Fiber get_invoice",
+            "status": "Received",
+            "receivedAt": "2026-12-06T22:40:29.682Z",
+            "tlcExpiries": [
+              "2026-12-19T18:51:27.822Z"
+            ],
+            "pendingCount": 1,
+            "deliveryDigest": null,
+            "outcomeDeadline": "2026-12-06T22:43:29.682Z",
+            "acknowledgedRemovalCount": 0
+          },
+          "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+          "paymentHash": "0x335edd1f3023788aee011580b56fcf84417f026cb97b66c77d2e52ac58ad6868"
+        },
+        "delivery": null,
+        "usage_evidence": {
+          "id": "review:9cd8f6af-d69e-42fa-8d2d-6d10611c6e84",
+          "evidence": {
+            "source": "Explicit funded review request"
+          },
+          "connected": true,
+          "observedAt": "2026-12-06T22:40:26.076Z",
+          "activeMilliseconds": 0
+        },
+        "received_at": "2026-12-06T22:40:29.682Z",
+        "outcome_deadline": "2026-12-06T22:43:29.682Z",
+        "decision": null,
+        "sender": {
+          "status": "Inflight",
+          "fee": "0x0",
+          "createdAt": "0x1a24d8406ab",
+          "updatedAt": "0x1a24d8406ab"
+        },
+        "receiver": {
+          "status": "Received",
+          "hash": "0x335edd1f3023788aee011580b56fcf84417f026cb97b66c77d2e52ac58ad6868",
+          "amount": "200000"
+        }
+      }
+    ],
+    "balances": {
+      "treasury": {
+        "localShannons": "9399200000",
+        "remoteShannons": "600800000",
+        "pending": 1,
+        "retainedAcknowledgedRemovals": 0,
+        "offeredTlcShannons": "0x30d40",
+        "receivedTlcShannons": "0x0"
+      },
+      "provider": {
+        "localShannons": "600800000",
+        "remoteShannons": "9399200000",
+        "pending": 1,
+        "retainedAcknowledgedRemovals": 0,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x30d40"
+      }
+    }
+  },
+  "cleanRestartAfter": {
+    "at": "2026-12-06T22:40:44.877Z",
+    "unit": [
+      {
+        "id": "73712881-c701-46fc-9545-2a46060837c4",
+        "sequence": 1,
+        "payment_hash": "0x335edd1f3023788aee011580b56fcf84417f026cb97b66c77d2e52ac58ad6868",
+        "amount_shannons": "200000",
+        "actual_fee_shannons": "0",
+        "state": "failed",
+        "provider_receipt": null,
+        "delivery": null,
+        "usage_evidence": {
+          "id": "review:9cd8f6af-d69e-42fa-8d2d-6d10611c6e84",
+          "evidence": {
+            "source": "Explicit funded review request"
+          },
+          "connected": true,
+          "observedAt": "2026-12-06T22:40:26.076Z",
+          "activeMilliseconds": 0
+        },
+        "received_at": "2026-12-06T22:40:29.682Z",
+        "outcome_deadline": "2026-12-06T22:43:29.682Z",
+        "decision": "cancel",
+        "sender": {
+          "status": "Failed",
+          "fee": "0x0",
+          "createdAt": "0x1a24d8406ab",
+          "updatedAt": "0x1a24d84409b"
+        },
+        "receiver": {
+          "status": "Cancelled",
+          "hash": "0x335edd1f3023788aee011580b56fcf84417f026cb97b66c77d2e52ac58ad6868",
+          "amount": "200000"
+        }
+      }
+    ],
+    "balances": {
+      "treasury": {
+        "localShannons": "9399200000",
+        "remoteShannons": "600800000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      },
+      "provider": {
+        "localShannons": "600800000",
+        "remoteShannons": "9399200000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      }
+    },
+    "reserved": "0",
+    "spent": "0"
+  },
+  "invoiceExpiryProbe": {
+    "scope": "Unfunded native invoice expiry only; funded product deadline cancellation qualified separately",
+    "paymentHash": "0x991a6093ac4a8419c2603612ab3468ff45ec5e0494be0b8853748586d8ad199e",
+    "createdAt": "2026-12-06T22:42:39.218Z",
+    "amountShannons": "100000",
+    "fundsDispatched": false,
+    "finalStatus": "Expired",
+    "expiredObservedAt": "2026-12-06T22:42:44.315Z",
+    "pendingTlcs": 0
+  },
+  "deadlineOfferId": "dd26b9c9-8b85-4f56-b30a-5dc2dcaff629",
+  "deadlineReviewId": "05c83bb4-c925-469c-bea8-28c3e0484953",
+  "deadlineReceived": [
+    {
+      "id": "8267c442-2b1f-4c1f-acb1-c5499e458965",
+      "sequence": 1,
+      "payment_hash": "0x39654987f13e76b5ad5b362a2e2d59d0b5ad38c0b8582099fa5e332bb5feadae",
+      "amount_shannons": "100000",
+      "actual_fee_shannons": null,
+      "state": "held",
+      "provider_receipt": {
+        "state": "Received",
+        "amount": "100000",
+        "currency": "Fibd",
+        "evidence": {
+          "source": "Independent provider Fiber get_invoice",
+          "status": "Received",
+          "receivedAt": "2026-12-06T22:52:28.986Z",
+          "tlcExpiries": [
+            "2026-12-15T15:03:27.092Z"
+          ],
+          "pendingCount": 1,
+          "deliveryDigest": null,
+          "outcomeDeadline": "2026-12-06T22:52:58.986Z",
+          "acknowledgedRemovalCount": 0
+        },
+        "destination": "02bcbd0e0d811d13363af1e5998f56e74e6aab8a7aa44005e1ce7d696a4d3f10f6",
+        "paymentHash": "0x39654987f13e76b5ad5b362a2e2d59d0b5ad38c0b8582099fa5e332bb5feadae"
+      },
+      "delivery": null,
+      "usage_evidence": {
+        "id": "review:05c83bb4-c925-469c-bea8-28c3e0484953",
+        "evidence": {
+          "source": "Explicit funded review request"
+        },
+        "connected": true,
+        "observedAt": "2026-12-06T22:52:25.997Z",
+        "activeMilliseconds": 0
+      },
+      "received_at": "2026-12-06T22:52:28.986Z",
+      "outcome_deadline": "2026-12-06T22:52:58.986Z",
+      "decision": null,
+      "sender": {
+        "status": "Inflight",
+        "fee": "0x0",
+        "createdAt": "0x1a24d8f0050",
+        "updatedAt": "0x1a24d8f0050"
+      },
+      "receiver": {
+        "status": "Received",
+        "hash": "0x39654987f13e76b5ad5b362a2e2d59d0b5ad38c0b8582099fa5e332bb5feadae",
+        "amount": "100000"
+      }
+    }
+  ],
+  "deadlineCancelled": [
+    {
+      "id": "8267c442-2b1f-4c1f-acb1-c5499e458965",
+      "sequence": 1,
+      "payment_hash": "0x39654987f13e76b5ad5b362a2e2d59d0b5ad38c0b8582099fa5e332bb5feadae",
+      "amount_shannons": "100000",
+      "actual_fee_shannons": "0",
+      "state": "failed",
+      "provider_receipt": null,
+      "delivery": null,
+      "usage_evidence": {
+        "id": "review:05c83bb4-c925-469c-bea8-28c3e0484953",
+        "evidence": {
+          "source": "Explicit funded review request"
+        },
+        "connected": true,
+        "observedAt": "2026-12-06T22:52:25.997Z",
+        "activeMilliseconds": 0
+      },
+      "received_at": "2026-12-06T22:52:28.986Z",
+      "outcome_deadline": "2026-12-06T22:52:58.986Z",
+      "decision": "cancel",
+      "sender": {
+        "status": "Failed",
+        "fee": "0x0",
+        "createdAt": "0x1a24d8f0050",
+        "updatedAt": "0x1a24d8f7e37"
+      },
+      "receiver": {
+        "status": "Cancelled",
+        "hash": "0x39654987f13e76b5ad5b362a2e2d59d0b5ad38c0b8582099fa5e332bb5feadae",
+        "amount": "100000"
+      }
+    }
+  ],
+  "mediaPresentationId": "738e8beb-3e91-4c83-8d26-6f9a68d3cb59",
+  "mediaUi": {
+    "agreementId": "738e8beb-3e91-4c83-8d26-6f9a68d3cb59",
+    "humanParticipantName": true,
+    "controlBounds": [
+      {
+        "label": "",
+        "left": 55,
+        "right": 89,
+        "bottom": 1110.84375,
+        "contained": true
+      },
+      {
+        "label": "",
+        "left": 89,
+        "right": 121,
+        "bottom": 1110.84375,
+        "contained": true
+      },
+      {
+        "label": "",
+        "left": 127,
+        "right": 161,
+        "bottom": 1110.84375,
+        "contained": true
+      },
+      {
+        "label": "",
+        "left": 161,
+        "right": 193,
+        "bottom": 1110.84375,
+        "contained": true
+      },
+      {
+        "label": "",
+        "left": 199,
+        "right": 237,
+        "bottom": 1110.84375,
+        "contained": true
+      },
+      {
+        "label": "",
+        "left": 243,
+        "right": 277,
+        "bottom": 1110.84375,
+        "contained": true
+      },
+      {
+        "label": "",
+        "left": 283,
+        "right": 335,
+        "bottom": 1122.84375,
+        "contained": true
+      }
+    ],
+    "charges": 0,
+    "roomRejoinAfterStop": {
+      "joined": false,
+      "reason": "could not establish signal connection: requested room does not exist"
+    },
+    "tokenGrantScope": {
+      "roomAdmin": false,
+      "roomCreate": false,
+      "lifetimeSeconds": 30
+    },
+    "tokenRetained": false
+  },
+  "finalBalances": {
+    "treasury": {
+      "localShannons": "9399200000",
+      "remoteShannons": "600800000",
+      "pending": 0,
+      "retainedAcknowledgedRemovals": 1,
+      "offeredTlcShannons": "0x0",
+      "receivedTlcShannons": "0x0"
+    },
+    "provider": {
+      "localShannons": "600800000",
+      "remoteShannons": "9399200000",
+      "pending": 0,
+      "retainedAcknowledgedRemovals": 1,
+      "offeredTlcShannons": "0x0",
+      "receivedTlcShannons": "0x0"
+    }
+  },
+  "finalProgramme": {
+    "allocation": "100000000",
+    "reserved": "0",
+    "task_reserved": "0",
+    "spent": "800000"
+  },
+  "finalClaims": [
+    {
+      "id": "17a0aa94-5364-4b78-9336-920ece0abce1",
+      "source_id": "51fb0eef-a1c8-43f4-95e5-9bb5a3421584",
+      "payment_hash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569",
+      "state": "settled",
+      "dispatch_claimed_at": "2026-12-06T22:09:49.605Z"
+    },
+    {
+      "id": "14962c62-0f29-4a25-bb31-17141fc5b5ef",
+      "source_id": "392adbcd-d7d3-4bff-899e-9b84a7d022ca",
+      "payment_hash": "0x171cbc0409f01f7d9b3183ec559786eb8df8aedd1df680d8d79759d9e91f836e",
+      "state": "settled",
+      "dispatch_claimed_at": "2026-12-06T22:22:19.222Z"
+    },
+    {
+      "id": "e8beb0e2-185c-4153-94a3-51cfca115843",
+      "source_id": "c108a1c5-368f-4157-b757-7e855f5574d0",
+      "payment_hash": "0x366f95525766de1c9e0f102a7184c6f69eb35c1801a041a1685c1a8f0ab84e4c",
+      "state": "settled",
+      "dispatch_claimed_at": "2026-12-06T22:22:29.292Z"
+    },
+    {
+      "id": "41e01de2-bdec-42bc-aea1-fde796ba707c",
+      "source_id": "a3d26ced-a422-4fe1-86fa-5d64c779c710",
+      "payment_hash": "0xbfc5e78a7083938b66ea33e140a1b234f733827c3fc46df19c1272e2db9aa473",
+      "state": "settled",
+      "dispatch_claimed_at": "2026-12-06T22:22:37.354Z"
+    },
+    {
+      "id": "0e557fe0-fc93-48d5-ae29-b0ea1b30cf0f",
+      "source_id": "abd0933a-ea1b-4149-8ae2-49e18449090a",
+      "payment_hash": "0x9a1c4ed26659f5c2eafe3b9606ef2ad1dd636b42cd479377b5bab8f3f9582374",
+      "state": "settled",
+      "dispatch_claimed_at": "2026-12-06T22:24:53.283Z"
+    },
+    {
+      "id": "4ed226ed-0ba9-4353-ab6c-071f8c274fd7",
+      "source_id": "c5e356df-2e4b-4126-be59-f0bdb84a0f09",
+      "payment_hash": "0xe53c18f9d99d94a0f86f4d40bf6c9c78046a7e51d3de05542afd01a13cf1decf",
+      "state": "settled",
+      "dispatch_claimed_at": "2026-12-06T22:25:14.363Z"
+    },
+    {
+      "id": "9bb6d198-d932-4932-86fe-db18194198db",
+      "source_id": "c9f87862-7b9d-4ac6-9f3a-771eaf64a92d",
+      "payment_hash": "0x0c4b0351010bfb0bc4f203b63cba38d885ca8cf701ab227ae51623547a438be7",
+      "state": "settled",
+      "dispatch_claimed_at": "2026-12-06T22:25:38.611Z"
+    },
+    {
+      "id": "4f6cc9d9-54ed-4352-a30c-dd6e687a340b",
+      "source_id": "1f3948dc-035f-481c-9f2f-b1ee91df3e40",
+      "payment_hash": "0x207e8c015527ce14461f85931a0041bbf215f5156da54fa8e79230c6ae889b3a",
+      "state": "failed",
+      "dispatch_claimed_at": "2026-12-06T22:27:17.116Z"
+    },
+    {
+      "id": "a1c33569-c869-4f9a-b996-dd4d9cd83247",
+      "source_id": "dbe33617-f3fa-4d49-a1d4-10e78b591898",
+      "payment_hash": "0x5322124ab7fa4a15d6ef4225c665206a591e4a99b8b102ae0ea9a209cae61018",
+      "state": "failed",
+      "dispatch_claimed_at": "2026-12-06T22:38:30.035Z"
+    },
+    {
+      "id": "7b3c4257-470d-43d4-b876-0cc92f5bf2df",
+      "source_id": "73712881-c701-46fc-9545-2a46060837c4",
+      "payment_hash": "0x335edd1f3023788aee011580b56fcf84417f026cb97b66c77d2e52ac58ad6868",
+      "state": "failed",
+      "dispatch_claimed_at": "2026-12-06T22:40:27.748Z"
+    },
+    {
+      "id": "4650e5b3-5fac-40ae-b068-c1ced47c6744",
+      "source_id": "8267c442-2b1f-4c1f-acb1-c5499e458965",
+      "payment_hash": "0x39654987f13e76b5ad5b362a2e2d59d0b5ad38c0b8582099fa5e332bb5feadae",
+      "state": "failed",
+      "dispatch_claimed_at": "2026-12-06T22:52:27.028Z"
+    }
+  ],
+  "nativeTimings": [
+    {
+      "id": "51fb0eef-a1c8-43f4-95e5-9bb5a3421584",
+      "hash": "0x8046b6297aa805a8efc6d66784abe689cc1936a67df9a5c69644cc837f59c569",
+      "state": "settled",
+      "senderStatus": "Success",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 8055,
+      "createdAt": "2026-12-06T22:09:47.861Z",
+      "finalizedAt": "2026-12-06T22:14:27.478Z"
+    },
+    {
+      "id": "392adbcd-d7d3-4bff-899e-9b84a7d022ca",
+      "hash": "0x171cbc0409f01f7d9b3183ec559786eb8df8aedd1df680d8d79759d9e91f836e",
+      "state": "settled",
+      "senderStatus": "Success",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 190,
+      "createdAt": "2026-12-06T22:22:17.102Z",
+      "finalizedAt": "2026-12-06T22:22:21.222Z"
+    },
+    {
+      "id": "c108a1c5-368f-4157-b757-7e855f5574d0",
+      "hash": "0x366f95525766de1c9e0f102a7184c6f69eb35c1801a041a1685c1a8f0ab84e4c",
+      "state": "settled",
+      "senderStatus": "Success",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 179,
+      "createdAt": "2026-12-06T22:22:27.208Z",
+      "finalizedAt": "2026-12-06T22:22:31.320Z"
+    },
+    {
+      "id": "a3d26ced-a422-4fe1-86fa-5d64c779c710",
+      "hash": "0xbfc5e78a7083938b66ea33e140a1b234f733827c3fc46df19c1272e2db9aa473",
+      "state": "settled",
+      "senderStatus": "Success",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 159,
+      "createdAt": "2026-12-06T22:22:35.279Z",
+      "finalizedAt": "2026-12-06T22:22:39.405Z"
+    },
+    {
+      "id": "abd0933a-ea1b-4149-8ae2-49e18449090a",
+      "hash": "0x9a1c4ed26659f5c2eafe3b9606ef2ad1dd636b42cd479377b5bab8f3f9582374",
+      "state": "settled",
+      "senderStatus": "Success",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 154,
+      "createdAt": "2026-12-06T22:24:52.133Z",
+      "finalizedAt": "2026-12-06T22:24:55.246Z"
+    },
+    {
+      "id": "c5e356df-2e4b-4126-be59-f0bdb84a0f09",
+      "hash": "0xe53c18f9d99d94a0f86f4d40bf6c9c78046a7e51d3de05542afd01a13cf1decf",
+      "state": "settled",
+      "senderStatus": "Success",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 160,
+      "createdAt": "2026-12-06T22:25:12.280Z",
+      "finalizedAt": "2026-12-06T22:25:16.398Z"
+    },
+    {
+      "id": "c9f87862-7b9d-4ac6-9f3a-771eaf64a92d",
+      "hash": "0x0c4b0351010bfb0bc4f203b63cba38d885ca8cf701ab227ae51623547a438be7",
+      "state": "settled",
+      "senderStatus": "Success",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 162,
+      "createdAt": "2026-12-06T22:25:36.480Z",
+      "finalizedAt": "2026-12-06T22:25:40.593Z"
+    },
+    {
+      "id": "1f3948dc-035f-481c-9f2f-b1ee91df3e40",
+      "hash": "0x207e8c015527ce14461f85931a0041bbf215f5156da54fa8e79230c6ae889b3a",
+      "state": "failed",
+      "senderStatus": "Failed",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 182190,
+      "createdAt": "2026-12-06T22:27:15.743Z",
+      "finalizedAt": "2026-12-06T22:37:04.960Z"
+    },
+    {
+      "id": "dbe33617-f3fa-4d49-a1d4-10e78b591898",
+      "hash": "0x5322124ab7fa4a15d6ef4225c665206a591e4a99b8b102ae0ea9a209cae61018",
+      "state": "failed",
+      "senderStatus": "Failed",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 6135,
+      "createdAt": "2026-12-06T22:38:28.441Z",
+      "finalizedAt": "2026-12-06T22:38:38.062Z"
+    },
+    {
+      "id": "73712881-c701-46fc-9545-2a46060837c4",
+      "hash": "0x335edd1f3023788aee011580b56fcf84417f026cb97b66c77d2e52ac58ad6868",
+      "state": "failed",
+      "senderStatus": "Failed",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 14832,
+      "createdAt": "2026-12-06T22:40:26.076Z",
+      "finalizedAt": "2026-12-06T22:40:44.594Z"
+    },
+    {
+      "id": "8267c442-2b1f-4c1f-acb1-c5499e458965",
+      "hash": "0x39654987f13e76b5ad5b362a2e2d59d0b5ad38c0b8582099fa5e332bb5feadae",
+      "state": "failed",
+      "senderStatus": "Failed",
+      "feeShannons": "0",
+      "nativeElapsedMilliseconds": 32231,
+      "createdAt": "2026-12-06T22:52:25.998Z",
+      "finalizedAt": "2026-12-06T22:53:01.257Z"
+    }
+  ],
+  "unrelatedUnresolvedTlcs": [
+    {
+      "channelId": "0x63b84fa87598aea874bba5293ed9e515f608dbf2267bee42015c17e0ff2b13a9",
+      "hash": "0xff4b5e6740b18fb1b01e05522a256b07301bdfd6ee060e42713806f15b92154c",
+      "status": {
+        "Outbound": "Committed"
+      }
+    }
+  ],
+  "mediaBoundary": "Disposable automated Chrome participants and synthetic microphone; real LiveKit transport and independently observed presence, not a real human mentoring pilot.",
+  "custodyBoundary": "Community treasury and existing independent team-operated Provider A. Personal account funding, browser receiving, public hosting and mainnet remain unqualified.",
+  "completedAt": "2026-12-06T23:06:51.943Z",
+  "lastErrorResolved": true,
+  "postCheckpointInspection": {
+    "at": "2026-12-06T23:19:14.870Z",
+    "status": {
+      "enabled": true,
+      "recoveryReady": true,
+      "personalFundingReady": false,
+      "maxFeeShannons": "0"
+    },
+    "readiness": {
+      "ready": true,
+      "treasuryReady": true,
+      "reconciliationReady": true,
+      "network": "isolated devnet",
+      "availableShannons": "9399200000",
+      "programmeCommittedShannons": "0",
+      "observedAt": "2026-12-06T23:19:14.738Z"
+    },
+    "financial": {
+      "reserved": "0",
+      "task_reserved": "0",
+      "spent": "800000"
+    },
+    "balance": {
+      "treasury": {
+        "localShannons": "9399200000",
+        "remoteShannons": "600800000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      },
+      "provider": {
+        "localShannons": "600800000",
+        "remoteShannons": "9399200000",
+        "pending": 0,
+        "retainedAcknowledgedRemovals": 1,
+        "offeredTlcShannons": "0x0",
+        "receivedTlcShannons": "0x0"
+      }
+    },
+    "sourceChanges": "Conservative receiver-pending failure gate and retained failure receipts passed six PostgreSQL tests; no historical terminal rows rewritten and no payment qualifier replayed."
+  },
+  "qualifiedSource": {
+    "parentCommit": "63cd82d8238d6d119d10242e8daed2c45b167d8b",
+    "hashBasis": "Normalized Git index bytes; source captured by the checkpoint commit containing this receipt",
+    "files": [
+      {
+        "path": "apps/twillby/package-lock.json",
+        "sha256": "d82de1b728ea9ed64d41866c649112b119fd1b4512a3c4cbb696940290595fc7"
+      },
+      {
+        "path": "apps/twillby/package.json",
+        "sha256": "a993cab690e5755dac27101b79178f79bd1b88d179f706e90e0a53975cc4aeea"
+      },
+      {
+        "path": "apps/twillby/sql/017_commercial_sessions_reviews.sql",
+        "sha256": "b14cb296f166fdd8be79e8f9371a2d51ea871da150f519e327831d69db7440d6"
+      },
+      {
+        "path": "apps/twillby/sql/018_commercial_backing_scope.sql",
+        "sha256": "b74e2b3cee9a176e89a4a7f34a42a022624cfe64ae73b26074fb9d0c4cdb4d01"
+      },
+      {
+        "path": "apps/twillby/sql/019_published_commerce_terms.sql",
+        "sha256": "b7c090f98f6e05da4ec57880f8efb194a62645126dec188ffd761fdb4e2e2fad"
+      },
+      {
+        "path": "apps/twillby/sql/020_commerce_terms_cannot_reopen.sql",
+        "sha256": "7bfa6874dad697d7d72be0db7aa844128b407f4de4679106297126e37ebba2b7"
+      },
+      {
+        "path": "apps/twillby/sql/commerce_provider_001.sql",
+        "sha256": "1aaa0971617030150bce802ec9d5a21d6afe2bcb9098a9dd7f156299b5b10c11"
+      },
+      {
+        "path": "apps/twillby/src/authorized-treasury.ts",
+        "sha256": "6245f89e6c7a3276712fed198b9ba2c43672f9d4867813c4dc53fdc2b908dee4"
+      },
+      {
+        "path": "apps/twillby/src/commerce-engine.ts",
+        "sha256": "7d3cc059c247f59b3896ab50462e0aa98fc28ef82d5963d965be6f8067382428"
+      },
+      {
+        "path": "apps/twillby/src/commerce-provider-client.ts",
+        "sha256": "32ea5f1471d49d1ee824dde97f6abde789ee98d193449c80a718436f4f1921b4"
+      },
+      {
+        "path": "apps/twillby/src/commerce-provider-migration.ts",
+        "sha256": "bd186da65228a4967b973630b1df85cf109e75fc68711974b1cbf56ec27ed817"
+      },
+      {
+        "path": "apps/twillby/src/commerce-routes.ts",
+        "sha256": "73efce6bea2fff3516b99a2d6071e79165a2e4deedc4f3909f11ac2bb331e88e"
+      },
+      {
+        "path": "apps/twillby/src/commerce-worker.ts",
+        "sha256": "3ed66a647ebdcf92c9c2f4d2b3ddd4d92a2f571c954a51583fe0abcff4b7fd96"
+      },
+      {
+        "path": "apps/twillby/src/commerce-workspace.tsx",
+        "sha256": "a626622872a61865fdd91a48b581a9f1622e13e1c6aae4ec30503918af08e2de"
+      },
+      {
+        "path": "apps/twillby/src/commerce.css",
+        "sha256": "86908c0d6cd7da9f920adb8b2bfcc0c4ec29dbd0e0ae8b3c84acb9e32d0c5049"
+      },
+      {
+        "path": "apps/twillby/src/commercial-provider-server.ts",
+        "sha256": "e397200e5df27f7bb18c2131e27e1b06523fd7c283bde32f57383cea6af0500c"
+      },
+      {
+        "path": "apps/twillby/src/commercial-provider-service.ts",
+        "sha256": "f0b5a6152b939335cc1cd6e1786d646820c6cd03d925e0a1cafd13fb53e43068"
+      },
+      {
+        "path": "apps/twillby/src/fiber-tlc-state.test.ts",
+        "sha256": "01fbbb13bf68309a4a983ef8826990fa25c4c10297e2d040e9481b29fe3e8464"
+      },
+      {
+        "path": "apps/twillby/src/fiber-tlc-state.ts",
+        "sha256": "626455a42ee3180b1d2ab4e0cfb28a3aa425617e4137c571aee4550f3b4a80f4"
+      },
+      {
+        "path": "apps/twillby/src/live-session-media.ts",
+        "sha256": "f078135b3a2e9c13db272cc276f8ab2d57f627420c9c1d4f15dd411281df33ee"
+      },
+      {
+        "path": "apps/twillby/src/main.tsx",
+        "sha256": "e9e8a7eaa02ec49b905a8cf498b8ada7b99bcb18210f827181a31a9397a9aa43"
+      },
+      {
+        "path": "apps/twillby/src/native-treasury.test.ts",
+        "sha256": "f4d869bf4cb75f6b5e64ca4360bfcb1b111c67972a2dc26238d1a3c42d94815b"
+      },
+      {
+        "path": "apps/twillby/src/native-treasury.ts",
+        "sha256": "e2246fae9e75c6ed54845407794327158fd5bf5abd9b1904e7991352211e1a50"
+      },
+      {
+        "path": "apps/twillby/src/preimage-vault.test.ts",
+        "sha256": "c0c00e3d7680f690f8babf6eb5d69e5fc3b0a74a6015428f1503e01f80059c1c"
+      },
+      {
+        "path": "apps/twillby/src/preimage-vault.ts",
+        "sha256": "e0d8a9f13b8949b4a3ecac5a508fc345bbec03c56e0c52f0a31f7e8712352dbc"
+      },
+      {
+        "path": "apps/twillby/src/review-policy.ts",
+        "sha256": "6a1e16d95c240b6fca86d2ea0a2eb01dd782cf1063e1b098b5ecc84b8ed53221"
+      },
+      {
+        "path": "apps/twillby/src/server.ts",
+        "sha256": "b8f100c61d95870272126b716a1a0cf838a9a47f1f4f64829b2b750d47b45707"
+      },
+      {
+        "path": "apps/twillby/src/style.css",
+        "sha256": "24c565e459b2988eb65174cb0f91d31ed47a64dc2fac488c85a455df6bcfb818"
+      },
+      {
+        "path": "apps/twillby/src/treasury-gateway-server.ts",
+        "sha256": "48dbb827e324f509baa3d93b52389780732bf287bab6ffef4de4e3f92fcb6bfc"
+      },
+      {
+        "path": "apps/twillby/src/treasury-gateway.ts",
+        "sha256": "038ff4d1d8c192289cdaded05322d7750c9aa6d932ff1e046a76eab68e6c7fca"
+      },
+      {
+        "path": "apps/twillby/src/treasury.ts",
+        "sha256": "1e2b2cf3a01d585dd6045da267aa8f5c5dd396bc7224a06080e47ea21428b386"
+      }
+    ],
+    "validation": {
+      "unitTestsPassed": 39,
+      "commercePostgresTestsPassed": 6,
+      "authorityPostgresTestsPassed": 4,
+      "buildAndTypecheck": "passed",
+      "financialAndAuthRegression": "passed",
+      "postCheckpointReadiness": "passed"
+    }
+  }
+}

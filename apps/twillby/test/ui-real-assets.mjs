@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
 const seed=JSON.parse(fs.readFileSync(process.env.SEED,'utf8')),ui=process.env.UI??'http://127.0.0.1:18967';
-const out='../../docs/evidence/screenshots/assets-real/';fs.mkdirSync(out,{recursive:true});
+const out='../../docs/evidence/screenshots/assets/';fs.mkdirSync(out,{recursive:true});
 const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const login=async(e,vp)=>{const p=await (await b.newContext({viewport:vp,reducedMotion:'reduce'})).newPage();await p.goto(ui+'/');const st=await p.evaluate(async([e,x])=>(await fetch('/api/auth/sign-in/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:x})})).status,[e,seed.password]);if(st!==200)throw new Error('login '+st);return p;};
 let failed=0;const check=async(name,fn)=>{try{await fn();console.log('PASS',name);}catch(e){failed++;console.log('FAIL',name,String(e.message).split('\n')[0]);}};

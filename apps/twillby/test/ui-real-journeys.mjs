@@ -1,10 +1,10 @@
-// Real-backend walkthrough of the combined CKB + SUSD review stack. Screenshots to docs/evidence/screenshots/journeys-real/.
+// Real-backend walkthrough of the combined CKB + SUSD review stack. Screenshots to docs/evidence/screenshots/journeys/.
 // SEED=<founder-review-scenarios.json> LINKS=<combined-review-links.json> OPERATOR=<platform-operator.private.json> UI=http://127.0.0.1:18967
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
 const seed=JSON.parse(fs.readFileSync(process.env.SEED,'utf8')),links=JSON.parse(fs.readFileSync(process.env.LINKS,'utf8'));
 const op=process.env.OPERATOR?JSON.parse(fs.readFileSync(process.env.OPERATOR,'utf8')):null;
-const ui=process.env.UI??'http://127.0.0.1:18967',out='../../docs/evidence/screenshots/journeys-real/';fs.mkdirSync(out,{recursive:true});
+const ui=process.env.UI??'http://127.0.0.1:18967',out='../../docs/evidence/screenshots/journeys/';fs.mkdirSync(out,{recursive:true});
 const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const login=async(email,password,vp)=>{const p=await (await b.newContext({viewport:vp,reducedMotion:'reduce'})).newPage();p.setDefaultTimeout(20000);await p.goto(ui+'/');const st=await p.evaluate(async([e,x])=>(await fetch('/api/auth/sign-in/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:x})})).status,[email,password]);if(st!==200)throw new Error('login '+st);return p;};
 let failed=0;const R={};
@@ -25,5 +25,5 @@ await step('customer home (payment wording)',async()=>{await C.goto(ui+'/app');a
 const E=await login(seed.expertEmail,seed.password,D);
 await step('expert desk (CKB provider)',async()=>{await E.goto(ui+'/app/provider');await E.waitForTimeout(2500);await E.screenshot({path:out+'p1-desk-ckb.png',fullPage:true});});
 if(links.providerEmail){const P=await login(links.providerEmail,seed.password,D);await step('SUSD provider desk',async()=>{await P.goto(ui+'/app/provider');await P.waitForTimeout(2500);const t=await text(P);await P.screenshot({path:out+'p2-desk-susd.png',fullPage:true});return (t.match(/Receiving.{0,200}/)||[''])[0];});}
-if(op)await step('operator overview',async()=>{const O=await login(op.email,op.password,D);await O.goto(ui+'/app/operator');await O.waitForTimeout(3000);const t=await text(O);await O.screenshot({path:out+'o1-operator.png',fullPage:true});if(!/SUSD/.test(t))throw new Error('no SUSD in operator view');return (t.match(/committed in [A-Z]+/g)||[]).join(',');});
+if(op)await step('operator overview',async()=>{const O=await login(op.email,op.password,D);await O.goto(ui+'/app/operator');await O.waitForTimeout(3000);const t=await text(O);await O.screenshot({path:out+'o1-console.png',fullPage:true});if(!/SUSD/.test(t))throw new Error('no SUSD in operator view');return (t.match(/committed in [A-Z]+/g)||[]).join(',');});
 await b.close();console.log(failed?'FAILED '+failed:'ALL PASS');

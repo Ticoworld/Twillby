@@ -2,7 +2,7 @@
 // SEED=... LINKS=... node test/ui-real-session.mjs (spends one bounded test unit)
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
-const seed=JSON.parse(fs.readFileSync('../../.runtime/founder-review-scenarios.json','utf8')),L=JSON.parse(fs.readFileSync('../../.runtime/combined-review-links.json','utf8')),ui='http://127.0.0.1:18967',o='../../docs/evidence/screenshots/journeys-real/';
+const seed=JSON.parse(fs.readFileSync('../../.runtime/founder-review-scenarios.json','utf8')),L=JSON.parse(fs.readFileSync('../../.runtime/combined-review-links.json','utf8')),ui='http://127.0.0.1:18967',o='../../docs/evidence/screenshots/journeys/';
 const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
 const login=async(e,vp)=>{const p=await (await b.newContext({viewport:vp,reducedMotion:'reduce',permissions:['microphone','camera']})).newPage();p.setDefaultTimeout(25000);await p.goto(ui+'/');await p.evaluate(async([e,x])=>fetch('/api/auth/sign-in/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:x})}),[e,seed.password]);return p;};
 const txt=async(p,n=700)=>(await p.locator('body').innerText()).replace(/\s+/g,' ').slice(0,n);
