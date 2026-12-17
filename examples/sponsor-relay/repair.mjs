@@ -118,6 +118,24 @@ const SCOPE = ['North finishes at 12 (old snapshot and catalog update ignored)',
 const LOCS = [{id: 'north', name: 'North', truth: 12}, {id: 'south', name: 'South', truth: 25}];
 const chip = (group, value, label, on, type = 'checkbox') => `<label class="rl-opt"><input type="${type}" ${type === 'radio' ? 'name="revision"' : ''} data-g="${group}" value="${value}"${on ? ' checked' : ''}><span>${label}</span></label>`;
 
+// Plain wording for the page only; the recorded evidence keeps the original check names.
+const PLAIN = {
+  [SCOPE[0]]: 'North shows 12: late and non-stock messages are ignored',
+  [SCOPE[1]]: 'South shows 25: it is not mistaken for North',
+  [SCOPE[2]]: 'Still correct when deliveries arrive out of order',
+  [SCOPE[3]]: 'Sending everything again changes nothing',
+  [SCOPE[4]]: 'Each shop and warehouse is tracked separately',
+};
+const flowCss = `.rl-track{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;list-style:none;margin:18px 0;padding:0}
+.rl-track li{padding:10px 12px;border-radius:14px;background:#fff;border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--mute)}
+.rl-track li.now{border:2px solid var(--ink);color:var(--ink)}.rl-track li.done{background:var(--okbg);border-color:transparent;color:var(--ok)}
+.rl-flow{max-width:760px;margin:16px auto 0;display:grid;gap:14px}.rl-flow .rl-card{margin:0}
+.rl-flow .rl-card.now{border:2px solid var(--ink)}
+.rl-flow button,.rl-flow .rl-go{width:100%}
+.rl-flow button.quiet{background:#fff;color:var(--ink);border:1.5px solid #c9c2b0}
+.rl-flow details{margin-top:12px}.rl-flow summary{cursor:pointer;font-weight:600;color:var(--mute)}
+@media (max-width:560px){.rl-track{grid-template-columns:1fr}}`;
+
 function shownPolicy(raw) {
   try {
     const p = JSON.parse(raw);
@@ -137,8 +155,14 @@ export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result
   const pill = review === 'settled' ? ['good', 'Fixed, verified and paid'] : fixed ? ['good', 'Fix verified'] : ['bad', 'Shoppers see the wrong stock'];
   const has = (g, v) => policy[g].includes(v);
   const status = statusLines(outcome, review);
-  const checks = result ? result.checks.map(c => `<li class="${c.passed ? 'ok' : 'bad'}"><span class="ic" aria-hidden="true">${c.passed ? '✓' : '✕'}</span><span><strong>${c.passed ? 'Pass' : 'Fail'}</strong> · ${esc(c.name)}</span></li>`).join('')
-    : SCOPE.map(n => `<li><span class="ic" aria-hidden="true">○</span><span>${esc(n)}</span></li>`).join('');
+  const checks = result ? result.checks.map(c => `<li class="${c.passed ? 'ok' : 'bad'}"><span class="ic" aria-hidden="true">${c.passed ? '✓' : '✕'}</span><span><strong>${c.passed ? 'Pass' : 'Fail'}</strong> · ${esc(PLAIN[c.name] ?? c.name)}</span></li>`).join('')
+    : SCOPE.map(n => `<li><span class="ic" aria-hidden="true">○</span><span>${esc(PLAIN[n])}</span></li>`).join('');
+  // 1 ask the expert, 2 apply their fix, 3 verified; only the current step gets a primary button.
+  const stage = outcome || review === 'settled' ? 3 : progress?.accepted || result ? 2 : 1;
+  const track = ['Ask the expert', 'Apply their fix', 'Relay verifies and pays'].map((label, i) => {
+    const state = stage === 3 ? 'done' : i + 1 < stage ? 'done' : i + 1 === stage ? 'now' : '';
+    return `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}>${state === 'done' ? '✓' : i + 1 + '.'} ${label}</li>`;
+  }).join('');
   const verdict = historicalOnly ? ['good', 'Relay verified the repair earlier in this case. The original configuration and check details are unavailable.'] : restored ? ['good', 'Showing the configuration and check results from the verified replay.'] : !result ? ['', 'Not run yet. Replay and verify to see where you stand.'] : result.passed ? ['good', 'Relay verified the repair.'] : ['bad', 'Not ready: ' + result.checks.filter(c => !c.passed).length + ' of ' + result.checks.length + ' checks fail.'];
   const policyJs = `var cfg=document.getElementById('config'),bd=document.getElementById('builder');bd.hidden=false;
 function read(){var p={inventoryKey:[],receiptKey:[],eventTypes:[],revision:'arrival'};bd.querySelectorAll('input[type=checkbox]:checked').forEach(function(i){p[i.dataset.g].push(i.value)});var r=bd.querySelector('input[type=radio]:checked');if(r)p.revision=r.value;return p}
@@ -148,29 +172,34 @@ function live(p){relayPreview(p);var e=document.querySelector('[data-live]');if(
 bd.addEventListener('change',function(){var p=read();cfg.value=JSON.stringify(p,null,2);if(ok(p))live(p)});
 cfg.addEventListener('input',function(){try{var p=JSON.parse(cfg.value);if(ok(p)){apply(p);live(p)}}catch(e){}});`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Inventory cutover | Relay sandbox</title><style>${pageCss}${theatreCss}</style>
+<title>Inventory cutover | Relay sandbox</title><style>${pageCss}${theatreCss}${flowCss}</style>
 <body><div class="rl"><div class="rl-top"><span class="rl-mark">${markSvg}Relay</span><span class="rl-store">Ridge Outfitters</span><span class="rl-pill ${pill[0]}">${pill[1]}</span></div>
 <p class="rl-kick">Repair a multi-warehouse inventory cutover</p><h1>Inventory sync broke after the warehouse cutover</h1>
-${historicalOnly ? '' : `<p class="rl-impact" data-live>${esc(impact(LOCS, steps[steps.length - 1].shelf, 'pairs of BOOT-41'))}</p>
-${theatre({locs: LOCS, steps, rows: baseline, unit: 'pairs of BOOT-41', nonce, kind: 'repair', policyJs: nonce ? policyJs : ''})}`}
-<div class="rl-lane"><div>${historicalOnly ? '' : `<form class="rl-card" action="/repair" method="post"><h2><span class="rl-n">1</span>Fix it yourself</h2>
-<p class="rl-sub">Choose how Relay reads deliveries. The storefront above changes as you choose.</p>
+<p class="rl-sub">Two warehouses now sell the same product, so this is a harder case than the sandbox. Relay pays an expert, and only if their fix passes. You pay nothing.</p>
+<ol class="rl-track">${track}</ol>
+${historicalOnly ? '' : `<p class="rl-impact" data-live>${esc(impact(LOCS, steps[steps.length - 1].shelf, 'pairs of BOOT-41'))}</p>`}
+<div class="rl-flow">
+<section class="rl-card${stage === 1 ? ' now' : ''}"><h2><span class="rl-n">1</span>Ask the expert</h2>
+<p class="rl-sub">${stage === 1 ? 'Press the button, request the review in Twillby, then come back here.' : 'Your expert’s answer is waiting in Twillby. Copy the configuration they send.'}</p>
+<form action="/help" method="post"><button class="${stage === 1 ? 'hot' : 'quiet'}">${stage === 1 ? 'Ask an expert, paid by Relay' : 'Open my review in Twillby'}</button></form></section>
+${historicalOnly ? '' : `<form class="rl-card${stage === 2 ? ' now' : ''}" action="/repair" method="post"><h2><span class="rl-n">2</span>Apply their fix</h2>
+<p class="rl-sub">Replace the broken configuration below with your expert’s, then verify.</p>
 ${notice && !result ? `<p class="rl-err" role="status">${esc(notice)}</p>` : ''}
+<div class="rl-json"><label for="config">Configuration</label>
+<textarea id="config" name="configuration" maxlength="1200" spellcheck="false" required>${esc(raw)}</textarea></div>
+<button class="rl-go${stage === 2 ? '' : ' quiet'}">Replay and verify</button>
+<details><summary>Or build the fix yourself</summary>
 <div id="builder" hidden>
 <fieldset class="rl-group"><legend>Keep one stock record for each</legend><div class="rl-opts">${chip('inventoryKey', 'shop', 'Shop', has('inventoryKey', 'shop'))}${chip('inventoryKey', 'warehouse', 'Warehouse', has('inventoryKey', 'warehouse'))}${chip('inventoryKey', 'sku', 'Product', has('inventoryKey', 'sku'))}</div></fieldset>
 <fieldset class="rl-group"><legend>A delivery is a repeat when these match</legend><div class="rl-opts">${chip('receiptKey', 'shop', 'Shop', has('receiptKey', 'shop'))}${chip('receiptKey', 'warehouse', 'Warehouse', has('receiptKey', 'warehouse'))}${chip('receiptKey', 'id', 'Delivery number', has('receiptKey', 'id'))}${chip('receiptKey', 'sku', 'Product', has('receiptKey', 'sku'))}</div></fieldset>
 <fieldset class="rl-group"><legend>Accept</legend><div class="rl-opts">${chip('eventTypes', 'inventory.snapshot', 'Stock snapshots', has('eventTypes', 'inventory.snapshot'))}${chip('eventTypes', 'catalog.updated', 'Catalog changes', has('eventTypes', 'catalog.updated'))}</div></fieldset>
-<fieldset class="rl-group"><legend>Apply a delivery</legend><div class="rl-opts">${chip('revision', 'arrival', 'In the order it arrives', policy.revision === 'arrival', 'radio')}${chip('revision', 'increasing', 'Only if it is newer', policy.revision === 'increasing', 'radio')}</div></fieldset></div>
-<div class="rl-json"><label for="config">Consumer configuration (JSON)</label>
-<textarea id="config" name="configuration" maxlength="1200" spellcheck="false" required>${esc(raw)}</textarea><small>Paste a configuration from your expert here, or build one above. Relay also replays out-of-order and repeated deliveries before it verifies.</small></div>
-<button class="rl-go">Replay and verify</button></form>`}</div>
-<div><section class="rl-card"><h2><span class="rl-n">2</span>Or bring in an expert</h2>
-<p class="rl-sub">An independent expert traces the deliveries, sends a configuration patch and a checklist. Relay pays. You pay nothing and need no wallet.</p>
-<form action="/help" method="post"><button class="hot">Open sponsored expert help in Twillby</button></form>
+<fieldset class="rl-group"><legend>Apply a delivery</legend><div class="rl-opts">${chip('revision', 'arrival', 'In the order it arrives', policy.revision === 'arrival', 'radio')}${chip('revision', 'increasing', 'Only if it is newer', policy.revision === 'increasing', 'radio')}</div></fieldset></div></details></form>`}
+<section class="rl-card${stage === 3 ? ' now' : ''}"><h2><span class="rl-n">3</span>Relay verifies and pays</h2>
+<p class="rl-verdict ${verdict[0]}" role="status">${esc(verdict[1])}</p>${notice && result ? `<p class="rl-note">${esc(notice)}</p>` : ''}
+${historicalOnly ? '' : `<ul class="rl-checks">${checks}</ul>`}
 <div class="rl-st" aria-live="polite"><p id="rv">${status.verified}</p><p id="rp">${status.paid}</p><p id="rx">${expenditure ? esc("Reconciled sponsor expenditure: " + expenditure) : ""}</p></div>
-<p class="rl-note"><span id="rs">${live ? 'This page checks automatically.' : ''}</span> <a href="/repair">Refresh review status</a>${receipt ? ' · <a href="/receipt" download>Download outcome receipt (JSON)</a>' : ''}</p></section>
-<section class="rl-card"><h2><span class="rl-n">3</span>What Relay checks</h2>
-${historicalOnly ? '' : `<ul class="rl-checks">${checks}</ul>`}<p class="rl-verdict ${verdict[0]}" role="status">${esc(verdict[1])}</p>${notice && result ? `<p class="rl-note">${esc(notice)}</p>` : ''}</section></div></div>
+<p class="rl-note"><span id="rs">${live ? 'This page checks automatically.' : ''}</span> <a href="/repair">Refresh review status</a>${receipt ? ' · <a href="/receipt" download>Download outcome receipt (JSON)</a>' : ''}</p></section></div>
+${historicalOnly ? '' : theatre({locs: LOCS, steps, rows: baseline, unit: 'pairs of BOOT-41', nonce, kind: 'repair', policyJs: nonce ? policyJs : ''})}
 <p class="rl-foot"><a href="/">Back to the Relay sandbox</a></p></div>
 ${nonce ? `<script nonce="${nonce}">${pollScript}</script>` : ''}
 </body></html>`;
