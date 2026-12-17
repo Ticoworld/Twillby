@@ -1,6 +1,8 @@
 # Twillby current state
 
-Observed 16 December 2026 in Africa/Lagos. See [audit and acceptance results](TW-WO-026-AUDIT.md) and [the previous release record](CURRENT_STATE_THROUGH_WO013A.md).
+On 17 December, the main site recorded a Relay-verified review, metered live payments, enforcement of the time cap, and a successful reconnect. See the [testing guide](../TESTING_GUIDE.md) for the current judge path and the [limitations](../KNOWN_LIMITATIONS.md) for what still needs verification.
+
+The deployment and qualification snapshot below was observed on 16 December 2026 in Africa/Lagos. See [audit and acceptance results](TW-WO-026-AUDIT.md) and [the previous release record](CURRENT_STATE_THROUGH_WO013A.md).
 
 | Surface | Observed state | Source identity |
 | --- | --- | --- |
