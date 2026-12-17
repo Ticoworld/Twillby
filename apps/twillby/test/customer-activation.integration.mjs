@@ -64,6 +64,29 @@ async function observeReview(f,id,done){
  }
  throw Error('The original review payment is still pending');
 }
+test('a review cancelled before delivery, with nothing paid, frees the case for one new review',{skip},async()=>{
+ const f=await commerceFixture('review','isolated-devnet',{authority:'product_verifier',rate:'100',capacity:'1000'});
+ try{
+  await define(f);
+  const integration=await createSponsorIntegration(f.pool,f.organizer,f.programme,{name:'Retry after cancel',spendingLimit:'600',offers:[{offerId:f.offer}]});
+  const first=await issueSponsoredSession(f.pool,integration.secret,{requestKey:randomUUID(),subject:randomUUID(),issue:'Repair inventory replay.'});
+  const scope=await getSponsoredAccess(f.pool,(await exchangeSponsoredCode(f.pool,first.code)).token);
+  const guest={...f,member:scope.userId},cap='105';
+  const agreement=await authorize(guest,f.offer,cap,{blockerId:scope.blockerId});
+  const unit=await start(guest,agreement,reviewInput);
+  await observeReview(guest,agreement.id,u=>u.state==='held');
+  await decideReview(f.pool,scope.userId,unit.id,'cancel',f.queue);
+  const ended=await observeReview(guest,agreement.id,u=>u.state==='failed');
+  assert.equal(ended.spent_shannons,'0');
+  const again=await authorize(guest,f.offer,cap,{blockerId:scope.blockerId});
+  assert.notEqual(again.id,agreement.id);
+  await assert.rejects(authorize(guest,f.offer,cap,{blockerId:scope.blockerId}),/already exists for this case/);
+ }finally{
+  await f.pool.query('DELETE FROM product_verified_reviews WHERE case_id IN (SELECT c.id FROM sponsor_activation_cases c JOIN sponsor_integrations i ON i.id=c.integration_id WHERE i.programme_id=$1)',[f.programme]);
+  await f.cleanup();
+ }
+});
+
 for(const outcome of ['settle','cancel']){
  test('product verification review '+outcome+' reconciles once', {skip}, async()=>{
   const nativeRoute=qualifyNative?await nativeReviewRoute():undefined;

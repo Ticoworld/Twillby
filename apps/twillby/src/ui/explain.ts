@@ -17,6 +17,7 @@ const EXPLAIN: Record<string, string> = {
   'Customer allowance cannot be adjusted': 'Change funding while it is active, or renew expired funding after any pending help finishes.',
   'Sponsor credential unavailable': 'That product key is not valid.',
   'Testnet grant programme limit exceeded': 'Shared testnet funding supports one campaign. To run another, connect your own funded account.',
+  'Product review or milestone already exists for this case': 'This case has already used its review. Choose another kind of help.',
   'Invitation invalid or used': 'This invitation is not valid any more. Ask your sponsor for a new one.',
 };
 export function explain(message: string, fallback = 'We couldn’t complete that. Try again.') {
