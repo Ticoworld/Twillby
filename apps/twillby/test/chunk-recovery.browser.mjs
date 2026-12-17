@@ -1,7 +1,7 @@
 // Run against the production bundle after npm run build.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {existsSync} from 'node:fs';
+import {existsSync, statSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {preview} from 'vite';
 
@@ -15,6 +15,22 @@ test('a stale chunk reloads once and a persistent failure shows Reload', async (
   try {
     const browser = await chromium.launch({executablePath});
     try {
+      const sponsored = await browser.newContext({serviceWorkers: 'block'});
+      try {
+        const page = await sponsored.newPage();
+        const scripts = new Set();
+        page.on('response', response => {
+          const path = new URL(response.url()).pathname;
+          if (response.ok() && path.startsWith('/assets/') && path.endsWith('.js')) scripts.add(path);
+        });
+        await page.goto('http://127.0.0.1:5293/app/sponsored?tour=sponsored');
+        await page.getByRole('heading', {name: 'Stock sync overwrites newer inventory'}).first().waitFor();
+        const bytes = [...scripts].reduce((sum, path) => sum + statSync('dist' + path).size, 0);
+        assert.ok(bytes < 400_000, 'initial sponsored JavaScript stayed below 400 kB: ' + bytes);
+        assert.ok([...scripts].every(path => !path.startsWith('/assets/app-')));
+      } finally {
+        await sponsored.close();
+      }
       for (const persistent of [false, true]) {
         const context = await browser.newContext({serviceWorkers: 'block'});
         try {

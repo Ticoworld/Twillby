@@ -10,7 +10,7 @@ import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
 import {isPlannerChallenge,plannerReturn,verifyPlannerRequest,type PlannerConfig} from './planner-return.js';
-import {activationAccess,activationId,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,replaceActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration} from './customer-activation.js';
+import {activationAccess,activationId,addCustomerAllowanceOffer,adjustCustomerAllowance,createSponsorIntegration,issueActivationInvite,replaceActivationInvite,revokeActivationInvite,revokeCustomerAllowance,revokeSponsorIntegration,rotateSponsorIntegration} from './customer-activation.js';
 import {activationMetrics,createBlocker,defineMilestone,linkActivationAgreement,programmeBlockers,recordActivationOutcome} from './activation-outcomes.js';
 type UserRequest=Request&{userId?:string};
 type Configuration={verificationReviewEnabled?:boolean;publicPreview?:boolean;network?:'isolated-devnet'|'pudge-testnet';transports?:ApprovedProviderTransport[];queue:()=>CommerceQueue|undefined;capacity:(offerId:string)=>ReturnType<TreasuryAdapter['capacity']>;programmeCapacity?:(programmeId:string)=>ReturnType<TreasuryAdapter['capacity']>;fee:string;qualificationRelay?:{physicalAccountId:string;feeUnits:string};provider:(row:{endpoint:string;destination:string;network:string})=>CommercialProviderClient;ownerEndpoints?:string[];browserOwnerEndpoint?:string;browserWalletOrigin?:string;decoder?:TreasuryAdapter;origin?:string;genesis?:string;personalStop?:(agreement:any)=>Promise<void>};
@@ -122,6 +122,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  }));
  router.post('/activation/invitations/:id/revoke',route(async(req,res,user)=>res.json(await revokeActivationInvite(pool,user,String(req.params.id)))));
  router.post('/activation/allowances/:id/revoke',route(async(req,res,user)=>res.json(await revokeCustomerAllowance(pool,user,String(req.params.id),queue()))));
+ router.post('/activation/allowances/:id/offers',route(async(req,res,user)=>res.json(await addCustomerAllowanceOffer(pool,user,String(req.params.id),req.body))));
  router.post('/activation/allowances/:id/adjustments',route(async(req,res,user)=>res.json(await adjustCustomerAllowance(pool,user,String(req.params.id),req.body))));
  router.get('/programmes/:id/activation/blockers',route(async(req,res,user)=>res.json(await programmeBlockers(pool,user,String(req.params.id)))));
  router.post('/programmes/:id/activation/blockers',route(async(req,res,user)=>res.status(201).json(await createBlocker(pool,user,String(req.params.id),req.body))));

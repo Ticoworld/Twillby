@@ -15,10 +15,7 @@ import {TourBar} from './tour.js';
 import {AssetScope} from './assets.js';
 import {OP_NAV, Operator, opTab, useOperatorAccess} from './operator.js';
 import {ORG_NAV, Organizer, Provider, orgTab} from './workspaces.js';
-const Sponsored = lazy(() => import('./sponsored.js'));
 const Evidence = lazy(() => import('./evidence.js'));
-import './ui.css';
-import './tailwind.css';
 
 const NAV = [['Home', '/app', 'home'], ['Find help', '/app/explore', 'explore'], ['Sponsors', '/app/communities', 'people'], ['Funds', '/app/wallet', 'money']] as const;
 
@@ -26,12 +23,10 @@ export default function Twillby({fixture, tour}: {fixture?: string; tour?: boole
   const [member, setMember] = useState<Member | null | undefined>();
   const [path, setPath] = useState(location.pathname.replace(/\/$/, '') || '/');
   useTheme();
-  const scoped = path === '/app/sponsored';
   // Public product evidence: registration-free, reads no API. `/?evidence` works on every deployment; `/app/evidence` once the server lists it.
   const evidence = path === '/app/evidence' || (path === '/' && new URLSearchParams(location.search).has('evidence'));
-  useEffect(() => { if (!scoped && !evidence) api<Member>('/me').then(setMember).catch(() => setMember(null)); }, [scoped, evidence]);
+  useEffect(() => { if (!evidence) api<Member>('/me').then(setMember).catch(() => setMember(null)); }, [evidence]);
   if (evidence) return <Suspense fallback={<div className="boot" role="status" aria-label="Opening the evidence"><Mark size={54} animate /></div>}><Evidence /></Suspense>;
-  if (scoped) return <Suspense fallback={<div className="boot" role="status" aria-label="Opening your help"><Mark size={54} animate /></div>}><Sponsored fixture={fixture} tour={tour} /></Suspense>;
   const bar = tour ? <TourBar /> : fixture ? <div className="fixture-bar" role="note">FIXTURE DATA · NOT REAL FUNDS · {fixture}</div> : null;
   if (member === undefined) return <>{bar}<div className="boot" role="status" aria-label="Opening Twillby"><Mark size={54} animate /></div></>;
   if (!member) return <>{bar}<Landing path={path} onAuth={m => { setMember(m); if (location.pathname === '/') history.replaceState(null, '', '/app'); }} /></>;

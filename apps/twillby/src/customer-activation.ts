@@ -620,6 +620,34 @@ export function adjustCustomerAllowance(pool:Pool,user:string,id:string,input:an
  });
 }
 
+/** Adds a service the business approved later to a customer's existing funding. The service shares the customer's
+ * remaining amount and expiry, and later top-ups and renewals cover it like the services in the original invitation. */
+export function addCustomerAllowanceOffer(pool:Pool,user:string,id:string,input:any){
+ id=activationId(id);
+ const offerId=activationId(input?.offerId);
+ return activationTransaction(pool,async client=>{
+  const allowance=(await client.query('SELECT * FROM customer_allowances WHERE id=$1 FOR UPDATE',[id])).rows[0];
+  if(!allowance)throw Error('Customer allowance unavailable');
+  await organizer(client,user,allowance.programme_id);
+  const campaign=(await client.query('SELECT status FROM programmes WHERE id=$1',[allowance.programme_id])).rows[0];
+  if(campaign?.status!=='published'||allowance.revoked_at||+allowance.expires_at<=Date.now())throw Error('Customer allowance cannot be adjusted');
+  if((await client.query(`SELECT 1 FROM sponsor_activation_cases c JOIN incentive_participants p ON p.case_id=c.id
+    WHERE c.invitation_id=$1`,[allowance.invitation_id])).rowCount)throw Error('Customer allowance cannot be adjusted');
+  const offer=(await client.query(`SELECT o.id FROM commerce_offers o JOIN commerce_provider_profiles pr ON pr.id=o.profile_id
+    WHERE o.id=$1 AND o.programme_id=$2 AND o.state='published' AND pr.enabled AND o.host_id<>$3`,
+    [offerId,allowance.programme_id,allowance.member_id])).rows[0];
+  if(!offer)throw Error('Activation offers unavailable');
+  const existing=(await client.query(`SELECT id FROM commerce_sponsorships WHERE allowance_id=$1 AND offer_id=$2
+    AND expires_at=$3 AND revoked_at IS NULL`,[id,offerId,allowance.expires_at])).rows[0];
+  if(existing)return {allowanceId:id,offerId,sponsorshipId:existing.id,added:false};
+  await client.query('INSERT INTO activation_invitation_offers(invitation_id,offer_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[allowance.invitation_id,offerId]);
+  const sponsorshipId=randomUUID();
+  await client.query(`INSERT INTO commerce_sponsorships(id,offer_id,member_id,spending_limit,expires_at,allowance_id)
+    VALUES($1,$2,$3,$4,$5,$6)`,[sponsorshipId,offerId,allowance.member_id,allowance.spending_limit,allowance.expires_at,id]);
+  return {allowanceId:id,offerId,sponsorshipId,added:true};
+ });
+}
+
 export async function activationAccess(pool:Pool,user:string,programme:string){
  const p=(await pool.query(`SELECT p.status,p.settlement_asset_id,m.role,ms.id AS milestone_id,ms.definition AS milestone_definition
    FROM programmes p JOIN memberships m ON m.community_id=p.community_id
