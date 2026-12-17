@@ -4,7 +4,7 @@ These steps were checked on the main site on 17 December 2026. The main Relay tr
 
 ## Public Relay trial and verified review
 
-Allow about 5â€"10 minutes of active testing. Review turnaround depends on expert availability. A sponsored guide remains available when no expert is online.
+Allow about 5—10 minutes of active testing. Review turnaround depends on expert availability. A sponsored guide remains available when no expert is online.
 
 1. Open [Relay](https://twillby-relay.getmatterkeep.com/) and run the inventory replay. The storefront stock should disagree with the warehouse stock.
 2. Select **Start the free sponsored trial**. The public trial needs no invitation code, Twillby account, or wallet. Places are limited. Reopening it on the same internet connection shows **You already have a trial** and **Continue your trial**. When all places are used, it shows **All trial places are taken**. Neither state charges the customer.
@@ -14,9 +14,9 @@ Allow about 5â€"10 minutes of active testing. Review turnaround depends on ex
 
 ## Password reset
 
-1. On the sign-in form, click **Forgot password?**, enter the personâ€™s email and click **Request reset link**.
+1. On the sign-in form, click **Forgot password?**, enter the person’s email and click **Request reset link**.
 2. The person sees **Request sent**. No automatic email is sent.
-3. In **Operator â†' Password resets**, open the request and copy its one-time link. Send it to the person through your normal private channel.
+3. In **Operator → Password resets**, open the request and copy its one-time link. Send it to the person through your normal private channel.
 4. The person opens the link, chooses a new password and saves it. The link works once and expires after one hour. Other sessions are signed out.
 
 ## Expert
@@ -40,9 +40,9 @@ Use the business account from the access pack the team provides. Allow about fiv
 ## Sample tour and additional journeys
 
 1. Start the Business, Expert or Customer path from the [sample tour](https://twillby.getmatterkeep.com/app/sponsored?tour=sponsored). The banner identifies made-up data and no real funds.
-2. For a coordinated live session, confirm the service is approved, then have the customer and expert join in separate profiles. Billing runs only while both are connected and the expertâ€™s mic or camera is on. To test a drop, close the customer tab and reopen it within 90 seconds, then press Rejoin. Nothing is charged while the customer is away. Check the time cap and end the session.
+2. For a coordinated live session, confirm the service is approved, then have the customer and expert join in separate profiles. Billing runs only while both are connected and the expert’s mic or camera is on. To test a drop, close the customer tab and reopen it within 90 seconds, then press Rejoin. Nothing is charged while the customer is away. Check the time cap and end the session.
 3. For a benefit or Webhook Delivery Inspector checkout, use the campaign or checkout link in the access pack if the team has prepared one. The Inspector's **Open with Twillby sponsorship** button needs an open sponsored help session. Without one, Twillby says **Start from the business that sponsors you**. Check who pays before approving, then follow the return path.
-4. If you want to exercise cancellation or expiry, coordinate a separate test case with the team. Record the displayed deadline, charge and whether the sponsorâ€™s hold was released.
+4. If you want to exercise cancellation or expiry, coordinate a separate test case with the team. Record the displayed deadline, charge and whether the sponsor’s hold was released.
 
 ## Observed on 17 December 2026
 
