@@ -4,13 +4,13 @@ These steps were checked on the main site on 17 December 2026. The main Relay tr
 
 ## Public Relay trial and verified review
 
-Allow about 5–10 minutes of active testing. Review turnaround depends on expert availability. Have the expert ready first if you want to see the whole review cycle.
+Allow about 5–10 minutes of active testing. Review turnaround depends on expert availability. A sponsored guide remains available when no expert is online.
 
 1. Open [Relay](https://twillby-relay.getmatterkeep.com/) and run the inventory replay. The storefront stock should disagree with the warehouse stock.
 2. Select **Start the free sponsored trial**. The public trial needs no invitation code, Twillby account, or wallet. Places are limited.
-3. Follow the link to Twillby and request the sponsored review. The screen shows the review window. Use that time when coordinating with the expert.
+3. Follow the link to Twillby. If no expert is online, choose the sponsored guide. Otherwise request the review and use the displayed window when coordinating with the expert.
 4. Once the review arrives, follow its instructions, return to Relay, and run the verification. Twillby shows the verified result and reports the payment separately.
-5. Check that Relay paid for the review and the customer paid zero. If the review is unavailable or the trial is full, use the sample tour or coordinate a slot with the team.
+5. Check that Relay paid for the review and the customer paid zero. If the trial is full, use the sample tour. An unavailable expert can still be bypassed with the sponsored guide.
 
 ## Expert
 
@@ -31,8 +31,8 @@ Use the business account from the access pack the team provides. Allow about fiv
 
 ## Sample tour and additional journeys
 
-1. Start a role tour from the [Twillby home page](https://twillby.getmatterkeep.com/). Use the Business, Expert or Customer path with sample data and test controls.
-2. For a coordinated live session, confirm that the named service is approved, then have the customer and expert join in their separate profiles. Billing runs only while both are connected and the expert's mic or camera is on. To test a drop, close the customer's tab and reopen it within 90 seconds, then press Rejoin. Nothing is charged while the customer is away. Check the time cap and stop the session. Only Stop ends it straight away.
+1. Start the Business, Expert or Customer path from the [sample tour](https://twillby.getmatterkeep.com/app/sponsored?tour=sponsored). The banner identifies made-up data and no real funds.
+2. For a coordinated live session, confirm the service is approved, then have the customer and expert join in separate profiles. Billing runs only while both are connected and the expert’s mic or camera is on. To test a drop, close the customer tab and reopen it within 90 seconds, then press Rejoin. Nothing is charged while the customer is away. Check the time cap and end the session.
 3. For a benefit or Workshop Planner checkout, use the campaign or checkout link in the access pack if the team has prepared one. Check who pays before approving, then follow the return path.
 4. If you want to exercise cancellation or expiry, coordinate a separate test case with the team. Record the displayed deadline, charge and whether the sponsor’s hold was released.
 
