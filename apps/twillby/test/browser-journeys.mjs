@@ -95,9 +95,9 @@ try {
           const primary = active.locator('button.primary:visible:not(:disabled), a.btn.primary:visible');
           const buttons = await primary.count();
           const text = await active.evaluate(element => {
-            // Retain visible UI copy. API examples use literal HTTP fields.
+            // Retain product copy. API examples and the fixture banner carry technical labels.
             const copy = element.innerText;
-            return [...element.querySelectorAll('pre')].reduce((text, code) => text.replace(code.innerText, ''), copy);
+            return [...element.querySelectorAll('pre, .fixture-bar')].reduce((text, code) => text.replace(code.innerText, ''), copy);
           });
           const leftover = [...new Set(text.match(jargon) ?? [])].sort();
           const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
