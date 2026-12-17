@@ -4,6 +4,8 @@ import {activationApi, ISSUE_MAX, TICKET_MAX, benefitIssue, resolution, issueTit
 import {Button, Empty, Sheet, listings, sponsoredFor, servicePath, useApp} from './core.js';
 import {ExpertRow} from './widgets.js';
 
+const presenceRank = {online: 0, busy: 1, away: 2} as const;
+
 /** What a customer tells an expert before asking for help. The server stores `issue` and an optional ticket reference as one blocker. */
 export type Draft = {issue: string; ticket: string; blockerId?: string; programmeId?: string};
 const KEY = 'twillby:blocker-draft';
@@ -59,12 +61,21 @@ export function HelpSheet({open, onClose, initial = 'brief'}: {open: boolean; on
   const d = data!;
   const [step, setStep] = useState<'brief' | 'expert'>(initial);
   const [b, setB] = useState<Draft>(() => loadDraft() ?? emptyDraft());
-  const sessions = useMemo(() => listings(views, d, member.id).filter(l => !l.fixture && l.offer.kind !== 'resource').sort((x, y) => Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))), [views, d, member.id]);
+  const all = useMemo(() => listings(views, d, member.id).filter(l => !l.fixture), [views, d, member.id]);
+  // Online experts first, then whoever the business pays for.
+  const sessions = useMemo(() => all.filter(l => l.offer.kind !== 'resource').sort((x, y) =>
+    presenceRank[x.offer.host_presence ?? 'away'] - presenceRank[y.offer.host_presence ?? 'away'] || Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))), [all, d]);
+  const guides = useMemo(() => all.filter(l => l.offer.kind === 'resource' && l.offer.available !== false).sort((x, y) => Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))).slice(0, 3), [all, d]);
+  const nobodyOnline = !sessions.some(l => l.offer.host_presence === 'online');
   return <Sheet open={open} onClose={onClose} title={step === 'brief' ? 'What are you stuck on?' : 'Who should help?'}>
     {step === 'brief' ? <>
       <BlockerForm value={b} onChange={v => { setB(v); saveDraft(v); }} />
       <Button tone="primary" block disabled={!draftReady(b)} onClick={() => { saveDraft(b); setStep('expert'); }}>Choose an expert</Button></> : <>
-      {sessions.length === 0 ? <Empty spot="search" title="No experts available" /> : <div className="experts one">{sessions.map((l, i) => <button key={l.key} type="button" className="expert-btn" onClick={() => { onClose(); go(servicePath(l.view, l.offer.id)); }}><ExpertRow l={l} data={d} i={i} as="div" /></button>)}</div>}
+      {nobodyOnline && guides.length > 0 && <div className="panel col" style={{gap: 8}} role="status">
+        <b>{sessions.length ? 'No expert is online right now' : 'No live expert for this yet'}</b>
+        <span className="muted small">A guide can unblock you now. Your description is saved, so you can still ask an expert below.</span>
+        <div className="experts one">{guides.map((l, i) => <button key={l.key} type="button" className="expert-btn" onClick={() => { onClose(); go(servicePath(l.view, l.offer.id)); }}><ExpertRow l={l} data={d} i={i} as="div" /></button>)}</div></div>}
+      {sessions.length === 0 ? (guides.length ? null : <Empty spot="search" title="No experts available" />) : <div className="experts one">{sessions.map((l, i) => <button key={l.key} type="button" className="expert-btn" onClick={() => { onClose(); go(servicePath(l.view, l.offer.id)); }}><ExpertRow l={l} data={d} i={i} as="div" /></button>)}</div>}
       <button className="link" onClick={() => setStep('brief')}>Edit my description</button></>}
   </Sheet>;
 }

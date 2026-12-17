@@ -12,7 +12,7 @@ export type Offer = {
   id:string; title:string; brief:string; host:string; host_id:string;
   kind:'session'|'review'|'resource'; rate_shannons:string; rateUnits?:string; settlementAssetId?:string; unit_seconds:number;
   max_units:number; review_seconds:number; outcome_authority:string; state:string;
-  requirements:string[]; available?:boolean; availabilityReason?:string; provider_availability?:{availability:'reachable'|'unavailable'|'disabled'; public_media_ready:boolean|null; checked_at:string|null};
+  requirements:string[]; available?:boolean; availabilityReason?:string; host_presence?:'online'|'busy'|'away'; provider_availability?:{availability:'reachable'|'unavailable'|'disabled'; public_media_ready:boolean|null; checked_at:string|null};
 };
 export type Activity = {
   id:string; title:string; member_id:string; host_id:string; offer_id:string;
