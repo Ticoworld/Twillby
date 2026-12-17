@@ -13,6 +13,7 @@ import {Metric, Status, Table} from './kit.js';
 import {Integration} from './integration.js';
 import {Benefits} from './incentives.js';
 import {ExpertDesk} from './expert-desk.js';
+import {AcceptingSwitch} from './presence.js';
 import {OutcomeReport} from './outcome-report.js';
 import {ProgrammeTerms} from './programme-terms.js';
 import {releaseRule, sessionRate} from './terms.js';
@@ -305,7 +306,7 @@ export function Provider({member}: {member: Member}) {
   const reload = async () => { await refresh(); await profiles.reload(); };
   const firstRun = !profiles.loading && !enrolled && incoming.length === 0 && mineOffers.length === 0;
   return <div className="page">
-    <div className="page-head"><h1>Expert desk</h1>{alerts === 'default' && <Button tone="soft" small onClick={() => void Notification.requestPermission().then(setAlerts)}>Alert me when a customer asks</Button>}<Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add where you get paid first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
+    <div className="page-head"><h1>Expert desk</h1>{!firstRun && <AcceptingSwitch />}{alerts === 'default' && <Button tone="soft" small onClick={() => void Notification.requestPermission().then(setAlerts)}>Alert me when a customer asks</Button>}<Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add where you get paid first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
     {(() => { const pending = mineOffers.filter(x => x.o.state === 'draft'); return pending.length > 0 && <p className="upnext" role="status"><Icon name="clock" size={18} /><span className="grow"><b>{pending.length === 1 ? pending[0].o.title : pending.length + ' services'}</b><small>Waiting for {pending.length === 1 ? pending[0].v.community.name : 'the sponsors'} to approve. Customers see {pending.length === 1 ? 'it' : 'them'} once approved.</small></span></p>; })()}
     {firstRun ? <ExpertStart /> : <ExpertDesk cases={incoming} />}
     <div className="bench" style={{marginTop: 28}}>

@@ -1,5 +1,5 @@
 import {platformAdmin} from './platform-admin.js';
-import {markSeen} from './presence.js';
+import {markAway,markSeen} from './presence.js';
 import {AS_OF, CLASSES, HUMAN, LIMITS, MULTIHOP, OPEN_ITEMS, OUTCOMES, PAYMENTS, RECONCILIATIONS, TIMINGS_NOTE} from './ui/evidence-data.js';
 import {consumerPath} from './consumer-routes.js';
 import {testNetwork} from './test-network.js';
@@ -103,7 +103,7 @@ const amount=(v:unknown)=>{const s=clean(v,19); if(!/^[1-9]\d*$/.test(s)||BigInt
 async function isConfiguredTreasuryOwner(userId:string):Promise<boolean>{if(!live)return false;if(live.ownerId)return live.ownerId===userId;if(!live.ownerEmail)return false;const r=await pool.query('SELECT email FROM users WHERE id=$1',[userId]);return String(r.rows[0]?.email??'').trim().toLowerCase()===live.ownerEmail;}
 const tokenFrom=(req:Request)=>req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('session='))?.slice(8);
 interface AuthRequest extends Request { userId?: string }
-const requireAuth=async(req:AuthRequest,res:Response,next:NextFunction)=>{try {const current=await auth.api.getSession({headers:fromNodeHeaders(req.headers)}); if(current?.user.id){req.userId=current.user.id;markSeen(current.user.id);return next();} const token=process.env.NODE_ENV==='production'?undefined:tokenFrom(req); if(token){const legacy=await pool.query('SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()',[hash(token)]); if(legacy.rowCount){req.userId=legacy.rows[0].user_id;return next();}} return res.status(401).json({error:'Sign in required'});}catch(e){next(e);}};
+const requireAuth=async(req:AuthRequest,res:Response,next:NextFunction)=>{try {const current=await auth.api.getSession({headers:fromNodeHeaders(req.headers)}); if(current?.user.id){req.userId=current.user.id;return next();} const token=process.env.NODE_ENV==='production'?undefined:tokenFrom(req); if(token){const legacy=await pool.query('SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()',[hash(token)]); if(legacy.rowCount){req.userId=legacy.rows[0].user_id;return next();}} return res.status(401).json({error:'Sign in required'});}catch(e){next(e);}};
 // Same-origin requests only; deployment must configure ORIGIN and terminate TLS before leaving loopback.
 app.use((req,res,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(req.method)){
  if(req.method==='POST'&&sponsorPaths.includes(req.path)&&!req.get('origin')&&!req.get('cookie'))return next();
@@ -234,6 +234,7 @@ app.get('/api/qualification/test-database',route(async(_req,res)=>{
  return res.json({eligible:true,databaseFingerprint:testDatabaseFingerprint(row.name,row.address,row.port)});
 }));
 app.post('/api/logout',route(async(req,res)=>{const t=tokenFrom(req); if(t) await pool.query('DELETE FROM sessions WHERE token_hash=$1',[hash(t)]); res.clearCookie('session',{httpOnly:true,sameSite:'strict',secure:process.env.TWILLBY_SECURE_COOKIE==='1',path:'/'}); return res.json({ok:true});}));
+app.post('/api/presence',requireAuth,route(async(req,res)=>{if(req.body?.away===true)markAway(req.userId!);else markSeen(req.userId!);res.json({ok:true});}));
 app.get('/api/me',requireAuth,route(async(req,res)=>{const r=await pool.query('SELECT id,display_name FROM users WHERE id=$1',[req.userId]); res.json(r.rows[0]);}));
 app.get('/api/preview',route(async(_req,res)=>{
  const programmeId=process.env.TWILLBY_PUBLIC_PREVIEW_PROGRAMME;

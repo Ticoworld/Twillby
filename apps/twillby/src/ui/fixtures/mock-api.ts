@@ -167,6 +167,7 @@ export function installFixtures(requested: string) {
       }
       p = p.slice('/sponsored'.length);
     }
+    if (p === '/presence') return reply({ok: true});
     if (p === '/me') return signedIn ? reply(me) : reply({error: 'Not signed in'}, 401);
     if (p.startsWith('/auth/sign-')) { signedIn = true; return reply({ok: true}); }
     if (p === '/auth/sign-out') { signedIn = false; return reply({ok: true}); }

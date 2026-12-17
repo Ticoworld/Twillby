@@ -1287,3 +1287,5 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}summary::ma
 .start{max-width:520px;margin:12vh auto 0;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .start h1{margin:0}
 .start p{margin:0}
+
+.accepting{display:inline-flex;align-items:center;gap:8px;font-size:.88rem;font-weight:600;color:var(--ink-2);cursor:pointer;margin-left:auto}.accepting input{position:absolute;opacity:0;width:1px;height:1px}.accepting .track{width:36px;height:20px;border-radius:999px;background:var(--line);position:relative;transition:background .2s}.accepting .track i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}.accepting input:checked+.track{background:var(--good,#1a9e6f)}.accepting input:checked+.track i{transform:translateX(16px)}.accepting input:focus-visible+.track{outline:2px solid var(--ink);outline-offset:2px}
