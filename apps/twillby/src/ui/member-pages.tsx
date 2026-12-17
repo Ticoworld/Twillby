@@ -4,7 +4,7 @@ import {invitationCode, programmePath} from '../consumer-routes.js';
 import type {Offer, ProgrammeView} from '../consumer-data.js';
 import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, Mark, Spot, useTilt} from './art.js';
-import {durationText, sessionRate} from './terms.js';
+import {durationText, maxSessionIntervals, sessionRate} from './terms.js';
 import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotals, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
 import {AssetNote, useAssetMoney, useAssets} from './assets.js';
@@ -59,7 +59,7 @@ export function Home({member}: {member: Member}) {
   const [join, setJoin] = useState(false), [help, setHelp] = useState(false);
   const d = data!;
   const name = firstName(member.display_name);
-  const found = useMemo(() => listings(views, d), [views, d]);
+  const found = useMemo(() => listings(views, d, member.id), [views, d, member.id]);
   const shown = found.filter(l => !l.fixture);
   const sponsoredFirst = [...shown].sort((a, b) => Number(sponsoredFor(d, b.offer)) - Number(sponsoredFor(d, a.offer)));
   const allowances = sponsoredTotals(d), {fmt} = useAssets();
@@ -72,7 +72,7 @@ export function Home({member}: {member: Member}) {
   const reviews = sponsoredFirst.filter(l => l.offer.kind === 'review');
   const tools = sponsoredFirst.filter(l => l.offer.kind === 'resource');
   const helpNow = sessions.find(l => sponsoredFor(d, l.offer)) ?? sessions[0];
-  const sponsors = [...new Set(d.programmes.filter(v => v.offers.some(o => allowanceFor(d, o).left > 0n)).map(v => v.community.name))];
+  const sponsors = [...new Set(d.programmes.filter(v => v.offers.some(o => o.host_id !== member.id && allowanceFor(d, o).left > 0n)).map(v => v.community.name))];
   return <div className="page">
     <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
     {d.communities.length === 0 ? (hasPass ? <MyPasses compact /> : <><MyPasses compact /><Welcome /></>) : <>
@@ -117,12 +117,12 @@ export function Home({member}: {member: Member}) {
 /* ───────── Explore ───────── */
 const FILTERS = [['all', 'Everything'], ['session', 'Live help'], ['review', 'Reviews'], ['resource', 'Tools & guides'], ['task', 'Earn']] as const;
 export function Explore() {
-  const {views, data} = useApp();
+  const {views, data, member} = useApp();
   const d = data!;
   const [q, setQ] = useState(''), [kind, setKind] = useState<(typeof FILTERS)[number][0]>('all'), [fixtures, setFixtures] = useState(false);
   const needle = q.trim().toLowerCase();
   const hit = (...v: (string | undefined)[]) => !needle || v.some(x => x?.toLowerCase().includes(needle));
-  const all = useMemo(() => listings(views, d).filter(l => (kind === 'all' || kind === l.offer.kind) && hit(l.offer.title, l.offer.brief, l.offer.host, l.view.community.name)), [views, d, kind, needle]);
+  const all = useMemo(() => listings(views, d, member.id).filter(l => (kind === 'all' || kind === l.offer.kind) && hit(l.offer.title, l.offer.brief, l.offer.host, l.view.community.name)), [views, d, member.id, kind, needle]);
   const real = all.filter(l => !l.fixture), tests = all.filter(l => l.fixture);
   const rows = fixtures ? [...real, ...tests] : real;
   const tasks = views.flatMap(v => v.tasks.filter(t => (kind === 'all' || kind === 'task') && (t.state === 'published' || t.my_submission_state) && !fixtureLike(t) && hit(t.title, t.description, v.community.name)).map(task => ({v, task})));
@@ -153,19 +153,19 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
   const community = d.communities.find(c => c.id === communityId);
   if (!communityId) return <div className="page">
     <div className="page-head"><h1>Sponsors</h1><div className="row wrap"><Button tone="soft" small onClick={() => setJoin(true)}><Icon name="gift" size={16} fill={false} />Join</Button><a className="btn primary small" href="/app/organizer"><Icon name="plus" size={16} fill={false} />Start a campaign</a></div></div>
-    {d.communities.length === 0 ? <Welcome /> : <div className="experts">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published').length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}</div>}
+    {d.communities.length === 0 ? <Welcome /> : <div className="experts">{d.communities.map(c => { const vs = d.programmes.filter(v => v.community.id === c.id && v.programme.status === 'published'); return <CommunityCover key={c.id} id={c.id} name={c.name} role={c.role} offers={vs.reduce((n, v) => n + v.offers.filter(o => o.state === 'published' && o.host_id !== member.id).length, 0)} earn={vs.reduce((n, v) => n + v.tasks.filter(t => t.state === 'published').length, 0)} />; })}</div>}
     <JoinSheet open={join} onClose={() => setJoin(false)} />
   </div>;
   const all = d.programmes.filter(v => v.community.id === communityId);
   const programme = all.find(v => v.programme.id === programmeId);
   if (!community || (programmeId && !programme)) return <div className="page"><Empty spot="offline" title="This sponsor page is not available"><p>The link may need an invitation, or you may not be a member.</p><a className="btn soft" href="/app/communities">Your communities</a></Empty></div>;
   const scoped = views.filter(v => v.community.id === communityId && (!programmeId || v.programme.id === programmeId));
-  const found = listings(scoped, d).filter(l => !l.fixture);
+  const found = listings(scoped, d, member.id).filter(l => !l.fixture);
   const tasks = scoped.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})));
   const mineHere = scoped.flatMap(v => v.activity.filter(a => a.member_id === member.id).map(item => ({view: v, item})));
   const organizer = community.role === 'organizer';
   const leftBy = new Map<string, bigint>();
-  for (const v of scoped) { const a = d.activation[v.programme.id]?.allowances[0], id = v.programme.settlementAssetId ?? 'CKB'; leftBy.set(id, (leftBy.get(id) ?? 0n) + (a ? BigInt(a.remaining) : v.offers.reduce((t, o) => t + allowanceFor(d, o).left, 0n))); }
+  for (const v of scoped) { const a = d.activation[v.programme.id]?.allowances[0], id = v.programme.settlementAssetId ?? 'CKB'; leftBy.set(id, (leftBy.get(id) ?? 0n) + (a ? BigInt(a.remaining) : v.offers.reduce((t, o) => t + (o.host_id === member.id ? 0n : allowanceFor(d, o).left), 0n))); }
   return <div className="page">
     <Crumbs items={[['Sponsors', '/app/communities'], [community.name]]} />
     <div className="page-head sponsor-head"><span className="face" aria-hidden="true"><Art seed={community.id} kind="community" /></span>
@@ -199,7 +199,8 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const own = offer.host_id === member.id;
   const external = /^[A-Za-z0-9_-]{43}$/.test(new URLSearchParams(location.search).get('planner') ?? '');
   const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
-  if (external && !existing && !own) return <ExternalCheckout {...{view, offer, member, rememberPlanner}} />;
+  if (own) return <div className="page narrow"><h1>{offer.title}</h1><p>This is your service.</p><a className="btn primary" href="/app/provider">Go to Expert desk</a></div>;
+  if (external && !existing) return <ExternalCheckout {...{view, offer, member, rememberPlanner}} />;
   return <div className="page">
     <Crumbs items={[['Find help', '/app/explore'], [offer.title]]} />
     <div className="cockpit">
@@ -220,7 +221,6 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
         {existing ? <a className="btn primary block" href={receiptPath(view, existing.id)} onClick={() => rememberPlanner(existing.id)}>Continue {info.label.toLowerCase()}</a>
           : offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' ? <p className="notice warn" role="status"><Icon name="alert" size={20} />This expert is not reachable right now. Try again in a moment, or pick someone else.</p>
           : offer.available === false ? <p className="notice warn" role="status"><Icon name="alert" size={20} />{offer.availabilityReason ?? 'This service is not available right now.'}</p>
-          : own ? <p className="notice">This is your own offer. Manage it in your <a className="link" href="/app/provider">provider workspace</a>.</p>
           : allow.covers || d.personalReady ? <>
               {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>{view.community.name} pays.</b> {money(String(allow.pool))} left from your sponsor.</span></p>
                 : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
@@ -261,20 +261,27 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
   const allow = allowanceFor(d, offer);
   const sponsoredOk = allow.covers;
   const [funding, setFunding] = useState<'sponsored' | 'personal'>(sponsoredOk || token ? 'sponsored' : 'personal');
-  const [units, setUnits] = useState(1);
+  const [selectedUnits, setUnits] = useState<number | null>(null);
   const mine = useMyBlockers(0);
   const openHere = mine.items.filter(x => x.programmeId === view.programme.id && isOpen(x.blocker)).map(x => x.blocker);
-  const [picked, setPicked] = useState<string | undefined>();
+  const [problemChoice, setProblemChoice] = useState<string | null>(null);
+  const picked = problemChoice === null ? openHere[0]?.id : openHere.find(problem => problem.id === problemChoice)?.id;
   const needsBrief = !!allow.shared && funding === 'sponsored' && (offer.kind !== 'resource' || !!allow.shared.return_url);
   const [brief, setBrief] = useState<Draft>(() => loadDraft() ?? emptyDraft());
   const briefed = !!picked || draftReady(brief);
   const [phase, setPhase] = useState<'brief' | 'pay'>(() => needsBrief && !briefed ? 'brief' : 'pay');
-  useEffect(() => { if (open) setPhase(needsBrief && !(picked || draftReady(loadDraft() ?? emptyDraft())) ? 'brief' : 'pay'); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    setProblemChoice(null);
+    setUnits(null);
+    setPhase(needsBrief ? 'brief' : 'pay');
+  }, [open]);
   const charge = BigInt(offer.rateUnits ?? offer.rate_shannons) + fee;
+  const maxFit = funding === 'sponsored' ? maxSessionIntervals(offer.max_units, allow.left, charge) : offer.max_units;
+  const units = offer.kind === 'session' ? Math.max(1, Math.min(selectedUnits ?? maxFit, maxFit)) : 1;
   const cap = String(charge * BigInt(units));
   const covering = funding === 'sponsored' && allow.left >= BigInt(cap);
   const blocked = funding === 'sponsored' ? !covering : !d.personalReady;
-  const maxFit = funding === 'sponsored' ? Math.max(1, Math.min(offer.max_units, Number(allow.left / charge))) : offer.max_units;
   const chosen = picked ? openHere.find(b => b.id === picked) : undefined;
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); if (blocked) return;
@@ -283,20 +290,20 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
     });
   };
   if (phase === 'brief') return <Sheet open={open} onClose={onClose} title="What are you stuck on?">
-    <Continue open={openHere} value={picked} onPick={setPicked} />
+    <Continue open={openHere} value={picked} onPick={id => setProblemChoice(id ?? '')} />
     {!picked && <BlockerForm value={brief} onChange={v => { setBrief(v); saveDraft(v); }} />}
     <Button tone="primary" block disabled={!briefed} onClick={() => setPhase('pay')}>Continue</Button></Sheet>;
   return <Sheet open={open} onClose={onClose} title={offer.title}>
     <form className="form" onSubmit={submit}>
       {needsBrief && briefed && <div className="brief-chip"><span className="grow"><small>Your problem</small><b>{chosen ? issueTitle(chosen.issue) : issueTitle(brief.issue)}</b></span><button type="button" className="link small" onClick={() => setPhase('brief')}>Edit</button></div>}
       <div className="choice" role="radiogroup" aria-label="Who pays">
-        <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => setFunding('sponsored')} /><span className="sw sponsored" /><span className="grow"><b>Sponsored by {view.community.name}</b><br /><small className="muted">{sponsoredOk ? `${money(String(allow.pool))} left from your sponsor${allow.shared ? ' · until ' + new Date(allow.shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}` : allow.reason || 'Not sponsored for you'}</small></span></label>
-        <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady || token} onChange={() => setFunding('personal')} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{token ? 'Not available for ' + (money.asset?.symbol ?? 'this asset') : d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
+        <label><input type="radio" name="f" checked={funding === 'sponsored'} disabled={!sponsoredOk} onChange={() => { setFunding('sponsored'); setUnits(null); }} /><span className="sw sponsored" /><span className="grow"><b>Sponsored by {view.community.name}</b><br /><small className="muted">{sponsoredOk ? `${money(String(allow.pool))} left from your sponsor${allow.shared ? ' · until ' + new Date(allow.shared.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}` : allow.reason || 'Not sponsored for you'}</small></span></label>
+        <label><input type="radio" name="f" checked={funding === 'personal'} disabled={!d.personalReady || token} onChange={() => { setFunding('personal'); setUnits(null); }} /><span className="sw personal" /><span className="grow"><b>My account</b><br /><small className="muted">{token ? 'Not available for ' + (money.asset?.symbol ?? 'this asset') : d.personalReady ? 'Your own funds' : 'Not set up yet'}</small></span></label>
       </div>
       {offer.kind === 'session' && <div><div className="stepper">
-        <button type="button" aria-label="Shorten session" disabled={units <= 1} onClick={() => setUnits(u => Math.max(1, u - 1))}>−</button>
+        <button type="button" aria-label="Shorten session" disabled={units <= 1} onClick={() => setUnits(units - 1)}>−</button>
         <div className="v"><b>{durationText(units * offer.unit_seconds)}</b><small className="muted">Longest time</small></div>
-        <button type="button" aria-label="Lengthen session" disabled={units >= Math.min(offer.max_units, maxFit)} onClick={() => setUnits(u => Math.min(offer.max_units, u + 1))}>+</button>
+        <button type="button" aria-label="Lengthen session" disabled={units >= maxFit} onClick={() => setUnits(units + 1)}>+</button>
       </div><p className="small faint" style={{marginTop: 8}}>You only pay for time you actually use.</p></div>}
       {funding === 'sponsored' ? <div className="panel flat col" style={{gap: 6}}><div className="row between"><span>You pay</span><b className="num">0 {money.asset?.symbol ?? ''}</b></div><div className="row between muted small"><span>{view.community.name} covers up to{token ? '' : ' (fees included)'}</span><span className="num">{money(cap)}</span></div></div>
         : <div className="panel flat row between"><span className="muted">Most you can be charged, fees included</span><span className="num" style={{fontSize: '1.25rem'}}>{money(cap)}</span></div>}

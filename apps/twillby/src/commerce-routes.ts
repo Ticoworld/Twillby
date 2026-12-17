@@ -227,7 +227,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  }));
  const programmeOffers=async(user:string,programme:string,allowed?:ReadonlySet<string>)=>{
   const offers=await listCommerceOffers(pool,user,programme);
-  return Promise.all(offers.filter(offer=>!allowed||allowed.has(offer.id)).map(async offer=>{
+  return Promise.all(offers.filter(offer=>!allowed || (allowed.has(offer.id) && offer.host_id !== user)).map(async offer=>{
    const provider_availability=await providerAvailability(offer.profile_id);
    const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
    const unsupportedAsset=offer.settlement_asset_id!=='CKB'&&

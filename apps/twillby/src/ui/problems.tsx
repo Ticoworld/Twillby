@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {Icon} from './art.js';
-import {EVIDENCE_MAX, activationApi, heldOn, issueTitle, resolution, spentOn, type Blocker, type OutcomeEvent, useMyBlockers, type MyBlocker} from './activation.js';
+import {CustomerFeedback} from './customer-feedback.js';
+import {activationApi, heldOn, issueTitle, resolution, spentOn, type Blocker, type OutcomeEvent, useMyBlockers, type MyBlocker} from './activation.js';
 import {BlockerCard, HelpSheet, isOpen, saveDraft} from './blocker.js';
 import {useAssetMoney, useAssets} from './assets.js';
 import {Button, Sheet, kindInfo, receiptPath, statusText, useAction, useApp, useFetch} from './core.js';
@@ -30,22 +31,16 @@ export function History({events}: {events: OutcomeEvent[]}) {
   return <ol className="trail">{[...events].reverse().map(e => <li key={e.id}><span aria-hidden="true" /><b>{KIND[e.kind]}: {STATUS[e.status] ?? e.status}</b><small>{e.created_at ? when(e.created_at) + ' · ' : ''}{e.evidence}</small></li>)}</ol>;
 }
 
-/** Customer report. Evidence is required by the server, so the form asks for one honest line. */
+/** Customer report, shared with the sponsored-link flow. */
 export function ReportForm({blocker, onDone}: {blocker: Blocker; onDone: () => void}) {
   const {run, refresh, toast} = useApp();
   const [busy, act] = useAction(run);
-  const [status, setStatus] = useState<'resolved' | 'unresolved'>('resolved');
-  const [evidence, setEvidence] = useState('');
-  const ok = evidence.trim().length >= 5;
-  return <form className="form" onSubmit={e => { e.preventDefault(); if (!ok) return; void act(async () => { await activationApi.record(blocker.id, 'customer_report', status, evidence.trim()); await refresh(); toast('Thanks. Your answer is saved.'); onDone(); }); }}>
-    <div className="choose2" role="group" aria-label="Did this get you unstuck?">
-      <button type="button" aria-pressed={status === 'resolved'} onClick={() => setStatus('resolved')}><Icon name="check" size={18} fill={false} />Yes, it is resolved</button>
-      <button type="button" aria-pressed={status === 'unresolved'} onClick={() => setStatus('unresolved')}>Not yet</button></div>
-    <label className="field">{status === 'resolved' ? 'What now works?' : 'What is still going wrong?'}
-      <textarea rows={3} value={evidence} onChange={e => setEvidence(e.target.value)} maxLength={EVIDENCE_MAX} placeholder={status === 'resolved' ? 'e.g. The first request now returns 200' : 'e.g. The login still loops back'} />
-      <small>Your sponsor sees this next to their own confirmation.</small></label>
-    <Button tone="primary" block busy={busy} disabled={!ok}>{busy ? 'Saving…' : 'Save my answer'}</Button>
-  </form>;
+  return <CustomerFeedback busy={busy} onAnswer={(status, evidence) => void act(async () => {
+    await activationApi.record(blocker.id, 'customer_report', status, evidence);
+    await refresh();
+    toast('Thanks. Your answer is saved.');
+    onDone();
+  })} />;
 }
 
 /** One problem with its help history and the two verdicts. */
@@ -116,9 +111,8 @@ export function AgreementOutcome({blockerId, programmeId}: {blockerId: string; p
   if (!b) return error ? <div className="panel outcome"><p className="muted">Could not load your answer.</p><button className="link" onClick={() => void reload()}>Try again</button></div> : null;
   const r = resolution(b);
   return <div className="panel outcome"><h2>Did this get you unstuck?</h2>
-    <Verdicts b={b} />
+    {r.customer && !writing && <p>{r.customer === 'resolved' ? 'You answered yes.' : 'You answered not yet.'}</p>}
     {(writing || r.customer === null) ? <ReportForm blocker={b} onDone={() => { setWriting(false); void reload(); }} /> : <Button tone="line" small onClick={() => setWriting(true)}>Change my answer</Button>}
-    {b.outcomes.length > 0 && <History events={b.outcomes} />}
   </div>;
 }
 

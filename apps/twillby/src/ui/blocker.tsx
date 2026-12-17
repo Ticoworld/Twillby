@@ -55,11 +55,11 @@ export function Continue({open, value, onPick}: {open: Blocker[]; value?: string
 
 /** "Get live help": describe the problem first, then pick who can help. The problem travels with the request. */
 export function HelpSheet({open, onClose, initial = 'brief'}: {open: boolean; onClose: () => void; initial?: 'brief' | 'expert'}) {
-  const {data, views, go} = useApp();
+  const {data, views, go, member} = useApp();
   const d = data!;
   const [step, setStep] = useState<'brief' | 'expert'>(initial);
   const [b, setB] = useState<Draft>(() => loadDraft() ?? emptyDraft());
-  const sessions = useMemo(() => listings(views, d).filter(l => !l.fixture && l.offer.kind !== 'resource').sort((x, y) => Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))), [views, d]);
+  const sessions = useMemo(() => listings(views, d, member.id).filter(l => !l.fixture && l.offer.kind !== 'resource').sort((x, y) => Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))), [views, d, member.id]);
   return <Sheet open={open} onClose={onClose} title={step === 'brief' ? 'What are you stuck on?' : 'Who should help?'}>
     {step === 'brief' ? <>
       <BlockerForm value={b} onChange={v => { setB(v); saveDraft(v); }} />

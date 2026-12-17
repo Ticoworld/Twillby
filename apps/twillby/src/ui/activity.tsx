@@ -6,6 +6,7 @@ import {Icon, Spot} from './art.js';
 import {Button, Crumbs, ErrorPanel, Pending, Skeletons, base, kindInfo, useApp, useAction, type Member} from './core.js';
 import {useAssetMoney} from './assets.js';
 import {Ring} from './widgets.js';
+import {latestSessionNotes, RejoinNotice, SessionSummary} from './session-summary.js';
 import {durationText} from './terms.js';
 
 const Room = lazy(() => import('./room.js'));
@@ -105,6 +106,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   // Someone joined, but it ended before a full half-minute was charged. Not the same as never starting.
   const brief = unused && !!agreement.session_entered_at;
   const paid = (agreement.units ?? []).filter((u: any) => u.state === 'settled').length;
+  const sharedNotes = kind === 'session' ? latestSessionNotes(agreement.units ?? []) : '';
 
   const join = async () => {
     stopped.current = false; setDropped(false);
@@ -147,7 +149,8 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     <div className="cockpit">
       <div className="col" style={{gap: 18}}>
         {agreement.blocker && <BlockerCard issue={agreement.blocker.issue} ticket={agreement.blocker.ticket_reference} who={host ? 'Their problem' : undefined} />}
-        {(agreement.units ?? []).filter((u: any) => u.delivery?.markdown).map((u: any) => <div className="panel" key={'d' + u.id}><div className="row between wrap"><h2>{kind === 'resource' ? 'Your resource' : 'Your review'}</h2><a className="btn soft small" download={'twillby-' + u.id + '.md'} href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(u.delivery.markdown)}>Download</a></div><Suspense fallback={<Skeletons rows={1} h={60} />}><Doc body={u.delivery.markdown} /></Suspense></div>)}
+        {sharedNotes && <div className="panel"><h2>Shared notes</h2><Suspense fallback={<Skeletons rows={1} h={60} />}><Doc body={sharedNotes} /></Suspense></div>}
+        {kind !== 'session' && (agreement.units ?? []).filter((u: any) => u.delivery?.markdown).map((u: any) => <div className="panel" key={'d' + u.id}><div className="row between wrap"><h2>{kind === 'resource' ? 'Your resource' : 'Your review'}</h2><a className="btn soft small" download={'twillby-' + u.id + '.md'} href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(u.delivery.markdown)}>Download</a></div><Suspense fallback={<Skeletons rows={1} h={60} />}><Doc body={u.delivery.markdown} /></Suspense></div>)}
         {terminal && !unused && agreement.state === 'finished' && agreement.blocker && isMember && <AgreementOutcome blockerId={agreement.blocker.id} programmeId={programmeId} />}
         {/* live session stage */}
         {kind === 'session' && !terminal && <div className="stage-live">
@@ -165,7 +168,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
             {agreement.state === 'stopping' ? <span className="checking" role="status"><i />Confirming payments. Nothing new is charged.</span> : <Button tone="primary" busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect audio' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
             {(host || isMember) && agreement.state !== 'stopping' && <Button tone="danger" onClick={() => { stopped.current = true; consenting.current = false; setMedia(null); void run(stop); }}><Icon name="stop" size={18} fill={false} />Stop</Button>}
           </div>
-          {dropped && !media && agreement.state === 'active' && <p className="notice warn" role="status"><Icon name="alert" size={20} /><span><b>You left the call.</b> Press Rejoin session within 90 seconds to continue. Nothing is charged while you are away.</span></p>}
+          {dropped && !media && agreement.state === 'active' && <RejoinNotice />}
           {roomError && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span><b>We could not open the video room.</b> Nothing is charged until you and the {host ? 'customer' : 'expert'} are both connected. Try again, or stop the session.</span></p>}
           <p className="small" style={{color: '#cfc6ff'}}>{host ? 'You are paid only for time when you and the customer are both connected.' : 'You are charged only while you and the expert are both connected.'}</p>
         </div>}
@@ -213,7 +216,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
           <p className="tiny faint">Paying does not prove the advice was right. That is why you say whether it solved your problem.</p>
         </div>}
 
-        {terminal && <div className="panel"><h2>{agreement.state === 'failed' ? 'This did not complete' : unused ? (brief ? 'Ended before any time was charged' : 'The session never started') : 'All done'}</h2><p className="muted" style={{margin: '6px 0 0'}}>{unused && brief ? 'The session ended before a full half-minute with both of you connected, so nothing was charged.' : unused ? (isMember ? 'Nobody connected in time, so nothing was charged. You can start another session or choose other help.' : 'The customer did not connect in time. Nothing was paid.') : agreement.state === 'failed' ? 'Anything that did not go through was not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by ' + view.community.name + '.' : '.'}</>}</p>{isMember && !plannerChallenge && <a className="btn primary" style={{marginTop: 14}} href="/app">{agreement.state === 'failed' || unused ? 'Choose other help' : 'Back to your task'}</a>}{plannerChallenge && plannerReady && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
+        {terminal && <div className="panel"><h2>{agreement.state === 'failed' ? 'This did not complete' : unused ? (brief ? 'Ended before any time was charged' : 'The session never started') : 'All done'}</h2><p className="muted" style={{margin: '6px 0 0'}}>{unused && brief ? 'The session ended before a full half-minute with both of you connected, so nothing was charged.' : unused ? (isMember ? 'Nobody connected in time, so nothing was charged. You can start another session or choose other help.' : 'The customer did not connect in time. Nothing was paid.') : agreement.state === 'failed' ? 'Anything that did not go through was not charged. Details are in the receipts.' : kind === 'session' ? <SessionSummary seconds={paid * Number(agreement.unit_seconds)} payments={paid} total={money(String(spent))} /> : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by ' + view.community.name + '.' : '.'}</>}</p>{isMember && !plannerChallenge && <a className="btn primary" style={{marginTop: 14}} href="/app">{agreement.state === 'failed' || unused ? 'Choose other help' : 'Back to your task'}</a>}{plannerChallenge && plannerReady && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
           </div>}
       </div>
 

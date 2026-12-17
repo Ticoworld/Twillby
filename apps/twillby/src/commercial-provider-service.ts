@@ -104,7 +104,7 @@ export class CommercialProviderService {
   if(actual.status==='Paid'){
    if(unit.kind==='resource'&&!unit.delivery){const resource=(await this.pool.query('SELECT title,markdown,digest FROM provider_digital_resources WHERE id=$1',[unit.resource_id])).rows[0];if(!resource)throw Error('Purchased resource unavailable');unit.delivery={...resource,resourceId:unit.resource_id};await this.pool.query("UPDATE provider_commerce_units SET delivery=$2,delivery_digest=$3 WHERE id=$1",[id,JSON.stringify(unit.delivery),hash(JSON.stringify(unit.delivery))]);}
    if(unit.kind==='session'&&!unit.delivery){
-    unit.delivery={title:'Session checkpoint '+unit.sequence,markdown:`## Session checkpoint ${unit.sequence}\n\n${unit.notes||'Your host has not published shared notes for this block.'}\n\n### Receipt\nThe provider independently observed the service interval and verified its payment.`,notesDigest:hash(unit.notes),sequence:unit.sequence};
+    unit.delivery={title:'Session payment '+unit.sequence,markdown:'Paid after both of you were connected.'+(unit.notes?'\n\n'+unit.notes:''),notes:unit.notes??'',notesDigest:hash(unit.notes),sequence:unit.sequence};
     await this.pool.query("UPDATE provider_commerce_units SET state='paid',delivery=$2,delivery_digest=$3 WHERE id=$1",[id,JSON.stringify(unit.delivery),hash(JSON.stringify(unit.delivery))]);
    }
    await this.pool.query("UPDATE provider_commerce_units SET state='paid' WHERE id=$1",[id]);
