@@ -85,7 +85,7 @@ export function Benefits({view}: {view: ProgrammeView}) {
   const reloadAll = () => { void server.reload(); void budget.reload(); };
   const room = budget.value ? BigInt(budget.value.allocation) - BigInt(budget.value.spent) - BigInt(budget.value.reserved) - BigInt(budget.value.task_reserved) - BigInt(budget.value.unreserved_permissions ?? '0') : null;
 
-  if (!asset) return money.loaded ? <Empty spot="community" title="This campaign's asset is not recognised"><p>The campaign is funded in an asset this version of Twillby does not know, so amounts and benefits are hidden rather than guessed. Reload, or ask the Twillby team.</p></Empty> : <div className="skel" style={{height: 240}} />;
+  if (!asset) return money.loaded ? <Empty spot="community" title="This campaign’s currency is not recognised"><p>The campaign is funded in a currency Twillby does not recognise, so amounts and benefits are hidden rather than guessed. Reload, or ask the Twillby team.</p></Empty> : <div className="skel" style={{height: 240}} />;
   if (!published) return <Empty spot="community" title="Activate the campaign first"><p>A benefit is paid from the campaign budget, so the campaign has to be active with experts approved.</p></Empty>;
   if (!offers.length) return <Empty spot="community" title="Approve a service first"><p>Customers redeem a benefit through the services you approved. Approve at least one expert on the Experts tab, then come back.</p></Empty>;
 

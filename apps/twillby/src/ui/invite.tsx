@@ -89,7 +89,7 @@ function Arrival({view, joined, scoped, left, goal, shared, go}: {view?: ReturnT
   const fee = BigInt(d.status.maxFeeShannons);
   if (!view || left <= 0n || scoped.length === 0) return <div className="page narrow"><div className="invite-card"><Spot name="success" />
     <h1>You're in{view ? ' with ' + sponsor : ''}</h1>
-    <p className="muted">{left > 0n ? 'Your sponsor is still approving experts. Your allowance will be ready on Home as soon as they do.' : 'Your sponsor has not released your allowance yet. It appears on Home the moment it does.'}</p>
+    <p className="muted">{left > 0n ? 'Your sponsor is still approving experts. Your help will be ready on Home as soon as they do.' : 'Your sponsor has not released your help yet. It appears on Home the moment it does.'}</p>
     <a className="btn primary" href="/app">Go to Home</a></div></div>;
   const offer = chosen.offer;
   const isSession = offer.kind === 'session';

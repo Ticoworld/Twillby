@@ -38,7 +38,7 @@ export function ExpertDesk({cases}: {cases: Case[]}) {
       <Metric label="Waiting" value={waiting} sub={waiting === 1 ? 'customer' : 'customers'} info="Requests where the customer has not started yet." />
       <Metric label="Active" value={open - waiting} sub="in progress" />
       <Metric label="Finished" value={done} sub={done === 1 ? 'case' : 'cases'} />
-      {(ledger.value ? earned : [[CKB_ID, null] as [string, bigint | null]]).map(([id, sum]) => <Metric key={id} tone="good" label={'Earned' + (earned.length > 1 ? ' in ' + (get(id)?.symbol ?? 'unknown asset') : '')} value={sum === null ? (ledger.error ? UNAVAILABLE : '…') : fmt(id)(String(sum))} sub="settled to you" info="Settled to your payout account. Held or pending money is not included." />)}
+      {(ledger.value ? earned : [[CKB_ID, null] as [string, bigint | null]]).map(([id, sum]) => <Metric key={id} tone="good" label={'Earned' + (earned.length > 1 ? ' in ' + (get(id)?.symbol ?? 'unknown asset') : '')} value={sum === null ? (ledger.error ? UNAVAILABLE : '…') : fmt(id)(String(sum))} sub="settled to you" info="Paid into your payout wallet. Money still being held is not included." />)}
     </div>
     <UpNext cases={cases} />
     {cases.length === 0 ? <div className="desk-empty"><Spot name="activity" /><b>No cases yet</b><small>When a customer picks you, their problem shows up here.</small></div> :
@@ -91,7 +91,7 @@ function CaseDetail({c, bare}: {c: Case; bare?: boolean}) {
       </dl>
       <ol className="trail">
         <li className="done"><span />Requested {ago(item.created_at)}</li>
-        <li className={state === 'authorized' ? 'now' : 'done'}><span />{g?.kind === 'review' ? 'Funds held' : 'Funds reserved'} · limit {money(String(cap))}</li>
+        <li className={state === 'authorized' ? 'now' : 'done'}><span />{g?.kind === 'review' ? 'Funds held' : 'Payment held'} · limit {money(String(cap))}</li>
         <li className={state === 'active' || state === 'stopping' ? 'now' : state === 'authorized' ? '' : 'done'}><span />{g?.kind === 'review' ? (unit?.delivery ? 'Delivered' : unpaid ? 'Not delivered in time' : 'Deliver the review') : state === 'active' ? 'Session running' : 'Session'}</li>
         <li className={state === 'finished' ? 'done' : ''}><span />{unpaid ? 'Closed without payment' : state === 'finished' ? 'Paid by ' + view.community.name : productDecides ? 'Paid after verification' : g?.kind === 'review' ? 'Paid on acceptance' : 'Paid on delivery'} · <b className="num">{money(String(spent))}</b></li>
       </ol>
@@ -108,8 +108,8 @@ type Earning = {sponsor_id: string; sponsor_name: string; network: string; settl
 function EarningsLedger({rows}: {rows: Earning[]}) {
   const {fmt, get} = useAssets();
   if (!rows.length) return null;
-  return <section className="panel" aria-label="Settled earnings" style={{padding: '12px 16px'}}>
-    <h3 aria-level={2} style={{margin: '0 0 6px'}}>Settled earnings</h3>
+  return <section className="panel" aria-label="Earnings paid to you" style={{padding: '12px 16px'}}>
+    <h3 aria-level={2} style={{margin: '0 0 6px'}}>Earnings paid to you</h3>
     <div className="list">{rows.map(r => { const a = get(r.settlementAssetId), f = fmt(r.settlementAssetId);
       return <div className="item earn-item" key={r.sponsor_id + r.settlementAssetId + r.network}><span className="grow"><b>{r.sponsor_name}</b><small>{r.settled_units} paid {r.settled_units === 1 ? 'payment' : 'payments'} in {a?.symbol ?? 'an unknown asset'}{a?.testnet ? ' (test asset)' : ''}</small></span>
         <span className="earn-amt"><b className="num">{f(r.provider_principal_units)}</b><small className="muted"> you received</small><br /><small className="muted num">{f(r.routing_fee_units)} routing fee, paid by the sponsor</small></span></div>; })}</div></section>;

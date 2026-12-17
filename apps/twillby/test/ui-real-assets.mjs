@@ -22,5 +22,5 @@ const C=await login(seed.customerEmail,{width:390,height:844});
 await check('customer passes list',async()=>{await C.goto(ui+'/app/benefits');await C.waitForTimeout(1500);await C.screenshot({path:out+'5-customer-passes.png',fullPage:true});});
 await check('customer home shows allowances per asset',async()=>{await C.goto(ui+'/app');await C.waitForTimeout(2000);const t=await C.locator('main').innerText();console.log('  home text has SUSD:',/SUSD/.test(t),' CKB:',/CKB/.test(t));await C.screenshot({path:out+'6-customer-home.png',fullPage:true});});
 const E=await login(seed.expertEmail,{width:1280,height:900});
-await check('expert desk',async()=>{await E.goto(ui+'/app/provider');await E.waitForTimeout(2500);await E.screenshot({path:out+'7-expert-desk.png',fullPage:true});const t=await E.locator('main').innerText();console.log('  desk has ledger:',/Settled earnings/.test(t),' readiness:',/Receiving by asset|Ready to receive/.test(t));});
+await check('expert desk',async()=>{await E.goto(ui+'/app/provider');await E.waitForTimeout(2500);await E.screenshot({path:out+'7-expert-desk.png',fullPage:true});const t=await E.locator('main').innerText();console.log('  desk has ledger:',/Earnings paid to you/.test(t),' readiness:',/Receiving by asset|Ready to receive/.test(t));});
 await b.close();console.log(failed?'FAILED '+failed:'ALL PASS');process.exit(failed?1:0);

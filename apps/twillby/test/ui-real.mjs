@@ -45,7 +45,7 @@ const journey = async (size, tag) => {
   if (await goal.count()) { await goal.fill(GOAL); await sp.getByRole('button', {name: 'Save goal'}).click(); await sp.getByText('Goal saved').waitFor(); }
   await sp.getByText(GOAL).first().waitFor(); await sp.shot('goal');
   await sp.getByRole('button', {name: 'Invite a customer'}).first().click();
-  await sp.getByLabel('Allowance for this customer').fill('0.000004');
+  await sp.getByLabel('Amount for this customer').fill('0.000004');
   await sp.shot('terms');
   await sp.getByRole('button', {name: 'Create invitation'}).click();
   const link = await sp.getByLabel('Invitation link', {exact: true}).inputValue();

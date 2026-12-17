@@ -69,7 +69,7 @@ export function Money() {
         {s && (BigInt(s.rewards.approved_unpaid_shannons) > 0n || pendingN > 0n) && <div className="panel flat row wrap" style={{marginBottom: 12, outline: '2px dashed var(--sun)', outlineOffset: -2, background: 'transparent'}}>
           <div className="grow"><span className="pay unpaid">Approved, not yet yours</span><div className="num" style={{fontSize: '1.4rem'}}>{money(s.rewards.approved_unpaid_shannons)}</div></div>
           {pendingN > 0n && <div><span className="pay sponsored">Being checked</span><div className="num" style={{fontSize: '1.4rem'}}>{money(String(pendingN))}</div></div>}
-          <p className="small muted" style={{flexBasis: '100%'}}>Yours once it settles.</p></div>}
+          <p className="small muted" style={{flexBasis: '100%'}}>Yours once the payment completes.</p></div>}
         {earn.rewards.length === 0 ? <Empty spot="earnings" title="No rewards yet"><p>Complete a funded contribution and approved rewards show up here, step by step.</p><a className="btn soft" href="/app/explore">Find ways to earn</a></Empty> :
           <div className="panel list" style={{padding: '4px 16px'}}>{earn.rewards.map(r => { const [st, label] = STAGE[r.state] ?? [1, r.state]; return <div className="item" key={r.id} style={{flexWrap: 'wrap'}}>
             <span className="dot mint"><Icon name="task" size={20} /></span><span className="grow"><b>{r.title}</b><small>{label}</small></span><span className="col" style={{alignItems: 'flex-end', gap: 6}}><span className="num">{money(r.amount_shannons)}</span><Thread stage={st} /></span>
@@ -84,7 +84,7 @@ export function Money() {
     </div>
 
     <Sheet open={tools} onClose={() => setTools(false)} title={payoutSetup ? 'Payout account' : 'Your account'}>
-      <p className="small muted">{payoutSetup && hasAccount ? 'Connected. Earnings arrive here as you deliver work.' : payoutSetup ? 'Add a Fiber account you control. You sign a small test invoice to prove it is yours; you never pay it.' : 'Optional. Sponsored help and rewards work without any of this.'}</p>
+      <p className="small muted">{payoutSetup && hasAccount ? 'Connected. Earnings arrive here as you deliver work.' : payoutSetup ? 'Add a Fiber wallet you control. To prove it is yours, you sign a small test request. Nothing is paid.' : 'Optional. Sponsored help and rewards work without any of this.'}</p>
       <BrowserAccount onChange={reload} />
       <OwnerAccount run={run} onChange={async () => { await reload(); }} />
       <ExternalAccount run={run} summary={s} reload={reload} notify={m => toast(m)} />
@@ -100,13 +100,13 @@ function PayoutSheet({reward, onClose, reload}: {reward: MemberReward | null; on
     {reward && <form className="form" onSubmit={e => { e.preventDefault(); const invoice = String(new FormData(e.currentTarget).get('invoice')).trim(); void act(async () => {
       const key = 'twillby:reward-payout:' + reward.id; const previous = localStorage.getItem(key);
       const request = previous ? JSON.parse(previous) : {invoice, idempotencyKey: crypto.randomUUID()};
-      if (request.invoice !== invoice) throw Error('Check the existing payout before using a different invoice.');
+      if (request.invoice !== invoice) throw Error('Check the payout already in progress before using a different payment request.');
       localStorage.setItem(key, JSON.stringify(request));
       await api('/member/account/refresh', 'POST', {}); await api('/member/rewards/' + reward.id + '/payout', 'POST', request);
-      await reload(); onClose(); toast('Payout requested. We will confirm it once it settles.');
+      await reload(); onClose(); toast('Payout requested. We confirm it once it arrives.');
     }); }}>
-      <p className="muted">Create a receiving invoice for <b>{money(reward.amount_shannons)}</b> in your own account and paste it here. The community treasury pays it directly to you.</p>
-      <label className="field">Receiving invoice<textarea name="invoice" maxLength={10000} required /></label>
+      <p className="muted">Create a payment request for <b>{money(reward.amount_shannons)}</b> in your own wallet and paste it here. The community pays it directly to you.</p>
+      <label className="field">Payment request<textarea name="invoice" maxLength={10000} required /></label>
       <Button tone="mint" busy={busy}>{busy ? 'Requesting…' : 'Request payout'}</Button></form>}
   </Sheet>;
 }
