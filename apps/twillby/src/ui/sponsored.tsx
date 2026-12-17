@@ -328,8 +328,8 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     {kind === 'review' && !terminal && !unit?.delivery && unit && !unit.decision && <div className="sp-quiet"><button type="button" className="link small" disabled={busy} onClick={() => void decide('cancel')}>Cancel request, nothing is paid</button></div>}
     {kind === 'review' && unit?.state === 'held' && unit.delivery && !unit.decision && late && <p className="sp-state">The review deadline passed. Twillby is checking the held funds.</p>}
     {kind === 'review' && unit?.state === 'settled' && <p className="sp-ok"><Icon name="check" size={16} />{a.outcome_authority === 'product_verifier' ? (unit.decision === 'settle' ? 'The sponsor’s product confirmed the fix, so the expert was paid.' : 'Paid before the sponsor’s product confirmed the fix.') : 'Accepted.'} {c.sponsorName} paid the expert.</p>}
-    {kind === 'review' && unit?.decision === 'cancel' && unit.state !== 'failed' && <p className="sp-state">Cancelling. The money stays held until the payment network confirms the cancellation.</p>}
-    {kind === 'review' && unit?.state === 'failed' && <p className="sp-state">Cancelled. The funds were released and nothing was paid to the expert.</p>}
+    {kind === 'review' && unit?.decision === 'cancel' && unit.state !== 'failed' && <p className="sp-state">Cancelling. You pay nothing. The sponsor’s money stays held while the payment network checks the cancellation.</p>}
+    {kind === 'review' && unit?.state === 'failed' && <p className="sp-state">Cancelled. You weren’t charged, and the sponsor’s hold was released.</p>}
     {a.state === 'failed' && <p className="sp-state">This did not complete, and nothing was charged.</p>}
     {a.state === 'finished' && kind === 'session' && <p className="sp-state">Session finished. Total used: <b className="num">{money(spent)}</b>, paid by {c.sponsorName}.</p>}
   </section>;
