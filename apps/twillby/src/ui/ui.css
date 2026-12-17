@@ -1272,3 +1272,6 @@ a.rowlink{display:inline-block}
 
 /* No disclosure triangles anywhere. */
 summary{list-style:none}summary::-webkit-details-marker{display:none}summary::marker{content:''}
+.expert .who .presence{font-size:.74rem;font-weight:600;color:var(--ink-3)}
+.expert .who .presence.online{color:var(--mint-ink)}
+.expert .who .presence.online::before{content:'';display:inline-block;width:.5em;height:.5em;border-radius:50%;background:currentColor;margin-right:.35em;vertical-align:.08em}

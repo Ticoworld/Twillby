@@ -1,3 +1,4 @@
+import {isOnline} from './presence.js';
 import {addReadyService,listReadyServices,myReadyServices,setReadyService} from './ready-services.js';
 import {enrollCommerceProvider,type ApprovedProviderTransport} from './provider-enrollment.js';
 import {settlementAmountInput} from './settlement-assets.js';
@@ -226,16 +227,22 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   })));
  }));
  const programmeOffers=async(user:string,programme:string,allowed?:ReadonlySet<string>)=>{
-  const offers=await listCommerceOffers(pool,user,programme);
-  return Promise.all(offers.filter(offer=>!allowed || (allowed.has(offer.id) && offer.host_id !== user)).map(async offer=>{
+  const offers=(await listCommerceOffers(pool,user,programme)).filter(offer=>!allowed || (allowed.has(offer.id) && offer.host_id !== user));
+  // An expert is busy while one of their live sessions is running; otherwise online if they have Twillby open.
+  const hosts=[...new Set(offers.filter(offer=>offer.kind!=='resource').map(offer=>offer.host_id))];
+  const busy=new Set(hosts.length?(await pool.query(`SELECT DISTINCT o.host_id FROM commerce_agreements g JOIN commerce_offers o ON o.id=g.offer_id
+   WHERE o.kind='session' AND g.state='active' AND o.host_id=ANY($1::uuid[])`,[hosts])).rows.map(row=>String(row.host_id)):[]);
+  const presence=(host:string)=>busy.has(host)?'busy':isOnline(host)?'online':'away';
+  return Promise.all(offers.map(async offer=>{
+   const host_presence=offer.kind==='resource'?undefined:presence(offer.host_id);
    const provider_availability=await providerAvailability(offer.profile_id);
    const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
    const unsupportedAsset=offer.settlement_asset_id!=='CKB'&&
     (provider_availability.settlementAssetId!==offer.settlement_asset_id||!provider_availability.supportedModes?.includes(offer.kind)||
      (offer.kind==='review'&&!offer.review_enabled)||(offer.kind==='session'&&(!offer.session_enabled||!provider_availability.public_media_ready)));
-   if(unsupportedAsset)return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,
+   if(unsupportedAsset)return {...offer,host_presence,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,
     available:false,availabilityReason:'The provider has no verified route for this payment asset and service.'};
-   return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
+   return {...offer,host_presence,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
   }));
  };
  router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await programmeOffers(user,String(req.params.id)))));
