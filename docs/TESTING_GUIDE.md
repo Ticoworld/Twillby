@@ -32,7 +32,7 @@ Use the business account from the access pack the team provides. Allow about fiv
 ## Sample tour and additional journeys
 
 1. Start a role tour from the [Twillby home page](https://twillby.getmatterkeep.com/). Use the Business, Expert or Customer path with sample data and test controls.
-2. For a coordinated live session, confirm that the named service is approved, then have the customer and expert join in their separate profiles. Check the time cap and stop the session.
+2. For a coordinated live session, confirm that the named service is approved, then have the customer and expert join in their separate profiles. Billing runs only while both are connected and the expert's mic or camera is on. To test a drop, close the customer's tab and reopen it within 90 seconds, then press Rejoin. Nothing is charged while the customer is away. Check the time cap and stop the session. Only Stop ends it straight away.
 3. For a benefit or Workshop Planner checkout, use the campaign or checkout link in the access pack if the team has prepared one. Check who pays before approving, then follow the return path.
 4. If you want to exercise cancellation or expiry, coordinate a separate test case with the team. Record the displayed deadline, charge and whether the sponsor’s hold was released.
 
