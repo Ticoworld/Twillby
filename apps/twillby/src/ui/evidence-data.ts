@@ -20,7 +20,8 @@ export type Payment = {
 
 export const EXPLORER = 'https://pudge.explorer.nervos.org/transaction/';
 
-export const AS_OF = 'December 12, 2026';
+export const AS_OF = 'December 17, 2026';
+const DEC17: Source = {doc: 'docs/TESTING_GUIDE.md', section: 'Observed on 17 December 2026'};
 
 const CS: Source = {doc: 'docs/operations/RELEASE_HISTORY_THROUGH_WO010B.md', section: 'Public SUSD admission'};
 const WO010C: Source = {doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'WO-010C release qualification'};
@@ -93,6 +94,12 @@ export const RECONCILIATIONS: Reconciliation[] = [
 export type Outcome = {cls: EvidenceClass; date: string; product: string; claim: string; lines: string[]; src: Source};
 
 export const OUTCOMES: Outcome[] = [
+  {cls:'public',date:'2026-12-17',product:'Relay inventory verifier',claim:'Relay verified the repair before the expert was paid',src:DEC17,
+    lines:['The expert received 0.002 CKB once after Relay verified the fix on the main site. This operator-led observation has no published payment hash.']},
+  {cls:'public',date:'2026-12-17',product:'Twillby live sessions',claim:'Metered payments stopped at the cap',src:DEC17,
+    lines:['Four half-minute payments completed in about three seconds each. The call stopped at the cap with no funds left held.', 'A separate one-minute call used 0.0002 CKB and returned the unused fee allowance to the campaign.']},
+  {cls:'public',date:'2026-12-17',product:'Twillby live sessions',claim:'A customer rejoined after closing the tab',src:DEC17,
+    lines:['The customer reopened the tab after about 20 seconds and rejoined within the 90-second window. No time was charged during the gap. Two half-minute payments completed after the customer returned.']},
   {cls:'public',date:'2026-12-12',product:'Relay inventory verifier',claim:'Product verification and routed payment appear together on the recovered receipt',src:ROUTED_PUBLIC,lines:['The qualification harness ran the inventory replay and reported the result through the sponsor API.', 'The receipt remained visible in a fresh browser context and after reload, with one settled payment and one independently recorded product observation.']},
   {cls: 'public', date: '2026-12-12', product: 'Relay (public trial)', claim: 'The Relay receipt matched verified inventory and settled sponsor spend', src: {doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'WO-012A independent trial'},
     lines: ['The returned customer reproduced the failure and then passed all six inventory replay checks.', 'The receipt reported one paid service, 100,000 shannons in sponsor expenditure and 100,000 shannons per verified outcome. The canonical ledger recorded zero reserved.']},

@@ -36,4 +36,13 @@ Use the business account from the access pack the team provides. Allow about fiv
 3. For a benefit or Workshop Planner checkout, use the campaign or checkout link in the access pack if the team has prepared one. Check who pays before approving, then follow the return path.
 4. If you want to exercise cancellation or expiry, coordinate a separate test case with the team. Record the displayed deadline, charge and whether the sponsor’s hold was released.
 
+## Observed on 17 December 2026
+
+- The main-site Relay review paid the expert 0.002 CKB once after Relay verified the fix.
+- In a metered call, four half-minute payments completed in about three seconds each. The call stopped at the cap with no funds left held.
+- A separate one-minute call used 0.0002 CKB. The unused fee allowance returned to the campaign.
+- In the reconnect check, the customer reopened the tab after about 20 seconds. The customer rejoined within the 90-second window. No time was charged during the gap, and two half-minute payments completed after the customer returned.
+
+These were operator-led Pudge testnet checks.
+
 See [known limitations](KNOWN_LIMITATIONS.md) and [payment evidence](https://twillby.getmatterkeep.com/?evidence).
