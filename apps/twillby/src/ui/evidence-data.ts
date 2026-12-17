@@ -75,7 +75,7 @@ export type Reconciliation = {cls: EvidenceClass; date: string; title: string; l
 
 export const RECONCILIATIONS: Reconciliation[] = [
   {cls:'public',date:'2026-12-12',title:'Public routed SUSD settlement',src:ROUTED_PUBLIC,lines:['The sponsor spent 0.01001 SUSD. The provider received 1,000,000 and the relay earned 1,000.', 'The programme had zero reserved units. The customer receipt and provider earnings matched the Twillby’s ledger.']},
-  {cls:'isolated',date:'2026-12-12',title:'Fee-bearing Twillby checkout',src:{doc: 'docs/evidence/EVIDENCE.md', section: 'Fee-paying checkout on a separate system'},lines:['Sponsor expenditure was 0.01001 SUSD. Provider principal was 1,000,000 and the forwarding node earned 1,000.', 'The allowance released its remaining reservation. After the replay report, sponsor status recorded a cost of 0.01001 SUSD per verified outcome.']},
+  {cls:'isolated',date:'2026-12-12',title:'Fee-paying Twillby checkout',src:{doc: 'docs/evidence/EVIDENCE.md', section: 'Fee-paying checkout on a separate system'},lines:['Sponsor expenditure was 0.01001 SUSD. Provider principal was 1,000,000 and the forwarding node earned 1,000.', 'The allowance released its remaining reservation. After the replay report, sponsor status recorded a cost of 0.01001 SUSD per verified outcome.']},
   {cls: 'isolated', date: '2026-12-11', title: 'Paired LiveKit reconnect', src: WO010C,
     lines: ['The customer reloaded before the first charge and again after settlement. Both rejoins used fresh consent on the same agreement.', 'Two distinct charges totalled 0.02 SUSD with zero fee. The expired reconnect window left zero reserved.']},
   {cls: 'public', date: '2026-12-11', title: 'Public release f0a216d', src: WO010C,
