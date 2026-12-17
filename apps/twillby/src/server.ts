@@ -434,7 +434,7 @@ app.get('/api/consumer-overview',requireAuth,route(async(req,res)=>{
 }));
 app.use('/api',(_req,res)=>res.status(404).json({error:'Not found'}));
 app.get('/assets/qualification-evidence.json',(_req,res)=>{
- res.attachment('twillby-qualification-evidence.json').json({asOf:AS_OF,network:'Pudge testnet',classes:CLASSES,
+ res.attachment('twillby-testnet-records.json').json({asOf:AS_OF,network:'Pudge testnet',classes:CLASSES,
   settlements:PAYMENTS,reconciliations:RECONCILIATIONS,outcomes:OUTCOMES,timingsNote:TIMINGS_NOTE,
   routedExperiment:MULTIHOP,humanValidation:HUMAN,openItems:OPEN_ITEMS,limits:LIMITS});
 });

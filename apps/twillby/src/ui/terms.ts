@@ -8,7 +8,7 @@ export function maxSessionIntervals(maximum: number, available: bigint, price: b
   return Math.max(0, Math.min(maximum, price > 0n ? Number(available / price) : maximum));
 }
 
-export const sessionRate = (seconds: number) => seconds === 30 ? 'per half-minute' : 'per ' + durationText(seconds);
+export const sessionRate = (seconds: number) => seconds === 30 ? 'per half-minute' : seconds === 60 ? 'per minute' : 'per ' + durationText(seconds);
 
 export const releaseRule = (o: Pick<Offer, 'kind' | 'outcome_authority'>) =>
   o.kind === 'session' ? 'Paid for time when both people are connected.'

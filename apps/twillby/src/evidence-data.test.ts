@@ -25,7 +25,7 @@ test('the routed experiment is never presented as production commerce, and human
   assert.match(MULTIHOP.followThrough, /public Twillby deployment/i);
   assert.match(HUMAN.recorded, /No independent human validation/);
   assert.ok(PAYMENTS.every(p => p.hash !== MULTIHOP.success.hash));
-  assert.ok(PAYMENTS.some(p => p.cls === 'public' && p.service === 'Routed inventory reliability guide' && p.fee === '1,000 SUSD base units'));
+  assert.ok(PAYMENTS.some(p => p.cls === 'public' && p.service === 'Routed inventory reliability guide' && p.fee === '0.00001 SUSD'));
 });
 
 test('the tour and evidence entry points are served paths on a deployment that allowlists routes', () => {

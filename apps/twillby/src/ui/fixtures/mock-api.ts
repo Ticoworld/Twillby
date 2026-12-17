@@ -32,7 +32,6 @@ export function installFixtures(requested: string) {
       {...base, id: uuid(30), title: 'Live debugging session', brief: 'A live working session: share your screen and fix the failing integration together.', host: 'Maya Okafor', host_id: uuid(2), kind: 'session', rate_shannons: '100000', unit_seconds: 30, max_units: 12, review_seconds: 0, outcome_authority: 'requester'},
       {...base, id: uuid(31), title: 'Review of your replay fix', brief: 'Send your handler policy and get a structured review with the likely cause and concrete next steps.', host: 'Maya Okafor', host_id: uuid(2), kind: 'review', rate_shannons: '200000', unit_seconds: 0, max_units: 1, review_seconds: 300, outcome_authority: 'requester', requirements: ['Name the setting that causes the overwrite', 'List the one check to re-run after the fix']},
       {...base, id: uuid(32), title: 'Inventory webhook recovery guide', brief: 'A step-by-step fix for stale and duplicate webhook deliveries, with a replay checklist.', host: 'Maya Okafor', host_id: uuid(2), kind: 'resource', rate_shannons: '150000', unit_seconds: 0, max_units: 1, review_seconds: 0, outcome_authority: 'requester'},
-      {...base, id: uuid(33), title: 'Qualification test listing 7', brief: 'test fixture listing', host: 'Qualifier', host_id: uuid(3), kind: 'resource', rate_shannons: '100000', unit_seconds: 0, max_units: 1, review_seconds: 0, outcome_authority: 'requester'},
       ...(scenario === 'organizer' ? [{...base, state: 'draft', id: uuid(34), title: 'Pairing hour', brief: 'One hour of pairing on your project.', host: 'Maya Okafor', host_id: uuid(2), kind: 'session', rate_shannons: '100000', unit_seconds: 60, max_units: 6, review_seconds: 0, outcome_authority: 'requester'}] : []),
     ],
     [uuid(22)]: [],
@@ -78,7 +77,7 @@ export function installFixtures(requested: string) {
     const spent = sum(mine, a => BigInt(a.spent_shannons)), reserved = sum(mine.filter(live), a => BigInt(a.cap_shannons) - BigInt(a.spent_shannons));
     const gone = al.revoked_at || Date.parse(al.expires_at) <= Date.now();
     const left = BigInt(al.spending_limit) - spent - reserved;
-    return {id: al.id, member_id: al.member_id, member_display_name: al.member_id === me.id ? null : 'Mara Lindqvist', spending_limit: al.spending_limit, reserved: String(reserved), spent: String(spent), expires_at: al.expires_at, revoked_at: al.revoked_at, remaining: String(gone || left < 0n ? 0n : left),
+    return {id: al.id, member_id: al.member_id, member_display_name: al.member_id === me.id ? null : (['Mara Lindqvist', 'Tomás Reyes', 'Ifeoma Okeke'][Number(BigInt(al.spending_limit) % 3n)]), spending_limit: al.spending_limit, reserved: String(reserved), spent: String(spent), expires_at: al.expires_at, revoked_at: al.revoked_at, remaining: String(gone || left < 0n ? 0n : left),
       offers: Object.entries(al.caps as Record<string, string>).map(([offer_id, lim]) => { const o = mine.filter(a => a.offer_id === offer_id); return {offer_id, spending_limit: lim, reserved: String(sum(o.filter(live), a => BigInt(a.cap_shannons) - BigInt(a.spent_shannons))), spent: String(sum(o, a => BigInt(a.spent_shannons))), revoked_at: null, eligible: true}; })};
   };
   const mineAllowance = (programme: string, member = me.id) => allowances.find(a => a.programme_id === programme && a.member_id === member);

@@ -41,7 +41,7 @@ export function Money() {
     <div className="hello" style={payoutSetup ? {gridTemplateColumns: 'minmax(0,1fr)', maxWidth: 680} : undefined}>
       {!payoutSetup && <div className="panel col allow"><b>Help budget</b>{allowances.length ? allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>) : <b className="num allow-n">{money('0')}</b>}<p className="small muted" style={{margin: 0}}>for help. Sponsors pay experts directly.</p></div>}
       <div className="panel col allow">
-        {earn.ready ? <><b>Your own account</b><b className="num allow-n">{money(earn.ready.observedLocalShannons ?? '0')}</b><p className="small muted" style={{margin: 0}}>in your own account · {networkName(earn.ready.network)}</p></> :
+        {earn.ready ? <><b>Your own account</b><b className="num allow-n">{money(earn.ready.observedLocalShannons ?? '0')}</b><p className="small muted" style={{margin: 0}}>yours to spend · {networkName(earn.ready.network)}</p></> :
           <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>{payoutSetup ? 'You need one to be paid.' : 'Optional. Sponsored help works without one.'}</p></>}
         <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : payoutSetup ? 'Add payout account' : 'Set up'}</button></div>
     </div>
@@ -64,7 +64,7 @@ export function Money() {
 
       </div>
       <aside className="side">
-    {(earn.loading || earn.error || earn.rewards.length > 0 || (s && (BigInt(s.rewards.settled_lifetime_shannons) > 0n || BigInt(s.rewards.approved_unpaid_shannons) > 0n))) && <section className="section"><header><h2>Earnings</h2>{s && <span className="small muted">Earned so far <b className="num">{money(s.rewards.settled_lifetime_shannons)}</b></span>}</header>
+    {!payoutSetup && (earn.loading || earn.error || earn.rewards.length > 0 || (s && (BigInt(s.rewards.settled_lifetime_shannons) > 0n || BigInt(s.rewards.approved_unpaid_shannons) > 0n))) && <section className="section"><header><h2>Earnings</h2>{s && <span className="small muted">Earned so far <b className="num">{money(s.rewards.settled_lifetime_shannons)}</b></span>}</header>
       {earn.loading ? <Skeletons rows={2} h={74} /> : earn.error && !s ? <ErrorPanel message="Earnings could not be loaded right now." retry={() => void reload()} /> : <>
         {s && (BigInt(s.rewards.approved_unpaid_shannons) > 0n || pendingN > 0n) && <div className="panel flat row wrap" style={{marginBottom: 12, outline: '2px dashed var(--sun)', outlineOffset: -2, background: 'transparent'}}>
           <div className="grow"><div className="num" style={{fontSize: '1.4rem'}}>{money(s.rewards.approved_unpaid_shannons)}</div><span className="small muted">Approved, on its way to you</span></div>

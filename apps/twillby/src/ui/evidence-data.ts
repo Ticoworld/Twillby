@@ -1,14 +1,14 @@
-/** Public product evidence. Every entry is transcribed from a dated qualification record in the project repository; none is generated, measured or estimated by this page.
+/** Public product evidence. Every entry is transcribed from a dated test record in the project repository; none is generated, measured or estimated by this page.
  *  Nothing here names a customer, a credential or a private campaign. Where a record kept only the end of a payment hash, only the end is shown. */
 
 export type EvidenceClass = 'public' | 'isolated' | 'operator' | 'sample' | 'human';
 
 export const CLASSES: Record<EvidenceClass, {label: string; short: string; means: string}> = {
-  public: {label: 'Public transaction', short: 'Public', means: 'Ran on the public Twillby deployment against the Pudge test network, driven by the operators’ browsers. Test funds only.'},
-  isolated: {label: 'Isolated qualification', short: 'Isolated', means: 'Ran on a separate ledger with its own Fiber signers, not on the public site. It exercises the same product code.'},
-  operator: {label: 'Operator-assisted native', short: 'Native experiment', means: 'A direct Fiber experiment set up by hand by the operators. It is not production commerce and did not go through the product.'},
+  public: {label: 'Public site', short: 'Public site', means: 'Ran on the public Twillby site on the Pudge test network. We drove it ourselves. Test funds only.'},
+  isolated: {label: 'Separate system', short: 'Separate system', means: 'Ran on a separate copy of Twillby with its own ledger and Fiber nodes, using the same code.'},
+  operator: {label: 'Manual Fiber test', short: 'Manual Fiber test', means: 'A Fiber payment we set up by hand, outside the product. It is not a product payment.'},
   sample: {label: 'Sample data', short: 'Sample', means: 'Made-up data in the guided tour. Nothing in it happened.'},
-  human: {label: 'Human validation', short: 'Human', means: 'Independent people using the product without operator control.'},
+  human: {label: 'Outside users', short: 'Outside users', means: 'People outside the team using the product on their own.'},
 };
 
 export type Source = {doc: string; section: string};
@@ -30,9 +30,9 @@ const ISO: Source = {doc: HISTORY, section: 'TW-WO-010A commercial checkpoint'};
 const ROUTED_PUBLIC: Source = {doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'Dedicated routed channel preflight'};
 
 export const PAYMENTS: Payment[] = [
-  {cls:'public',date:'2026-12-12',where:'Public Twillby, dedicated two-hop Pudge route',service:'Routed inventory reliability guide',amount:'1,000,000 SUSD base units',fee:'1,000 SUSD base units',hash:'0xda41db5a932e5ba375f52ebe499f843c764df04e35bb5542dcb66d8616916652',result:'Sender Success, provider invoice Paid. Automated Chromium completed checkout after operator setup.',src:ROUTED_PUBLIC},
+  {cls:'public',date:'2026-12-12',where:'Public Twillby, dedicated two-hop Pudge route',service:'Routed inventory reliability guide',amount:'0.01 SUSD',fee:'0.00001 SUSD',hash:'0xda41db5a932e5ba375f52ebe499f843c764df04e35bb5542dcb66d8616916652',result:'Sender Success, provider invoice Paid. An automated browser completed checkout after we set it up.',src:ROUTED_PUBLIC},
   {cls:'public',date:'2026-12-12',where:'Relay Practice Store',service:'Verified-activity benefit redemption',amount:'0.01 SUSD',fee:'0',hash:'0x518a00803d76f09ef4d94e5bd109c1e253a7ed12e2a3395b6127a86b81d86581',result:'Sender Success, provider invoice Paid',src:{doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'WO-013A commercial independence'}},
-  {cls:'isolated',date:'2026-12-12',where:'Twillby checkout with a pinned two-hop SUSD route',service:'Routed practice resource',amount:'0.01 SUSD principal',fee:'1,000 SUSD base units',hash:'0xcfcc6680a073872102635444d3d24d304693260fae3ff55ff5de53cdcc8784d6',result:'Sender Success, provider invoice Paid. Channel balances confirmed the relay fee.',src:{doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'WO-013A commercial independence'}},
+  {cls:'isolated',date:'2026-12-12',where:'Twillby checkout with a pinned two-hop SUSD route',service:'Routed practice resource',amount:'0.01 SUSD principal',fee:'0.00001 SUSD',hash:'0xcfcc6680a073872102635444d3d24d304693260fae3ff55ff5de53cdcc8784d6',result:'Sender Success, provider invoice Paid. Channel balances confirmed the relay fee.',src:{doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'WO-013A commercial independence'}},
   {cls: 'public', date: '2026-12-11', where: 'Public Relay trial, build f0a216d', service: 'Inventory Webhook Recovery Guide', amount: '100,000 shannons', fee: '0',
     hash: '0xf06244bdcad69dfa0bc4e106fe0803d7959a62ac823f715dd1b6a223df92ffee', result: 'Sender Success, recipient invoice Paid', src: WO010C},
   {cls: 'public', date: '2026-12-11', where: 'Public merchant practice programme, build f0a216d', service: 'Practice checklist', amount: '0.01 SUSD', fee: '0',
@@ -74,14 +74,14 @@ export const PAYMENTS: Payment[] = [
 export type Reconciliation = {cls: EvidenceClass; date: string; title: string; lines: string[]; caveat?: string; src: Source};
 
 export const RECONCILIATIONS: Reconciliation[] = [
-  {cls:'public',date:'2026-12-12',title:'Public routed SUSD settlement',src:ROUTED_PUBLIC,lines:['The sponsor spent 1,001,000 SUSD base units. The provider received 1,000,000 and the relay earned 1,000.', 'The programme had zero reserved units. The customer receipt and provider earnings matched the canonical ledger.']},
-  {cls:'isolated',date:'2026-12-12',title:'Fee-bearing Twillby checkout',src:{doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'WO-013A commercial independence'},lines:['Sponsor expenditure was 1,001,000 SUSD base units. Provider principal was 1,000,000 and the forwarding node earned 1,000.', 'The allowance released its remaining reservation. After the replay report, sponsor status recorded a cost of 1,001,000 base units per verified outcome.']},
+  {cls:'public',date:'2026-12-12',title:'Public routed SUSD settlement',src:ROUTED_PUBLIC,lines:['The sponsor spent 0.01001 SUSD. The provider received 1,000,000 and the relay earned 1,000.', 'The programme had zero reserved units. The customer receipt and provider earnings matched the Twillby’s ledger.']},
+  {cls:'isolated',date:'2026-12-12',title:'Fee-bearing Twillby checkout',src:{doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'WO-013A commercial independence'},lines:['Sponsor expenditure was 0.01001 SUSD. Provider principal was 1,000,000 and the forwarding node earned 1,000.', 'The allowance released its remaining reservation. After the replay report, sponsor status recorded a cost of 0.01001 SUSD per verified outcome.']},
   {cls: 'isolated', date: '2026-12-11', title: 'Paired LiveKit reconnect', src: WO010C,
     lines: ['The customer reloaded before the first charge and again after settlement. Both rejoins used fresh consent on the same agreement.', 'Two distinct charges totalled 0.02 SUSD with zero fee. The expired reconnect window left zero reserved.']},
   {cls: 'public', date: '2026-12-11', title: 'Public release f0a216d', src: WO010C,
     lines: ['The Relay guide settled 100,000 shannons. The practice checklist settled 0.01 SUSD.', 'Each agreement matched its allowance debit and provider receipt, with zero reserved and zero routing fee.']},
   {cls: 'public', date: '2026-12-11', title: 'Public SUSD practice programme', src: CS,
-    lines: ['1 SUSD allocated, with 12 awards capped at 0.03 SUSD each.', 'The canonical ledger recorded 3,000,000 base units (0.03 SUSD) spent with zero reserved after three journeys.', 'Each sender reported Success and each independent provider invoice reported Paid, at zero routing fee.']},
+    lines: ['1 SUSD allocated, with 12 awards capped at 0.03 SUSD each.', 'Twillby’s ledger recorded 0.03 SUSD spent with zero reserved after three journeys.', 'Each sender reported Success and each independent provider invoice reported Paid, at zero routing fee.']},
   {cls: 'public', date: '2026-12-11', title: 'Independent expert, public CKB', src: {doc: HISTORY, section: 'WO-010A and WO-010B integration'},
     lines: ['Agreement settled 100,000 shannons with zero fee and zero reservation.', 'Provider earnings reconciled to the same principal as the sponsor’s debit.']},
   {cls: 'public', date: '2026-12-10', title: 'Relay and Inspector qualification case', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Actual Pudge and LiveKit'},
@@ -95,14 +95,14 @@ export type Outcome = {cls: EvidenceClass; date: string; product: string; claim:
 
 export const OUTCOMES: Outcome[] = [
   {cls:'public',date:'2026-12-17',product:'Relay inventory verifier',claim:'Relay verified the repair before the expert was paid',src:DEC17,
-    lines:['The expert received 0.002 CKB once after Relay verified the fix on the main site. This operator-led observation has no published payment hash.']},
+    lines:['The expert received 0.002 CKB once after Relay verified the fix on the main site. We ran this ourselves, and it has no published payment hash.']},
   {cls:'public',date:'2026-12-17',product:'Twillby live sessions',claim:'Metered payments stopped at the cap',src:DEC17,
     lines:['Four half-minute payments completed in about three seconds each. The call stopped at the cap with no funds left held.', 'A separate one-minute call used 0.0002 CKB and returned the unused fee allowance to the campaign.']},
   {cls:'public',date:'2026-12-17',product:'Twillby live sessions',claim:'A customer rejoined after closing the tab',src:DEC17,
     lines:['The customer reopened the tab after about 20 seconds and rejoined within the 90-second window. No time was charged during the gap. Two half-minute payments completed after the customer returned.']},
-  {cls:'public',date:'2026-12-12',product:'Relay inventory verifier',claim:'Product verification and routed payment appear together on the recovered receipt',src:ROUTED_PUBLIC,lines:['The qualification harness ran the inventory replay and reported the result through the sponsor API.', 'The receipt remained visible in a fresh browser context and after reload, with one settled payment and one independently recorded product observation.']},
+  {cls:'public',date:'2026-12-12',product:'Relay inventory verifier',claim:'Product verification and routed payment appear together on the recovered receipt',src:ROUTED_PUBLIC,lines:['Our test script ran the inventory replay and reported the result through the sponsor API.', 'The receipt remained visible in a fresh browser context and after reload, with one settled payment and one independently recorded product observation.']},
   {cls: 'public', date: '2026-12-12', product: 'Relay (public trial)', claim: 'The Relay receipt matched verified inventory and settled sponsor spend', src: {doc: 'docs/operations/CURRENT_STATE_THROUGH_WO013A.md', section: 'WO-012A independent trial'},
-    lines: ['The returned customer reproduced the failure and then passed all six inventory replay checks.', 'The receipt reported one paid service, 100,000 shannons in sponsor expenditure and 100,000 shannons per verified outcome. The canonical ledger recorded zero reserved.']},
+    lines: ['The returned customer reproduced the failure and then passed all six inventory replay checks.', 'The receipt reported one paid service, 100,000 shannons in sponsor expenditure and 100,000 shannons per verified outcome. The Twillby’s ledger recorded zero reserved.']},
   {cls: 'public', date: '2026-12-10', product: 'Relay (inventory sync sandbox)', claim: 'Relay’s own replay verified the inventory result', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Actual Pudge and LiveKit'},
     lines: ['Recorded at 13:02:48 WAT, with 450,000 shannons settled across the case.', 'Both human resolution fields were unset: the customer and the sponsor did not report a resolution.']},
   {cls: 'public', date: '2026-12-10', product: 'Relay (inventory sync sandbox)', claim: 'A judge pass opened one guide, then Relay verified the result', src: {doc: 'docs/operations/PUBLIC-SPONSORED-QUALIFICATION.md', section: 'Judge pass'},
@@ -110,7 +110,7 @@ export const OUTCOMES: Outcome[] = [
   {cls: 'public', date: '2026-12-11', product: 'Relay (public trial)', claim: 'Relay recorded successful inventory verification', src: {doc: HISTORY, section: 'Code-free public trial'},
     lines: ['The harness had closed the browser after the click; the same authorization was resumed and settled for 100,000 shannons with zero fee.']},
   {cls: 'public', date: 'Date not recorded', product: 'Workshop Planner', claim: 'Sponsor and customer each recorded an outcome observation for the test case', src: {doc: 'docs/operations/PUBLIC-ACTIVATION-QUALIFICATION.md', section: 'Sponsored activation public Pudge qualification'},
-    lines: ['The API reported 250,000 shannons of linked expenditure, one confirmed resolution and one achieved milestone.', 'These observations describe the qualification case.']},
+    lines: ['The API reported 250,000 shannons of linked expenditure, one confirmed resolution and one achieved milestone.', 'These observations describe this test case.']},
   {cls: 'isolated', date: '2026-12-11', product: 'Originating product report through a sponsor integration', claim: 'Cost of the verified outcome equalled sponsor expenditure', src: ISO,
     lines: ['0.02 SUSD of cost for the product-verified outcome, equal to the sponsor’s expenditure and the provider’s principal.']},
 ];
@@ -119,7 +119,7 @@ export const TIMINGS_NOTE = 'Native timings are Fiber sender-session durations f
 
 export const MULTIHOP = {
   date: '2026-12-11',
-  funding: {hash: '0x2bc969037f7fa0c559044ee57da89d143a58ce72fdae47d46334ffe20bd1bf59', note: 'Funded fresh sender, relay and receiver keys with 2,000 plain testnet CKB and 20 SUSD from the direct qualification merchant’s verified on-chain change cells.'},
+  funding: {hash: '0x2bc969037f7fa0c559044ee57da89d143a58ce72fdae47d46334ffe20bd1bf59', note: 'Funded fresh sender, relay and receiver keys with 2,000 plain testnet CKB and 20 SUSD from the test merchant’s verified on-chain change cells.'},
   success: {hash: '0xbb97ba709c6b71198c87f521439b3124fe4e3485ec90ccb1888ae7771c1c43ea', ms: 394, sender: '1,001,000', receiver: '1,000,000', relay: '1,000'},
   firstAttempt: 'A first attempt failed: the explicit route’s upstream expiry did not cover the downstream channel’s observed forwarding delta. Its claim was preserved and confirmed terminal before a new invoice was issued.',
   expiry: {hash: '0x212d2431dd2f6b01fdd3b73a47ed561e90bcce07231e064b3e908947bdb9fb2b', note: 'A separate natural-expiry test payment shows committed TLCs after the invoice window elapsed. The native expiry time decodes to December 18, 01:44:21 UTC. It was still Inflight and Received when last recorded.'},
@@ -130,7 +130,7 @@ export const MULTIHOP = {
 export const HUMAN = {
   recorded: 'No independent human validation is recorded.',
   lines: [
-    'The December 9 and 10 runs used operator-controlled browsers with synthetic microphones.',
+    'The December 9 and 10 runs used browsers we controlled, with simulated microphones.',
     'The merchant-confirmed benefit used fixture visits.',
     'Independent customer, expert and founder testing is listed as pending in the project’s own records.',
   ],
@@ -142,6 +142,6 @@ export const OPEN_ITEMS: {title: string; body: string; src: Source}[] = [
 ];
 
 export const LIMITS = [
-  'Fiber payments are off-chain. Their hashes are recorded by the operators; a visitor cannot query them from a public service today. Only channel funding and closing transactions are on-chain and checkable on the Pudge explorer.',
-  'The downloadable snapshot contains the dated qualification observations and their source references. Figures describe the recorded runs.',
+  'Fiber payments are off-chain. We recorded their hashes; a visitor cannot query them from a public service today. Only channel funding and closing transactions are on-chain and checkable on the Pudge explorer.',
+  'The downloadable snapshot contains the dated test observations and their source references. Figures describe the recorded runs.',
 ];
