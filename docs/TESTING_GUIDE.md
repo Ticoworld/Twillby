@@ -12,13 +12,21 @@ Allow about 5–10 minutes of active testing. Review turnaround depends on exper
 4. Once the review arrives, follow its instructions, return to Relay, and run the verification. Twillby shows the verified result and reports the payment separately.
 5. Check that Relay paid for the review and the customer paid zero. If the trial is full, use the sample tour. An unavailable expert can still be bypassed with the sponsored guide.
 
+## Password reset
+
+1. On the sign-in form, click **Forgot password?**, enter the person’s email and click **Request reset link**.
+2. The person sees **Request sent**. No automatic email is sent.
+3. In **Operator → Password resets**, open the request and copy its one-time link. Send it to the person through your normal private channel.
+4. The person opens the link, chooses a new password and saves it. The link works once and expires after one hour. Other sessions are signed out.
+
 ## Expert
 
 Use the expert account from the access pack the team provides. Open it in a separate browser profile.
 
 1. Open [Twillby](https://twillby.getmatterkeep.com/) and go to **Expert desk**.
-2. Open the incoming review and read what the customer sent.
-3. Submit the review within the time shown, with the cause, the change to make and how to check it.
+2. Set **Accepting requests** on when you want new cases. The desk shows **Away** after five minutes without activity or when the switch is off.
+3. Open the incoming review and read what the customer sent.
+4. Submit the review within the time shown, with the cause, the change to make and how to check it.
 4. After Relay confirms the fix, check the payment in your earnings.
 
 ## Business

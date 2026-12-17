@@ -11,6 +11,8 @@ Fiber settles the expert's payment on CKB Pudge. For outcome-conditioned reviews
 - [Receive-ready browser wallet staging](https://twillby-receive-staging.getmatterkeep.com/)
 - [Pudge qualification evidence](https://twillby.getmatterkeep.com/?evidence) and [downloadable receipts](https://twillby.getmatterkeep.com/assets/qualification-evidence.json)
 
+Experts can switch **Accepting requests** on or off from Expert desk. The desk shows **Away** after five minutes without activity or when the switch is off.
+
 The main Relay offers a free public trial for a product-verified review, subject to places and expert availability. If no expert is online, the customer can choose the sponsored guide using the sponsor budget already issued for that case. The customer needs no invitation, account or wallet. The separate founder walkthrough uses the access pack the team provides. Receive-ready staging requires its own invitation and a Pudge-funded browser channel. The public sample tour uses sample data. The demonstration video is distributed with the submission. See [known limitations](docs/KNOWN_LIMITATIONS.md).
 
 ## Run locally

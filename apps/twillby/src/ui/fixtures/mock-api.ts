@@ -15,6 +15,7 @@ export function installFixtures(requested: string) {
   const scenario = requested === 'sponsored' ? 'member' : isOperator ? 'organizer' : requested, sponsoredPage = requested === 'sponsored';
   const me = {id: uuid(1), display_name: scenario === 'public' ? 'Public' : 'Ada Bello'};
   let signedIn = scenario !== 'signedout';
+  let resetRequested = false;
   const roleFor = (c: string) => (scenario === 'organizer' && c === uuid(10) ? 'organizer' : 'member');
   let granted = false;
   const fresh = scenario === 'new' || scenario === 'campaign' || scenario === 'invite';
@@ -146,6 +147,8 @@ export function installFixtures(requested: string) {
     const body: Json = init?.body ? JSON.parse(String(init.body)) : {};
     await new Promise(r => setTimeout(r, 140));
     let m: RegExpMatchArray | null;
+    if (p === '/auth/request-password-reset' && method === 'POST') { resetRequested = true; return reply({ok: true}); }
+    if (p === '/auth/reset-password' && method === 'POST') { if (body.token !== 'fixture-reset-token') return reply({error: 'Invalid or expired reset link'}, 400); signedIn = true; return reply({ok: true}); }
     if (p.startsWith('/sponsored/')) {
       const state = new URLSearchParams(location.search).get('state') ?? sessionStorage.getItem('twillby:sponsored-state') ?? '';
       if (new URLSearchParams(location.search).get('state')) sessionStorage.setItem('twillby:sponsored-state', state);
