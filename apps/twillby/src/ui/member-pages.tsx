@@ -291,6 +291,8 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
     });
   };
   if (phase === 'brief') return <Sheet open={open} onClose={onClose} title="What are you stuck on?">
+    {mine.loading && !mine.value && <p role="status">Checking for your earlier problems…</p>}
+    {mine.error && <p className="notice warn" role="status">We couldn’t check your earlier problems. <button className="link" type="button" onClick={() => void mine.reload()}>Try again</button></p>}
     <Continue open={openHere} value={picked} onPick={id => setProblemChoice(id ?? '')} />
     {!picked && <BlockerForm value={brief} onChange={v => { setBrief(v); saveDraft(v); }} />}
     <Button tone="primary" block disabled={!briefed} onClick={() => setPhase('pay')}>Continue</Button></Sheet>;

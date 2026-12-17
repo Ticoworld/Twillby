@@ -187,12 +187,12 @@ function Access({view}: {view: ProgrammeView}) {
   const published = view.offers.filter(o => o.state === 'published');
   return <div className="cockpit">
     <div className="panel"><h2>Who can use what</h2><p className="small muted" style={{marginBottom: 6}}>A limit is permission to use a service, not cash. Removing it stops new charges; payments already under way finish first.</p>
-      {grants.loading ? <Skeletons rows={2} h={60} /> : !(grants.value ?? []).length ? <Empty spot="activity" title="No one yet"><p>Give a customer a limit for an approved service and it appears here.</p></Empty> :
+      {grants.error ? <ErrorPanel message="We couldn’t load service access." retry={() => void grants.reload()} /> : grants.loading ? <Skeletons rows={2} h={60} /> : !(grants.value ?? []).length ? <Empty spot="activity" title="No one yet"><p>Give a customer a limit for an approved service and it appears here.</p></Empty> :
         <div className="list">{grants.value!.map(g => { const gone = g.revoked_at || new Date(g.expires_at).getTime() <= Date.now(); return <div className="item" key={g.id} style={{flexWrap: 'wrap'}}><span className="dot sun"><Icon name="shield" size={20} /></span><span className="grow"><b>{g.title} · {g.display_name}</b><small>{money(g.spending_limit)} limit · {money(g.reserved)} held · {money(g.spent)} spent · {g.revoked_at ? 'Revoked' : gone ? 'Expired' : 'Expires ' + new Date(g.expires_at).toLocaleString()}</small></span>
           {!g.revoked_at && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/commerce/sponsorships/' + g.id + '/revoke', 'POST', {}); await grants.reload(); await refresh(); })}>Revoke</Button>}</div>; })}</div>}</div>
     <form className="panel form" onSubmit={e => { const v = form(e); void act(async () => { await api('/commerce/offers/' + v.offer + '/sponsorships', 'POST', {memberId: v.member, limit: parseUnits(v.limit, money.asset!), expiresAt: new Date(Date.now() + 86400000).toISOString()}); await grants.reload(); toast('Access granted for 24 hours.'); }); }}>
       <h2>Give access</h2>
-      {!published.length ? <p className="notice">Approve an expert or service first, then give customers access to it.</p> : people.error ? <p className="notice bad">Members could not be loaded.</p> : people.loading || invited.loading ? <Skeletons rows={2} h={40} /> : !choices.length ? <p className="notice">{funded.size ? 'Your invited customers already have funding. To let them use another service, add it under their name above.' : 'No customers yet. Invite one from Overview.'}</p> : <>
+      {!published.length ? <p className="notice">Approve an expert or service first, then give customers access to it.</p> : people.error || invited.error ? <ErrorPanel message="We couldn’t check which customers can use this service." retry={() => { void people.reload(); void invited.reload(); }} /> : people.loading || invited.loading ? <Skeletons rows={2} h={40} /> : !choices.length ? <p className="notice">{funded.size ? 'Your invited customers already have funding. To let them use another service, add it under their name above.' : 'No customers yet. Invite one from Overview.'}</p> : <>
         <label className="field">Expert or service<select name="offer">{published.map(o => <option key={o.id} value={o.id}>{o.title}</option>)}</select></label>
         <label className="field">Customer<select name="member">{choices.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
         <label className="field">24-hour limit ({money.asset?.symbol ?? '?'})<input name="limit" inputMode="decimal" required /></label>
@@ -221,7 +221,9 @@ function ReadyServices({view}: {view: ProgrammeView}) {
   const [busy, act] = useAction(run);
   const path = '/commerce/programmes/' + view.programme.id + '/ready-services';
   const ready = useFetch(() => api<ReadyService[]>(path), [view.programme.id, view.offers.length]);
-  if (view.programme.status !== 'published' || !ready.value?.length) return null;
+  if (view.programme.status !== 'published') return null;
+  if (ready.error) return <ErrorPanel message="We couldn’t check for guides you can add." retry={() => void ready.reload()} />;
+  if (!ready.value?.length) return null;
   return <section className="wsb"><div className="wsb-h"><h2>Ready to add</h2></div>
     <p className="small muted">These experts agreed that any campaign can use their guide. Adding one spends nothing until a customer gets it.</p>
     <div className="panel list" style={{padding: '4px 16px'}}>{ready.value.map(o => <div className="item" key={o.id}>

@@ -136,14 +136,15 @@ const STEPS: [Phase, string][] = [['describe', 'Described'], ['help', 'Get help'
 
 /** The customer's current objective: what they are doing, who covers it, where they are, and the one next thing to do. */
 export function TaskHero() {
-  const {items, enabled, loading} = useMyBlockers();
+  const {items, enabled, loading, error, reload} = useMyBlockers();
   const {data, go} = useApp();
   const {fmt} = useAssets();
   const [help, setHelp] = useState(false), [answer, setAnswer] = useState<MyBlocker | null>(null);
   if (!enabled || !data) return null;
   const mine = heroOf(items);
   if (!mine) {
-    if (loading) return null;
+    if (loading) return <p role="status">Loading your tasks…</p>;
+    if (error) return <div className="notice warn" role="status"><span>We couldn’t load your tasks.</span><button className="link" onClick={() => void reload()}>Try again</button></div>;
     const sponsor = data.programmes.find(v => Object.keys(data.activation).includes(v.programme.id) && data.activation[v.programme.id].allowances.length > 0)?.community.name;
     return <section className="task" aria-label="Start a task">
       <h2 className="task-title">What do you need to get done?</h2>
