@@ -13,6 +13,8 @@ export const repairIssue = [
   'Review the trace and propose a JSON consumer configuration that keeps each shop, warehouse and SKU independent, handles retries and applies inventory snapshots only. Relay will replay to verify the patch.',
 ].join('\n');
 
+export const startingConfiguration = () => JSON.stringify(initialPolicy);
+
 export const repairEvidence =
   'Relay sandbox inventory cutover v2 passed initial and reordered warehouse replays, source isolation and full retry checks.';
 

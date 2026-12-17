@@ -95,7 +95,7 @@ export function Integration({view}: {view: ProgrammeView}) {
 
   return <div className="integ">
     <header className="integ-h"><h2>Add help to your product</h2>
-      <p className="muted">Your server asks for a private link when a customer is stuck.</p></header>
+      <p className="muted">When a customer is stuck, your product asks Twillby for a help link. You pay only for help you approved, up to your limit.</p></header>
 
     {!ready && <p className="notice" role="status"><Icon name="alert" size={18} /><span>{!milestone ? 'Set a goal on Overview. ' : ''}{offers.length === 0 ? 'Approve an expert on the Experts tab. ' : ''}Then you can create a key.</span></p>}
 
@@ -103,30 +103,28 @@ export function Integration({view}: {view: ProgrammeView}) {
       <div className="col" style={{gap: 20}}>
         <ol className="setup">
           <li><div className="setup-n">1</div><div className="setup-b"><h3>Create a key</h3>
-            <p className="muted small">Lasts 30 days. It can only start help for this campaign. It cannot read customer data or move money.</p>
+            <p className="muted small">Your developer adds it to your product. It can only start help for this campaign, and cannot see customer data or move money. Lasts 30 days.</p>
             {secret ? <div className="secret" role="status"><b>Copy your key now. It is shown once.</b><code>{secret}</code>
                 <div className="row wrap"><Button tone="primary" small onClick={() => void copy('key', secret)}>{copied === 'key' ? 'Copied' : 'Copy key'}</Button><Button tone="line" small onClick={() => setSecret('')}>I have stored it</Button></div></div>
               : <form className="form" onSubmit={e => { e.preventDefault(); if (ready && amount && name.trim()) void create(); }}>
                   <div className="row wrap" style={{gap: 12}}>
                     <label className="field" style={{flex: '1 1 180px'}}>Name<input value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></label>
-                    <label className="field" style={{flex: '1 1 140px'}}>Per request ({asset!.symbol})<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /><small>The most one request can spend.</small></label></div>
-                  <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourproduct.com/resume" pattern="https://[^?#]*" /><small>HTTPS only, no query string.</small></label>
-                  {offers.length > 1 && <fieldset className="pick"><legend>Experts a customer can use</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>}
+                    <label className="field" style={{flex: '1 1 140px'}}>Most per customer ({asset!.symbol})<input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} placeholder="0.00002" required /><small>The most one customer's help can cost.</small></label></div>
+                  <label className="field">Send customers back to <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourproduct.com/resume" pattern="https://[^?#]*" /><small>A page in your product, starting with https://</small></label>
+                  {offers.length > 1 && <fieldset className="pick"><legend>Help customers can choose</legend>{offers.map(o => <label key={o.id}><input type="checkbox" checked={chosen.includes(o.id)} onChange={() => setPicked(chosen.includes(o.id) ? chosen.filter(x => x !== o.id) : [...chosen, o.id])} />{o.host} · {o.title}</label>)}</fieldset>}
                   {error && <p className="notice bad" role="alert">{error}</p>}
                   <div><Button tone="primary" busy={busy} disabled={!ready || !amount || !name.trim() || chosen.length === 0}>Create key</Button></div></form>}
           </div></li>
-          <li><div className="setup-n">2</div><div className="setup-b"><h3>Call Twillby from your server</h3>
-            <p className="muted small">One request per support ticket. The same <code>requestKey</code> returns the same link.</p>
-            <p><a className="link" href="/sponsor-integration.md" target="_blank" rel="noreferrer">Integration and milestone reporting guide</a></p>
+          <li><div className="setup-n">2</div><div className="setup-b"><h3>Give this to your developer</h3>
+            <p className="muted small">One call per stuck customer. It returns the link to send them. <a className="link" href="/sponsor-integration.md" target="_blank" rel="noreferrer">Full guide</a></p>
             <Segmented label="Language" value={lang} onChange={setLang} options={LANGS} />
             <div className="code"><pre tabIndex={0}>{snippet(lang, origin, secret)}</pre><button type="button" className="link small" onClick={() => void copy('code', snippet(lang, origin, secret))}>{copied === 'code' ? 'Copied' : 'Copy'}</button></div></div></li>
-          <li><div className="setup-n">3</div><details className="setup-b"><summary><h3>Send the customer to the link</h3></summary>
-            <p className="muted small">The link works once, for 30 minutes. The customer signs in and describes the problem. Their allowance lasts 7 days.</p>
-            <ul className="rules"><li>Call from your server, never from a browser. The request must have no cookies or Origin header.</li><li><b>401</b> key unknown, expired or revoked. <b>400</b> bad <code>requestKey</code>. <b>409</b> budget or experts unavailable.</li><li>Send no personal or secret data.</li></ul></details></li>
-          <li><div className="setup-n">4</div><details className="setup-b"><summary><h3>Report the result from your product</h3></summary>
-            <p className="muted small">Your server checks the task works, then posts once to <code>/api/sponsor-integrations/handoff/milestone</code>. Only this counts as <b>Verified by your product</b>.</p>
+          <li><div className="setup-n">3</div><div className="setup-b"><h3>Send the customer to the link</h3>
+            <p className="muted small">It works once, for 30 minutes. The customer describes the problem and picks the help. They pay nothing.</p></div></li>
+          <li><div className="setup-n">4</div><div className="setup-b"><h3>Confirm the fix</h3>
+            <p className="muted small">When your product sees the customer succeed, it tells Twillby. Only that counts as verified, and a verified review pays the expert only then.</p>
             <div className="code"><pre tabIndex={0}>{MILESTONE}</pre><button type="button" className="link small" onClick={() => void copy('ms', MILESTONE)}>{copied === 'ms' ? 'Copied' : 'Copy'}</button></div>
-            <ul className="rules"><li>Use a stable <code>eventId</code> and keep it with your support record. An identical retry returns the original receipt. A second event for the same case returns <b>409</b>.</li><li><b>Returning customer?</b> Send a new <code>requestKey</code> with <code>previousRequestKey</code> from their earlier case. They keep their allowance, and the new case is tracked separately.</li></ul></details></li>
+          </div></li>
         </ol>
 
         <section className="panel"><h3 style={{margin: '0 0 6px'}}>Your keys</h3>

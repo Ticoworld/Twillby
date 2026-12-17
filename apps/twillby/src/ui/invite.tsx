@@ -50,14 +50,14 @@ export function Invite({token}: {token: string}) {
 
   if (joined && asExpert) return <div className="page narrow"><div className="invite-card"><Spot name="success" />
     <h1>{view?.community.name ?? 'This campaign'} invited you as an expert</h1>
-    <ol className="duo-steps" style={{textAlign: 'left'}}><li><b>Connect your own Fiber account</b><span>Testnet. You need to run or control one.</span></li><li><b>Twillby approves it once</b><span>Send the team its last 8 characters, through whoever invited you.</span></li><li><b>Publish a service</b><span>The sponsor approves it, then you earn.</span></li></ol>
+    <ol className="duo-steps" style={{textAlign: 'left'}}><li><b>Add where you get paid</b><span>A Fiber testnet account you control. No account yet? Ask whoever invited you; the Twillby team sets one up with you.</span></li><li><b>Twillby checks it once</b><span>Send them the last 8 characters of it. You only do this once.</span></li><li><b>Publish a service</b><span>The sponsor approves it, then you earn.</span></li></ol>
     <div className="row wrap" style={{justifyContent: 'center'}}><a className="btn primary" href="/app/provider">Start step 1</a><a className="btn soft" href="/app">Not now</a></div></div></div>;
 
   if (joined) return <Arrival {...{joined, scoped, left, goal, shared, go}} view={view || undefined} />;
 
   if (asExpert) return <div className="page narrow"><div className="invite-card"><Spot name="community" />
     <h1>Get paid to help their customers</h1>
-    <ol className="duo-steps" style={{textAlign: 'left'}}><li><b>Connect your own Fiber account</b><span>Testnet. You need to run or control one.</span></li><li><b>Twillby approves it once</b><span>Send the team its last 8 characters, through whoever invited you.</span></li><li><b>Publish a service</b><span>The sponsor approves it, then you earn.</span></li></ol>
+    <ol className="duo-steps" style={{textAlign: 'left'}}><li><b>Add where you get paid</b><span>A Fiber testnet account you control. No account yet? Ask whoever invited you; the Twillby team sets one up with you.</span></li><li><b>Twillby checks it once</b><span>Send them the last 8 characters of it. You only do this once.</span></li><li><b>Publish a service</b><span>The sponsor approves it, then you earn.</span></li></ol>
     <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept invitation'}</Button></div></div>;
 
   return <div className="page"><div className="duo">

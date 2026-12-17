@@ -298,3 +298,41 @@ test('an invitation-only Relay can signpost the open trial', async () => {
   assert.match(await home({...base, publicTrialLink: 'https://open.example.test/'}), /href="https:\/\/open\.example\.test\/">Try the free public trial/);
   assert.doesNotMatch(await home(base), /Try the free public trial/);
 });
+
+test('a public trial can offer the product-verified review without an invitation code', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'relay-trial-repair-'));
+  const origin = 'https://relay.example.test';
+  const config = {
+    origin, twillby: 'https://twillby.example.test', sponsorSecret: 's'.repeat(43), cookieKey: 'k'.repeat(43), accessCodes: ['p'.repeat(43)],
+    sponsoredSessions: true, publicTrial: {
+      secret: 't'.repeat(43), directory, slots: 2, slotsPerAddress: 1, repair: true,
+      caseCapShannons: '200000', aggregateCapShannons: '400000', endsAt: new Date(Date.now() + 60_000).toISOString(),
+    },
+  };
+  assert.throws(() => referenceApp({...config, sponsoredSessions: false}), /scoped sponsored sessions/);
+  const fetchLocal = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, {status: 404});
+  const server = referenceApp(config).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    assert.match(await (await fetchLocal(base + '/')).text(), /Relay sponsors an expert review of your policy/);
+    const claimed = await fetchLocal(base + '/trial', {method: 'POST', redirect: 'manual',
+      headers: {origin, 'cf-connecting-ip': '203.0.113.9'}, body: ''});
+    assert.equal(claimed.status, 303);
+    const cookie = claimed.headers.get('set-cookie').split(';')[0];
+    for (const path of ['/resume', '/']) {
+      const next = await fetchLocal(base + path, {redirect: 'manual', headers: {cookie}});
+      assert.equal(next.status, 303);
+      assert.equal(next.headers.get('location'), '/repair');
+    }
+    const repair = await fetchLocal(base + '/repair', {headers: {cookie}});
+    assert.equal(repair.status, 200);
+    assert.match(await repair.text(), /Ask an expert, paid by Relay/);
+  } finally {
+    globalThis.fetch = fetchLocal;
+    server.close();
+    await once(server, 'close');
+    await rm(directory, {recursive: true, force: true});
+  }
+});

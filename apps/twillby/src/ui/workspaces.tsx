@@ -303,6 +303,7 @@ export function Provider({member}: {member: Member}) {
   const firstRun = !profiles.loading && !enrolled && incoming.length === 0 && mineOffers.length === 0;
   return <div className="page">
     <div className="page-head"><h1>Expert desk</h1>{alerts === 'default' && <Button tone="soft" small onClick={() => void Notification.requestPermission().then(setAlerts)}>Alert me when a customer asks</Button>}<Button tone="primary" small onClick={() => setSheet(true)} disabled={!enrolled} title={enrolled ? undefined : 'Add a payout account first'}><Icon name="plus" size={16} fill={false} />New service</Button></div>
+    {(() => { const pending = mineOffers.filter(x => x.o.state === 'draft'); return pending.length > 0 && <p className="upnext" role="status"><Icon name="clock" size={18} /><span className="grow"><b>{pending.length === 1 ? pending[0].o.title : pending.length + ' services'}</b><small>Waiting for {pending.length === 1 ? pending[0].v.community.name : 'the sponsors'} to approve. Customers see {pending.length === 1 ? 'it' : 'them'} once approved.</small></span></p>; })()}
     {firstRun ? <ExpertStart /> : <ExpertDesk cases={incoming} />}
     <div className="bench" style={{marginTop: 28}}>
       {!firstRun && <section><h2 style={{marginBottom: 10}}>Your services</h2>
@@ -374,8 +375,8 @@ function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose:
       <label className="field">{kind === 'session' ? `Price per block (${asset!.symbol})` : `Price (${asset!.symbol})`}<input name="rate" inputMode="decimal" required placeholder="e.g. 15" /><small>This campaign pays in {asset!.symbol}. Prices are exact to {asset!.decimals} decimal places.</small></label>
       <AssetNote asset={asset} who="provider" />
       {kind === 'session' && <div className="two"><label className="field">Block length (s)<input name="unitSeconds" type="number" min="5" max="300" defaultValue="30" required /></label><label className="field">Max blocks<input name="maxUnits" type="number" min="1" max="240" defaultValue="12" required /></label></div>}
-      {kind === 'review' && <><div className="two"><label className="field">Time to deliver and decide<select name="reviewSeconds" defaultValue="1800">{[5, 10, 15, 30].map(m => <option key={m} value={m * 60}>{m} minutes</option>)}</select></label><label className="field">Accepted by<select name="authority"><option value="requester">The customer</option><option value="organizer">The sponsor</option><option value="product_verifier">The sponsor’s product verifies the result</option></select></label></div>
-        <label className="field">Deliverables (one per line)<textarea name="requirements" required rows={3} defaultValue={'Explain the main finding with a concrete example\nProvide actionable next steps and a verification plan'} /></label></>}
+      {kind === 'review' && <><div className="two"><label className="field">Time to deliver<select name="reviewSeconds" defaultValue="1800">{[5, 10, 15, 30].map(m => <option key={m} value={m * 60}>{m} minutes</option>)}</select></label><label className="field">You get paid when<select name="authority"><option value="requester">The customer accepts it</option><option value="organizer">The sponsor accepts it</option><option value="product_verifier">The sponsor’s product confirms the fix</option></select></label></div>
+        <label className="field">What your review will include (one per line)<textarea name="requirements" required rows={3} defaultValue={'Explain the main finding with a concrete example\nProvide actionable next steps and a verification plan'} /></label></>}
       <Button tone="primary" busy={busy}>Send for approval</Button></form>}
   </Sheet>;
 }
