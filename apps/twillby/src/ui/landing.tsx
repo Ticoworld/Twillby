@@ -13,9 +13,6 @@ import customerPhoto from './img/customer.webp';
 import expertPhoto from './img/expert.webp';
 import deskPhoto from './img/expert-desk.webp';
 import shotBusiness from './img/shot-business.webp';
-import shotCustomer from './img/shot-customer.webp';
-import shotExpert from './img/shot-expert.webp';
-import shotResults from './img/shot-results.webp';
 import './landing.css';
 
 type Preview = {name: string; offers: {title: string; brief: string; kind: keyof typeof kindInfo; amount: string; unitSeconds: number}[]};
@@ -158,11 +155,11 @@ function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) 
 }
 
 const FAQ: [string, string][] = [
-  ['What’s the most I can spend?', 'Only what you set. Every payment is checked against your total limit, the limit per customer and, if you set one, a limit per expert.'],
-  ['When is an expert paid?', 'A guide is paid when it is delivered. A live session is paid by the half-minute while both people are connected. A written review holds the payment until the agreed result; a cancelled review pays nothing.'],
-  ['Does my customer need a wallet?', 'Not for help you sponsor. A customer who opens your help link needs no account or wallet, and your budget covers the cost.'],
+  ['What’s the most I can spend?', 'Only what you set. Every payment is checked against your total budget and your limit per customer.'],
+  ['When is an expert paid?', 'A guide: when it is delivered. A live session: every half-minute while you are both connected. A review: only when the result is accepted. Cancel it and nothing is paid.'],
+  ['Does my customer need a wallet?', 'No. They open your help link and that is it. No account, no wallet. Your budget covers the cost.'],
   ['What does it take to connect?', 'One key and one server call. The integration guide has copy-paste examples.'],
-  ['Is this only for stuck customers?', 'No. The same budget can welcome new customers, and reward visits, renewals or purchases that your own systems confirm.'],
+  ['Is this only for stuck customers?', 'No. The same budget can also reward visits, renewals or purchases that your systems confirm.'],
   ['Is this real money?', 'Not yet. Twillby runs on the Pudge test network with test funds.'],
 ];
 
@@ -171,27 +168,49 @@ const P = ({k, c = ''}: {k: string; c?: string}) => <i className={`pt pt-${k} ${
 /** The product site: the problem, how it is solved, what you get back, and who it is for. */
 function Marketing({start}: {start: (signIn: boolean) => void}) {
   return <div className="lp">
-    <section id="how" className="lp-sec jr" aria-labelledby="lp-how">
-      <Reveal className="lp-head"><h2 id="lp-how">From stuck to sorted.</h2></Reveal>
-      <Reveal as="ol" className="jr-line" aria-label="The four steps">
-        <li><span className="jr-dot">1</span><b>Stuck</b><small>Your customer asks for help</small></li>
-        <li><span className="jr-dot">2</span><b>Sponsored</b><small>You cover it, they pay nothing</small></li>
-        <li><span className="jr-dot">3</span><b>Helped</b><small>An expert you approved delivers</small></li>
-        <li className="win"><span className="jr-dot"><Icon name="check" size={16} /></span><b>Verified</b><small>Your product confirms the goal</small></li>
+    <section id="how" className="lp-sec mo" aria-labelledby="lp-how">
+      <Reveal className="lp-head"><h2 id="lp-how">From stuck to sorted.</h2><p>One customer, four moments. Here is what each person sees.</p></Reveal>
+      <Reveal as="ol" className="mo-strip" aria-label="How one customer gets unstuck">
+        <li className="mo-c s1">
+          <div className="mo-art" aria-hidden="true">
+            <div className="mo-bubble">My stock counts keep going backwards.</div>
+            <span className="mo-help"><Icon name="live" size={14} fill={false} />Get help</span>
+          </div>
+          <b>Stuck</b><p>Your customer taps help in your product. No account, no wallet.</p>
+        </li>
+        <li className="mo-c s2">
+          <div className="mo-art" aria-hidden="true">
+            <span className="mo-k">Covered by Northwind</span>
+            <span className="mo-zero">You pay <b>0</b></span>
+            <span className="mo-bar"><i /></span>
+          </div>
+          <b>Covered</b><p>You pay from a budget you set. They pay nothing.</p>
+        </li>
+        <li className="mo-c s3">
+          <div className="mo-art" aria-hidden="true">
+            <span className="mo-av">MO</span>
+            <span className="mo-live"><i />Live · 04:12</span>
+            <span className="mo-wave"><i /><i /><i /><i /><i /></span>
+          </div>
+          <b>Helped</b><p>An expert you approved fixes it live, or sends a review.</p>
+        </li>
+        <li className="mo-c s4">
+          <div className="mo-art" aria-hidden="true">
+            <span className="mo-ok"><Icon name="check" size={20} /></span>
+            <span className="mo-k">Stock counts match</span>
+            <span className="mo-sub">confirmed by your product</span>
+          </div>
+          <b>Verified</b><p>Your product confirms it worked. Only then does it count.</p>
+        </li>
       </Reveal>
-      <div className="jr-tiles">
-        <Reveal as="article" d={0} className="jr-tile"><div className="jr-t"><h3>Help, right where they are stuck</h3><p>A help button in your product, or a link you send. No account and no wallet for the customer.</p></div><div className="jr-img"><img src={shotCustomer} alt="A customer's case: the problem, who paid, and the steps to resolved" loading="lazy" /></div></Reveal>
-        <Reveal as="article" d={1} className="jr-tile"><div className="jr-t"><h3>An expert you approved steps in</h3><p>A live session paid by the half-minute, or a review held until the work is accepted.</p></div><div className="jr-img"><img src={shotExpert} alt="The expert desk: waiting customers, active sessions and what the expert earned" loading="lazy" /></div></Reveal>
-        <Reveal as="article" d={2} className="jr-tile wide"><div className="jr-t"><h3>You see who actually got there</h3><p>Every case shows what was paid and whether your product confirmed the goal.</p></div><div className="jr-img"><img src={shotResults} alt="Latest cases, each with what was paid and its result: verified, confirmed, not resolved" loading="lazy" /></div></Reveal>
-      </div>
-      <p className="lp-evline">Payments go straight to the expert over <b>Fiber</b>, CKB&apos;s payment network: small enough to pay by the half-minute, or held until the work is accepted.</p>
+      <p className="mo-fiber">Experts are paid over <b>Fiber</b>, CKB&apos;s payment network: by the half-minute, or held until the work is accepted.</p>
     </section>
 
     <section id="proof" className="lp-sec pf" aria-labelledby="lp-proof">
       <div className="pf-grid">
         <Reveal className="pf-l">
           <h2 id="lp-proof">A finished session isn&apos;t a fixed customer.</h2>
-          <p>Sessions end and customers say thanks. Twillby waits for your own product to confirm the goal, so you count only the customers who really got there.</p>
+          <p>A thank-you isn&apos;t proof. Twillby waits for your product to confirm the goal, so you only count customers who really got there.</p>
         </Reveal>
         <Reveal d={1} as="ol" className="pf-feed" aria-label="One sample case">
           <li className="dim"><time>14:02</time><div><b>Session ended</b><span>12 minutes with an expert</span></div><em>Not proof</em></li>
