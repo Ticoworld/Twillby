@@ -226,10 +226,10 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 export type Listing = {key: string; offer: Offer; view: ProgrammeView; also: ProgrammeView[]; fixture: boolean};
 /** One card per distinct service: identical title + host + kind + price across programmes collapse together. */
-export function listings(views: ProgrammeView[], data: ConsumerData): Listing[] {
+export function listings(views: ProgrammeView[], data: ConsumerData, memberId: string): Listing[] {
   const by = new Map<string, Listing>();
   for (const view of views) for (const offer of view.offers) {
-    if (offer.state !== 'published') continue;
+    if (offer.state !== 'published' || offer.host_id === memberId) continue;
     const key = [norm(offer.title), norm(offer.host ?? ''), offer.kind, offer.rate_shannons].join('|');
     const current = by.get(key);
     if (!current) by.set(key, {key, offer, view, also: [], fixture: fixtureLike(offer)});

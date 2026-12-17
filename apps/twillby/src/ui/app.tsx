@@ -45,13 +45,12 @@ function Shell({member}: {member: Member}) {
   const hosting = section === 'communities' && seg[6] === 'activity' && !!data?.programmes.some(v => v.activity.some(x => x.id === seg[7] && x.host_id === member.id));
   const mode = section === 'operator' ? 'operator' : section === 'organizer' ? 'campaigns' : section === 'provider' || payout || hosting ? 'expert' : 'customer';
   const isFounder = !!data?.communities.some(c => c.role === 'organizer');
-  // A founder signs in to run a campaign, not to buy help: open the campaign workspace unless they chose the customer view or already use help themselves.
-  useEffect(() => {
-    if (!data || path !== '/app' || !isFounder || mine.length > 0) return;
-    let chose = false; try { chose = !!sessionStorage.getItem(CUSTOMER_VIEW); } catch { /* private mode */ }
-    if (!chose) go('/app/organizer');
-  }, [data, path, isFounder, mine.length]);
   const isExpert = !!data?.programmes.some(v => v.offers.some(o => o.host_id === member.id));
+  useEffect(() => {
+    if (!data || path !== '/app' || (!isFounder && !isExpert) || mine.length > 0) return;
+    let chose = false; try { chose = !!sessionStorage.getItem(CUSTOMER_VIEW); } catch { /* private mode */ }
+    if (!chose) go(isFounder ? '/app/organizer' : '/app/provider');
+  }, [data, path, isFounder, isExpert, mine.length, go]);
   const operator = useOperatorAccess();
   const multi = isFounder || isExpert || operator || mode !== 'customer';
   const tab = orgTab(search);
