@@ -224,7 +224,7 @@
 .lay .key{background:color-mix(in srgb,var(--mint) 16%,var(--surface));box-shadow:0 0 0 2px var(--mint),0 18px 40px -18px color-mix(in srgb,var(--mint) 70%,transparent);padding-block:26px}
 .lay .key .lay-ico{background:var(--mint);color:#fff}.lay .key .lay-s{color:var(--ink)}
 .oc{margin:0;height:100%;padding:clamp(22px,2.6vw,34px);border-radius:var(--r-xl);background:var(--surface);box-shadow:0 0 0 1px var(--line),var(--shadow-2);display:grid;gap:14px;align-content:space-between}
-.oc figcaption{display:flex;justify-content:space-between;align-items:center;color:var(--ink-3);font-weight:700;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}
+.oc figcaption{display:flex;justify-content:space-between;align-items:center;color:var(--ink-3);font-weight:700;font-size:.78rem;}
 .oc figcaption em{font-style:normal;letter-spacing:.04em;background:var(--sun-soft);color:var(--sun-ink);padding:3px 11px;border-radius:99px;font-size:.74rem;text-transform:none}
 .oc-big{display:flex;flex-direction:column}
 .oc-big b{font-family:var(--display);font-weight:700;font-size:clamp(4.2rem,9vw,7rem);line-height:.95;letter-spacing:-.06em;font-variant-numeric:tabular-nums}

@@ -276,6 +276,7 @@ export function installFixtures(requested: string) {
     if (p === '/commerce-status') return reply({personalFundingReady: scenario === 'member', maxFeeShannons: '0', network: 'pudge-testnet'});
     if (p === '/commerce/owner-connections') return reply(scenario === 'member' ? [{id: 'c1', state: 'ready', network: 'pudge-testnet', fiber_public_key: '02ab…fixture'}] : []);
     if (p === '/commerce/owner-endpoints') return reply([]);
+    if (/^\/commerce\/programmes\/[^/]+\/ready-services$/.test(p)) return reply([]);
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/offers$/))) return reply(((offers[m[1]] ?? []) as Json[]).map(o => ({...o, provider_availability: {availability: 'reachable', public_media_ready: true, checked_at: new Date().toISOString()}})));
     if (apiFail && /^\/commerce\/programmes\/[^/]+\/activity$/.test(p)) return reply({error: 'Upstream unavailable'}, 500);
     if ((m = p.match(/^\/commerce\/programmes\/([^/]+)\/activity$/))) return reply(activity[m[1]] ?? []);

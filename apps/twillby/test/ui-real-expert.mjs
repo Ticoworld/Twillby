@@ -26,5 +26,5 @@ console.log('fields:',(await x.locator('input,textarea,select').evaluateAll(e=>e
 await x.getByText('Add where you get paid',{exact:true}).first().click();await x.waitForTimeout(1200);await shot('payout-form');
 console.log('fields:',(await x.locator('input,textarea,select').evaluateAll(e=>e.map(i=>(i.labels?.[0]?.innerText||i.getAttribute('aria-label')||i.name||i.type)))).join(' | '));
 console.log('buttons:',(await x.getByRole('button').allInnerTexts()).join(' | '));
-await x.locator('input[type=password]').fill('not-a-real-session');await x.getByRole('button',{name:'Connect local account'}).click();await x.waitForTimeout(2500);await shot('payout-bad-session');
+await x.locator('input[type=password]').fill('not-a-real-session');await x.getByRole('button',{name:'Connect wallet'}).click();await x.waitForTimeout(2500);await shot('payout-bad-session');
 await b.close();

@@ -7,7 +7,7 @@
 .ev-sub{margin:0 0 12px;color:var(--ink-2)}
 .ev-legend ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}.ev-legend li{display:grid;grid-template-columns:200px 1fr;gap:12px;align-items:start;color:var(--ink-2);font-size:.93rem}
 @media (max-width:640px){.ev-legend li{grid-template-columns:1fr;gap:4px}}
-.ev-chip{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;white-space:nowrap;width:fit-content;border:1px solid transparent}
+.ev-chip{display:inline-block;font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;width:fit-content;border:1px solid transparent}
 .ev-public{background:#d9efe6;color:#0b5a40;border-color:#a8d6c3}.ev-isolated{background:#fbeccb;color:#6b4700;border-color:#ecd08f}
 .ev-operator{background:#e5e0fb;color:#3a2b9a;border-color:#c4baf1}.ev-sample{background:#f6dfe3;color:#8a1f3a;border-color:#e8b9c3}.ev-human{background:#e3e7ea;color:#2f3b45;border-color:#c1cad1}
 .ev-filter{display:flex;gap:8px;flex-wrap:wrap}.ev-filter button{padding:8px 14px;border-radius:999px;border:1px solid var(--line-2);background:transparent;font:inherit;font-size:.88rem;cursor:pointer;color:var(--ink-2)}
