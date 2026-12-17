@@ -21,9 +21,23 @@ const screens = [
   ['business', 'new-campaign', '/app/organizer?fixture=organizer', 'Relay', async page => {
     await page.getByRole('button', {name: 'New campaign'}).click();
     await page.getByRole('heading', {name: 'What should this campaign achieve?'}).waitFor();
+    await page.getByRole('textbox', {name: 'Campaign name'}).fill('Journey campaign');
+    await page.getByRole('textbox', {name: /What should the customer achieve/}).fill('Verify that stock totals match after replay.');
+    await page.getByRole('button', {name: 'Continue', exact: true}).click();
+    await page.getByRole('heading', {name: 'Set the budget'}).waitFor();
   }],
-  ['business', 'experts', '/app/organizer?fixture=organizer&tab=experts', 'Relay'],
-  ['business', 'product', '/app/organizer?fixture=organizer&tab=product', 'Relay'],
+  ['business', 'experts', '/app/organizer?fixture=organizer&tab=experts', 'Relay', async page => {
+    const approve = page.getByRole('button', {name: 'Approve and publish'}).first();
+    await approve.click();
+    await page.getByRole('table', {name: 'Approved services'}).getByText('Pairing hour', {exact: true}).waitFor();
+  }],
+  ['business', 'product', '/app/organizer?fixture=organizer&tab=product', 'Relay', async page => {
+    await page.getByRole('textbox', {name: 'Name', exact: true}).fill('Journey fixture');
+    await page.getByRole('textbox', {name: /Most per customer/}).fill('0.001');
+    await page.getByRole('button', {name: 'Create key', exact: true}).click();
+    await page.getByRole('button', {name: 'I have stored it'}).click();
+    await page.getByText('Journey fixture', {exact: true}).waitFor();
+  }],
   ['business', 'customers', '/app/organizer?fixture=organizer&tab=customers', 'Relay'],
   ['business', 'results', '/app/organizer?fixture=organizer&tab=outcomes', 'Relay'],
   ['expert', 'desk', '/app/provider?fixture=provider', 'Expert desk'],
@@ -34,10 +48,21 @@ const screens = [
   ['customer', 'expired-link', sponsored('&state=link#handoff=fixture'), 'This link has been used or has expired'],
   ['customer', 'budget-too-low', sponsored('&state=funds'), 'Stock sync overwrites newer inventory'],
   ['benefits', 'passes', '/app/benefits?fixture=member', 'Your passes'],
+  ['benefits', 'redeem-pass', '/app/benefits?fixture=member', 'Your passes', async page => {
+    await page.getByRole('button', {name: /Renew your plan/}).click();
+    await page.getByRole('heading', {name: 'You unlocked a benefit'}).waitFor();
+    await page.getByRole('button', {name: 'Choose a service'}).click();
+    await page.getByRole('heading', {name: 'You unlocked help paid for by Relay'}).waitFor();
+  }],
   ['benefits', 'unlocked', sponsored('&state=reward'), 'You unlocked help paid for by Relay'],
   ['benefits', 'expired', sponsored('&state=reward-gone'), 'This benefit has ended'],
   ['checkout', 'verified', planner + 'good', 'Workshop Planner is asking to buy this'],
   ['checkout', 'unverified', planner + 'bad', 'Another app is asking to buy this'],
+  ['checkout', 'cancel', planner + 'good', 'Workshop Planner is asking to buy this', async page => {
+    await page.route('https://planner.example.test/', route => route.fulfill({contentType: 'text/html', body: '<!doctype html><html lang="en"><title>Workshop Planner</title><main><h1>Workshop Planner</h1></main></html>'}));
+    await page.getByRole('link', {name: 'Cancel and return to Workshop Planner'}).click();
+    await page.getByRole('heading', {name: 'Workshop Planner'}).waitFor();
+  }],
 ];
 
 const executablePath = [
@@ -57,6 +82,7 @@ try {
         const label = journey + '/' + step + ' (' + width + ')';
         const context = await browser.newContext({viewport: {width, height: 900}, serviceWorkers: 'block'});
         const page = await context.newPage();
+        page.setDefaultTimeout(8000);
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -66,8 +92,13 @@ try {
           if (interact) await interact(page);
           const scope = page.getByRole('dialog').filter({visible: true}).last();
           const active = await scope.count() ? scope : page.locator('body');
-          const buttons = await active.locator('button.primary:visible, a.btn.primary:visible').count();
-          const text = await active.innerText();
+          const primary = active.locator('button.primary:visible:not(:disabled), a.btn.primary:visible');
+          const buttons = await primary.count();
+          const text = await active.evaluate(element => {
+            // Retain visible UI copy. API examples use literal HTTP fields.
+            const copy = element.innerText;
+            return [...element.querySelectorAll('pre')].reduce((text, code) => text.replace(code.innerText, ''), copy);
+          });
           const leftover = [...new Set(text.match(jargon) ?? [])].sort();
           const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           const directory = resolve(output, journey);
@@ -76,10 +107,10 @@ try {
           checks.push(label);
           const audit = await new AxeBuilder({page}).analyze();
           for (const issue of audit.violations.filter(item => ['critical', 'serious'].includes(item.impact))) {
-            failures.push(label + ' accessibility: ' + issue.id + ' (' + issue.nodes.length + ')');
+            failures.push(label + ' accessibility: ' + issue.id + ' [' + issue.nodes.map(node => node.target.join(' ')).join(', ') + ']');
           }
           if (width === 375) {
-            const small = await active.locator('button.primary:visible, a.btn.primary:visible').evaluateAll(nodes => nodes.filter(node => {
+            const small = await primary.evaluateAll(nodes => nodes.filter(node => {
               const {width, height} = node.getBoundingClientRect();
               return width < 44 || height < 44;
             }).length);

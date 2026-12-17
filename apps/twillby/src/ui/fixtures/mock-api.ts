@@ -301,6 +301,13 @@ export function installFixtures(requested: string) {
     if (p === '/commerce/provider-enrollments' && method === 'POST') { if (body.transportId !== undefined || !body.accountId) return reply({error: 'Verified provider membership required'}, 400); enrolledProvider = true; return reply({id: 'pf9', name: body.name}, 201); }
     if ((m = p.match(/^\/tasks\/([^/]+)\/submissions$/))) return method === 'POST' ? reply({ok: true}) : reply([{id: 'sub1', display_name: 'Chidi', contribution: 'Found 3 keyboard traps in the agenda editor and drafted fixes.', state: 'submitted', reward_state: null}]);
     if ((m = p.match(/^\/commerce\/agreements\/([^/]+)\/planner-return$/))) return failPay || !agreements[m[1]] ? reply({error: 'Return is not available'}, 409) : reply({url: location.origin + '/app?fixture=' + scenario + '&returned=1'});
+    if ((m = p.match(/^\/commerce\/offers\/([^/]+)\/publish$/)) && method === 'POST') {
+      const forCampaign = Object.entries(offers).find(([, entries]) => entries.some(offer => offer.id === m![1]));
+      if (!forCampaign || !organizes(forCampaign[0])) return reply({error: 'Service unavailable'}, 404);
+      const offer = forCampaign[1].find(offer => offer.id === m![1])!;
+      offer.state = 'published';
+      return reply(offer);
+    }
     if (p === '/commerce/agreements' && method === 'POST') {
       const offer = Object.values(offers).flat().find((o: any) => o.id === body.offerId) as Json;
       const prog = Object.keys(offers).find(k => (offers[k] as Json[]).some(o => o.id === offer.id))!;
