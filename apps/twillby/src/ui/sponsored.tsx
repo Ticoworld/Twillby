@@ -3,7 +3,7 @@ import {Status} from './kit.js';
 import React, {Suspense, lazy, useCallback, useEffect, useRef, useState} from 'react';
 import {api} from '../api.js';
 import {Icon, Logo} from './art.js';
-import {Button, kindInfo} from './core.js';
+import {Button, kindInfo, useTheme} from './core.js';
 import {AssetNote, useAssetMoney, useAssets} from './assets.js';
 import {issueTitle, EVIDENCE_MAX, type Blocker} from './activation.js';
 import {emptyAttempt, taskPhase} from './problems.js';
@@ -30,6 +30,7 @@ const benefitSponsor = () => { try { return sessionStorage.getItem('twillby:spon
 
 /** A case-scoped page for a customer who arrived from a sponsor's own product: no sign-up, no password, no wallet, no navigation to the rest of Twillby. */
 export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boolean}) {
+  useTheme();
   const [gate, setGate] = useState<Gate>('loading');
   const [c, setC] = useState<Case | null>(null);
   const [notice, setNotice] = useState('');
