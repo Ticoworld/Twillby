@@ -11,7 +11,7 @@
 .ev-public{background:#d9efe6;color:#0b5a40;border-color:#a8d6c3}.ev-isolated{background:#fbeccb;color:#6b4700;border-color:#ecd08f}
 .ev-operator{background:#e5e0fb;color:#3a2b9a;border-color:#c4baf1}.ev-sample{background:#f6dfe3;color:#8a1f3a;border-color:#e8b9c3}.ev-human{background:#e3e7ea;color:#2f3b45;border-color:#c1cad1}
 .ev-filter{display:flex;gap:8px;flex-wrap:wrap}.ev-filter button{padding:8px 14px;border-radius:999px;border:1px solid var(--line-2);background:transparent;font:inherit;font-size:.88rem;cursor:pointer;color:var(--ink-2)}
-.ev-filter button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ev-filter button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .ev-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}.ev-list>li{background:var(--surface,#faf9f6);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
 .ev-row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.ev-date{margin-left:auto;color:var(--ink-3);font-size:.85rem}.ev-ms{font-family:var(--display);font-weight:700}
 .ev-meta{color:var(--ink-2);font-size:.92rem;margin:0}.ev-src{color:var(--ink-3);font-size:.78rem;word-break:break-word}
@@ -19,6 +19,6 @@
 .ev-lines{margin:0;padding-left:1.1rem;display:grid;gap:4px;color:var(--ink-2);font-size:.93rem}
 .ev-caveat{margin:8px 0 0;color:var(--ink-2);font-size:.9rem;border-left:3px solid var(--sun,#e6a817);padding-left:10px}
 .ev-none{padding:14px 16px;border:2px dashed var(--line-2);border-radius:14px;color:var(--ink-2);margin:0}.ev-strong{border-style:solid;border-color:var(--ink-3);background:var(--surface,#faf9f6)}.ev-strong>b{display:block;color:var(--ink);margin-bottom:6px}
-.ev-multi{border:2px solid #c4baf1;border-radius:18px;padding:16px 18px;background:#f6f4fe}.ev-warn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#e5e0fb;color:#2a1f7a}
+.ev-multi{border:2px solid color-mix(in srgb,var(--violet) 40%,var(--line));border-radius:18px;padding:16px 18px;background:color-mix(in srgb,var(--violet) 6%,var(--surface))}.ev-warn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--violet) 14%,var(--surface));color:var(--ink)}
 .ev-check{padding:16px 18px;border-radius:18px;background:var(--surface,#faf9f6);border:1px solid var(--line)}
 .ev-list>li{grid-template-columns:minmax(0,1fr)}.ev-meta,.ev-lines li,.ev-caveat{overflow-wrap:anywhere}

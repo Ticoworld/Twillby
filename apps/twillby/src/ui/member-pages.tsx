@@ -184,10 +184,10 @@ export function Communities({communityId, programmeId}: {communityId?: string; p
 }
 
 /* ───────── Service detail + checkout ───────── */
-const HOW: Record<string, [string, string][]> = {
-  session: [['check', 'Set a spending limit'], ['live', 'Join live, charged by the half-minute'], ['stop', 'Stop any time']],
-  review: [['check', 'Funds are held, not spent'], ['review', 'The expert delivers a review'], ['receipt', 'Pay only if it is accepted']],
-  resource: [['check', 'Payment is verified'], ['resource', 'Delivered instantly'], ['receipt', 'Keep the receipt']],
+const HOW: Record<string, [string, string, string][]> = {
+  session: [['check', 'Set a limit', 'You approve the most it can cost.'], ['live', 'Join live', 'Paid by the half-minute while you talk.'], ['stop', 'Stop any time', 'Leave, and the charges stop.']],
+  review: [['lock', 'The money is held', 'Nothing is spent yet.'], ['review', 'The expert replies', 'In writing, within the time shown.'], ['receipt', 'Paid only if accepted', 'Otherwise nothing is paid.']],
+  resource: [['check', 'Pay once', 'The payment is checked first.'], ['resource', 'Get it right away', 'It opens as soon as it clears.'], ['receipt', 'Keep the receipt', 'It stays in your activity.']],
 };
 export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: Offer; member: Member}) {
   const {data, go} = useApp();
@@ -218,7 +218,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
           <p style={{marginTop: 10, fontSize: '1.05rem', color: 'var(--ink-2)', whiteSpace: 'pre-line'}}>{offer.brief}</p>
           <div className="row" style={{marginTop: 14}}><span className="avatar">{offer.host.slice(0, 1).toUpperCase()}</span><span><b>{offer.host}</b><br /><small className="faint">in {view.community.name}</small></span></div>
         </div>
-        <ol className="hows">{HOW[offer.kind].map(([, text], i) => <li key={text}><span className="n">{i + 1}</span>{text}</li>)}</ol>
+        <ol className="hows" aria-label="How it works">{HOW[offer.kind].map(([icon, title, text]) => <li key={title}><span className="n"><Icon name={icon} size={18} fill={false} /></span><b>{title}</b><small>{text}</small></li>)}</ol>
         {offer.kind === 'review' && <p className="notice"><Icon name="clock" size={20} /><span>The expert has <b>{offer.review_seconds >= 120 ? Math.round(offer.review_seconds / 60) + ' minutes' : offer.review_seconds + ' seconds'}</b> to deliver once you request it. {offer.outcome_authority === 'requester' ? 'You decide whether to accept the result.' : offer.outcome_authority === 'organizer' ? 'The organizer decides whether to accept it.' : offer.outcome_authority === 'product_verifier' ? 'The sponsor’s product checks the agreed result before releasing payment. Delivery and verification must fit within this window.' : 'The published checklist decides.'}</span></p>}
         {offer.requirements?.length > 0 && <div><h2 style={{fontSize: '1.1rem'}}>What you get</h2><ul style={{margin: '8px 0 0', paddingLeft: 20}}>{offer.requirements.map((l, i) => <li key={i}>{l}</li>)}</ul></div>}
       </div>
@@ -233,7 +233,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
                 : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
               <Button tone="primary" block onClick={() => setSheet(true)}>{info.verb}</Button></>
           : <div className="col"><p className="notice"><Icon name="gift" size={20} /><span>{allow.shared ? (allow.reason === 'Not covered by your sponsor' ? <><b>{view.community.name} has not added this service to your help yet.</b> Ask them to add it{token ? '.' : ', or set up your own account to pay.'}</> : <><b>{allow.reason || 'Your sponsor does not cover this.'}.</b> You have {money(String(allow.left))} left. Ask {view.community.name} to top it up{token ? '.' : ', or set up your own account to pay.'}</>) : token ? 'This service is paid in ' + (money.asset?.symbol ?? 'another asset') + ', which only a sponsor can cover. Ask ' + view.community.name + ' to sponsor it for you.' : 'Ask an organizer to sponsor this service for you, or set up your own account to pay.'}</span></p>{!token && <a className="btn soft block" href="/app/wallet">Set up my account</a>}</div>}
-        <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before you approve anything.'}</p>
+        <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'Stop any time. Only the time already used is paid.' : 'You always see the exact limit before you approve anything.'}</p>
       </aside>
     </div>
     {!existing && !own && offer.available !== false && !(offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable') && (allow.covers || (d.personalReady && !token)) && <div className="buybar"><span className="num">{money(offer.rateUnits ?? offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}

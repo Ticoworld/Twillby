@@ -11,27 +11,27 @@ Start with the dated testing notes in `docs/TESTING_GUIDE.md`, then use the rece
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## Public SUSD admission
+## SUSD enabled on the public site
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## WO-010C release qualification
+## Release check on the public site
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## TW-WO-010A commercial checkpoint
+## Payment checkpoint on a separate system
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## Dedicated routed channel preflight
+## Routed channel check
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## WO-013A commercial independence
+## Fee-paying checkout on a separate system
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## WO-010A and WO-010B integration
+## Routed payment setup
 
 This section summarizes the dated record referenced by the public evidence page.
 
@@ -39,7 +39,7 @@ This section summarizes the dated record referenced by the public evidence page.
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## Actual Pudge and LiveKit
+## Live session on Pudge with LiveKit
 
 This section summarizes the dated record referenced by the public evidence page.
 
@@ -47,11 +47,11 @@ This section summarizes the dated record referenced by the public evidence page.
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## Sponsored activation public Pudge qualification
+## Sponsored help on the public testnet
 
 This section summarizes the dated record referenced by the public evidence page.
 
-## WO-012A independent trial
+## Independent trial run
 
 This section summarizes the dated record referenced by the public evidence page.
 

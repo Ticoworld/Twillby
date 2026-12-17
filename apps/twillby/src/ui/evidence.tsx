@@ -7,7 +7,7 @@ export const RELAY_URL = 'https://twillby-relay.getmatterkeep.com/';
 const EARNING_PASS = '/app/benefit/538135cf-4e13-40d4-a9d7-4f08bf229f20';
 
 const Chip = ({cls}: {cls: EvidenceClass}) => <span className={'ev-chip ev-' + cls}>{CLASSES[cls].label}</span>;
-const Src = ({s}: {s: Source}) => <a className="ev-src link" href={'https://github.com/Ticoworld/Twillby/blob/main/' + s.doc} target="_blank" rel="noreferrer">Record: {s.section}</a>;
+const Src = ({s}: {s: Source}) => <a className="ev-src link" href={'https://github.com/Ticoworld/Twillby/blob/main/' + s.doc + '#' + s.section.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')} target="_blank" rel="noreferrer">Record: {s.section}</a>;
 const when = (d: string) => /^\d{4}-/.test(d) ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}) : d;
 const ms = (n: number) => n.toLocaleString('en-US') + ' ms';
 
@@ -37,8 +37,8 @@ export default function EvidencePage() {
 
       <div className="ev-filter" role="group" aria-label="Filter records">{filters.map(([k, l]) => <button key={k} type="button" className={only === k ? 'on' : ''} aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>)}</div>
 
-      <section id="settlements" aria-labelledby="ev-s"><h2 id="ev-s">Fiber settlements</h2>
-        <p className="ev-sub">Each row is one payment between a sponsor and an expert. “Sender Success” and “Paid” are what the sending node and the expert’s own invoice reported.</p>
+      <section id="settlements" aria-labelledby="ev-s"><h2 id="ev-s">Payments over Fiber</h2>
+        <p className="ev-sub">Each row is one payment from a sponsor to an expert. “Success” and “Paid” are what each side’s Fiber node reported.</p>
         {payments.length === 0 ? <p className="ev-none">No records of this kind.</p> : <ul className="ev-list">{payments.map(p => <li key={(p.hash ?? p.hashEnd) + p.service}>
           <div className="ev-row"><Chip cls={p.cls} /><b>{p.service}</b>{p.amount && <span>{p.amount}</span>}{p.fee !== undefined && <span>Routing fee {p.fee}</span>}<span className="ev-date">{when(p.date)}</span></div>
           <div className="ev-meta">{p.where}. {p.result.replace(/\.$/, '')}.</div><Hash value={p.hash} end={p.hashEnd} /><Src s={p.src} /></li>)}</ul>}
@@ -63,7 +63,7 @@ export default function EvidencePage() {
         <p className="ev-caveat">{TIMINGS_NOTE}</p>
       </section>
 
-      <section id="multihop" aria-labelledby="ev-h" className="ev-multi"><h2 id="ev-h">Fee-bearing routed payment <Chip cls="operator" /></h2>
+      <section id="multihop" aria-labelledby="ev-h" className="ev-multi"><h2 id="ev-h">A payment routed through a relay <Chip cls="operator" /></h2>
         <p className="ev-warn"><b>Manual Fiber test, not a product payment.</b> It was set up by hand, directly on Fiber, and did not pass through the product’s ledger.</p>
         <ul className="ev-lines">
           <li>Three fresh keys (sender, relay, receiver) were funded in transaction <a className="link" href={EXPLORER + MULTIHOP.funding.hash} rel="noreferrer">{MULTIHOP.funding.hash.slice(0, 12)}…{MULTIHOP.funding.hash.slice(-8)}</a> on the Pudge explorer.</li>

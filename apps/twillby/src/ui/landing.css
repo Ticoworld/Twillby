@@ -513,9 +513,6 @@
 
 /* Signature ticket edge: two bites cut into the sides, like a pass or a receipt stub.
    The shape is drawn on ::before with a mask; the outline and lift come from drop-shadow on the card itself. */
-:root{--tk-ring:rgba(20,20,40,.30)}
-:root[data-theme=dark]{--tk-ring:rgba(255,255,255,.22)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--tk-ring:rgba(255,255,255,.22)}}
 .mo-art,.pf-feed li,.lp-role{position:relative;isolation:isolate;background:transparent!important;box-shadow:none!important;
  filter:drop-shadow(0 0 .7px var(--tk-line,var(--tk-ring))) drop-shadow(0 0 .3px var(--tk-line,var(--tk-ring))) drop-shadow(0 18px 26px rgba(20,20,40,.09))}
 .mo-art::before,.pf-feed li::before,.lp-role::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--tk-bg,var(--surface));
@@ -527,3 +524,21 @@
 .lp-role{container-type:inline-size;--tk-r:13px;--tk-y:calc(12px + (100cqw - 24px) * .625 + 8px)}
 .lp-role::after{content:"";position:absolute;left:26px;right:26px;top:calc(12px + (100cqw - 24px) * .625 + 7px);border-top:2px dashed var(--line-2);pointer-events:none}
 @media (max-width:520px){.mo-strip::before{display:none}}
+
+/* Expert and invite pages: more air under the logo; the four steps as ticket stubs */
+.landing>main>.hero{padding-top:clamp(32px,7vw,104px);padding-bottom:clamp(36px,5vw,64px)}
+.landing .loop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;max-width:1200px;margin:10px auto 34px;position:relative}
+.landing .loop::before{content:"";position:absolute;left:3%;right:3%;top:50%;height:2px;background:repeating-linear-gradient(90deg,var(--line-2) 0 8px,transparent 8px 16px)}
+.landing .loop li{flex-direction:row;align-items:center;gap:12px;padding:16px 20px;border-radius:18px;position:relative;isolation:isolate;background:transparent;box-shadow:none;
+ filter:drop-shadow(0 0 .7px var(--tk-ring)) drop-shadow(0 0 .3px var(--tk-ring)) drop-shadow(0 12px 20px rgba(20,20,40,.08))}
+.landing .loop li::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--surface);
+ -webkit-mask:radial-gradient(circle 9px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat;
+ mask:radial-gradient(circle 9px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat}
+.landing .loop li::after{display:none}
+.landing .loop b{white-space:normal;font-size:.98rem;line-height:1.25}
+.landing .loop .n{width:38px;height:38px;border-radius:12px;background:var(--violet-soft);color:color-mix(in srgb,var(--violet) 55%,var(--ink))}
+.landing .loop li:nth-child(1) .n{background:var(--sun-soft);color:var(--sun-ink)}
+.landing .loop li:nth-child(3) .n{background:var(--mint-soft);color:var(--mint)}
+.landing .loop li:nth-child(4) .n{background:#1f9d6b;color:#fff}
+@media (max-width:900px){.landing .loop{grid-template-columns:1fr 1fr}.landing .loop::before{display:none}}
+@media (max-width:480px){.landing .loop{grid-template-columns:1fr}}

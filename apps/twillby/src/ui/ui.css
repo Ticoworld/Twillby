@@ -1293,3 +1293,18 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}summary::ma
 .sp-offer .sp-what{display:block;margin:2px 0 4px;color:var(--ink-2);font-size:.92rem;line-height:1.35}
 .sp-main{max-width:680px}
 .sp-doc p,.sp-doc li{line-height:1.6}.sp-doc p+p{margin-top:12px}
+
+/* Service page: the three steps as ticket stubs with icons */
+.hows{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px!important;font-size:inherit}
+.hows li{display:grid!important;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:2px;align-items:center!important;padding:14px 16px;border-radius:16px;position:relative;isolation:isolate;
+ filter:drop-shadow(0 0 .7px var(--tk-ring,rgba(20,20,40,.3))) drop-shadow(0 0 .3px var(--tk-ring,rgba(20,20,40,.3)))}
+.hows li::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--surface);
+ -webkit-mask:radial-gradient(circle 8px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 8px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat;
+ mask:radial-gradient(circle 8px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 8px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat}
+.hows .n{grid-row:1/3;width:38px!important;height:38px!important;border-radius:12px!important;background:var(--violet-soft)!important;color:color-mix(in srgb,var(--violet) 55%,var(--ink))!important}
+.hows b{color:var(--ink);font-family:var(--display);font-size:.98rem}
+.hows small{color:var(--ink-2);font-size:.86rem;line-height:1.35}
+@media (max-width:760px){.hows{grid-template-columns:1fr}}
+:root{--tk-ring:rgba(20,20,40,.30)}
+:root[data-theme=dark]{--tk-ring:rgba(255,255,255,.22)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--tk-ring:rgba(255,255,255,.22)}}

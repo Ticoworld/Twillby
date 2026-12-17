@@ -44,7 +44,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
       {site ? <SiteHero founder={founderDesk} start={start} /> : <section className="hero">
         <div>
           {invited && !expert && <p className="tag sun" style={{marginBottom: 14}}><Icon name="gift" size={14} fill={false} />{offer ? offer.sponsor_name + ' invited you' : 'A sponsor has invited you to get help'}</p>}
-          {desk ? <><h1>Get paid to help customers succeed.</h1><p className="lede">Create an expert account, publish a service, and a sponsor approves it. You are paid directly for delivered work, and you see who paid and what was verified.</p></> : pass ? <><h1>Join and keep your progress.</h1><p className="lede">Create a free account. Your pass stays with it, so you can come back any time to see how far you are and use what you unlock. A sponsored benefit needs no wallet.</p></> : founderDesk ? <><h1>Fund what your customers need to succeed.</h1><p className="lede">Create an account, fund a campaign, and connect your product with one server call. Your budget caps every payment, and your product confirms whether the customer reached the goal.</p></> : expert ? <><h1>You are invited to help customers succeed.</h1><p className="lede">Create an account to accept. You publish a service, the sponsor approves it, and you are paid directly for delivered work.</p></> : offer ? <>
+          {desk ? <><h1>Get paid to help customers <em>succeed.</em></h1><p className="lede">Publish a service. A business approves it. You are paid straight to your account for the work you deliver.</p></> : pass ? <><h1>Join and keep your progress.</h1><p className="lede">Create a free account. Your pass stays with it, so you can come back any time to see how far you are and use what you unlock. A sponsored benefit needs no wallet.</p></> : founderDesk ? <><h1>Fund what your customers need to succeed.</h1><p className="lede">Create an account, fund a campaign, and connect your product with one server call. Your budget caps every payment, and your product confirms whether the customer reached the goal.</p></> : expert ? <><h1>You are invited to help customers succeed.</h1><p className="lede">Create an account to accept. You publish a service, the sponsor approves it, and you are paid directly for delivered work.</p></> : offer ? <>
             <h1>{offer.sponsor_name} will pay an expert to get you unstuck.</h1>
             <p className="lede">{fmt(offer.settlementAssetId)(offer.spending_limit)} is set aside for you{offer.milestone_definition ? <>. The goal: <b>{offer.milestone_definition}</b></> : ''}. For this help you pay nothing, and there is nothing to fund.</p>
             <p className="small muted">Available until {new Date(offer.expires_at).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})}. Once you join, it lasts until {new Date(offer.allowance_expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}.</p></>
@@ -56,9 +56,9 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
           <p className="lede">Pay for the help, guides and benefits that welcome customers, get them to their first result and bring them back. What you sponsor costs them nothing, and your own product reports the result.</p></>}
           <div className="row wrap">
             <Button tone="primary" onClick={() => start(false)}>{expert ? 'Accept invitation' : pass ? 'Create my account' : invited ? 'Accept and describe my problem' : desk ? 'Create an expert account' : founderDesk ? 'Create an account to start' : 'Fund customer help'}</Button>
-            {invited || pass ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href={RELAY} rel="noreferrer">Try the Relay demo</a>}
+            {invited || pass ? <Button tone="line" onClick={() => start(true)}>I have an account</Button> : <a className="btn line" href={RELAY} rel="noreferrer">Try it live</a>}
           </div>
-          {!invited && !pass && <p className="small muted" style={{marginTop: 14}}>Runs on Pudge testnet with test funds. Sponsored help needs no customer wallet.</p>}
+          {!invited && !pass && <p className="small muted" style={{marginTop: 14}}>Runs on the Pudge test network with test funds.</p>}
                   </div>
         {expert ? <Steps label="What happens next" items={[['Create your account', 'No wallet is needed to start.'], ['Publish a service', 'A session, a review or a resource, with your price.'], ['The sponsor approves it', 'Their customers can then pick you, and you are paid directly for delivered work.']]} />
           : invited ? <Steps label="What happens next" items={[['Create your account', 'It takes a minute. You do not need a wallet.'], ['Describe what is stuck', offer ? `Say what blocks you. ${offer.sponsor_name} pays an approved expert to help.` : 'Say what blocks you. The sponsor pays an approved expert to help.'], ['Choose how you get help', 'A live session, a written review or a resource. Your sponsor covers it, so you pay nothing.']]} />
@@ -66,7 +66,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
           : <Showcase />}
       </section>}
 
-      {site ? <Marketing start={start} /> : invited || pass ? null : <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}><ol className="loop" aria-label="How it works">{['You publish a service', 'A sponsor approves it', 'A stuck customer picks you', 'You deliver and get paid'].map((h, i) => <li key={h} style={{['--i' as string]: i}}><span className="n">{i + 1}</span><b>{h}</b></li>)}</ol></section>}
+      {site ? <Marketing start={start} /> : invited || pass ? null : <section style={{maxWidth: 1520, margin: '0 auto', padding: '10px clamp(16px,4vw,48px)'}}><ol className="loop" aria-label="How it works">{([['store', 'You publish a service'], ['shield', 'A business approves it'], ['people', 'A stuck customer picks you'], ['money', 'You deliver and get paid']] as const).map(([icon, h], i) => <li key={h} style={{['--i' as string]: i}}><span className="n"><Icon name={icon} size={18} fill={false} /></span><b>{h}</b></li>)}</ol></section>}
 
       {desk && <img className="lp-band" src={deskPhoto} alt="" />}
 
@@ -126,10 +126,10 @@ function Steps({label, items}: {label: string; items: [string, string][]}) {
 /** The whole loop as one readable example: the stuck customer, who pays, and the proof. Labelled as an example. */
 function Showcase() {
   return <figure className="story" aria-label="Example: a stuck customer, sponsored help, and verified result">
-    <figcaption className="eyebrow">Example, from the Relay demo</figcaption>
-    <div className="st st-1"><span className="who">Customer is stuck</span><q>Stock sync overwrites newer inventory with older webhook deliveries.</q></div>
-    <div className="st st-2"><span className="who">Relay pays an expert</span><p>The customer asks for help in Relay and an expert reviews their policy. Relay sponsors it, so they pay nothing and need no wallet.</p></div>
-    <div className="st st-3"><span className="tick"><Icon name="check" size={20} /></span><div><span className="who">Verified by Relay</span><p>Relay re-ran the real deliveries and the inventory is correct. Expert paid, time and cost recorded.</p></div></div>
+    <figcaption className="eyebrow">For example</figcaption>
+    <div className="st st-1"><span className="who">A customer is stuck</span><q>My stock counts keep going backwards.</q></div>
+    <div className="st st-2"><span className="who">Northwind pays an expert</span><p>You check their setup and fix it. Northwind pays, so the customer pays nothing.</p></div>
+    <div className="st st-3"><span className="tick"><Icon name="check" size={20} /></span><div><span className="who">Northwind confirms it</span><p>Their stock counts match. You are paid, and the result is on your record.</p></div></div>
   </figure>;
 }
 
