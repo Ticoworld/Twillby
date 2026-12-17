@@ -12,7 +12,7 @@ export const CHAPTERS: Chapter[] = [
   {key: 'rescue', n: 1, short: 'Customer rescue', title: 'A stuck customer gets help someone else pays for', path: '/app/sponsored?tour=sponsored',
     sees: 'This is what a customer sees after the business’s product sends them here: their problem, the services the business approved, and a clear “You pay 0”.',
     why: 'Customers who stall at the first result rarely come back. Here the help arrives at the moment they are stuck, within a limit the business set.',
-    live: {label: 'Try it live in the Relay demo', href: RELAY, note: 'A real rescue on the test network, inside a demo product. Trial places are limited. Guides arrive at once. Live sessions and reviews need an expert available at that moment.'}},
+    live: {label: 'Try it live in the Relay demo', href: RELAY, note: 'A real rescue on the test network, inside a demo product. The public trial offers a review without an account. Places are limited. The review depends on expert availability.'}},
   {key: 'expert', n: 2, short: 'Expert and payment', title: 'The expert delivers and is paid', path: '/app/provider?tour=provider',
     sees: 'The expert’s desk: the customer’s written problem, delivery progress, what was paid and the receipt. Payment shows delivered work, not a solved problem.',
     why: 'Experts are paid to their own account for delivered work, so a business can rely on people being willing to help.',
@@ -23,7 +23,7 @@ export const CHAPTERS: Chapter[] = [
     live: {label: 'Fund customer help', href: leave('/app/organizer'), note: 'Your Results tab fills from your payment records and the results your product reports. Nothing is estimated.'}},
   {key: 'return', n: 4, short: 'Customer returns', title: 'The same relationship continues when the customer comes back', path: '/app/benefits?tour=member',
     sees: 'A customer’s passes: progress toward a benefit, one that has unlocked, and one that ended. Each step is confirmed by the business, never claimed by the customer.',
-    why: 'The same budget that welcomes a customer also rewards them for coming back, so one programme covers the whole relationship.',
+    why: 'The same budget that welcomes a customer also rewards them for coming back, so one campaign can support both onboarding and return visits.',
     live: {label: 'Sign in as a customer', href: leave('/app/benefits'), note: 'Customers sign up free. The business confirms each visit by scanning the pass, or its own system reports it.'}},
 ];
 
@@ -39,9 +39,10 @@ export function TourBar() {
   return <>
     <div className="fixture-bar tour-bar" role="note">Sample tour · made-up data, no real funds · <a href="/?evidence">What is real? See the evidence</a> · <a href="/?exit-tour=1">Exit the tour</a></div>
     <nav className="tour-guide" aria-label="Sample tour">
-      <ol className="tour-steps">{CHAPTERS.map((ch, k) => <li key={ch.key}><a href={ch.path} aria-current={k === i ? 'step' : undefined} className={k === i ? 'on' : ''}><span className="tour-n" aria-hidden="true">{ch.n}</span><span>{ch.short}</span></a></li>)}</ol>
+      <ol className="tour-steps">{CHAPTERS.map((ch, k) => <li key={ch.key}><a href={ch.path} target="_self" aria-current={k === i ? 'step' : undefined} className={k === i ? 'on' : ''}><span className="tour-n" aria-hidden="true">{ch.n}</span><span>{ch.short}</span></a></li>)}</ol>
       {c ? <><p className="tour-about"><b>{c.title}</b> <a className="link" href={c.live.href} onClick={clearTour} {...(c.live.href.startsWith('http') ? {rel: 'noreferrer'} : {})}>{c.live.label}</a></p>
-      <div className="tour-nav">{prev ? <a className="btn line small" href={prev.path}>Back: {prev.short}</a> : <span />}{next ? <a className="btn primary small" href={next.path}>Next: {next.short}</a> : <a className="btn primary small" href={leave('/#tour')}>Finish the tour</a>}</div></> : <p className="tour-about small muted" style={{margin: 0}}>Pick a step above to see that part of the loop.</p>}
+      <p className="tour-about small muted">{c.live.note}</p>
+      <div className="tour-nav">{prev ? <a className="btn line small" href={prev.path} target="_self">Back: {prev.short}</a> : <span />}{next ? <a className="btn primary small" href={next.path} target="_self">Next: {next.short}</a> : <a className="btn primary small" href={leave('/#tour')}>Finish the tour</a>}</div></> : <p className="tour-about small muted" style={{margin: 0}}>Pick a step above to see that part of the loop.</p>}
     </nav>
   </>;
 }

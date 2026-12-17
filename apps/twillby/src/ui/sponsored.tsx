@@ -70,10 +70,10 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
       {gate === 'loading' && <div className="sp-card" role="status" aria-busy="true"><h1>Opening your help</h1><div className="skel" style={{height: 120}} /></div>}
       {gate === 'unavailable' && <div className="sp-card" role="alert"><h1>We couldn’t open your help</h1><p>Try again. If it still won’t open, return to the product you came from and ask for a fresh link.</p><Button tone="primary" onClick={() => void open()}>Retry</Button></div>}
       {gate === 'ready' && stale && <div className="notice warn" role="status"><span>We couldn’t refresh your help. The details below may be out of date.</span><Button tone="soft" onClick={() => void load().catch(() => {})}>Retry</Button></div>}
-      {gate === 'link' && <Ended title="This link has been used or has expired" body="Each link works once and expires within five minutes. Go back to the product you came from and ask for help again." />}
+      {gate === 'link' && <Ended title="This link has been used or has expired" body="Each link works once. Go back to the product you came from and ask for help again." />}
       {gate === 'ended' && benefitSponsor() ? <Ended title="This benefit has ended" body={'The time to use it is over, so nothing more can be started. Anything you already used stays with you. Go back to ' + (benefitSponsor() === '1' ? 'the product you came from' : benefitSponsor()) + ' to see what is available now.'} /> : gate === 'ended' && <Ended title="Your help session has ended" body="Sessions last at most eight hours. Go back to the product you came from and open help again. Your task and anything already delivered will be waiting." />}
       {gate === 'ready' && c && !assetsLoaded && <div className="sp-card" role="status" aria-label="Opening your help"><div className="skel" style={{height: 120}} /></div>}
-      {gate === 'ready' && c && assetsLoaded && <Case c={c} reload={load} run={run} notice={notice} back={back} onLogout={async () => { await api(S + '/logout', 'POST', {}).catch(() => {}); try { sessionStorage.removeItem('twillby:sponsored:benefit'); } catch { /* private mode */ } setGate('ended'); }} />}
+      {gate === 'ready' && c && assetsLoaded && <Case c={c} reload={load} run={run} notice={notice} back={back} showProgress={!tour} onLogout={async () => { await api(S + '/logout', 'POST', {}).catch(() => {}); try { sessionStorage.removeItem('twillby:sponsored:benefit'); } catch { /* private mode */ } setGate('ended'); }} />}
     </main>
     <footer className="sp-foot">Twillby · Pudge testnet. Test funds only, nothing here is real money.</footer>
   </div>;
@@ -86,7 +86,7 @@ function Ended({title, body}: {title: string; body: string}) {
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 const STEPS = [['describe', 'Described'], ['help', 'Get help'], ['check', 'Check the result'], ['done', 'Resolved']] as const;
 
-function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => Promise<Case>; run: Run; notice: string; back: {url: string; host: string} | null; onLogout: () => void}) {
+function Case({c, reload, run, notice, back, showProgress, onLogout}: {c: Case; reload: () => Promise<Case>; run: Run; notice: string; back: {url: string; host: string} | null; showProgress: boolean; onLogout: () => void}) {
   const money = useAssetMoney(c.settlementAssetId), asset = money.asset;
   const b = c.blocker, t = taskPhase(b);
   // Resolved means the sponsor's PRODUCT verified it. A customer's answer or a sponsor's manual note is recorded separately and never moves this step.
@@ -129,7 +129,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
       <p className="sp-who">{c.incentive ? 'Benefit unlocked' : c.sponsorName + ' is paying'} · you pay <b>0 {asset?.symbol ?? ''}</b></p>
       <h1>{c.incentive?.name ?? issueTitle(b.issue)}</h1>
       {c.incentive && <p className="muted">{c.incentive.progress} of {c.incentive.threshold} activities verified. Use your benefit by {new Date(c.incentive.redeemBy).toLocaleString()}.</p>}
-      {!c.incentive && <><div className="sp-bar" aria-hidden="true">{STEPS.map(([k], i) => <i key={k} className={i < at || phase === 'done' ? 'done' : i === at ? 'now' : ''} />)}</div>
+      {showProgress && !c.incentive && <><div className="sp-bar" aria-hidden="true">{STEPS.map(([k], i) => <i key={k} className={i < at || phase === 'done' ? 'done' : i === at ? 'now' : ''} />)}</div>
         <p className="sp-step">{phase === 'done' ? 'Resolved' : 'Step ' + (at + 1) + ' of ' + STEPS.length + ' · ' + STEPS[at]?.[1]}</p></>}
       {c.verifiedAt && <p className="sp-ok"><Icon name="check" size={16} />{c.sponsorName}'s product confirmed this on {new Date(c.verifiedAt).toLocaleDateString(undefined, {month: 'long', day: 'numeric'})}.</p>}
       {(expired || !!c.allowance.revoked_at || (left <= 0n && !committed)) && <p className="sp-pay">{funding}</p>}
