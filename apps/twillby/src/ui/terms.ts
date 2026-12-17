@@ -4,6 +4,10 @@ import type {Offer} from '../consumer-data.js';
 export type Money = (units: string) => string;
 export const durationText = (seconds: number) => seconds === 60 ? '1 minute' : seconds >= 120 && seconds % 60 === 0 ? seconds / 60 + ' minutes' : seconds + ' seconds';
 
+export function maxSessionIntervals(maximum: number, available: bigint, price: bigint) {
+  return Math.max(0, Math.min(maximum, price > 0n ? Number(available / price) : maximum));
+}
+
 export const sessionRate = (seconds: number) => seconds === 30 ? 'per half-minute' : 'per ' + durationText(seconds);
 
 export const releaseRule = (o: Pick<Offer, 'kind' | 'outcome_authority'>) =>

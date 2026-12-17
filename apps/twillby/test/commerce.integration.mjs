@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {AccessToken} from 'livekit-server-sdk';
 import {commerceFixture} from './commerce-fixture.mjs';
-import {revokeCommerceSponsorship,expireCommerceSponsorship,authorizeCommerce,consentCommerce,commitCommerceUnit,bindCommerceInvoice,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,decideReview} from '../build/commerce-engine.js';
+import {retireCommerceOffer,expireSessionConsent,revokeCommerceSponsorship,expireCommerceSponsorship,authorizeCommerce,consentCommerce,commitCommerceUnit,bindCommerceInvoice,dispatchCommerceUnit,finalizeCommerceUnit,stopCommerce,decideReview} from '../build/commerce-engine.js';
 import {tickCommerce} from '../build/commerce-worker.js';
 import {LiveSessionMedia} from '../build/live-session-media.js';
 const eligible=process.env.TWILLBY_TEST_DATABASE==='1'&&['twillby_asset_modes_test','twillby_asset_candidate_test','twillby_integration_test','twillby_activation_test','twillby_wo009_activation_test'].includes(process.env.PGDATABASE);
@@ -117,6 +117,37 @@ test('a paid guide waits for delivery and recovers without another send',{skip:!
   await tickCommerce(f.pool,agreement.id,deps(f),f.queue);
   assert.equal((await f.pool.query('SELECT state FROM commerce_units WHERE id=$1',[unit.id])).rows[0].state,'settled');
   assert.equal(f.metrics().sends,1);
+ }finally{await f.cleanup();}
+});
+
+test('a dropped live session can be rejoined within 90 seconds, charges nothing while lapsed, then ends',{skip:!eligible},async()=>{
+ const f=await commerceFixture('session','isolated-devnet',{capacity:'210'});try{
+  const agreement=await authorize(f,randomUUID(),'210');
+  await consentCommerce(f.pool,f.member,agreement.id);
+  await f.pool.query("UPDATE commerce_agreements SET lease_until=now()-interval '10 seconds' WHERE id=$1",[agreement.id]);
+  assert.equal(await expireSessionConsent(f.pool,agreement.id),undefined);
+  await assert.rejects(commitCommerceUnit(f.pool,agreement.id,f.proof(),{},f.queue),/stopped/);
+  const back=await consentCommerce(f.pool,f.member,agreement.id);
+  assert.equal(back.state,'active');
+  await f.pool.query("UPDATE commerce_agreements SET lease_until=now()-interval '91 seconds' WHERE id=$1",[agreement.id]);
+  const ended=await expireSessionConsent(f.pool,agreement.id);
+  assert.equal(ended.state,'finished');
+  assert.equal(ended.stop_reason,'Session disconnected');
+  await assert.rejects(consentCommerce(f.pool,f.member,agreement.id),/stopped/);
+  assert.equal((await f.pool.query('SELECT reserved FROM programmes WHERE id=$1',[f.programme])).rows[0].reserved,'0');
+ }finally{await f.cleanup();}
+});
+
+test('a service can be retired only by its expert or organizer, not while work is in progress, and keeps its history',{skip:!eligible},async()=>{
+ const f=await commerceFixture('session','isolated-devnet',{capacity:'210'});try{
+  const agreement=await authorize(f,randomUUID(),'210');
+  await assert.rejects(retireCommerceOffer(f.pool,f.member,f.offer),/not authorized|organizer|Organizer|permission/i);
+  await assert.rejects(retireCommerceOffer(f.pool,f.host,f.offer),/work in progress/);
+  await stopCommerce(f.pool,f.member,agreement.id);
+  assert.equal((await retireCommerceOffer(f.pool,f.host,f.offer)).state,'closed');
+  assert.equal((await retireCommerceOffer(f.pool,f.host,f.offer)).state,'closed');
+  await assert.rejects(authorize(f),/unavailable|published|not found|offer/i);
+  assert.equal((await f.pool.query('SELECT count(*)::int AS n FROM commerce_agreements WHERE id=$1',[agreement.id])).rows[0].n,1);
  }finally{await f.cleanup();}
 });
 

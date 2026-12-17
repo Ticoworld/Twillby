@@ -14,7 +14,7 @@ const STEPS = [['', 'Describe the problem'], ['', 'Pick an expert'], ['', 'Get u
 
 /** Invitation onboarding: understand the offer before accepting, then see exactly what was granted. */
 export function Invite({token}: {token: string}) {
-  const {data, views, run, refresh, go} = useApp();
+  const {data, views, run, refresh, go, member} = useApp();
   const [busy, act] = useAction(run);
   const [joined, setJoined] = useState<{communityId: string; programmeId: string; allowanceId?: string; blockerId?: string; issue?: string} | null>(null);
   const [error, setError] = useState('');
@@ -26,10 +26,10 @@ export function Invite({token}: {token: string}) {
 
   const view = joined && views.find(v => v.community.id === joined.communityId && v.programme.id === joined.programmeId);
   const shared = joined ? data?.activation[joined.programmeId]?.allowances[0] : undefined;
-  const scoped = useMemo(() => view ? listings([view], data!).filter(l => !l.fixture &&
-    allowanceFor(data!, l.offer).covers) : [], [view, data, shared?.return_url]);
+  const scoped = useMemo(() => view ? listings([view], data!, member.id).filter(l => !l.fixture &&
+    allowanceFor(data!, l.offer).covers) : [], [view, data, member.id, shared?.return_url]);
   const goal = joined ? data?.activation[joined.programmeId]?.milestone?.definition : undefined;
-  const left = shared ? BigInt(shared.remaining) : view ? view.offers.reduce((s, o) => { const a = allowanceFor(data!, o).left; return a > s ? a : s; }, 0n) : 0n;
+  const left = shared ? BigInt(shared.remaining) : view ? view.offers.reduce((s, o) => { const a = o.host_id === member.id ? 0n : allowanceFor(data!, o).left; return a > s ? a : s; }, 0n) : 0n;
 
   // Consent was given on the invitation page before sign-up; do not ask again after the account exists.
   const consented = (() => { try { return sessionStorage.getItem('twillby:invite-consent') === token; } catch { return false; } })();

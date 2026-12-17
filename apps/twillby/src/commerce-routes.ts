@@ -1,3 +1,4 @@
+import {isOnline} from './presence.js';
 import {addReadyService,listReadyServices,myReadyServices,setReadyService} from './ready-services.js';
 import {enrollCommerceProvider,type ApprovedProviderTransport} from './provider-enrollment.js';
 import {settlementAmountInput} from './settlement-assets.js';
@@ -5,7 +6,7 @@ import {closeIncentiveCycle,createIncentiveCycle,listIncentiveCycles,listMerchan
 import {Router,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
-import {revokeCommerceSponsorship,authorizeCommerce,commitCommerceUnit,consentCommerce,createCommerceOffer,decideReview,getCommerceAgreement,listCommerceOffers,publishCommerceOffer,stopCommerce,type CommerceQueue} from './commerce-engine.js';
+import {revokeCommerceSponsorship,authorizeCommerce,commitCommerceUnit,consentCommerce,createCommerceOffer,decideReview,getCommerceAgreement,listCommerceOffers,publishCommerceOffer,retireCommerceOffer,stopCommerce,type CommerceQueue} from './commerce-engine.js';
 import {CommercialProviderClient} from './commerce-provider-client.js';
 import {walletConnectionChallenge,connectOwnerWallet,attachOwnerGrant,ownerFundingContext} from './member-wallet-connection.js';
 import type {TreasuryAdapter} from './treasury.js';
@@ -28,7 +29,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
    if(message==='Organizer access required'||message==='Activation outcome authority required')return res.status(403).json({error:message});
    if(['Incentive cycle unavailable','Activation campaign unavailable','Activation invitation unavailable','Customer allowance unavailable','Activation blocker unavailable','Activation agreement link unavailable'].includes(message))return res.status(404).json({error:message});
    if(['Incentive event conflict','Incentive award required','Incentive cycle conflict','Programme allocation exceeded','Activation offers unavailable','Customer allowance unavailable or exhausted','Revoke the redeemed customer allowance','Treasury capacity exceeded'].includes(message))return res.status(409).json({error:message});
-   const safe=['Personal service payments are not qualified','Only a published guide can be offered to new businesses','That service is no longer available','Open the campaign before adding a service','Commercial offer not found','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid settlement base units','Settlement amount exceeds ledger range','Conflicting settlement amounts','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Commercial settlement asset unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Resume the existing session','Session needs fresh consent','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Only the configured verifier can release this payment','Product verifier release unavailable','Product verification requires a sponsored product case','Product review or milestone already exists for this case','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
+   const safe=['Only a published service can be retired','Finish the work in progress before retiring this service','Personal service payments are not qualified','Only a published guide can be offered to new businesses','That service is no longer available','Open the campaign before adding a service','Commercial offer not found','Invalid commercial input','Live sessions are unavailable in this public preview','Invalid commercial amount','Invalid settlement base units','Settlement amount exceeds ledger range','Conflicting settlement amounts','Invalid commercial offer','Verified provider membership required','Organizer access required','Provider control is not verified','Commercial offer unavailable','Commercial settlement asset unavailable','Choose a service hosted by another member','Spending cap is below one service unit','Programme allocation exceeded','Sponsored service authorization required','Verified personal account required','Commercial authorization key reused','Resume the existing session','Session needs fresh consent','Session authorization has stopped','Session spending cap reached','Responsible provider required','Outcome authority required','Only the configured verifier can release this payment','Product verifier release unavailable','Product verification requires a sponsored product case','Product review or milestone already exists for this case','Review outcome already decided','Review delivery is not eligible for acceptance','Commercial agreement not found','Independent consumption is not verified','Previous charge requires reconciliation'].includes(message);
    return res.status(message==='Organizer access required'||message==='Responsible provider required'||message==='Outcome authority required'?403:safe?409:503).json({error:safe?message:'Service temporarily unavailable. Your original request and receipt are preserved.'});
   }
  };
@@ -226,16 +227,22 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   })));
  }));
  const programmeOffers=async(user:string,programme:string,allowed?:ReadonlySet<string>)=>{
-  const offers=await listCommerceOffers(pool,user,programme);
-  return Promise.all(offers.filter(offer=>!allowed||allowed.has(offer.id)).map(async offer=>{
+  const offers=(await listCommerceOffers(pool,user,programme)).filter(offer=>!allowed || (allowed.has(offer.id) && offer.host_id !== user));
+  // An expert is busy while one of their live sessions is running; otherwise online if they have Twillby open.
+  const hosts=[...new Set(offers.filter(offer=>offer.kind!=='resource').map(offer=>offer.host_id))];
+  const busy=new Set(hosts.length?(await pool.query(`SELECT DISTINCT o.host_id FROM commerce_agreements g JOIN commerce_offers o ON o.id=g.offer_id
+   WHERE o.kind='session' AND g.state='active' AND o.host_id=ANY($1::uuid[])`,[hosts])).rows.map(row=>String(row.host_id)):[]);
+  const presence=(host:string)=>busy.has(host)?'busy':isOnline(host)?'online':'away';
+  return Promise.all(offers.map(async offer=>{
+   const host_presence=offer.kind==='resource'?undefined:presence(offer.host_id);
    const provider_availability=await providerAvailability(offer.profile_id);
    const mediaUnavailable=offer.kind==='session'&&config.publicPreview&&!provider_availability.public_media_ready;
    const unsupportedAsset=offer.settlement_asset_id!=='CKB'&&
     (provider_availability.settlementAssetId!==offer.settlement_asset_id||!provider_availability.supportedModes?.includes(offer.kind)||
      (offer.kind==='review'&&!offer.review_enabled)||(offer.kind==='session'&&(!offer.session_enabled||!provider_availability.public_media_ready)));
-   if(unsupportedAsset)return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,
+   if(unsupportedAsset)return {...offer,host_presence,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,
     available:false,availabilityReason:'The provider has no verified route for this payment asset and service.'};
-   return {...offer,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
+   return {...offer,host_presence,settlementAssetId:offer.settlement_asset_id,rateUnits:offer.rate_shannons,provider_availability,...(mediaUnavailable?{available:false,availabilityReason:'Live sessions are unavailable in this public preview. Resources and reviews remain available.'}:{})};
   }));
  };
  router.get('/programmes/:id/offers',route(async(req,res,user)=>res.json(await programmeOffers(user,String(req.params.id)))));
@@ -245,6 +252,7 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
  router.get('/programmes/:id/ready-services',route(async(req,res,user)=>res.json(await listReadyServices(pool,user,String(req.params.id)))));
  router.post('/programmes/:id/ready-services/:offerId',route(async(req,res,user)=>res.status(201).json(await addReadyService(pool,user,String(req.params.id),String(req.params.offerId)))));
  router.post('/offers/:id/publish',route(async(req,res,user)=>res.json(await publishCommerceOffer(pool,user,String(req.params.id)))));
+ router.post('/offers/:id/retire',route(async(req,res,user)=>res.json(await retireCommerceOffer(pool,user,String(req.params.id)))));
  router.post('/offers/:id/sponsorships',route(async(req,res,user)=>{
   const offer=(await pool.query(`SELECT o.id FROM commerce_offers o JOIN programmes p ON p.id=o.programme_id JOIN memberships m ON m.community_id=p.community_id JOIN memberships target ON target.community_id=p.community_id AND target.user_id=$3 WHERE o.id=$1 AND m.user_id=$2 AND m.role='organizer' AND o.state='published'`,[req.params.id,user,text(req.body.memberId,36)])).rows[0];
   if(!offer)throw Error('Organizer access required');

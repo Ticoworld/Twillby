@@ -12,7 +12,7 @@ export type Offer = {
   id:string; title:string; brief:string; host:string; host_id:string;
   kind:'session'|'review'|'resource'; rate_shannons:string; rateUnits?:string; settlementAssetId?:string; unit_seconds:number;
   max_units:number; review_seconds:number; outcome_authority:string; state:string;
-  requirements:string[]; available?:boolean; availabilityReason?:string; provider_availability?:{availability:'reachable'|'unavailable'|'disabled'; public_media_ready:boolean|null; checked_at:string|null};
+  requirements:string[]; available?:boolean; availabilityReason?:string; host_presence?:'online'|'busy'|'away'; provider_availability?:{availability:'reachable'|'unavailable'|'disabled'; public_media_ready:boolean|null; checked_at:string|null};
 };
 export type Activity = {
   id:string; title:string; member_id:string; host_id:string; offer_id:string;
@@ -31,6 +31,18 @@ export type ProgrammeView = {
 export type CommerceStatus = {personalFundingReady:boolean; maxFeeShannons:string};
 
 export async function consumerData() {
+  // One request instead of a waterfall of 4 + 4 per campaign. If it is missing or fails, fall back to the original reads,
+  // which report their own errors (including signed-out).
+  const overview = await api<any>('/consumer-overview').catch(() => null);
+  if (overview) {
+    const activation:Record<string,Activation> = {};
+    const programmes:ProgrammeView[] = overview.programmes.map(({activation:read,...view}:any) => { if (read) activation[view.programme.id] = read; return view; });
+    return {communities:overview.communities as Community[],programmes,status:overview.status as CommerceStatus,access:overview.access as Access[],activation,
+      personalReady:overview.status.personalFundingReady&&overview.connections.length>0};
+  }
+  return separateReads();
+}
+async function separateReads() {
   const [communities,status,access,connections] = await Promise.all([
     api<Community[]>('/communities'),
     api<CommerceStatus>('/commerce-status'),

@@ -295,7 +295,7 @@ dialog.sheet[open]{animation:pop .55s var(--spring) both}
 @media (max-width:900px){.cockpit{grid-template-columns:1fr}}
 .stage-live{position:relative;border-radius:var(--r-xl);overflow:hidden;background:linear-gradient(160deg,#1c1250,#2e1f86 60%,#4a30d6);color:#fff;padding:22px;min-height:320px;display:flex;flex-direction:column;gap:16px;box-shadow:var(--shadow-2)}
 .stage-live .eyebrow{color:#cfc6ff}
-.stage-live .meter{display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:center}
+.stage-live .meter{display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:center;height:auto;overflow:visible;background:none;border-radius:0}
 @media (max-width:480px){.stage-live .meter{grid-template-columns:116px 1fr}}
 .stage-live .stat small{display:block;color:#cfc6ff;font-size:.76rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
 .stage-live .stat b{font-family:var(--display);font-size:1.3rem}
@@ -1272,3 +1272,6 @@ a.rowlink{display:inline-block}
 
 /* No disclosure triangles anywhere. */
 summary{list-style:none}summary::-webkit-details-marker{display:none}summary::marker{content:''}
+.expert .who .presence{font-size:.74rem;font-weight:600;color:var(--ink-3)}
+.expert .who .presence.online{color:var(--mint-ink)}
+.expert .who .presence.online::before{content:'';display:inline-block;width:.5em;height:.5em;border-radius:50%;background:currentColor;margin-right:.35em;vertical-align:.08em}

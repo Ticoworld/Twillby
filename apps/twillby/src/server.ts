@@ -1,4 +1,5 @@
 import {platformAdmin} from './platform-admin.js';
+import {markSeen} from './presence.js';
 import {AS_OF, CLASSES, HUMAN, LIMITS, MULTIHOP, OPEN_ITEMS, OUTCOMES, PAYMENTS, RECONCILIATIONS, TIMINGS_NOTE} from './ui/evidence-data.js';
 import {consumerPath} from './consumer-routes.js';
 import {testNetwork} from './test-network.js';
@@ -102,7 +103,7 @@ const amount=(v:unknown)=>{const s=clean(v,19); if(!/^[1-9]\d*$/.test(s)||BigInt
 async function isConfiguredTreasuryOwner(userId:string):Promise<boolean>{if(!live)return false;if(live.ownerId)return live.ownerId===userId;if(!live.ownerEmail)return false;const r=await pool.query('SELECT email FROM users WHERE id=$1',[userId]);return String(r.rows[0]?.email??'').trim().toLowerCase()===live.ownerEmail;}
 const tokenFrom=(req:Request)=>req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('session='))?.slice(8);
 interface AuthRequest extends Request { userId?: string }
-const requireAuth=async(req:AuthRequest,res:Response,next:NextFunction)=>{try {const current=await auth.api.getSession({headers:fromNodeHeaders(req.headers)}); if(current?.user.id){req.userId=current.user.id;return next();} const token=process.env.NODE_ENV==='production'?undefined:tokenFrom(req); if(token){const legacy=await pool.query('SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()',[hash(token)]); if(legacy.rowCount){req.userId=legacy.rows[0].user_id;return next();}} return res.status(401).json({error:'Sign in required'});}catch(e){next(e);}};
+const requireAuth=async(req:AuthRequest,res:Response,next:NextFunction)=>{try {const current=await auth.api.getSession({headers:fromNodeHeaders(req.headers)}); if(current?.user.id){req.userId=current.user.id;markSeen(current.user.id);return next();} const token=process.env.NODE_ENV==='production'?undefined:tokenFrom(req); if(token){const legacy=await pool.query('SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()',[hash(token)]); if(legacy.rowCount){req.userId=legacy.rows[0].user_id;return next();}} return res.status(401).json({error:'Sign in required'});}catch(e){next(e);}};
 // Same-origin requests only; deployment must configure ORIGIN and terminate TLS before leaving loopback.
 app.use((req,res,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(req.method)){
  if(req.method==='POST'&&sponsorPaths.includes(req.path)&&!req.get('origin')&&!req.get('cookie'))return next();
@@ -413,6 +414,22 @@ app.post('/api/orders/:id/reconcile',requireAuth,route(async(req,res)=>{if(!live
 app.post('/api/orders/:id/cancel',requireAuth,route(async(req,res)=>{const q=await pool.query('SELECT id FROM orders WHERE id=$1 AND member_id=$2',[req.params.id,req.userId]);if(!q.rowCount)return res.status(404).json({error:'Order not found'});await cancelBeforeDispatch(pool,String(req.params.id));return res.json({state:'cancelled'});}));
 app.get('/api/orders/:id',requireAuth,route(async(req,res)=>{const q=await pool.query('SELECT o.id,o.amount,o.state,o.created_at,e.provider_reference FROM orders o LEFT JOIN entitlements e ON e.order_id=o.id WHERE o.id=$1 AND o.member_id=$2',[req.params.id,req.userId]);if(!q.rowCount)return res.status(404).json({error:'Order not found'});return res.json(q.rows[0]);}));
 
+// The signed-in app needs about 4 + 4 per campaign reads. Each browser round trip costs ~0.8 s, so serve them in one.
+// The parts are fetched from this same server on loopback with the caller's cookie: every endpoint's own permission
+// checks and filters still apply unchanged, and the response is never cached.
+app.get('/api/consumer-overview',requireAuth,route(async(req,res)=>{
+ const base='http://127.0.0.1:'+port+'/api', headers={cookie:String(req.headers.cookie??'')};
+ const get=async(path:string)=>{const r=await fetch(base+path,{headers});if(!r.ok)throw Object.assign(Error('Overview unavailable'),{status:r.status});return r.json() as Promise<any>;};
+ const soft=(path:string)=>get(path).catch(()=>null);
+ const [communities,status,access,connections]=await Promise.all([get('/communities'),get('/commerce-status'),get('/commerce/sponsorships'),get('/commerce/owner-connections')]);
+ const lists=await Promise.all((communities as any[]).map(async community=>({community,programmes:await get('/communities/'+community.id+'/programmes') as any[]})));
+ const programmes=await Promise.all(lists.flatMap(({community,programmes})=>programmes.map(async programme=>{
+  const [offers,tasks,activity,activation]=await Promise.all([soft('/commerce/programmes/'+programme.id+'/offers'),soft('/programmes/'+programme.id+'/tasks'),
+   soft('/commerce/programmes/'+programme.id+'/activity'),programme.status==='published'?soft('/commerce/programmes/'+programme.id+'/activation'):Promise.resolve(null)]);
+  return {community,programme,offers:offers??[],tasks:tasks??[],activity:activity??[],degraded:offers===null||tasks===null||activity===null,activation};
+ })));
+ res.set('Cache-Control','no-store').json({communities,status,access,connections,programmes});
+}));
 app.use('/api',(_req,res)=>res.status(404).json({error:'Not found'}));
 app.get('/assets/qualification-evidence.json',(_req,res)=>{
  res.attachment('twillby-qualification-evidence.json').json({asOf:AS_OF,network:'Pudge testnet',classes:CLASSES,

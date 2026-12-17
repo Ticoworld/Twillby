@@ -23,6 +23,18 @@ async function organizer(client:Pick<Pool,'query'>,user:string,programme:string)
 export async function listCommerceOffers(pool:Pool,user:string,programme:string){
  return (await pool.query(`SELECT o.*,u.display_name AS host,pr.destination,pr.network,p.settlement_asset_id,pa.review_enabled,pa.session_enabled FROM commerce_offers o JOIN users u ON u.id=o.host_id JOIN commerce_provider_profiles pr ON pr.id=o.profile_id JOIN programmes p ON p.id=o.programme_id LEFT JOIN commerce_provider_settlement_assets pa ON pa.profile_id=pr.id AND pa.asset_id=p.settlement_asset_id JOIN memberships m ON m.community_id=p.community_id WHERE p.id=$1 AND m.user_id=$2 AND (o.state='published' OR o.host_id=$2 OR m.role='organizer') ORDER BY o.created_at DESC`,[programme,user])).rows;
 }
+/** Stop offering a service. Closed terms are final by design; history, receipts and work already in progress are kept. */
+export async function retireCommerceOffer(pool:Pool,user:string,id:string){
+ return transaction(pool,async client=>{
+  const row=(await client.query('SELECT * FROM commerce_offers WHERE id=$1 FOR UPDATE',[id])).rows[0];if(!row)throw Error('Commercial offer not found');
+  if(row.host_id!==user)await organizer(client,user,row.programme_id);
+  if(row.state==='closed')return row;
+  if(row.state!=='published')throw Error('Only a published service can be retired');
+  const busy=await client.query("SELECT 1 FROM commerce_agreements WHERE offer_id=$1 AND state IN ('authorized','active','stopping') LIMIT 1",[id]);
+  if(busy.rowCount)throw Error('Finish the work in progress before retiring this service');
+  return (await client.query("UPDATE commerce_offers SET state='closed' WHERE id=$1 RETURNING *",[id])).rows[0];
+ });
+}
 export async function publishCommerceOffer(pool:Pool,user:string,id:string){
  return transaction(pool,async client=>{
   const row=(await client.query('SELECT * FROM commerce_offers WHERE id=$1 FOR UPDATE',[id])).rows[0];if(!row)throw Error('Commercial offer not found');await organizer(client,user,row.programme_id);
@@ -183,7 +195,8 @@ export async function consentCommerce(pool:Pool,user:string,id:string,mode:'star
   const scopedSession=await retainSponsoredSession(client,agreement);
   if(scopedSession&&mode==='heartbeat'&&
      (agreement.state!=='active'||+agreement.lease_until<=Date.now()))throw Error('Session needs fresh consent');
-  if(scopedSession&&agreement.state==='active'&&
+  // Anyone who entered a live session can rejoin within the reconnect window after a dropped connection.
+  if((scopedSession||agreement.session_entered_at)&&agreement.state==='active'&&
      Date.now()>=+agreement.lease_until+sponsoredReconnectMs)throw Error('Session authorization has stopped');
   const result=await client.query(`UPDATE commerce_agreements a SET state='active',
    lease_until=clock_timestamp()+interval '5 seconds',
@@ -221,7 +234,8 @@ export async function expireSessionConsent(pool:Pool,id:string){
  return transaction(pool,async client=>{
   const agreement=(await client.query("SELECT * FROM commerce_agreements WHERE id=$1 AND state='active' AND lease_until<=clock_timestamp() FOR UPDATE",[id])).rows[0];
   if(!agreement)return;
-  if(Date.now()<+agreement.lease_until+sponsoredReconnectMs&&await retainSponsoredSession(client,agreement))return;
+  // A dropped connection is not a Stop. Nothing is charged while the lease is lapsed, because a charge needs a live lease and both people connected.
+  if(Date.now()<+agreement.lease_until+sponsoredReconnectMs&&(agreement.session_entered_at||await retainSponsoredSession(client,agreement)))return;
   return stopLocked(client,agreement,'Session disconnected');
  });
 }

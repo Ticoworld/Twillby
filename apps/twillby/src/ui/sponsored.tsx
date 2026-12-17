@@ -5,10 +5,13 @@ import {api} from '../api.js';
 import {Icon, Logo} from './art.js';
 import {Button, kindInfo, useTheme} from './core.js';
 import {AssetNote, useAssetMoney, useAssets} from './assets.js';
-import {issueTitle, EVIDENCE_MAX, type Blocker} from './activation.js';
+import {issueTitle, type Blocker} from './activation.js';
 import {emptyAttempt, taskPhase} from './problems.js';
 import type {Offer} from '../consumer-data.js';
 import {explain} from './explain.js';
+import {CustomerFeedback} from './customer-feedback.js';
+import {maxSessionIntervals} from './terms.js';
+import {latestSessionNotes, RejoinNotice, SessionSummary} from './session-summary.js';
 import {openSponsoredCase, type LinkAttempt} from './sponsored-link.js';
 
 const Room = lazy(() => import('./room.js'));
@@ -141,7 +144,7 @@ function Case({c, reload, run, notice, back, onLogout}: {c: Case; reload: () => 
     {phase === 'help' && !t.active && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} retry={b.assistance.some(emptyAttempt)} />}
     {phase === 'check' && !verified && c.blocker.assistance.some(a => a.has_delivery) && <NextStep c={c} back={back} />}
     {(phase === 'check' || phase === 'done') && !c.incentive && <Receipt c={c} />}
-    {!c.incentive && (phase === 'check' || phase === 'done') && <Report c={c} run={run} reload={reload} phase={phase} />}
+    {!c.incentive && (phase === 'check' || phase === 'done') && <Report c={c} run={run} reload={reload} />}
     {phase === 'check' && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} more />}
 
     <div className="sp-actions">
@@ -184,9 +187,10 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
     const remaining = BigInt(grant.spending_limit) - BigInt(grant.spent) - BigInt(grant.reserved);
     return remaining < left ? remaining : left;
   };
-  const blocks = (o: Offer) => o.kind !== 'session' ? 1 : Math.max(1, Math.min(o.max_units, 10, Number(remainingFor(o) / (BigInt(o.rate_shannons) + fee || 1n))));
+  const intervalPrice = (o: Offer) => BigInt(o.rateUnits ?? o.rate_shannons) + fee;
+  const intervals = (o: Offer) => o.kind !== 'session' ? 1 : maxSessionIntervals(o.max_units, remainingFor(o), intervalPrice(o));
   const start = async (o: Offer) => { setBusy(o.id); await run(async () => {
-    const key = 'twillby:sponsored:' + c.caseId + ':' + o.id, cap = String((BigInt(o.rate_shannons) + fee) * BigInt(blocks(o)));
+    const key = 'twillby:sponsored:' + c.caseId + ':' + o.id, cap = String(intervalPrice(o) * BigInt(intervals(o)));
     let saved = JSON.parse(localStorage.getItem(key) || 'null');
     if (!saved || saved.cap !== cap) { saved = {key: crypto.randomUUID(), cap}; localStorage.setItem(key, JSON.stringify(saved)); }
     const a = await api<{id: string}>(S + '/commerce/agreements', 'POST', {offerId: o.id, ...saved, funding: 'sponsored', confirm: true, blockerId: c.blocker.id});
@@ -195,7 +199,7 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
     await reload();
   }); setBusy(''); };
   const why = (o: Offer) => {
-    const room = remainingFor(o), charge = BigInt(o.rate_shannons) + fee;
+    const room = remainingFor(o), charge = intervalPrice(o);
     if (!(room < charge || gone || o.available === false)) return '';
     if (o.available === false) return o.availabilityReason || 'This service is unavailable right now.';
     if (gone) return 'Your sponsor is no longer covering new help.';
@@ -208,9 +212,9 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
     {(!!reward || more || retry || offers.length > 1) && <h2>{reward === 'more' ? 'Use more of your benefit' : reward ? 'Choose how to use your benefit' : more ? 'More help' : retry ? 'Try another way' : 'Choose your help'}</h2>}
     {retry && <p className="muted">The last attempt did not complete and you were not charged.</p>}
     {shared && left > 0n && <p className="sp-warn" role="status">{shared}</p>}
-    <div className="sp-offers">{offers.map(o => { const room = remainingFor(o), charge = BigInt(o.rate_shannons) + fee, short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
+    <div className="sp-offers">{offers.map(o => { const room = remainingFor(o), charge = intervalPrice(o), short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
       const span = (sec: number) => sec >= 120 ? Math.round(sec / 60) + ' min' : sec + ' s';
-      const time = o.kind === 'session' ? 'Up to ' + span(blocks(o) * o.unit_seconds) : o.kind === 'review' ? 'Within ' + span(o.review_seconds) : 'Instant';
+      const time = o.kind === 'session' ? 'Up to ' + span(intervals(o) * o.unit_seconds) : o.kind === 'review' ? 'Within ' + span(o.review_seconds) : 'Instant';
       return <div className="sp-offer" key={o.id}>
         <span className="sp-ico"><Icon name={k.icon} size={22} fill={false} /></span>
         <div className="grow"><b>{o.title}</b><small>{o.host} · {time}{o.kind === 'session' ? ' · billed only while you are both connected' : ''}</small>
@@ -296,12 +300,14 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     consenting.current = true; setMedia(token); await refresh();
   });
   const stop = () => act(async () => { stopped.current = true; consenting.current = false; setMedia(null); await api(S + '/commerce/agreements/' + id + '/stop', 'POST', {}); await refresh(); });
-  const joined = Boolean(a.sessionEnteredAt);
+  const joined = Boolean(a.sessionEnteredAt ?? a.session_entered_at);
   const spent = c.blocker.assistance.find(service => service.id === id)?.spent_shannons ?? a.spent_shannons;
   const late = unit?.outcome_deadline && Date.parse(unit.outcome_deadline) <= Date.now();
   const secs = unit?.outcome_deadline ? Math.max(0, Math.ceil((Date.parse(unit.outcome_deadline) - Date.now()) / 1000)) : 0;
   const decide = (decision: 'settle' | 'cancel') => act(async () => { await api(S + '/commerce/units/' + unit.id + '/decision', 'POST', {decision}); await refresh(); });
-  const docs = (a.units ?? []).filter((u: any) => u.delivery?.markdown);
+  const docs = kind === 'session' ? [] : (a.units ?? []).filter((u: any) => u.delivery?.markdown);
+  const paid = (a.units ?? []).filter((u: any) => u.state === 'settled').length;
+  const sharedNotes = kind === 'session' ? latestSessionNotes(a.units ?? []) : '';
   void tick;
 
   return <section className="sp-card" aria-label={a.title}>
@@ -311,8 +317,8 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     {kind === 'session' && !terminal && <>
       <p className="sp-state">{a.state === 'active' ? (media ? 'You are charged only while you and the expert are both connected.' : 'Rejoin to continue. No new charges start without your consent.') : a.state === 'stopping' ? 'Stopped. Confirming the last payments. Nothing new is charged.' : 'Ready when you are. Nothing is charged until you and the expert are both connected.'}</p>
       {microphoneError && <p className="notice warn" role="alert">Allow microphone access in your browser, then try joining again.</p>}
-      <div className="sp-stats"><span><small>Used so far</small><b className="num">{money(spent)}</b>{(a.units ?? []).some((u: any) => !['settled', 'failed'].includes(u.state)) && <small>plus 30 seconds being confirmed</small>}</span><span><small>Most it can cost</small><b className="num">{money(a.cap_shannons)}</b></span></div>
-      {joined && !media && a.state !== 'stopping' && <p className="notice" role="status" style={{margin: 0}}><Icon name="clock" size={18} fill={false} /><span><b>You are not in the room right now.</b> Your session is still open and nothing is charged while you are away. Rejoin to carry on, or end it.</span></p>}
+      <div className="sp-stats"><span><small>Used so far</small><b className="num">{money(spent)}</b>{(a.units ?? []).some((u: any) => !['settled', 'failed'].includes(u.state)) && <small>plus 30 seconds being confirmed</small>}</span><span><small>Most it can cost</small><b className="num">{money(a.rate_shannons && a.max_units ? String(BigInt(a.rate_shannons) * BigInt(a.max_units)) : a.cap_shannons)}</b></span></div>
+      {joined && !media && a.state !== 'stopping' && <RejoinNotice />}
       <div className="row wrap">{a.state !== 'stopping' && <Button tone={media ? 'line' : 'primary'} busy={busy} onClick={() => void join()}>{media ? 'Reconnect audio' : joined ? 'Rejoin session' : 'Join session'}</Button>}
         {a.state !== 'stopping' && <Button tone="danger" busy={busy} onClick={() => void stop()}><Icon name="stop" size={18} fill={false} />End session</Button>}</div>
       {media?.url && <div className="lk" style={{marginTop: 14}}><Suspense fallback={<div className="skel" style={{height: 300}} />}><Room url={media.url} token={media.token} onDisconnected={() => { consenting.current = false; setMedia(null); }} /></Suspense></div>}
@@ -346,20 +352,23 @@ function Agreement({id, c, run, reload}: {id: string; c: Case; run: Run; reload:
     {kind === 'review' && unit?.decision === 'cancel' && unit.state !== 'failed' && <p className="sp-state">Cancelling. You pay nothing. The sponsor’s money stays held while the payment network checks the cancellation.</p>}
     {kind === 'review' && unit?.state === 'failed' && <p className="sp-state">Cancelled. You weren’t charged, and the sponsor’s hold was released.</p>}
     {a.state === 'failed' && <p className="sp-state">This did not complete, and nothing was charged.</p>}
-    {a.state === 'finished' && kind === 'session' && <p className="sp-state">Session finished. Total used: <b className="num">{money(spent)}</b>, paid by {c.sponsorName}.</p>}
+    {terminal && kind === 'session' && <p className="sp-state"><SessionSummary seconds={paid * Number(a.unit_seconds ?? 30)} payments={paid} total={money(spent)} /></p>}
+    {sharedNotes && <div className="sp-doc"><h3>Shared notes</h3><Suspense fallback={<div className="skel" style={{height: 60}} />}><Doc body={sharedNotes} /></Suspense></div>}
   </section>;
 }
 
 /** The customer's own answer. It is separate from, and never changes, what the sponsor's product verifies. */
-function Report({c, run, reload, phase}: {c: Case; run: Run; reload: () => Promise<Case>; phase: string}) {
+function Report({c, run, reload}: {c: Case; run: Run; reload: () => Promise<Case>}) {
   const b = c.blocker, mine = [...b.outcomes].reverse().find(o => o.kind === 'customer_report');
-  const [status, setStatus] = useState<'resolved' | 'unresolved'>('resolved'), [text, setText] = useState(''), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false);
-  // “It worked” is one tap; only “not yet” needs words, because the sponsor needs to know what is still wrong.
-  const ok = status === 'resolved' || text.trim().length >= 5;
+  const [edit, setEdit] = useState(false), [busy, setBusy] = useState(false);
   if (mine && !edit) return <section className="sp-card"><h2>{mine.status === 'resolved' ? 'You said this is resolved' : 'You said it is not resolved yet'}</h2><p className="muted">{mine.evidence}</p><Button tone="line" small onClick={() => setEdit(true)}>Change my answer</Button></section>;
-  return <section className="sp-card"><h2>Did it work?</h2>
-    <form className="form" onSubmit={e => { e.preventDefault(); if (!ok) return; setBusy(true); void run(async () => { await api(S + '/commerce/activation/blockers/' + b.id + '/outcomes', 'POST', {kind: 'customer_report', status, evidence: text.trim() || 'Customer confirmed it worked.'}); setEdit(false); setText(''); await reload(); }).finally(() => setBusy(false)); }}>
-      <div className="choose2" role="group" aria-label="Did it work for you?"><button type="button" aria-pressed={status === 'resolved'} onClick={() => setStatus('resolved')}><Icon name="check" size={18} fill={false} />Yes</button><button type="button" aria-pressed={status === 'unresolved'} onClick={() => setStatus('unresolved')}>Not yet</button></div>
-      {status === 'unresolved' && <label className="field">What is still going wrong?<textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={EVIDENCE_MAX} placeholder="e.g. The login still loops back" /></label>}
-      <Button tone="primary" busy={busy} disabled={!ok}>Save</Button></form></section>;
+  return <section className="sp-card"><h2>Did this get you unstuck?</h2>
+    <CustomerFeedback busy={busy} onAnswer={(status, evidence) => {
+      setBusy(true);
+      void run(async () => {
+        await api(S + '/commerce/activation/blockers/' + b.id + '/outcomes', 'POST', {kind: 'customer_report', status, evidence});
+        await reload();
+        setEdit(false);
+      }).finally(() => setBusy(false));
+    }} /></section>;
 }

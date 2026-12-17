@@ -5,8 +5,8 @@ import '@livekit/components-styles';
 
 /** Lazy chunk: the media stack (~800 kB) only loads when someone actually joins a live session.
  *  Audio first: the first thing a person needs to know is whether the other side is here, and whether time is being billed. */
-export default function Room({url, token, onDisconnected}: {url: string; token: string; onDisconnected: () => void}) {
-  return <div data-lk-theme="default" className="room"><LiveKitRoom serverUrl={url} token={token} connect audio video={false} onDisconnected={onDisconnected}><Stage /></LiveKitRoom></div>;
+export default function Room({url, token, onDisconnected, host = false}: {url: string; token: string; onDisconnected: () => void; host?: boolean}) {
+  return <div data-lk-theme="default" className="room"><LiveKitRoom serverUrl={url} token={token} connect audio video={false} onDisconnected={onDisconnected}><Stage host={host} /></LiveKitRoom></div>;
 }
 
 const label = (p: Participant) => p.isLocal ? 'You' : p.name || 'The expert';
@@ -17,15 +17,22 @@ function Person({p}: {p: Participant}) {
     <span className="who"><b>{label(p)}</b><small>{speaking ? 'Speaking' : p.isMicrophoneEnabled ? 'Mic on' : 'Mic off'}</small></span></li>;
 }
 
-function Stage() {
+// Billing counts only while the expert has a mic, camera or screen share on (the provider checks the same thing).
+const live = (p?: Participant) => !!p && (p.isMicrophoneEnabled || p.isCameraEnabled || p.isScreenShareEnabled);
+
+function Stage({host}: {host: boolean}) {
   const people = useParticipants();
   const remote = people.filter(p => !p.isLocal);
+  const expert = host ? people.find(p => p.isLocal) : remote[0];
+  const silent = remote.length > 0 && !live(expert);
   const tracks = useTracks([{source: Track.Source.Camera, withPlaceholder: false}, {source: Track.Source.ScreenShare, withPlaceholder: false}], {onlySubscribed: true});
   const [chat, setChat] = useState(false);
   return <>
     <RoomAudioRenderer />
-    <p className={'room-status ' + (remote.length ? 'on' : 'wait')} role="status" aria-live="polite">
-      {remote.length ? <><b>{label(remote[0])} is here.</b> Billing counts only while you are both connected.</> : <><b>Waiting for the expert to join.</b> Nothing is billed until they do.</>}</p>
+    <p className={'room-status ' + (remote.length && !silent ? 'on' : 'wait')} role="status" aria-live="polite">
+      {!remote.length ? <><b>Waiting for the {host ? 'customer' : 'expert'} to join.</b> Nothing is {host ? 'paid' : 'charged'} until they do.</>
+        : silent ? (host ? <><b>You are not being paid yet.</b> Turn on your mic or camera. You are paid only while the customer can hear or see you.</> : <><b>{label(remote[0])} is here, but their mic is off.</b> Nothing is charged until they turn it on.</>)
+        : <><b>{label(remote[0])} is here.</b> {host ? 'You are being paid' : 'Time is charged'} by the half-minute.</>}</p>
     {tracks.length > 0 ? <div className="room-video"><GridLayout tracks={tracks}><ParticipantTile /></GridLayout></div> : null}
     <ul className="room-people" aria-label="In this session">{people.map(p => <Person key={p.identity} p={p} />)}</ul>
     <div className="room-bar" role="group" aria-label="Session controls">
