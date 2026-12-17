@@ -73,8 +73,9 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     const leave = () => {
       if (consenting.current && !stopped.current) {
         stopped.current = true; consenting.current = false; sessionStorage.removeItem('twillby:commerce-consent:' + id);
+        // Leaving is not Stop. Consent stops renewing, nothing is charged without both people connected,
+        // and the server ends the session if nobody rejoins within 90 seconds.
         void stopOwnerService(current.current).catch(() => {});
-        navigator.sendBeacon('/api/commerce/agreements/' + id + '/stop', new Blob(['{}'], {type: 'application/json'}));
       }
     };
     window.addEventListener('pagehide', leave);
