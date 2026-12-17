@@ -15,7 +15,23 @@ The main Relay offers a free public trial for a product-verified review, subject
 
 ## Run locally
 
-Use Node.js 22.14 or newer in the 22.x line, npm and a fresh PostgreSQL 16 instance listening on loopback port 55446. Create two empty databases as the instance's local `postgres` user. These commands run in PowerShell with PostgreSQL's `createdb` on PATH. Enter the disposable instance password when prompted.
+### Sample data, no database
+
+Use Node.js 22.14 or newer in the 22.x line and npm. From a fresh checkout, run:
+
+```powershell
+cd apps/twillby
+npm ci
+npm run build
+npm test
+npm run dev:fixtures
+```
+
+Open the sample [customer](http://127.0.0.1:5199/app?fixture=member), [expert](http://127.0.0.1:5199/app/provider?fixture=provider) or [business](http://127.0.0.1:5199/app/organizer?fixture=organizer) screen. All data is sample data. Stop the server with Ctrl+C.
+
+### Simulated payment sandbox
+
+Use Node.js 22.14 or newer in the 22.x line, npm and a fresh PostgreSQL 16 instance listening on loopback port 55446. Create two empty databases as the instance's local `postgres` user. These commands run in PowerShell with PostgreSQL's `createdb` on PATH. Enter the disposable instance password when prompted. The sandbox reads the environment variable listed in the [example](apps/twillby/.env.example).
 
 ```powershell
 createdb -h 127.0.0.1 -p 55446 -U postgres twillby_submission_review_test
