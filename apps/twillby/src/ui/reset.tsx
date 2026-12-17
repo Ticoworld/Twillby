@@ -30,7 +30,7 @@ export function ForgotPassword({onBack}: {onBack: () => void}) {
 
 /** /app/reset?token=… : choose a new password. Signs out every other session. */
 export function ResetPassword() {
-  const token = new URLSearchParams(location.search).get('token') ?? '';
+  const q = new URLSearchParams(location.search), token = q.get('reset') ?? q.get('token') ?? '';
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');

@@ -127,7 +127,7 @@ export function platformAdmin(pool:Pool,options:{
    console.info(JSON.stringify({event:'operator_recovery_read',actor,count:rows.length,at:new Date().toISOString()}));
    const origin=(options.origin??'').replace(/\/$/,'');
    return res.json({items:rows.map(r=>({email:r.email,name:r.display_name,requestedAt:r.created_at,expiresAt:r.expires_at,
-    link:origin+'/app/reset?token='+encodeURIComponent(String(r.identifier).slice('reset-password:'.length))}))});
+    link:origin+'/app?reset='+encodeURIComponent(String(r.identifier).slice('reset-password:'.length))}))});
   }catch{return res.status(503).json({error:'Password reset list unavailable'});}
  });
  return router;

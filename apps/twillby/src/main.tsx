@@ -44,7 +44,7 @@ async function start() {
       (await import('./ui/fixtures/mock-api.js')).installFixtures(wanted);
     }
   }
-  if (location.pathname.replace(/\/$/, '') === '/app/reset') { const {ResetPassword} = await import('./ui/reset.js'); root.render(<ErrorBoundary><ResetPassword /></ErrorBoundary>); return; }
+  if (location.pathname.replace(/\/$/, '') === '/app/reset' || (location.pathname.replace(/\/$/, '') === '/app' && q.has('reset'))) { const {ResetPassword} = await import('./ui/reset.js'); root.render(<ErrorBoundary><ResetPassword /></ErrorBoundary>); return; }
   const scoped = location.pathname.replace(/\/$/, '') === '/app/sponsored';
   if (!fixture && !scoped && location.pathname.startsWith('/app')) prefetch(['/me', '/consumer-overview', '/operator/access']);
   const {default: Screen} = await (scoped ? loadSponsoredHelp() : loadWorkspace());
