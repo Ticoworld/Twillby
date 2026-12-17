@@ -34,11 +34,11 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   async function returnToPlanner() {
     if (!plannerChallenge || returning.current) return;
     returning.current = true;
+    setPlannerError(false);
     try { const {url} = await api<{url: string}>('/commerce/agreements/' + id + '/planner-return', 'POST', {challenge: plannerChallenge}); location.assign(url); }
     catch { returning.current = false; setPlannerError(true); }
   }
   const plannerReady = Boolean(agreement?.state === 'finished' && agreement.units?.some((u: any) => u.state === 'settled'));
-  useEffect(() => { if (plannerReady && plannerChallenge) void returnToPlanner(); }, [id, plannerReady, plannerChallenge]);
 
   const load = async () => {
     const result = await api<any>('/commerce/agreements/' + id);
@@ -208,9 +208,8 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
           <p className="tiny faint">Paying does not prove the advice was right. That is why you say whether it solved your problem.</p>
         </div>}
 
-        {terminal && <div className="panel"><h2>{agreement.state === 'failed' ? 'This did not complete' : unused ? 'The session never started' : 'All done'}</h2><p className="muted" style={{margin: '6px 0 0'}}>{unused ? (isMember ? 'Nobody connected in time, so nothing was charged. You can start another session or choose other help.' : 'The customer did not connect in time. Nothing was paid.') : agreement.state === 'failed' ? 'Anything that did not go through was not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by ' + view.community.name + '.' : '.'}</>}</p>{isMember && !plannerChallenge && <a className="btn primary" style={{marginTop: 14}} href="/app">{agreement.state === 'failed' || unused ? 'Choose other help' : 'Back to your task'}</a>}{plannerChallenge && agreement.state === 'finished' && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
-          {plannerChallenge && agreement.state === 'failed' && <a className="btn soft" style={{marginTop: 14}} href="/app">Close</a>}</div>}
-        {plannerError && <div className="notice warn"><span>We could not hand you back automatically.</span><button className="link" onClick={() => void returnToPlanner()}>Try again</button></div>}
+        {terminal && <div className="panel"><h2>{agreement.state === 'failed' ? 'This did not complete' : unused ? 'The session never started' : 'All done'}</h2><p className="muted" style={{margin: '6px 0 0'}}>{unused ? (isMember ? 'Nobody connected in time, so nothing was charged. You can start another session or choose other help.' : 'The customer did not connect in time. Nothing was paid.') : agreement.state === 'failed' ? 'Anything that did not go through was not charged. Details are in the receipts.' : <>Total spent <b>{money(String(spent))}</b>{sponsored ? ', paid by ' + view.community.name + '.' : '.'}</>}</p>{isMember && !plannerChallenge && <a className="btn primary" style={{marginTop: 14}} href="/app">{agreement.state === 'failed' || unused ? 'Choose other help' : 'Back to your task'}</a>}{plannerChallenge && plannerReady && <Button tone="primary" style={{marginTop: 14}} onClick={() => void returnToPlanner()}>Back to the planner</Button>}
+          </div>}
       </div>
 
       <aside className="col" style={{gap: 16}}>

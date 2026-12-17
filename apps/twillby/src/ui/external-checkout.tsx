@@ -9,7 +9,7 @@ import {authorize} from './member-pages.js';
 /** Another application asked to buy a service with the same sponsored access. This page shows exactly what will be charged,
  *  who pays, and what is left, then hands the result back. Nothing here grants access: only a verified settlement does. */
 export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: ProgrammeView; offer: Offer; member: Member; rememberPlanner: (id: string) => void}) {
-  const {data, run, go, refresh} = useApp();
+  const {data, run, refresh} = useApp();
   const d = data!;
   const [busy, act] = useAction(run);
   const money = useAssetMoney(view.programme.settlementAssetId), token = (view.programme.settlementAssetId ?? 'CKB') !== 'CKB';
@@ -30,6 +30,10 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
   }, [offer.id]);
   const from = app?.name ?? '';
   const after = allow.covers ? allow.left - charge : null;
+  const openReceipt = (path: string) => {
+    history.replaceState(null, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
   return <div className="page narrow"><div className="xco">
     <div className="xco-link" aria-hidden="true"><span className="app">{from ? from.slice(0, 1).toUpperCase() : '↗'}</span><i /><span className="app tw"><Mark size={28} /></span></div>
     <h1>{app === undefined ? 'Checking the request…' : from ? from + ' is asking to buy this' : 'Another app is asking to buy this'}</h1>
@@ -41,22 +45,22 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
       {after !== null && <div><dt>Left after</dt><dd className="num">{money(String(after > 0n ? after : 0n))}</dd></div>}
     </dl>
     {blocked ? <div className="notice warn" role="status"><Icon name="alert" size={20} /><span>{allow.reason ? allow.reason + '. ' : 'This is not covered by your sponsored access. '}You have no personal account to pay with instead.</span></div> : null}
-    <Button tone="primary" block busy={busy} disabled={blocked || !app} onClick={() => void act(async () => authorize({view, offer, member, funding, cap: String(charge), rememberPlanner, go, refresh}))}>{busy ? 'Approving…' : 'Approve purchase'}</Button>
+    <Button tone="primary" block busy={busy} disabled={blocked || !app} onClick={() => void act(async () => authorize({view, offer, member, funding, cap: String(charge), rememberPlanner, go: openReceipt, refresh}))}>{busy ? 'Approving…' : 'Approve purchase'}</Button>
     <p className="tiny faint" style={{textAlign: 'center'}}>Access is granted by the app only after payment is confirmed.</p>
-    <a className="link small" href="/app" style={{textAlign: 'center'}}>Cancel</a>
+    {app && <a className="link small" href={app.origin} style={{textAlign: 'center'}} onClick={event => { event.preventDefault(); location.replace(app.origin); }}>Cancel and return to {app.name}</a>}
   </div></div>;
 }
 
-const STEPS = ['Approved', 'Payment pending', 'Paid', 'Access granted'] as const;
+const STEPS = ['Approved', 'Payment pending', 'Paid · Checking access'] as const;
 /** Progress for a purchase that began in another app. Driven only by the agreement state read back from the server. */
 export function ExternalProgress({agreement, error, onRetry, onCheck}: {agreement: any; error: boolean; onRetry: () => void; onCheck: () => void}) {
   const settled = agreement.units?.some((u: any) => u.state === 'settled');
   const failed = agreement.state === 'failed';
-  const at = failed ? 1 : agreement.state === 'finished' && settled ? (error ? 2 : 3) : agreement.state === 'authorized' ? 0 : 1;
+  const at = failed ? 1 : settled ? 2 : agreement.state === 'authorized' ? 0 : 1;
   return <div className={'xprog' + (failed ? ' bad' : '')} role="status" aria-live="polite">
-    <ol>{STEPS.map((s, i) => <li key={s} className={failed && i === at ? 'bad' : i < at ? 'done' : i === at ? 'now' : ''}><span>{i < at ? <Icon name="check" size={14} /> : failed && i === at ? <Icon name="alert" size={14} /> : i === at && at < 3 ? <i className="spin" /> : i + 1}</span>{s}</li>)}</ol>
+    <ol>{STEPS.map((s, i) => <li key={s} className={failed && i === at ? 'bad' : i < at ? 'done' : i === at ? 'now' : ''}><span>{i < at ? <Icon name="check" size={14} /> : failed && i === at ? <Icon name="alert" size={14} /> : i === at && at === 1 ? <i className="spin" /> : i + 1}</span>{s}</li>)}</ol>
     {failed && <p><b>The payment did not go through.</b> Nothing was granted and nothing was charged to you. <button className="link" onClick={onCheck}>Check status again</button></p>}
     {error && !failed && <p><b>Paid, but we could not send you back automatically.</b> Your receipt is below. <button className="link" onClick={onRetry}>Try again</button></p>}
-    {!failed && !error && at === 3 && <p>Returning you to the app…</p>}
+    {!failed && !error && settled && <p>Return to the app so it can check your access.</p>}
   </div>;
 }
