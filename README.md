@@ -46,7 +46,7 @@ npm run try:portable
 
 Open the local origin printed by the launcher at [127.0.0.1:18966](http://127.0.0.1:18966). In separate browser profiles, use the printed sample customer and expert accounts. Open the sponsored case, request a review, deliver it from Expert Desk and accept the delivery from the customer tab. The sandbox seeds both a shared and a dedicated sponsor. It stores application data in the two local databases and simulates Fiber transport and media usage. Stop the launcher with Ctrl+C.
 
-For real Pudge operation, see the [operations index](docs/operations/CURRENT_STATE.md) and the [Receive-ready deployment record](docs/operations/TW-WO-022-STAGING.md). Pudge requires admitted funded routes and expert payout identities, scoped RPC credentials, PostgreSQL, private configuration and HTTPS/WSS for browser use. Paired sessions additionally require LiveKit. Mainnet and production custody are outside this release.
+For real Pudge operation, see the [operations index](docs/evidence/EVIDENCE.md) and the [Receive-ready deployment record](docs/TESTING_GUIDE.md). Pudge requires admitted funded routes and expert payout identities, scoped RPC credentials, PostgreSQL, private configuration and HTTPS/WSS for browser use. Paired sessions additionally require LiveKit. Mainnet and production custody are outside this release.
 
 ## Verify the checkout
 
@@ -68,7 +68,7 @@ node --test examples/sponsor-relay/server.test.mjs examples/receive-ready/web.te
 
 For the simulated checkout, apply the application migrations to its disposable database and `apps/twillby/sql/provider_001.sql` to the separate disposable provider database. Set `PROVIDER_PGDATABASE` before running `npm run test:e2e`.
 
-See the [acceptance results](docs/operations/TW-WO-026-AUDIT.md) for isolated PostgreSQL commands, historical native receipts and remaining qualification work.
+See the [acceptance results](docs/TESTING_GUIDE.md) for isolated PostgreSQL commands, historical native receipts and remaining qualification work.
 
 ## Architecture
 
@@ -76,7 +76,7 @@ React presents the customer, expert and business journeys. The Express API uses 
 
 For sponsor-paid services, the commerce engine checks the service, sponsor and customer limits before reserving funds. The pg-boss worker prepares the expert’s invoice, checks that it matches the authorization and sends through the admitted Fiber treasury. It reconciles the treasury’s status against the expert’s invoice and delivery. If the send result is uncertain, the worker observes the original payment hash and retains the reservation while unresolved. It never dispatches a replacement for that uncertain payment.
 
-A dropped session can rejoin within the 90-second grace period after its consent lease expires. Disconnected time does not qualify for payment. Stopping or exhausting the cap prevents new commitments. After committed amounts reach a final state, the remaining reservation returns to the available sponsor budget. In a product-verified review, the sponsor’s verifier can authorize release of the original hold after delivery and a passing check within the review window. [Review contract](docs/architecture/PRODUCT_VERIFIED_REVIEW.md)
+A dropped session can rejoin within the 90-second grace period after its consent lease expires. Disconnected time does not qualify for payment. Stopping or exhausting the cap prevents new commitments. After committed amounts reach a final state, the remaining reservation returns to the available sponsor budget. In a product-verified review, the sponsor’s verifier can authorize release of the original hold after delivery and a passing check within the review window. [Review contract](docs/ARCHITECTURE.md)
 
 ### Test map
 
@@ -99,7 +99,8 @@ A dropped session can rejoin within the 90-second grace period after its consent
 | `apps/twillby/test` | Disposable database fixtures, simulations and qualification harnesses |
 | `examples/sponsor-relay` | Sponsor application and independent inventory replay verifier |
 | `examples/receive-ready` and `packages/fiber-browser` | Browser wallet staging adapter and Fiber browser runtime assets |
-| `scripts` and `docs/operations` | Operator tooling, deployment and recovery records |
-| `docs/evidence` and `docs/security` | Qualification receipts and operational risk records |
+| `scripts` and `docs` | Operator tooling, deployment and recovery records |
+| `docs/evidence` and `docs/SECURITY.md` | Qualification receipts and operational risk records |
 
-Start with the [verified review contract](docs/architecture/PRODUCT_VERIFIED_REVIEW.md) and [current evidence by capability](docs/operations/CURRENT_STATE.md).
+Start with the [verified review contract](docs/ARCHITECTURE.md) and [current evidence by capability](docs/evidence/EVIDENCE.md).
+

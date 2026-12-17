@@ -8,7 +8,7 @@ Relay is a runnable sample sponsor application. Its inventory sandbox lets a tes
 4. Run `node examples/sponsor-relay/server.mjs /path/to/private.json` and route HTTPS to its loopback port, 18964 by default.
 5. Replay the deliveries. Open the available sponsored trial or use a private tester pass, then follow the Twillby handoff. Set `sponsoredSessions` to `true` for a scoped wallet-free guest session. An existing legacy invitation can still require a Twillby sign-in.
 
-In your own product, use your existing customer session and authorization check in place of Relay's tester codes. Persist one request key per support case and reuse it on retries. Keep the integration secret server-side. See the [activation API contract](../../docs/architecture/CUSTOMER_ACTIVATION_API.md).
+In your own product, use your existing customer session and authorization check in place of Relay's tester codes. Persist one request key per support case and reuse it on retries. Keep the integration secret server-side. See the [activation API contract](../../docs/ARCHITECTURE.md).
 
 ## Warehouse cutover exercise
 
@@ -32,3 +32,4 @@ Scope stock by shop, warehouse and SKU. Scope delivery deduplication by shop, wa
 ```
 
 Paste the patch into Relay and replay. The incident should finish at North 12 and South 25. The cutover replay also checks an independent shop, reordered snapshots and retries. Relay sends one stable event ID per scoped case. If Twillby is still awaiting the expert’s delivery, run the same replay again after delivery. The reported result and the settled payout are shown separately.
+

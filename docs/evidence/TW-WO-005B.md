@@ -160,7 +160,7 @@ through another tool. No fresh public nodes, faucet claims, channels or payments
 The operator preparer is syntax-checked only, not executed. All five assigned public
 Pudge journeys remain unqualified. Devnet fees/latencies above are not Pudge evidence.
 The official faucet was inspected without claiming. Exact
-[operator steps](../operations/TW-WO-005B-OPERATOR-PREREQUISITES.md) are prepared.
+[operator steps](../evidence/EVIDENCE.md) are prepared.
 
 Owner confirmed no LiveKit Cloud or persistent ingress account exists. Cloud Build
 project/WSS/API credentials and persistent ngrok/Cloudflare setup are missing.
@@ -282,3 +282,4 @@ updated together when the tunnel changes. This checkpoint qualifies selected jou
 not production availability, independent-internet client reachability across diverse
 networks, market adoption or browser-owned custody. Earlier pending-status statements
 below record historical progression and are superseded by this checkpoint.
+

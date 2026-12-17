@@ -5,7 +5,7 @@ import {Button, Empty, money, useFetch} from './core.js';
 import {useAssets} from './assets.js';
 
 /** The operator console: platform-wide, read-only. It answers five questions: is it healthy, who holds commitments, who can be paid,
- *  is every payment reconciled, and how much public trial capacity is left. Nothing here changes anything. See docs/architecture/OPERATOR_CONSOLE_CONTRACT.md. */
+ *  is every payment reconciled, and how much public trial capacity is left. Nothing here changes anything. See docs/ARCHITECTURE.md. */
 export type Health = {key: string; label: string; state: 'ok' | 'degraded' | 'down' | 'unknown'; checkedAt?: string; detail?: string};
 export type Overview = {
   generatedAt: string; network: string; build: {commit: string; migrations: number}; health: Health[];
@@ -176,3 +176,4 @@ function Recovery() {
         <Button tone="soft" small onClick={() => void navigator.clipboard.writeText(r.link).then(() => setCopied(r.link))}>{copied === r.link ? 'Copied' : 'Copy link'}</Button></li>)}</ul>}
   </section>;
 }
+

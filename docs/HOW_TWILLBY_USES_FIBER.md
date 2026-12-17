@@ -16,7 +16,7 @@ flowchart LR
     C --> E["Twillby records the payment status and receipt"]
 ```
 
-CKB records channel funding and closure on-chain. Repeated Fiber payments update channel balances off-chain, so each paid half-minute avoids a separate L1 transaction and confirmation. Twillby stores access, spending limits, verification and receipts in PostgreSQL. A Fiber payment hash identifies an off-chain payment in sender and receiver records. Channel funding and closing hashes identify CKB transactions that can be looked up on the explorer. [Fiber payment channels](https://www.fiber.world/docs) · [Verified-review contract](architecture/PRODUCT_VERIFIED_REVIEW.md)
+CKB records channel funding and closure on-chain. Repeated Fiber payments update channel balances off-chain, so each paid half-minute avoids a separate L1 transaction and confirmation. Twillby stores access, spending limits, verification and receipts in PostgreSQL. A Fiber payment hash identifies an off-chain payment in sender and receiver records. Channel funding and closing hashes identify CKB transactions that can be looked up on the explorer. [Fiber payment channels](https://www.fiber.world/docs) · [Verified-review contract](ARCHITECTURE.md)
 
 ## Pudge evidence
 
@@ -29,3 +29,4 @@ The evidence page records these public, operator-run observations. Each of the t
 | 11 Dec 2026 | One held payment for a public SUSD practice review, released after acceptance | `0xfb20f5ee69d70905dfd1d1b2dd3e92dd4008896133d0f0e06c23097acf3a93f4` |
 
 On 17 December, the operators observed an expert receive 0.002 CKB once after Relay verified the repair. In a separate live session, four half-minute payments completed in about three seconds each and stopped at the cap. A customer also rejoined another session after about 20 seconds without being charged for time away. These observations are published without payment hashes. [17 December observations](TESTING_GUIDE.md#observed-on-17-december-2026)
+

@@ -141,5 +141,6 @@ loss of the review vault, natural funded-TLC expiry and dispatcher death precise
 after native send but before acknowledgement remain unqualified. The live restart
 test interrupts an **already Inflight held payment**; it is distinct from a lost
 dispatch-acknowledgement test. Sessions' large optional media bundle also needs
-further loading optimization. See [deployment preparation](../operations/PUBLIC_TESTNET_READINESS.md)
-and [architecture](../architecture/ADR-004-sessions-reviews.md).
+further loading optimization. See [deployment preparation](../evidence/EVIDENCE.md)
+and [architecture](../ARCHITECTURE.md).
+

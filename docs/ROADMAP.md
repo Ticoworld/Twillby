@@ -14,10 +14,11 @@ Use Relay’s scoped handoff and product verification as the integration referen
 
 ## 3. Qualify the payment path for mainnet
 
-Rehearse cancellation, expiry, failed delivery, depleted budgets, rejoin and external checkout on Pudge. Confirm that each stopped or interrupted payment remains traceable under its original hash and that reconciled holds release unused budget. Qualify treasury custody, key rotation, channel liquidity, on-chain recovery and the independent verifier release path. Establish operating and review procedures, then assess a limited mainnet pilot with predefined funding limits. [Open risks](security/OPEN_RISKS.md) · [Verified review contract](architecture/PRODUCT_VERIFIED_REVIEW.md)
+Rehearse cancellation, expiry, failed delivery, depleted budgets, rejoin and external checkout on Pudge. Confirm that each stopped or interrupted payment remains traceable under its original hash and that reconciled holds release unused budget. Qualify treasury custody, key rotation, channel liquidity, on-chain recovery and the independent verifier release path. Establish operating and review procedures, then assess a limited mainnet pilot with predefined funding limits. [Open risks](SECURITY.md) · [Verified review contract](ARCHITECTURE.md)
 
 ## Commercial hypotheses to test
 
 - A sponsor will pay to recover a customer when it can verify the result and bound the cost.
 - Once real-money operation is qualified, test a disclosed fee on completed, paid services. An illustrative model is $10 to the expert plus $1 to Twillby. Pilot results would inform the price, and the ledger would record the expert’s pay and Twillby’s fee separately.
 - A business subscription could suit sponsors that run repeated campaigns and value spend reporting. Compare sponsor renewal and cost per verified result against the per-service model before choosing pricing.
+

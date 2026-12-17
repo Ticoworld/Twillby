@@ -32,6 +32,7 @@ A browser node stops when its page unloads. A node module that sets `data-keep-n
 
 The page uses `verifier.observe`, `verifier.acceptsDetails` and `handoff(requestKey, {details})` when the verifier has them. With `observe`, the receiving invoice is requested only after the verifier reports the first invoice paid.
 
-The `events` table of the web database records each start, help request and verification result with its time, for the testing protocol in `docs/operations/HUMAN_TESTING_WO017.md`. It holds no invoices or case credentials.
+The `events` table of the web database records each start, help request and verification result with its time, for the testing protocol in `docs/evidence/EVIDENCE.mdHUMAN_TESTING_WO017.md`. It holds no invoices or case credentials.
 
 Tests: `node --test examples/receive-ready/web.test.mjs` uses a stand-in verifier. `node apps/twillby/test/receive-ready-guided.mjs` (from the repository root, after `npm ci` in `apps/twillby`) drives the guided journey in Chrome with the real web and verifier code and a simulated Fiber network. Neither makes a real payment.
+

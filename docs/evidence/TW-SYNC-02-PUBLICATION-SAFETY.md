@@ -72,8 +72,8 @@ to its documented network/custody limits.
 
 ## PM source navigation
 
-- Product contract/completion matrix: `SPEC.md`.
-- Current state/continuity: `docs/PROJECT_STATE.md`, `docs/HANDOFF_2026-12-06.md`.
+- Product contract/completion matrix: `docs/ARCHITECTURE.md`.
+- Current state/continuity: `docs/evidence/EVIDENCE.md`.
 - Application: `apps/twillby/src/main.tsx` and `server.ts`; React/Vite frontend,
   Express backend and Better Auth.
 - Payments: `commerce-engine.ts`, `commerce-worker.ts`, `physical-treasury.ts`,
@@ -83,7 +83,7 @@ to its documented network/custody limits.
   `provider.ts`, `preimage-vault.ts`, `live-session-media.ts`.
 - Migrations/tests: `apps/twillby/sql/`, `apps/twillby/test/`, `src/*.test.ts`.
 - Browser signer and Rust/WASM account investigation: `packages/fiber-browser/`.
-- Architecture/reuse: `docs/architecture/`, especially ADR-004, ADR-005 and
+- Architecture/reuse: `docs/ARCHITECTURE.md`, especially ADR-004, ADR-005 and
   `REUSE_DECISIONS.md`.
 - Qualification: `docs/evidence/TW-WO-004*.md`, `docs/evidence/receipts/` and
   `docs/evidence/screenshots/`.
@@ -99,3 +99,5 @@ permission and vault secrets are not published or exposed through this repositor
 
 Stop after verified private push and handoff. No deployment, UI overhaul, speculative
 refactoring or feature implementation belongs to this synchronization work order.
+
+

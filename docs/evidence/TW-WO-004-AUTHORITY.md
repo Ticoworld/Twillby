@@ -136,7 +136,7 @@ external nodes and Pudge state were not reset or reopened.
 The old native treasury/provider plaintext RPC boundary is now protected by Biscuit,
 but all services still share a trusted local OS operator. Public-host credential mounts,
 container/network separation, internet security and deployment remain unqualified.
-See [public-testnet preparation](../operations/PUBLIC_TESTNET_READINESS.md).
+See [public-testnet preparation](../evidence/EVIDENCE.md).
 
 New runtime: economy app 18884 / PID 27624; treasury gateway 18887 / PID 38624;
 Provider A 18886 / PID 25104; original provider 18883 / PID 36356. Original product
@@ -154,6 +154,7 @@ independently of sponsored commerce. Qualify a compatible independently hosted
 public-testnet topology, secure production/testnet configuration, abuse protection
 and restore rehearsal. Historical Pudge recovery remains a separate financial task.
 Concrete contracts and reuse investigation are in
-[next commerce checkpoint](../architecture/NEXT_COMMERCE_CHECKPOINT.md),
-[ADR-003](../architecture/ADR-003-physical-treasury-authority.md) and
-[reuse decisions](../architecture/REUSE_DECISIONS.md).
+[next commerce checkpoint](../ARCHITECTURE.md),
+[ADR-003](../ARCHITECTURE.md) and
+[reuse decisions](../ARCHITECTURE.md).
+

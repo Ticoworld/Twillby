@@ -8,7 +8,7 @@ import {AssetNote, useAssetMoney} from './assets.js';
 /** A merchant pass: the customer's own account keeps it, the business confirms activity against it, and a funded benefit unlocks at the threshold. */
 export type Pass = {passId: string; cycleId: string; label: string; activity?: string; threshold: number; redeemBy: string; name: string; businessName: string; settlementAssetId?: string; progress: number; unlocked?: boolean};
 export type PassStatus = {cycleId: string; passId: string; label: string; progress: number; threshold: number; state: 'earning' | 'unlocked' | 'capacity_exhausted' | 'expired'; redeemBy: string; awardUnits?: string; awardShannons?: string; settlementAssetId?: string; confirmationMode?: string;
-  /** A paid service this customer already started with the benefit and has not finished (docs/architecture/ASSET_AWARE_FRONTEND.md, "Resume sponsored help"). */
+  /** A paid service this customer already started with the benefit and has not finished (docs/ARCHITECTURE.md, "Resume sponsored help"). */
   activeAgreement?: {id: string; kind: 'session' | 'review' | 'resource'; state: string; consentUntil?: string | null} | null};
 
 export const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
@@ -153,3 +153,4 @@ export function PassPage({cycleId}: {cycleId: string}) {
     <button className="link small" style={{alignSelf: 'center'}} onClick={() => go('/app/benefits')}>See all my passes</button>
   </div>;
 }
+

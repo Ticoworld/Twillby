@@ -62,7 +62,7 @@ export function installFixtures(requested: string) {
   }
   const sync = (a: Json) => { const list = activity[a.programme_id]; const row = list.find((x: Json) => x.id === a.id); const next = {id: a.id, title: a.title, member_id: a.member_id, host_id: a.host_id, offer_id: a.offer_id, state: a.state, funding: a.funding, spent_shannons: a.spent_shannons, created_at: a.created_at ?? new Date().toISOString(), idempotency_key: a.key}; if (row) Object.assign(row, next); else list.unshift(next); };
 
-  /* ── customer activation state (mirrors docs/architecture/CUSTOMER_ACTIVATION_API.md) ── */
+  /* ── customer activation state (mirrors docs/ARCHITECTURE.md) ── */
   const milestones: Record<string, Json | null> = {[uuid(20)]: scenario === 'new' || scenario === 'campaign' ? null : {id: uuid(900), definition: 'Inventory sync passes every delivery check'}, [uuid(21)]: {id: uuid(901), definition: 'A first critique applied to a live design'}, [uuid(22)]: null};
   const allowances: Json[] = [];
   const invitations: Json[] = [];
@@ -408,3 +408,4 @@ export function installFixtures(requested: string) {
     return reply({error: 'No fixture for ' + p}, 404);
   };
 }
+

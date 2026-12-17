@@ -1,6 +1,6 @@
 // Isolated warehouse-cutover review stack: real Twillby API and UI, product-verified review offer, simulated payment network.
 // Loopback only, disposable databases (twillby_cutover_review_*), no shared state. Settlement here is SIMULATED; native Fiber
-// evidence for the same contract is recorded in docs/architecture/PRODUCT_VERIFIED_REVIEW.md.
+// evidence for the same contract is recorded in docs/ARCHITECTURE.md.
 // Setup:  node test/real-api-cutover.mjs   (prints runtime info path; start the Relay with test/relay-cutover.mjs)
 import {randomBytes,randomUUID,scryptSync} from 'node:crypto';
 import {mkdtempSync,writeFileSync} from 'node:fs';
@@ -73,3 +73,4 @@ const info={origin,relayOrigin,password,sponsorEmail:f.organizer+'@test.invalid'
 writeFileSync(join(dir,'runtime.json'),JSON.stringify(info),{mode:0o600});
 console.log('RUNTIME '+join(dir,'runtime.json'));
 console.log('Cutover API ready on '+origin);
+

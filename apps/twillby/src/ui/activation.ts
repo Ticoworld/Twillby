@@ -3,7 +3,7 @@ import type {ProgrammeView} from '../consumer-data.js';
 import {useEffect} from 'react';
 import {useApp, useFetch} from './core.js';
 
-/** Customer-activation contract (docs/architecture/CUSTOMER_ACTIVATION_API.md). Money is decimal-string shannons. */
+/** Customer-activation contract (docs/ARCHITECTURE.md). Money is decimal-string shannons. */
 export type OutcomeKind = 'customer_report' | 'resolution' | 'milestone';
 export type OutcomeEvent = {id: string; blocker_id: string; actor_id: string; kind: OutcomeKind; status: string; evidence: string; created_at?: string};
 export type Assist = {id: string; offer_id: string; title: string; kind: 'session' | 'review' | 'resource'; state: string; spent_shannons: string; reserved_shannons: string; has_delivery: boolean};
@@ -123,3 +123,4 @@ export function medianSeconds(list: Pick<Blocker, 'verified_milestone'>[]) {
   }).sort((a, b) => a - b);
   return v.length ? (v[Math.floor((v.length - 1) / 2)] + v[Math.floor(v.length / 2)]) / 2 : null;
 }
+
