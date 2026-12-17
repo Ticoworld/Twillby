@@ -91,11 +91,11 @@ export function ExternalAccount({run, summary, reload, notify}: {run: Run; summa
         await api('/member/account/connect', 'POST', {challengeId: proof.id, invoice: invoice.invoice});
         await api('/member/account/refresh', 'POST', {}); await reload(); notify('External account control and receiving liquidity verified.');
       }); }}>
-        <label className="field">Session authorization<input name="authorization" type="password" autoComplete="off" required /><small>For the local devnet connector. Stays in this tab. Allows one approved 1 CKB purchase, no routing fee.</small></label>
-        <Button tone="primary" busy={busy}>Connect local account</Button>
+        <label className="field">Wallet connector code<input name="authorization" type="password" autoComplete="off" required /><small>From the wallet connector running on your computer. Kept only in this tab.</small></label>
+        <Button tone="primary" busy={busy}>Connect wallet</Button>
         {linkErr && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span>{linkErr}</span></p>}
       </form>
-      <Button tone="line" small style={{marginTop: 10}} onClick={() => guard(async () => { await externalWallet('/account'); await api('/member/account/refresh', 'POST', {}); await reload(); notify('Existing external session restored.'); })}>Check existing session</Button>
+      <Button tone="line" small style={{marginTop: 10}} onClick={() => guard(async () => { await externalWallet('/account'); await api('/member/account/refresh', 'POST', {}); await reload(); notify('Existing external session restored.'); })}>Already connected? Check</Button>
       <p className="small muted" style={{marginTop: 10}}>Your wallet or node signs, backs up and withdraws. Twillby never receives your private keys.</p>
       <details style={{marginTop: 8}}><summary className="link small" style={{cursor: 'pointer'}}>Connect another wallet manually</summary>
         <form className="form" style={{marginTop: 10}} onSubmit={e => { const v = form(e); void act(async () => setChallenge(await api('/member/account/challenges', 'POST', {publicKey: v.publicKey}))); }}>

@@ -48,7 +48,7 @@ function CommunityCover({id, name, role, offers, earn}: {id: string; name: strin
   return <a href={'/app/communities/' + id} className="expert" aria-label={name} style={{gridTemplateColumns: '56px minmax(0,1fr) auto'}}>
     <span className="face"><Art seed={id} kind="community" /></span>
     <span className="who"><b>{name}</b><span>{offers} {offers === 1 ? 'service' : 'services'}{earn ? ' · ' + earn + ' to earn' : ''}</span></span>
-    <span className="rate"><small>{role === 'organizer' ? 'You run this' : 'Sponsor'}</small></span>
+    {role === 'organizer' && <span className="rate"><small>You run this</small></span>}
   </a>;
 }
 

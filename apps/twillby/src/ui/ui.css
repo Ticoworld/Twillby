@@ -770,7 +770,7 @@ small.good{color:var(--mint-ink)}
 .trace code{display:block;max-width:100%;overflow:auto;font-size:.76rem;padding:8px 10px;border-radius:10px;background:var(--surface-2)}.trace code.ok{color:var(--jade,#0b7a5a)}
 .tw-win h3{margin:0;font-size:1.1rem}.tw-win .num{font-size:1.9rem;margin:0}.tw-win .tick{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--jade,#0b7a5a);color:#fff}
 @media (prefers-reduced-motion:no-preference){.demo-stage>*{animation:demoIn .28s ease both}@keyframes demoIn{from{opacity:0;transform:translateY(6px)}}}
-.integ .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px 14px;padding:12px 14px}
+.integ .pick legend{font-size:.88rem;font-weight:650;color:var(--ink-2);padding:0;margin-bottom:8px}.integ .pick{border:0;box-shadow:none;background:none;padding:0!important;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px 14px;padding:12px 14px}
 .integ .pick label{display:flex;align-items:flex-start;gap:10px;font-size:.88rem}
 .integ .pick input{margin-top:3px;flex:none}
 
@@ -1170,8 +1170,8 @@ details.more>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 .ws-head h1{font-size:1.6rem;margin:0}
 .ws-head .field{margin:0!important;max-width:280px}
 .ws-head .field select{min-height:40px;padding-block:6px}
-.ws-head>.btn{margin-left:auto}
-@media (max-width:560px){.ws-head{row-gap:10px}.ws-head .field{flex:1 1 100%;order:3;max-width:none}.ws-head>.btn{order:2}.ws-head>.btn{margin-left:0}.metric{padding:12px 14px}}
+.ws-actions{margin-left:auto;display:flex;gap:8px}
+@media (max-width:560px){.ws-head{row-gap:10px}.ws-head .field{flex:1 1 100%;order:3;max-width:none}.ws-actions{order:4;margin-left:0}.ws-head>.btn{order:5}.metric{padding:12px 14px}}
 .pay.sponsored,.pay{text-decoration:none!important;border-bottom:0!important}
 /* A service is one scannable row: what, who, how long, who pays, and the action. */
 .sp-offer .btn{flex:none;min-width:96px}

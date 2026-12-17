@@ -1,4 +1,5 @@
 import React, {useEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {api} from '../api.js';
 import {ckbToShannons} from '../money.js';
 import {useAssetMoney} from './assets.js';
@@ -25,7 +26,7 @@ import {StopOffering} from './stop-offering.js';
 const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>; };
 function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; value: string; onChange: (id: string) => void}) {
   if (views.length < 2) return null;
-  return <label className="field" style={{maxWidth: 360, marginTop: 8}}><select aria-label="Campaign" value={value} onChange={e => onChange(e.target.value)}>{views.map(v => <option key={v.programme.id} value={v.programme.id}>{v.community.name} · {v.programme.name}</option>)}</select></label>;
+  return <label className="field" style={{maxWidth: 360, marginTop: 8}}><select aria-label="Campaign" value={value} onChange={e => onChange(e.target.value)}>{views.map(v => <option key={v.programme.id} value={v.programme.id}>{views.every(x => x.community.id === views[0].community.id) ? v.programme.name : v.community.name + ' · ' + v.programme.name}</option>)}</select></label>;
 }
 
 /* ───────── Organizer ───────── */
@@ -62,7 +63,7 @@ export function Organizer() {
     {null}
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;
   return <AssetScope assetId={view?.programme.settlementAssetId}><div className="page">
-    <div className="ws-head"><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <Status tone={view.programme.status === 'published' ? 'good' : 'wait'}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</Status>}{view && views.length < 2 && <span className="muted">{view.programme.name}</span>}{view && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}<Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
+    <div className="ws-head"><h1>{view ? view.community.name : orgs.map(o => o.name).join(', ')}</h1>{view && <Status tone={view.programme.status === 'published' ? 'good' : 'wait'}>{view.programme.status === 'published' ? 'Live' : 'Draft'}</Status>}{view && views.length < 2 && <span className="muted">{view.programme.name}</span>}{view && <ProgrammePicker views={views} value={view.programme.id} onChange={setSel} />}<span id="ws-actions" className="ws-actions" /><Button tone="soft" small onClick={() => setCreate(true)}><Icon name="plus" size={16} fill={false} />New campaign</Button></div>
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       {tab === 'overview' && <Overview view={view} onGo={t => go('/app/organizer' + (t === 'overview' ? '' : '?tab=' + t))} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
@@ -136,6 +137,8 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
   const money = useAssetMoney(view.programme.settlementAssetId);
   const [busy, act] = useAction(run);
   const [invite, setInvite] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById('ws-actions')), []);
   const pid = view.programme.id, published = view.programme.status === 'published';
   const act1 = useFetch(() => api<Activation>('/commerce/programmes/' + pid + '/activation'), [pid], 30000);
   const milestone = act1.value?.milestone?.definition ?? null;
@@ -151,7 +154,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
       {!published ? <Button tone="primary" busy={busy} onClick={() => void act(async () => { await api('/programmes/' + pid + '/publish', 'POST', {}); await refresh(); toast('Campaign live.'); })}>Activate campaign</Button>
         : next.go ? <Button tone="primary" onClick={() => onGo(next.go!)}>Go to experts</Button>
         : milestone ? <Button tone="primary" onClick={() => setInvite(true)}><Icon name="link" size={18} fill={false} />Invite a customer</Button> : null}</div>}
-    {published && milestone && !(next && !next.go) && <div className="wsb-h" style={{justifyContent: 'flex-end'}}><Button tone="primary" small onClick={() => setInvite(true)}><Icon name="link" size={16} fill={false} />Invite a customer</Button></div>}
+    {published && milestone && !(next && !next.go) && slot && createPortal(<Button tone="primary" small onClick={() => setInvite(true)}><Icon name="link" size={16} fill={false} />Invite a customer</Button>, slot)}
     <Headline pid={pid} published={published} />
     <Attention view={view} onGo={onGo} />
     {act1.value ? <GoalPanel programmeId={pid} milestone={milestone} reload={act1.reload} /> : <div className="skel" style={{height: 90}} aria-hidden="true" />}
@@ -180,9 +183,9 @@ function Access({view}: {view: ProgrammeView}) {
   const choices = (people.value ?? []).filter(p => !funded.has(p.id));
   const published = view.offers.filter(o => o.state === 'published');
   return <div className="cockpit">
-    <div className="panel"><h2>Who can use what</h2><p className="small muted" style={{marginBottom: 6}}>A limit is permission to use a service, not cash. Removing it stops new charges; payments already under way finish first.</p>
+    <div className="panel"><h2>Access to one service</h2><p className="small muted" style={{marginBottom: 6}}>Customers you let use a single service. Removing access stops new charges.</p>
       {grants.error ? <ErrorPanel message="We couldn’t load service access." retry={() => void grants.reload()} /> : grants.loading ? <Skeletons rows={2} h={60} /> : !(grants.value ?? []).length ? <Empty spot="activity" title="No one yet"><p>Give a customer a limit for an approved service and it appears here.</p></Empty> :
-        <div className="list">{grants.value!.map(g => { const gone = g.revoked_at || new Date(g.expires_at).getTime() <= Date.now(); return <div className="item" key={g.id} style={{flexWrap: 'wrap'}}><span className="dot sun"><Icon name="shield" size={20} /></span><span className="grow"><b>{g.title} · {g.display_name}</b><small>{money(g.spending_limit)} limit · {money(g.reserved)} held · {money(g.spent)} spent · {g.revoked_at ? 'Revoked' : gone ? 'Expired' : 'Expires ' + new Date(g.expires_at).toLocaleString()}</small></span>
+        <div className="list">{grants.value!.map(g => { const gone = g.revoked_at || new Date(g.expires_at).getTime() <= Date.now(); return <div className="item" key={g.id} style={{flexWrap: 'wrap'}}><span className="dot sun"><Icon name="shield" size={20} /></span><span className="grow"><b>{g.display_name} · {g.title}</b><small>{money(g.spent)} of {money(g.spending_limit)} used{BigInt(g.reserved) > 0n ? ' · ' + money(g.reserved) + ' in progress' : ''} · {g.revoked_at ? 'Revoked' : gone ? 'Expired' : 'Expires ' + new Date(g.expires_at).toLocaleString()}</small></span>
           {!g.revoked_at && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/commerce/sponsorships/' + g.id + '/revoke', 'POST', {}); await grants.reload(); await refresh(); })}>Revoke</Button>}</div>; })}</div>}</div>
     <form className="panel form" onSubmit={e => { const v = form(e); void act(async () => { await api('/commerce/offers/' + v.offer + '/sponsorships', 'POST', {memberId: v.member, limit: parseUnits(v.limit, money.asset!), expiresAt: new Date(Date.now() + 86400000).toISOString()}); await grants.reload(); toast('Access granted for 24 hours.'); }); }}>
       <h2>Give access</h2>
@@ -216,7 +219,7 @@ function ReadyServices({view}: {view: ProgrammeView}) {
   const path = '/commerce/programmes/' + view.programme.id + '/ready-services';
   const ready = useFetch(() => api<ReadyService[]>(path), [view.programme.id, view.offers.length]);
   if (view.programme.status !== 'published') return null;
-  if (ready.error) return <ErrorPanel message="We couldn’t check for guides you can add." retry={() => void ready.reload()} />;
+  if (ready.error) return <p className="small muted">Ready-made guides could not be checked. <button type="button" className="link" onClick={() => void ready.reload()}>Try again</button></p>;
   if (!ready.value?.length) return null;
   return <section className="wsb"><div className="wsb-h"><h2>Ready to add</h2></div>
     <p className="small muted">These experts agreed that any campaign can use their guide. Adding one spends nothing until a customer gets it.</p>

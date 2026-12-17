@@ -198,7 +198,7 @@ function NewBenefit({view, offers, fee, room, business, path, repeat, onCancel, 
           <label className="field" style={{flex: '1 1 160px'}}>Customers can earn until<input type="date" value={closes} min={day(1)} max={redeem} onChange={e => setCloses(e.target.value)} required /></label>
           <label className="field" style={{flex: '1 1 160px'}}>They can use it until<input type="date" value={redeem} min={closes} max={day(CAP_DAYS)} onChange={e => setRedeem(e.target.value)} required /></label>
         </div>
-        {mode === 'integration' && !repeat && <label className="field">Where should customers return to? <span className="muted">(optional)</span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourapp.example/account" /></label>}
+        {mode === 'integration' && !repeat && <label className="field"><span>Where should customers return to? <span className="muted">(optional)</span></span><input type="url" inputMode="url" value={returnUrl} onChange={e => setReturnUrl(e.target.value)} placeholder="https://yourapp.example/account" /></label>}
       </section>
       <section className={'panel col' + (over ? ' bad' : '')} style={{gap: 8}} aria-label="What you are committing"><h3 style={{margin: 0}}>What this commits</h3>
         {total > 0n ? <div className="mstats"><div><b className="num">{money(String(total))}</b><small>set aside when you publish</small></div><div><b className="num">{room !== null ? money(String(room - total > 0n ? room - total : 0n)) : '—'}</b><small>budget free after</small></div><div><b className="num">{money(amount)}</b><small>most per customer</small></div></div>
