@@ -1116,13 +1116,7 @@ section.passes{margin-bottom:22px}
 .duo-steps span{color:var(--ink-2);font-size:.92rem}
 @media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr);min-height:0;gap:20px;align-items:start}.duo>header{gap:10px}.duo-fig{padding:10px 0}}
 
-/* The customer's case on a wide screen: the problem and who pays stay in view; what to do next sits beside it. */
-@media (min-width:920px){
-  .sp-main:has(>.sp-head){max-width:1240px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:clamp(20px,3vw,44px);row-gap:0;align-content:start;align-items:start;padding-inline:clamp(16px,4vw,48px)}
-  .sp-main:has(>.sp-head)>*{grid-column:2;margin:0 0 16px}
-  .sp-main>.sp-head{grid-column:1;grid-row:1/span 30;position:sticky;top:20px;padding:32px}
-  .sp-main>.sp-head h1{font-size:clamp(1.9rem,1rem + 1.8vw,2.8rem);line-height:1.08}
-}
+
 
 /* The business reads the result first: it is the largest thing on the page. */
 
@@ -1256,3 +1250,24 @@ a.rowlink{display:inline-block}
 @media (max-width:560px){.wsb .chips .chip{max-width:none;white-space:nowrap;flex:none}}
 .expert-invite>.grow{flex:1 1 14rem}
 @media (max-width:359px){.ws-bar a{padding-inline:4px;font-size:.76rem}}
+
+/* The customer's case: one narrow column. Quiet header, one card with the single thing happening now, small ways out. */
+.sp-main{max-width:560px;justify-content:safe center;gap:22px}
+.sp-head.sp-plain{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:0!important}
+.sp-plain h1{margin:0;font-size:clamp(1.35rem,2.5vw,1.7rem);line-height:1.2;text-wrap:balance}
+.sp-who{margin:0;font-size:.85rem;color:var(--ink-2)}.sp-who b{color:var(--ink)}
+.sp-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:180px}
+.sp-bar i{height:4px;border-radius:4px;background:var(--line-2)}.sp-bar i.done{background:var(--mint)}.sp-bar i.now{background:var(--ink)}
+.sp-step{margin:0;font-size:.82rem;color:var(--ink-3)}
+.sp-plain .sp-more{font-size:.86rem}.sp-plain .sp-more p{margin:8px 0 0;text-align:left}
+.sp-plain~.sp-card{padding:28px;gap:16px}
+.sp-wait{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:14px 0 6px}
+.sp-clock{font-size:clamp(3.6rem,16vw,5.5rem);line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.sp-wait strong,.sp-ready strong{font-size:1.15rem}.sp-wait span,.sp-ready span{color:var(--ink-2);max-width:34ch}
+.sp-ready{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}.sp-ready .btn{width:100%;justify-content:center}
+.sp-quiet{display:flex;justify-content:center}
+.sp-plain~.sp-card .sp-offer{flex-wrap:wrap}.sp-plain~.sp-card .sp-offer>.btn{width:100%;justify-content:center;min-height:52px}
+.sp-plain~.sp-actions{flex-direction:column;gap:8px;text-align:center}.sp-plain~.sp-actions .btn{width:100%;justify-content:center}
+
+/* No disclosure triangles anywhere. */
+summary{list-style:none}summary::-webkit-details-marker{display:none}summary::marker{content:''}
