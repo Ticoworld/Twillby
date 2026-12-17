@@ -119,7 +119,10 @@ export function referenceApp(config, readiness) {
     cases.set(mac('access:'+code),key);
     qualificationKeys.add(key);
   }
-  const isRepair = key => repairEnabled && qualificationKeys.has(key);
+  // A public trial can offer the product-verified review instead of the guide. It keeps the trial's own key, places and caps.
+  const trialRepair = config.publicTrial?.repair === true && !prefix;
+  if(trialRepair && config.sponsoredSessions!==true)throw Error('The inventory repair requires scoped sponsored sessions');
+  const isRepair = key => Boolean(key) && ((repairEnabled && qualificationKeys.has(key)) || (trialRepair && isTrial(key) && !isPractice(key)));
   const repairReplay=new Map(),repairIssues=new Map();
   const repairIssueFor=key=>{
     if(!repairIssues.has(key)){
@@ -268,7 +271,7 @@ export function referenceApp(config, readiness) {
         return res.end(JSON.stringify({...repairStatusBody(!!current?.verified_at,current?.product_review_status),expenditure:reconciledExpenditure(current)}));
       }catch{res.writeHead(503);return res.end('{}');}
     }
-    if(req.method==='GET' && path==='/resume' && isRepair(key)){
+    if(req.method==='GET' && (path==='/resume' || path==='/' && trialRepair) && isRepair(key)){
       res.writeHead(303,{Location:'/repair'});
       return res.end();
     }
@@ -441,7 +444,7 @@ ${theatre({locs:HOME_LOCS,steps:homeSteps,rows:deliveries,unit:'units',nonce:rep
 <label class="rl-field">Apply inventory updates by<select name="ordering"><option value="arrival">Delivery arrival order</option><option value="revision"${selected('ordering','revision')}>Increasing revision per SKU</option></select></label>
 <label class="rl-field">Process event types<select name="eventFilter"><option value="all">Every event type</option><option value="updates"${selected('eventFilter','updates')}>Stock updates only</option></select></label>
 <button class="rl-go">Replay deliveries</button></form></div>
-<div><section id="sponsored-help" class="rl-card"><h2><span class="rl-n">2</span>Stuck? Get expert help, paid for by Relay</h2><p>${(key ? judgeKeys.has(key) || isTrial(key) : trial) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet. Relay checks the fix itself.</p>${status?`<p class="state">${escape(status)}</p>`:''}
+<div><section id="sponsored-help" class="rl-card"><h2><span class="rl-n">2</span>Stuck? Get expert help, paid for by Relay</h2><p>${(key ? judgeKeys.has(key) || isTrial(key) && !trialRepair : trial && !trialRepair) ? 'Relay sponsors your copy of the recovery guide.' : 'Relay sponsors an expert review of your policy.'} You pay nothing and need no wallet. Relay checks the fix itself.</p>${status?`<p class="state">${escape(status)}</p>`:''}
 ${progress?.case_id&&!publicTrial?`<ul><li>Customer reported resolution: ${progress.customer_reported_resolution?'yes':'no'}</li><li>Sponsor confirmed resolution: ${progress.confirmed_resolution?'yes':'no'}</li><li>Relay verified inventory sync: ${progress.verified_at?'yes · '+Number(progress.time_to_milestone_seconds)+' seconds from invitation issuance':'pending'}</li><li>Reconciled sponsor expenditure: ${escape(reconciledExpenditure(receiptProgress(progress)) ?? 'Unavailable')}</li></ul>`:''}
 ${!key ? ``:''}
 ${!practice && !key && trial && Date.now()<Date.parse(trial.endsAt) ? (()=>{const left=Math.max(0,trial.slots-trialClaims().length);return left>0?`<form action="/trial" method="post"><button>Start the free sponsored trial</button><p><small>${left} of ${trial.slots} places left. This is a test network: the test CKB Relay spends has no monetary value, and nothing real is charged to anyone.</small></p></form>`:'<p class="state" role="status"><b>All public places are taken.</b> You can still configure and replay the webhook consumer above. A private tester pass, if you have one, works below.</p>';})() : !key && trial && Date.now()>=Date.parse(trial.endsAt) ? '<p class="state" role="status"><b>The public trial has ended.</b> You can still configure and replay the webhook consumer above.</p>' : !key && practice ? '<p>Join the practice business above, then fix the replay. Passing it counts as one verified visit towards a benefit that Relay funds. Expert help is not needed to start.</p>' : !key && !trial && elsewhere ? `<p class="state">No invitation? <a href="${escape(elsewhere)}">Try the free public trial</a>. No sign-up or wallet.</p>` : ''}
