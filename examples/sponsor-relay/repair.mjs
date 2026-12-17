@@ -170,11 +170,42 @@ export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result
   const verdict = historicalOnly ? ['good', 'Relay verified the repair earlier in this case. The original configuration and check details are unavailable.'] : restored ? ['good', 'Showing the configuration and check results from the verified replay.'] : !result ? ['', 'Not run yet. Replay and verify to see where you stand.'] : result.passed ? ['good', 'Relay verified the repair.'] : ['bad', 'Not ready: ' + result.checks.filter(c => !c.passed).length + ' of ' + result.checks.length + ' checks fail.'];
   const policyJs = `var cfg=document.getElementById('config'),bd=document.getElementById('builder');bd.hidden=false;
 function read(){var p={inventoryKey:[],receiptKey:[],eventTypes:[],revision:'arrival'};bd.querySelectorAll('input[type=checkbox]:checked').forEach(function(i){p[i.dataset.g].push(i.value)});var r=bd.querySelector('input[type=radio]:checked');if(r)p.revision=r.value;return p}
-function ok(p){return p&&p.inventoryKey&&p.inventoryKey.length&&p.receiptKey&&p.receiptKey.length&&p.eventTypes&&p.eventTypes.length&&(p.revision==='arrival'||p.revision==='increasing')}
+function ok(p){return p&&['inventoryKey','receiptKey','eventTypes'].every(function(k){return Array.isArray(p[k])&&p[k].length&&p[k].every(function(v){return typeof v==='string'})})&&(p.revision==='arrival'||p.revision==='increasing')}
 function apply(p){bd.querySelectorAll('input[type=checkbox]').forEach(function(i){i.checked=(p[i.dataset.g]||[]).indexOf(i.value)>=0});bd.querySelectorAll('input[type=radio]').forEach(function(i){i.checked=i.value===p.revision})}
 function live(p){relayPreview(p);var e=document.querySelector('[data-live]');if(e)e.textContent=relayImpact(steps[steps.length-1].shelf)}
 bd.addEventListener('change',function(){var p=read();cfg.value=JSON.stringify(p,null,2);if(ok(p))live(p)});
-cfg.addEventListener('input',function(){try{var p=JSON.parse(cfg.value);if(ok(p)){apply(p);live(p)}}catch(e){}});`;
+cfg.addEventListener('input',function(){try{var p=JSON.parse(cfg.value);if(ok(p)){apply(p);live(p)}}catch(e){}});
+var paste=document.getElementById('paste-config'),pasteStatus=document.getElementById('paste-status');
+if(navigator.clipboard&&typeof navigator.clipboard.readText==='function'){
+  paste.hidden=false;
+  paste.addEventListener('click',async function(){
+    var before=cfg.value,text;
+    paste.disabled=true;
+    pasteStatus.textContent='';
+    try{
+      text=(await navigator.clipboard.readText()).trim();
+    }catch{
+      pasteStatus.textContent='Clipboard access is unavailable. Paste directly into Configuration.';
+      cfg.focus();
+      return;
+    }finally{
+      paste.disabled=false;
+    }
+    try{
+      if(!text||text.length>cfg.maxLength||!ok(JSON.parse(text)))throw new Error();
+    }catch{
+      pasteStatus.textContent='Copy the complete configuration from Twillby, then try again.';
+      return;
+    }
+    if(cfg.value!==before){
+      pasteStatus.textContent='Configuration changed while the clipboard was open. Try Paste fix again.';
+      return;
+    }
+    cfg.value=text;
+    cfg.dispatchEvent(new Event('input',{bubbles:true}));
+    pasteStatus.textContent='Fix pasted. Review it, then choose Replay and verify.';
+  });
+}`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inventory cutover | Relay sandbox</title><style>${pageCss}${theatreCss}${flowCss}</style>
 <body><div class="rl"><div class="rl-top"><span class="rl-mark">${markSvg}Relay</span><span class="rl-store">Ridge Outfitters</span><span class="rl-pill ${pill[0]}">${pill[1]}</span></div>
@@ -187,11 +218,13 @@ ${historicalOnly ? '' : `<p class="rl-impact" data-live>${esc(impact(LOCS, steps
 <p class="rl-sub">${stage > 1 ? 'Your expert’s answer is waiting in Twillby. Copy the configuration they send.' : asked ? 'The expert is working on it. Their answer appears in Twillby, and this page updates.' : 'Press the button, request the review in Twillby, then come back here.'}</p>
 <form action="/help" method="post"><button class="${stage === 1 && !asked ? 'hot' : 'quiet'}">${stage === 1 && !asked ? 'Ask an expert, paid by Relay' : 'Open my review in Twillby'}</button></form></section>
 ${historicalOnly ? '' : `<form class="rl-card${stage === 2 ? ' now' : ''}" action="/repair" method="post"><h2><span class="rl-n">2</span>Apply their fix</h2>
-<p class="rl-sub">Replace the broken configuration below with your expert’s, then verify.</p>
+<p class="rl-sub">Copy your expert’s configuration in Twillby. Use Paste fix or paste into Configuration, then choose Replay and verify.</p>
 ${notice && !result ? `<p class="rl-err" role="status">${esc(notice)}</p>` : ''}
 <div class="rl-json"><label for="config">Configuration</label>
 <textarea id="config" name="configuration" maxlength="1200" spellcheck="false" required>${esc(raw)}</textarea></div>
-<button class="rl-go${stage === 2 ? '' : ' quiet'}">Replay and verify</button>
+<button class="quiet" id="paste-config" type="button" hidden>Paste fix</button>
+<p id="paste-status" class="rl-note" role="status"></p>
+<button class="rl-go${stage === 2 ? '' : ' quiet'}" type="submit">Replay and verify</button>
 <details><summary>Or build the fix yourself</summary>
 <div id="builder" hidden>
 <fieldset class="rl-group"><legend>Keep one stock record for each</legend><div class="rl-opts">${chip('inventoryKey', 'shop', 'Shop', has('inventoryKey', 'shop'))}${chip('inventoryKey', 'warehouse', 'Warehouse', has('inventoryKey', 'warehouse'))}${chip('inventoryKey', 'sku', 'Product', has('inventoryKey', 'sku'))}</div></fieldset>
