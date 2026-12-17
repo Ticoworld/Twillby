@@ -40,7 +40,7 @@ export function Invite({token}: {token: string}) {
       const r = await api<{communityId: string; programmeId: string; allowanceId?: string; blockerId?: string; issue?: string}>('/invitations/' + token + '/join', 'POST', {});
       if (r.blockerId && r.issue) saveDraft({blockerId: r.blockerId, programmeId: r.programmeId, issue: r.issue, ticket: ''});
       await refresh(); setJoined(r);
-    } catch (e) { setError(explain((e as Error).message) || 'This invitation could not be used.'); }
+    } catch (e) { setError(explain((e as Error).message, 'We couldn’t use this invitation. Try again or ask your sponsor for a new link.')); }
   });
 
   if (!valid || error) return <div className="page narrow"><div className="invite-card"><Spot name={error ? 'error' : 'offline'} />
@@ -99,7 +99,7 @@ function Arrival({view, joined, scoped, left, goal, shared, go}: {view?: ReturnT
       if (isSession) { saveDraft(b); go(servicePath(chosen.view, offer.id)); return; }
       const cap = String(BigInt(offer.rate_shannons) + fee);
       await authorize({view: chosen.view, offer, member, funding: 'sponsored', cap, blockerId: b.blockerId && b.programmeId === chosen.view.programme.id ? b.blockerId : undefined, brief: b.blockerId ? undefined : b, rememberPlanner: () => {}, go, refresh});
-    } catch (e) { setError(explain((e as Error).message) || 'We could not send that. Try again.'); }
+    } catch (e) { setError(explain((e as Error).message, 'We couldn’t send that. Try again.')); }
   });
   return <div className="page"><div className="duo top">
     <header><span className="tag sun">{sponsor} is covering this</span><h1>What are you stuck on?</h1>
