@@ -20,15 +20,18 @@ jobs:
         run: |
           errors=()
           check() {
-            if ! curl -fsS --max-time 12 --retry 2 --retry-delay 3 "$1" | grep -qiE "$2"; then
+            local body
+            body=$(mktemp)
+            if ! curl -fsS --max-time 12 --retry 2 --retry-delay 3 --output "$body" "$1" || ! grep -qiE "$2" "$body"; then
               errors+=("$1")
             fi
+            rm -f -- "$body"
           }
           check https://twillby.getmatterkeep.com/manifest.webmanifest Twillby
           check https://twillby.getmatterkeep.com/api/auth/get-session '^null$'
           check https://twillby-relay.getmatterkeep.com/ 'inventory sync'
           check https://twillby-relay.getmatterkeep.com/health '^ok$'
-          check https://twillby-planner.getmatterkeep.com/ 'Workshop Planner'
+          check https://twillby-planner.getmatterkeep.com/ 'Webhook Delivery Inspector'
           check https://twillby-wallet.getmatterkeep.com/config 'productOrigin'
           title='Twillby public health incident'
           incident=$(gh issue list --state open --search "in:title $title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
