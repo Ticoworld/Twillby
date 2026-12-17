@@ -5,15 +5,16 @@ import type {Offer, ProgrammeView} from '../consumer-data.js';
 import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, Mark, Spot, useTilt} from './art.js';
 import {durationText, maxSessionIntervals, sessionRate} from './terms.js';
-import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotals, useApp, useAction, type Member} from './core.js';
+import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredTotals, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
 import {AssetNote, useAssetMoney, useAssets} from './assets.js';
-import {ActivityRow, ExpertRow, Ticket, presenceRank} from './widgets.js';
+import {ActivityRow, ExpertRow, Ticket, helpFunding, offerUnavailable, presenceRank} from './widgets.js';
 import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker, isOpen, loadDraft, saveDraft, type Draft} from './blocker.js';
 import {issueTitle, useMyBlockers} from './activation.js';
 import {MyProblems, TaskHero} from './problems.js';
 import {ExternalCheckout} from './external-checkout.js';
 import {MyPasses, usePasses} from './passes.js';
+const customerPhoto = new URL('./img/customer.webp', import.meta.url).href;
 
 /* ───────── shared: join / create ───────── */
 export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -53,7 +54,7 @@ function CommunityCover({id, name, role, offers, earn}: {id: string; name: strin
 
 /* ───────── Home ───────── */
 export function Home({member}: {member: Member}) {
-  const {data, views, mine, live, go, run, refresh} = useApp();
+  const {data, views, mine, refresh} = useApp();
   const earn = useEarnings();
   const hasPass = !!usePasses().items?.length;
   const [join, setJoin] = useState(false), [help, setHelp] = useState(false);
@@ -61,19 +62,23 @@ export function Home({member}: {member: Member}) {
   const name = firstName(member.display_name);
   const found = useMemo(() => listings(views, d, member.id), [views, d, member.id]);
   const shown = found.filter(l => !l.fixture);
-  const sponsoredFirst = [...shown].sort((a, b) => Number(sponsoredFor(d, b.offer)) - Number(sponsoredFor(d, a.offer)));
+  const options = [...shown].sort((a, b) => presenceRank(a.offer) - presenceRank(b.offer));
+  const groups = [
+    {kind: 'sponsored', title: 'Your sponsor pays'},
+    {kind: 'personal', title: 'Pay with your own account'},
+    {kind: 'unavailable', title: 'Unavailable to you right now'},
+  ].map(group => ({...group, options: options.filter(l => helpFunding(d, l) === group.kind)}));
+  const hasSponsored = groups[0].options.length > 0;
   const allowances = sponsoredTotals(d), {fmt} = useAssets();
   const tasks = views.flatMap(v => v.tasks.filter(t => t.state === 'published' || t.my_submission_state).map(task => ({v, task})))
     .sort((a, b) => Number(!!a.task.my_submission_state) - Number(!!b.task.my_submission_state));
-  const myTasks = useMyBlockers(0).items.length > 0;
-  const inflight = myTasks ? undefined : mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
+  const {items: problems, enabled: hasTaskFlow} = useMyBlockers(0);
+  const inflight = problems.length > 0 ? undefined : mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
   const unpaid = earn.summary ? BigInt(earn.summary.rewards.approved_unpaid_shannons) + BigInt(earn.summary.rewards.payout_pending_shannons) : 0n;
-  const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session').sort((x, y) => presenceRank(x.offer) - presenceRank(y.offer));
-  const reviews = sponsoredFirst.filter(l => l.offer.kind === 'review');
-  const tools = sponsoredFirst.filter(l => l.offer.kind === 'resource');
-  // The help sheet offers a guide when no expert is online, so it is worth opening whenever either exists.
-  const helpNow = sessions.length > 0 || tools.length > 0;
-  const sponsors = [...new Set(d.programmes.filter(v => v.offers.some(o => o.host_id !== member.id && allowanceFor(d, o).left > 0n)).map(v => v.community.name))];
+  const incomplete = views.some(v => v.degraded);
+  const ended = Object.entries(d.activation).flatMap(([id, activation]) =>
+    activation.allowances.map(allowance => ({allowance, name: d.programmes.find(v => v.programme.id === id)?.community.name ?? 'Your sponsor'})))
+    .find(({allowance}) => allowance.revoked_at || Date.parse(allowance.expires_at) <= Date.now());
   return <div className="page">
     <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
     {d.communities.length === 0 ? (hasPass ? <MyPasses compact /> : <><MyPasses compact /><Welcome /></>) : <>
@@ -82,25 +87,33 @@ export function Home({member}: {member: Member}) {
         <span className="grow"><b>{inflight.item.state === 'authorized' ? 'Ready when you are' : 'Session in progress'}: {inflight.item.title}</b><small>{inflight.item.state === 'authorized' ? 'Approved. Nothing has been charged yet.' : <>Spent so far <b className="num">{fmt(inflight.view.programme.settlementAssetId)(inflight.item.spent_shannons)}</b></>}</small></span><Icon name="chevron" fill={false} />
       </a>}
       <TaskHero />
+      <section className="panel customer-help" aria-label="Sponsored help">
+        <div className="col" style={{gap: 8}}>
+          <h2>Sponsored help</h2>
+          {hasSponsored ? <>
+            <p className="muted">Look for help under “Your sponsor pays.”</p>
+            {allowances.length > 0 && <p className="small">Sponsor funds left {allowances.map(t => fmt(t.assetId)(String(t.amount))).join(' · ')}</p>}
+            {!hasTaskFlow && <div><Button tone="primary" onClick={() => setHelp(true)}>Get help</Button></div>}
+          </> : incomplete ? <div><p role="status">Some help could not load.</p><Button tone="soft" small onClick={() => void refresh()}>Try again</Button></div>
+            : ended && !allowances.length ? <p className="muted">Your sponsored help ended. Ask {ended.name} for a new invitation.</p>
+            : allowances.length > 0 ? <p className="muted">You have sponsor funds left. They do not cover a service you can use right now.</p>
+            : <><p className="muted">Use an invitation to get help your sponsor pays for.</p><div><Button tone="soft" onClick={() => setJoin(true)}>Use an invitation</Button></div></>}
+        </div>
+        <img src={customerPhoto} alt="" loading="lazy" width="320" height="144" />
+      </section>
       <MyPasses compact />
       {d.communities.some(c => c.role === 'organizer') && <a className="resume run" href="/app/organizer"><span className="grow"><b>Your campaign workspace</b><small>Funding, customers, experts and verified results for {d.communities.filter(c => c.role === 'organizer').map(c => c.name).join(', ')}</small></span><Icon name="chevron" size={20} fill={false} /></a>}
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
           <MyProblems />
-          {sessions.length + reviews.length + tools.length > 0 ? <section className="section" style={{marginTop: 0}}><header><h2>{mine.length > 0 ? 'Other help available' : 'Ways to get help'}</h2><a href="/app/explore">See all</a></header>
-            <div className="experts">{[...sessions, ...reviews, ...tools].slice(0, 6).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>
-            : <Empty spot="search" title="No help yet"><p>Open a sponsor invitation to see what is available to you.</p></Empty>}
+          {options.length > 0 && <section className="section" style={{marginTop: 0}}><header><h2>Ways to get help</h2><a href="/app/explore">See all</a></header>
+            {groups.filter(group => group.options.length > 0).map(group => <section className="col" key={group.kind} style={{gap: 8, marginBottom: 18}}>
+              <h3>{group.title}</h3>
+              <div className="experts">{group.options.slice(0, 3).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div>
+            </section>)}</section>}
           {tasks.length > 0 && <p className="small muted" style={{marginTop: 18}}>{tasks.length} {tasks.length === 1 ? 'way' : 'ways'} to earn rewards from your sponsors. <a className="link" href="/app/explore">See them</a></p>}
         </div>
         <aside className="side">
-          <div className="panel col allow">
-            {allowances.length > 0 ? <><span className="eyebrow">{sponsors.length === 1 ? 'Covered by ' + sponsors[0] : 'Covered by your sponsors'}</span>{allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>)}<p className="small muted" style={{margin: 0}}>available for help. You pay nothing.</p>
-              {helpNow && <Button tone="primary" onClick={() => setHelp(true)}>Get help</Button>}</>
-              : (() => {
-                const ended = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, name: d.programmes.find(v => v.programme.id === pid)?.community.name ?? 'Your sponsor'}))).find(x => x.al.revoked_at || Date.parse(x.al.expires_at) <= Date.now());
-                return ended ? <><b>{ended.al.revoked_at ? 'Your sponsor withdrew this help' : 'Sponsored help ended'}</b><p className="small muted" style={{margin: 0}}>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
-                  : <><b>No sponsored help yet</b><p className="small muted" style={{margin: 0}}>Open a sponsor invitation to get started.</p></>; })()}
-          </div>
           {(earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n ? <div className="panel col"><span className="eyebrow">Rewards earned</span><b className="num allow-n">{money(earn.summary?.rewards.settled_lifetime_shannons ?? '0')}</b>{unpaid > 0n && <p className="small muted" style={{margin: 0}}>{money(String(unpaid))} on its way</p>}</div> : null}
           {mine.length > 0 && <section><header className="side-h"><h2>Recent help</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mine.slice(0, 5).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
           <section><header className="side-h"><h2>Your sponsors</h2><a href="/app/communities">All</a></header>
@@ -222,7 +235,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
         {existing ? <a className="btn primary block" href={receiptPath(view, existing.id)} onClick={() => rememberPlanner(existing.id)}>Continue {info.label.toLowerCase()}</a>
           : offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' ? <p className="notice warn" role="status"><Icon name="alert" size={20} />This expert is not reachable right now. Try again in a moment, or pick someone else.</p>
           : offer.available === false ? <p className="notice warn" role="status"><Icon name="alert" size={20} />{offer.availabilityReason ?? 'This service is not available right now.'}</p>
-          : allow.covers || d.personalReady ? <>
+          : allow.covers || (d.personalReady && !token) ? <>
               {allow.covers ? <p className="notice warn" style={{marginBottom: 12}}><Icon name="shield" size={20} /><span><b>{view.community.name} pays.</b> {money(String(allow.pool))} left from your sponsor.</span></p>
                 : <p className="notice good" style={{marginBottom: 12}}><Icon name="lock" size={20} /><span>You will pay from <b>your own account</b>.</span></p>}
               <Button tone="primary" block onClick={() => setSheet(true)}>{info.verb}</Button></>
@@ -230,7 +243,7 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
         <p className="tiny faint" style={{marginTop: 12}}>{offer.kind === 'session' ? 'You can stop future charges at any time. Payments already committed are checked to completion.' : 'You always see the exact limit before you approve anything.'}</p>
       </aside>
     </div>
-    {!existing && !own && offer.available !== false && !(offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable') && (allow.covers || (d.personalReady && !token)) && <div className="buybar"><span className="num">{money(offer.rateUnits ?? offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}
+    {!existing && !own && !offerUnavailable(offer) && (allow.covers || (d.personalReady && !token)) && <div className="buybar"><span className="num">{money(offer.rateUnits ?? offer.rate_shannons)}<small>{offer.kind === 'session' ? ` / ${offer.unit_seconds}s` : ''}</small></span><Button tone="primary" onClick={() => setSheet(true)}>{info.verb}</Button></div>}
     <Checkout open={sheet} onClose={() => setSheet(false)} {...{view, offer, member, rememberPlanner}} />
   </div>;
 }

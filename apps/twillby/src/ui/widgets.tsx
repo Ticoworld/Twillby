@@ -1,17 +1,35 @@
 import React from 'react';
-import type {ConsumerData, ProgrammeView, Activity} from '../consumer-data.js';
+import type {ConsumerData, ProgrammeView, Activity, Offer} from '../consumer-data.js';
 import type {CommunityTask} from '../consumer-data.js';
 import {Art, Icon, useTilt} from './art.js';
 import {sessionRate} from './terms.js';
 import {useAssetMoney} from './assets.js';
 import {allowanceFor, earnPath, kindInfo, receiptPath, servicePath, statusText, sponsoredFor, type Listing} from './core.js';
 
+export function offerUnavailable(offer: Offer) {
+  return offer.available === false || (offer.kind === 'session' &&
+    !!offer.provider_availability && offer.provider_availability.availability !== 'reachable');
+}
+
+export function helpFunding(data: ConsumerData, {offer, view}: Listing) {
+  if (offerUnavailable(offer)) return 'unavailable';
+  if (sponsoredFor(data, offer)) return 'sponsored';
+  return (view.programme.settlementAssetId ?? 'CKB') === 'CKB' ? 'personal' : 'unavailable';
+}
+
+function fundingLabel(data: ConsumerData, l: Listing) {
+  const funding = helpFunding(data, l);
+  if (funding === 'sponsored') return l.view.community.name + ' pays';
+  if (funding === 'personal') return data.personalReady ? 'You pay' : 'Set up your own payment';
+  return offerUnavailable(l.offer) ? 'Unavailable right now' : 'Needs sponsor funding';
+}
+
 export function OfferCard({l, data, feature, mini, i = 0}: {l: Listing; data: ConsumerData; feature?: boolean; mini?: boolean; i?: number}) {
   const tilt = useTilt<HTMLAnchorElement>();
   const {offer, view} = l;
   const money = useAssetMoney(view.programme.settlementAssetId);
   const info = kindInfo[offer.kind];
-  const sponsored = sponsoredFor(data, offer);
+  const sponsored = helpFunding(data, l) === 'sponsored';
   return (
     <a ref={tilt.ref} onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave} href={servicePath(view, offer.id)}
        style={{['--i' as string]: Math.min(i, 10)}} className={'card enter' + (feature ? ' wide' : '') + (mini ? ' mini' : '')} aria-label={`${offer.title}, ${info.label}`}>
@@ -22,7 +40,7 @@ export function OfferCard({l, data, feature, mini, i = 0}: {l: Listing; data: Co
         <p>{offer.brief}</p>
         <div className="foot">
           <span className="price">{money(offer.rateUnits ?? offer.rate_shannons)}{offer.kind === 'session' && <small> {sessionRate(offer.unit_seconds)}</small>}</span>
-          {sponsored && <span className="pay sponsored">{view.community.name} pays</span>}
+          <span className={'pay' + (sponsored ? ' sponsored' : '')}>{fundingLabel(data, l)}</span>
         </div>
       </div>
     </a>
@@ -87,7 +105,7 @@ export function SponsorNote({data, offer}: {data: ConsumerData; offer: Parameter
   return <span className="pay sponsored">{money(String(a.left))} in sponsored help left</span>;
 }
 
-/** Expert discovery row: who, what they help with, the rate and who pays. Availability is not modelled by the API, so none is claimed. */
+/** Show the presence reported by the server separately from service and payment availability. */
 export const presenceLabel = {online: 'Online now', busy: 'In a session', away: 'Away, may reply later'} as const;
 /** Online experts first; offers without presence (guides) keep their place after them. */
 export const presenceRank = (o: {host_presence?: keyof typeof presenceLabel}) => ({online: 0, busy: 1, away: 2})[o.host_presence ?? 'away'];
@@ -95,13 +113,13 @@ export const presenceRank = (o: {host_presence?: keyof typeof presenceLabel}) =>
 export function ExpertRow({l, data, i = 0, as = 'a'}: {l: Listing; data: ConsumerData; i?: number; as?: 'a' | 'div'}) {
   const {offer, view} = l;
   const money = useAssetMoney(view.programme.settlementAssetId);
-  const sponsored = sponsoredFor(data, offer);
+  const sponsored = helpFunding(data, l) === 'sponsored';
   const maxSeconds = offer.max_units * offer.unit_seconds;
   const Tag = as as 'a';
   return <Tag className="expert enter" style={{['--i' as string]: Math.min(i, 8)}} {...(as === 'a' ? {href: servicePath(view, offer.id), 'aria-label': `${offer.title}, ${offer.host}`} : {})}>
     <span className="face"><Art seed={offer.host_id || offer.id} kind="session" /></span>
-    <span className="who"><b>{offer.title}</b><span>{kindInfo[offer.kind].label} · {offer.host}</span>{offer.kind === 'session' && offer.provider_availability && offer.provider_availability.availability !== 'reachable' && <small className="away">Not reachable right now</small>}{offer.host_presence && <small className={'presence ' + offer.host_presence}>{presenceLabel[offer.host_presence]}</small>}</span>
+    <span className="who"><b>{offer.title}</b><span>{kindInfo[offer.kind].label} · {offer.host}</span>{!offerUnavailable(offer) && offer.host_presence && <small className={'presence ' + offer.host_presence}>{presenceLabel[offer.host_presence]}</small>}</span>
     <span className="rate"><b className="num">{money(offer.rateUnits ?? offer.rate_shannons)}</b><small>{offer.kind === 'session' ? `${sessionRate(offer.unit_seconds)}${maxSeconds ? ` · up to ${maxSeconds} seconds` : ''}` : offer.kind === 'review' ? 'fixed price · written review' : 'one-time'}</small>
-      <small className={sponsored ? 'by' : ''}>{sponsored ? view.community.name + ' pays' : (view.programme.settlementAssetId ?? 'CKB') !== 'CKB' ? 'Needs ' + view.community.name + ' cover' : 'You pay'}</small></span>
+      <small className={sponsored ? 'by' : ''}>{fundingLabel(data, l)}</small></span>
   </Tag>;
 }

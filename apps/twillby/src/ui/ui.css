@@ -876,7 +876,9 @@ small.good{color:var(--mint-ink)}
 .guided{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding:8px 0 40px}
 .guided h1{font-size:clamp(1.6rem,4vw,2.1rem);margin:10px 0 6px}
 .allow-n{font-size:1.9rem;line-height:1.1;font-weight:700;letter-spacing:-.02em}
-.panel.allow{gap:8px}
+.customer-help{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,28%);gap:18px;align-items:center;margin:18px 0}
+.customer-help img{width:100%;height:100%;min-height:88px;max-height:144px;object-fit:cover;border-radius:12px}
+@media(max-width:480px){.customer-help{grid-template-columns:minmax(0,1fr) 82px;gap:12px}}
 
 /* ── Layout system (final word): one content width, readable text, one heading scale ── */
 .page{max-width:1200px!important;padding-top:20px}

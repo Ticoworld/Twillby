@@ -144,10 +144,8 @@ export function TaskHero() {
   const mine = heroOf(items);
   if (!mine) {
     if (loading) return null;
-    const sponsor = data.programmes.find(v => Object.keys(data.activation).includes(v.programme.id) && data.activation[v.programme.id].allowances.length > 0)?.community.name;
     return <section className="task" aria-label="Start a task">
       <h2 className="task-title">What do you need to get done?</h2>
-      {sponsor && <p className="task-goal">{sponsor} covers it. You pay nothing.</p>}
       <div className="task-next"><Button tone="primary" onClick={() => { saveDraft(null); setHelp(true); }}>Describe your task</Button></div>
       {help && <HelpSheet open onClose={() => setHelp(false)} />}</section>;
   }
