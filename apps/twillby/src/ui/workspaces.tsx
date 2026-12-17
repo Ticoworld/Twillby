@@ -180,6 +180,10 @@ function Access({view}: {view: ProgrammeView}) {
   const [busy, act] = useAction(run);
   const grants = useFetch(() => api<any[]>('/commerce/programmes/' + view.programme.id + '/sponsorships'), [view.programme.id], 5000);
   const people = useFetch(() => api<{id: string; display_name: string}[]>('/communities/' + view.community.id + '/members'), [view.community.id]);
+  // Customers who joined through an invitation use that funding; adding services for them happens under Customers.
+  const invited = useFetch(() => api<{allowances: {member_id: string; revoked_at: string | null}[]}>('/commerce/programmes/' + view.programme.id + '/activation'), [view.programme.id]);
+  const funded = new Set((invited.value?.allowances ?? []).filter(x => !x.revoked_at).map(x => x.member_id));
+  const choices = (people.value ?? []).filter(p => !funded.has(p.id));
   const published = view.offers.filter(o => o.state === 'published');
   return <div className="cockpit">
     <div className="panel"><h2>Who can use what</h2><p className="small muted" style={{marginBottom: 6}}>A limit is permission to use a service, not cash. Removing it stops new charges; payments already under way finish first.</p>
@@ -188,9 +192,9 @@ function Access({view}: {view: ProgrammeView}) {
           {!g.revoked_at && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/commerce/sponsorships/' + g.id + '/revoke', 'POST', {}); await grants.reload(); await refresh(); })}>Revoke</Button>}</div>; })}</div>}</div>
     <form className="panel form" onSubmit={e => { const v = form(e); void act(async () => { await api('/commerce/offers/' + v.offer + '/sponsorships', 'POST', {memberId: v.member, limit: parseUnits(v.limit, money.asset!), expiresAt: new Date(Date.now() + 86400000).toISOString()}); await grants.reload(); toast('Access granted for 24 hours.'); }); }}>
       <h2>Give access</h2>
-      {!published.length ? <p className="notice">Approve an expert or service first, then give customers access to it.</p> : people.error ? <p className="notice bad">Members could not be loaded.</p> : !(people.value ?? []).length ? <p className="notice">No customers yet. Invite one from Overview.</p> : <>
+      {!published.length ? <p className="notice">Approve an expert or service first, then give customers access to it.</p> : people.error ? <p className="notice bad">Members could not be loaded.</p> : people.loading || invited.loading ? <Skeletons rows={2} h={40} /> : !choices.length ? <p className="notice">{funded.size ? 'Your invited customers already have funding. To let them use another service, add it under their name above.' : 'No customers yet. Invite one from Overview.'}</p> : <>
         <label className="field">Expert or service<select name="offer">{published.map(o => <option key={o.id} value={o.id}>{o.title}</option>)}</select></label>
-        <label className="field">Customer<select name="member">{people.value!.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
+        <label className="field">Customer<select name="member">{choices.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
         <label className="field">24-hour limit ({money.asset?.symbol ?? '?'})<input name="limit" inputMode="decimal" required /></label>
         <Button tone="sun" busy={busy}>Give access</Button></>}
     </form>

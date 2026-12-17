@@ -127,6 +127,8 @@ export function Recipients({view}: {view: ProgrammeView}) {
       setAdj(null); await a.reload(); await refresh(); toast(adj.kind === 'top_up' ? 'Budget added' : 'Funding renewed');
     } catch (e) { setAdjError(explain((e as Error).message) || (e as Error).message); }
   });
+  // Services approved after a customer joined. Adding one lets the customer use it from the same funding.
+  const missing = (al: Activation['allowances'][number]) => view.offers.filter(o => o.state === 'published' && o.host_id !== al.member_id && !al.offers.some(x => x.offer_id === o.id && !x.revoked_at));
   if (a.loading && !a.value) return <Skeletons rows={3} h={84} />;
   if (a.error && !a.value) return <ErrorPanel message="Customers could not be loaded right now." retry={() => void a.reload()} />;
   const act1 = a.value!;
@@ -155,6 +157,10 @@ export function Recipients({view}: {view: ProgrammeView}) {
               {adjError && <p className="notice bad" role="alert" style={{flexBasis: '100%', margin: 0}}>{adjError}</p>}</form>
               : <div className="row wrap" style={{gap: 8}}><span className="small muted">Stops new charges. Payments already under way finish first.</span><Button tone="danger" small busy={busy} onClick={() => void act(async () => { await activationApi.revokeAllowance(al.id); setConfirm(''); await a.reload(); await refresh(); toast('Allowance withdrawn'); })}>Stop this funding</Button><Button tone="line" small onClick={() => setConfirm('')}>Keep</Button></div>}
           </td></tr>}
+          {st === 'Active' && missing(al).length > 0 && <tr className="extra"><td colSpan={5}><div className="row wrap" style={{gap: 8, alignItems: 'center'}}>
+            <span className="small muted">Not covered yet:</span>
+            {missing(al).map(o => <Button key={o.id} tone="soft" small busy={busy} onClick={() => void act(async () => { await activationApi.addOffer(al.id, o.id); await a.reload(); await refresh(); toast(o.title + ' added for ' + name(al.member_id, al.member_display_name)); })}><Icon name="plus" size={14} fill={false} />{o.title}</Button>)}
+          </div></td></tr>}
         </React.Fragment>; })}</Table>}
     {waiting.length > 0 && <section className="wsb"><div className="wsb-h"><h2>Invitations</h2></div><Table label="Invitations" head={['For', 'Allowance', 'Status', 'Expires', '']}>{waiting.map(i => { const st = inviteState(i); return <tr key={i.id}>
       <td><b>{i.recipient_id ? name(i.recipient_id) : 'Anyone with the link'}</b></td>
