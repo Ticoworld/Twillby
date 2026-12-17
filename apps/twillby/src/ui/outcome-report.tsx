@@ -151,7 +151,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
         <Metric label="Cost per verified result" value={m.cost_per_verified_milestone_shannons ? money(whole(m.cost_per_verified_milestone_shannons)) : 'No data yet'} na={!m.cost_per_verified_milestone_shannons} sub={m.cost_per_verified_milestone_shannons ? 'settled spend' : undefined}
           info={'What you paid on confirmed fixes, divided by the number of confirmed fixes.' + (noHelp ? ' Includes ' + cases(noHelp) + ' that needed no paid help.' : '')} />
       </>}
-      <Metric label="Spent on help" value={money(m.blocker_linked_spent_shannons)} sub="settled payments" info="Payments made for help on customer requests. Money only set aside is not counted." />
+      <Metric label="Spent on help" value={money(m.blocker_linked_spent_shannons)} sub="payments made" info="Payments made for help on customer requests. Money only set aside is not counted." />
       {!!report.value?.benefits.length && benefitTotals && <Metric label="Customers came back" value={benefitTotals.unlocked} sub={benefitTotals.redeemed + ' used their benefit'} info="Customers who unlocked a benefit by returning." />}
     </section> : <p className="notice">Numbers are unavailable right now.</p>}
     {rows.length === 0 ? <Empty spot="activity" title="No customer requests yet"><p>Requests appear here when customers ask for help.</p><a className="btn primary" href="/app/organizer?tab=customers">Invite a customer</a></Empty> : <>
@@ -171,7 +171,7 @@ export function OutcomeReport({view}: {view: ProgrammeView}) {
       </section></>}
     <details className="panel more"><summary>Where the money went</summary><div className="col" style={{gap: 16, marginTop: 14}}>
       <Budget key={pid} id={pid} />
-      {benefitTotals && !!report.value?.benefits.length && <p className="muted" style={{margin: 0}}>Benefits: {benefitTotals.unlocked} unlocked, {benefitTotals.redeemed} used, {money(String(benefitTotals.reserved))} reserved, {money(String(benefitTotals.spent))} spent.</p>}
+      {benefitTotals && !!report.value?.benefits.length && <p className="muted" style={{margin: 0}}>Benefits: {benefitTotals.unlocked} unlocked, {benefitTotals.redeemed} used, {money(String(benefitTotals.reserved))} set aside, {money(String(benefitTotals.spent))} spent.</p>}
       <SpendLedger view={view} metrics={m} />
       <p className="small muted" style={{margin: 0}}>Goal: {milestone ?? 'not set'}</p>
     </div></details>

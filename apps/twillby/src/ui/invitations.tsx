@@ -6,6 +6,7 @@ import {useAssetMoney} from './assets.js';
 import type {Activation, ActivationAllowance, ActivationInvitation, ProgrammeView} from '../consumer-data.js';
 import {Icon} from './art.js';
 import {MILESTONE_MAX, activationApi, explain, inDays} from './activation.js';
+import {sessionRate} from './terms.js';
 import {Button, Empty, ErrorPanel, Sheet, Skeletons, kindInfo, useApp, useAction, useFetch} from './core.js';
 
 export const INVITE_DAYS = [1, 3, 7] as const;
@@ -66,7 +67,7 @@ export function TermsFields({t, set, view, people}: {t: Terms; set: (p: Partial<
   return <div className="col" style={{gap: 18}}>
     <div className="field"><span>What they can get help with</span>
       {live.length === 0 ? <p className="notice">Approve an expert first. Approved services appear here.</p> : <div className="picks">{live.map(o => { const on = t.offers.includes(o.id); return <label key={o.id} className={'pick' + (on ? ' on' : '')}><input type="checkbox" checked={on} onChange={() => toggle(o.id)} />
-        <span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {money(o.rateUnits ?? o.rate_shannons)}{o.kind === 'session' ? ` per ${o.unit_seconds}s` : ''} · {o.host}</small></span></label>; })}</div>}</div>
+        <span className="dot"><Icon name={kindInfo[o.kind].icon} size={20} /></span><span className="grow"><b>{o.title}</b><small>{kindInfo[o.kind].label} · {money(o.rateUnits ?? o.rate_shannons)}{o.kind === 'session' ? ' ' + sessionRate(o.unit_seconds) : ''} · {o.host}</small></span></label>; })}</div>}</div>
     <label className="field">Amount for this customer<span className="unit"><input value={t.limit} onChange={e => set({limit: e.target.value})} inputMode="decimal" placeholder={suggestText || 'e.g. 20'} autoFocus /><i>{symbol}</i></span>
       <small>{suggestText ? <>The selected services cost {suggestText} {symbol} in total. <button type="button" className="link" onClick={() => set({limit: suggestText})}>Use {suggestText} {symbol}</button>. </> : ''}Shared across every service above. Whatever is not used stays in your budget.</small></label>
     <div className="two">

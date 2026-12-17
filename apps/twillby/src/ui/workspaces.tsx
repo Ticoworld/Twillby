@@ -14,7 +14,7 @@ import {Benefits} from './incentives.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
 import {ProgrammeTerms} from './programme-terms.js';
-import {priceTerms, releaseRule, sessionRate} from './terms.js';
+import {releaseRule, sessionRate} from './terms.js';
 import {AssetNote, AssetScope, useAssets} from './assets.js';
 import {parseUnits} from '../asset.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
@@ -72,7 +72,7 @@ export function Organizer() {
     {!view ? <div className="col"><Empty spot="community" title="Fund your first campaign"><p>You organize {orgs.length === 1 ? orgs[0].name : 'these sponsors'}, but no campaign exists yet. Connect funding and create one.</p></Empty>{orgs.map(c => <div className="panel" key={c.id}><h2>{c.name}</h2><TreasuryPanel communityId={c.id} run={run} refresh={refresh} /></div>)}</div> : <>
       {tab === 'overview' && <Overview view={view} onGo={t => go('/app/organizer' + (t === 'overview' ? '' : '?tab=' + t))} />}
       {tab === 'outcomes' && <OutcomeReport key={view.programme.id} view={view} />}
-      {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><details className="more"><summary>Give one customer access to one service</summary><Access key={view.programme.id} view={view} /></details></div>}
+      {tab === 'customers' && <div className="col" style={{gap: 24}}><Recipients key={view.programme.id} view={view} /><Access key={view.programme.id} view={view} /></div>}
       {tab === 'experts' && <OrgOffers view={view} />}
       {tab === 'product' && <Integration key={view.programme.id} view={view} />}
       {tab === 'benefits' && <Benefits key={view.programme.id} view={view} />}
@@ -166,7 +166,7 @@ function Overview({view, onGo}: {view: ProgrammeView; onGo: (t: OrgTab) => void}
       <Budget key={pid} id={pid} quiet />
       <div className="col" style={{gap: 18}}>
         <FundingPanel communityId={view.community.id} programmeId={pid} assetId={view.programme.settlementAssetId} />
-        <details className="panel more manage"><summary>Manage funding</summary><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></details>
+        <div className="panel manage"><TreasuryPanel communityId={view.community.id} run={run} refresh={refresh} /></div>
       </div>
     </div>
     {act1.value && <details className="more"><summary>How this campaign works</summary><ProgrammeTerms view={view} activation={act1.value} onGo={onGo} /></details>}
@@ -235,7 +235,7 @@ function OrgOffers({view}: {view: ProgrammeView}) {
   const services = (list: typeof view.offers, pending: boolean) => <Table label={pending ? 'Services waiting for approval' : 'Approved services'} head={['Service', 'Expert', 'Price', 'Status']}>
     {list.map(o => <tr key={o.id}>
       <td>{pending ? <b>{o.title}</b> : <a className="rowlink" href={'/app/communities/' + view.community.id + '/programmes/' + view.programme.id + '/services/' + o.id}>{o.title}</a>}<small>{kindInfo[o.kind].label}</small>
-        <details className="sp-terms"><summary>Terms</summary><p>{priceTerms(o, money)} {releaseRule(o)}</p></details></td>
+        <p className="small muted">{releaseRule(o)}</p></td>
       <td data-l="Expert">{o.host}</td>
       <td data-l="Price" className="num">{money(o.rateUnits ?? o.rate_shannons)}{o.kind === 'session' ? ' ' + sessionRate(o.unit_seconds) : ''}</td>
       <td data-l="Status">{pending ? <Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api('/commerce/offers/' + o.id + '/publish', 'POST', {}); await refresh(); })}>Approve and publish</Button>
@@ -362,7 +362,7 @@ function PublishSheet({open, onClose, profiles, views}: {open: boolean; onClose:
       <label className="field">Resource title<input name="title" required minLength={3} maxLength={120} /></label>
       <label className="field">Content (Markdown)<textarea name="markdown" minLength={40} maxLength={48000} required rows={8} /><small>Published content is immutable; publish a new resource for revisions. Customers receive it only once payment is confirmed.</small></label>
       <Button tone="primary" busy={busy}>Save resource content</Button></form>}
-    {asset && !eligible.length && <p className="notice" role="alert"><Icon name="alert" size={20} /><span>None of your payout accounts can receive {asset.symbol} yet, which is what this campaign pays in. Choose a campaign paid in an asset you can receive, or ask the Twillby team to enable {asset.symbol} for your payout account.</span></p>}
+    {asset && !eligible.length && <p className="notice" role="alert"><Icon name="alert" size={20} /><span>This campaign pays in {asset.symbol}. Choose a campaign that pays in a currency your wallet can receive, or ask Twillby to enable {asset.symbol}.</span></p>}
     {!asset && <p className="notice" role="alert"><Icon name="alert" size={20} /><span>This campaign pays in a currency Twillby does not recognise, so a price cannot be set safely.</span></p>}
     {asset && eligible.length > 0 && (kind !== 'resource' || resource) && <form className="form" onSubmit={e => { const v = form(e); const profile = eligible.find(p => p.id === v.profileId); void act(async () => {
       await api('/commerce/offers', 'POST', {programmeId: v.programmeId, profileId: profile.id, hostAccountId: profile.host_account_id, kind, resourceId: resource?.id, title: v.title, brief: v.brief, rate: parseUnits(v.rate, asset!), unitSeconds: Number(v.unitSeconds ?? 30), maxUnits: Number(v.maxUnits ?? 12), reviewSeconds: Number(v.reviewSeconds ?? 1800), authority: v.authority ?? 'requester', requirements: (v.requirements ?? '').split('\n').map(l => l.trim()).filter(Boolean)});
