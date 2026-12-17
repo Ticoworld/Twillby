@@ -78,7 +78,7 @@ export function Integration({view}: {view: ProgrammeView}) {
       const r = await activationApi.createIntegration(pid, {name: name.trim(), spendingLimit: parseUnits(limit.trim(), asset!), returnUrl: returnUrl.trim() || undefined, offers: chosen.map(offerId => ({offerId}))});
       setSecret(r.secret);
       await act1.reload();
-    } catch (e) { setError(explain((e as Error).message) || (e as Error).message); }
+    } catch (e) { setError(explain((e as Error).message)); }
   });
   const revoke = (k: SponsorIntegration) => act(async () => {
     try { await activationApi.revokeIntegration(pid, k.id); await act1.reload(); toast('Key revoked'); }

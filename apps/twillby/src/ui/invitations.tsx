@@ -125,7 +125,7 @@ export function Recipients({view}: {view: ProgrammeView}) {
       const amount = parseUnits(adjAmount.trim(), asset);
       await activationApi.adjust(adj.id, {kind: adj.kind, amount, key: adj.key, ...(adj.kind === 'renew' ? {expiresAt: inDays(adjDays)} : {})});
       setAdj(null); await a.reload(); await refresh(); toast(adj.kind === 'top_up' ? 'Budget added' : 'Funding renewed');
-    } catch (e) { setAdjError(explain((e as Error).message) || (e as Error).message); }
+    } catch (e) { setAdjError(explain((e as Error).message)); }
   });
   // Services approved after a customer joined. Adding one lets the customer use it from the same funding.
   const missing = (al: Activation['allowances'][number]) => view.offers.filter(o => o.state === 'published' && o.host_id !== al.member_id && !al.offers.some(x => x.offer_id === o.id && !x.revoked_at));
