@@ -121,8 +121,8 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
     if (host || kind === 'session' || !unit) return kind === 'review' && isMember && agreement.state === 'authorized' ? {tone: 'warn', icon: 'clock', title: 'Next step.', body: 'Send the material below so the expert can start.'} : null;
     if (kind !== 'review' || !isMember) return null;
     if (agreement.state === 'authorized') return {tone: 'warn', icon: 'clock', title: 'Next step.', body: 'Send the material below so the expert can start.'};
-    if (unit.decision === 'cancel' && unit.state !== 'failed') return {tone: 'warn', icon: 'clock', title: 'Cancellation requested.', body: 'The money stays held while the network checks the payment.'};
-    if (unit.state === 'failed') return {tone: '', icon: 'alert', title: 'Cancelled.', body: 'The funds were released. Nothing was paid to the expert.'};
+    if (unit.decision === 'cancel' && unit.state !== 'failed') return {tone: 'warn', icon: 'clock', title: 'Cancellation requested.', body: 'The money stays held while the payment network checks whether the cancellation went through.'};
+    if (unit.state === 'failed') return {tone: '', icon: 'alert', title: 'Cancelled.', body: 'The hold was released. You weren’t charged for this review.'};
     if (unit.state === 'settled' && agreement.outcome_authority === 'product_verifier' && unit.decision !== 'settle') return {tone: 'warn', icon: 'alert', title: 'Paid before the sponsor’s product confirmed the fix.', body: 'Contact the sponsor about this review.'};
     if (unit.state === 'settled') return {tone: 'good', icon: 'check', title: 'Accepted and paid.', body: 'Tell us below whether it solved your problem.'};
     if (unit.delivery && agreement.outcome_authority === 'product_verifier') return {tone: 'good', icon: 'check', title: 'The review is ready.', body: 'Apply the advice in the sponsor’s product so it can check the result before the deadline.'};
