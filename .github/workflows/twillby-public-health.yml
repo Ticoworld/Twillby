@@ -20,10 +20,12 @@ jobs:
         run: |
           errors=()
           check() {
-            # Read the whole body first: grep -q closing a pipe early makes curl fail under pipefail.
-            if ! body=$(curl -fsS --max-time 12 --retry 2 --retry-delay 3 "$1") || ! grep -qiE "$2" <<<"$body"; then
+            local body
+            body=$(mktemp)
+            if ! curl -fsS --max-time 12 --retry 2 --retry-delay 3 --output "$body" "$1" || ! grep -qiE "$2" "$body"; then
               errors+=("$1")
             fi
+            rm -f -- "$body"
           }
           check https://twillby.getmatterkeep.com/manifest.webmanifest Twillby
           check https://twillby.getmatterkeep.com/api/auth/get-session '^null$'

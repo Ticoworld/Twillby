@@ -14,13 +14,13 @@ const size=process.env.SIZE==='mobile'?{width:390,height:844}:{width:1280,height
 const x=await (await b.newContext({viewport:size,reducedMotion:'reduce'})).newPage();
 const text=async()=>(await x.locator('main,body').first().innerText()).replace(/\n+/g,' / ').slice(0,400);
 let n=0;const shot=async name=>{await x.waitForTimeout(500);await x.screenshot({path:out+tag+'-'+(++n)+'-'+name+'.png',fullPage:true});console.log(name,'->',x.url().replace(ui,''),'|',await text());};
-await x.goto(url);await x.getByRole('heading',{name:/invited to help customers succeed/}).waitFor({timeout:15000});await shot('invite');
+await x.goto(url);await x.getByRole('heading',{name:/Get paid to help their customers/}).waitFor({timeout:15000});await shot('invite');
 await x.getByRole('button',{name:'Accept invitation'}).click();
 await x.getByLabel('Your name').fill('Maya Okafor');await x.getByLabel('Email').fill('maya-'+tag+'-'+Date.now()+'@test.invalid');await x.getByLabel('Password').fill(seed.password);
 await x.locator('form').getByRole('button',{name:'Create account',exact:true}).click();
 await x.getByRole('button',{name:'Accept invitation'}).first().waitFor({timeout:20000});await x.getByRole('button',{name:'Accept invitation'}).first().click();
-await x.getByRole('link',{name:'Set up my expert profile'}).waitFor({timeout:15000});await shot('joined');
-await x.getByRole('link',{name:'Set up my expert profile'}).click();await x.waitForTimeout(1500);await shot('profile-setup');
+await x.getByRole('link',{name:'Start step 1'}).waitFor({timeout:15000});await shot('joined');
+await x.getByRole('link',{name:'Start step 1'}).click();await x.waitForTimeout(1500);await shot('profile-setup');
 console.log('buttons:',(await x.getByRole('button').allInnerTexts()).join(' | '));
 console.log('fields:',(await x.locator('input,textarea,select').evaluateAll(e=>e.map(i=>(i.labels?.[0]?.innerText||i.getAttribute('aria-label')||i.name||i.type)))).join(' | '));
 await x.getByText('Add payout account',{exact:true}).first().click();await x.waitForTimeout(1200);await shot('payout-form');
