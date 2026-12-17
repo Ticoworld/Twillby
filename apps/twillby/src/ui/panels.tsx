@@ -177,7 +177,7 @@ export function TreasuryPanel({communityId, run, refresh, compact}: {communityId
   const {get} = useAssets(), treasuryAsset = useTreasuryAssetId();
   const [tid, setTid] = useState(''), [routeId, setRouteId] = useState('');
   const chosen = treasuries.find(x => x.treasury_id === tid) ?? treasuries[0], chosenAsset = get(treasuryAsset(chosen));
-  const symOf = (id?: string) => get(id)?.symbol ?? 'an unknown asset';
+  const symOf = (id?: string) => get(id)?.symbol ?? 'an unknown currency';
   const form = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
   return <div className="col">
     <details className="more" open={compact ? undefined : !treasuries.length && !t.loading}><summary>{treasuries.length ? 'Funding account connected' : compact ? 'Connect a funding account' : 'Connect a funding account'}</summary>
@@ -200,7 +200,7 @@ export function TreasuryPanel({communityId, run, refresh, compact}: {communityId
       })()}
       {treasuries.map(x => <details key={x.treasury_id} style={{marginTop: 10}}><summary className="small">Custody details</summary><p className="small muted">{x.custody_description}. Campaigns funded from it are paid in {symOf(treasuryAsset(x))}.</p><code>{x.node_public_key}</code></details>)}
     </details>
-    {treasuries.length > 0 && <details className="more"><summary>New funded programme</summary>
+    {treasuries.length > 0 && <details className="more"><summary>New funded campaign</summary>
       <form className="form" onSubmit={e => { const d = form(e); void act(async () => { await api('/communities/' + communityId + '/programmes', 'POST', {...d, assetId: chosenAsset?.id, allocation: parseUnits(d.allocation, chosenAsset!)}); await refresh(); }); }}>
         <label className="field">Treasury<select name="treasuryId" value={chosen?.treasury_id} onChange={e => setTid(e.target.value)}>{treasuries.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description} · {symOf(treasuryAsset(x))}</option>)}</select></label>
         <label className="field">Programme name<input name="name" required /></label>

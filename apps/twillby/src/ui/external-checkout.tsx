@@ -47,7 +47,7 @@ export function ExternalCheckout({view, offer, member, rememberPlanner}: {view: 
   </div></div>;
 }
 
-const STEPS = ['Approved', 'Payment pending', 'Settled', 'Access granted'] as const;
+const STEPS = ['Approved', 'Payment pending', 'Paid', 'Access granted'] as const;
 /** Progress for a purchase that began in another app. Driven only by the agreement state read back from the server. */
 export function ExternalProgress({agreement, error, onRetry, onCheck}: {agreement: any; error: boolean; onRetry: () => void; onCheck: () => void}) {
   const settled = agreement.units?.some((u: any) => u.state === 'settled');

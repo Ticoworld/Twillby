@@ -74,7 +74,7 @@ function Source({t, r}: {t: Treasury; r: Reading}) {
     <div className="row wrap" style={{gap: 8, alignItems: 'center'}}>
       <b>{r.kind === 'dedicated' ? 'Your own funded account' : r.kind === 'unavailable' ? 'Dedicated funding' : 'Twillby testnet funding'}</b>
       <span className={'tag ' + (r.kind === 'dedicated' || r.kind === 'unavailable' ? 'violet' : 'sun')}>{r.kind === 'dedicated' || r.kind === 'unavailable' ? 'Dedicated' : 'Shared'}</span>
-      <span className="tag faint">Paid in {asset?.symbol ?? 'an unknown asset'}</span>
+      <span className="tag faint">Paid in {asset?.symbol ?? 'an unknown currency'}</span>
     </div>
     {!asset && <AssetNote asset={undefined} />}
     {asset && id !== CKB_ID && <AssetNote asset={asset} />}

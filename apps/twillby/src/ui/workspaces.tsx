@@ -14,7 +14,7 @@ import {Benefits} from './incentives.js';
 import {ExpertDesk} from './expert-desk.js';
 import {OutcomeReport} from './outcome-report.js';
 import {ProgrammeTerms} from './programme-terms.js';
-import {priceTerms, releaseRule} from './terms.js';
+import {priceTerms, releaseRule, sessionRate} from './terms.js';
 import {AssetNote, AssetScope, useAssets} from './assets.js';
 import {parseUnits} from '../asset.js';
 import {Budget, ProviderEnroll, TreasuryPanel} from './panels.js';
@@ -28,7 +28,7 @@ function ProgrammePicker({views, value, onChange}: {views: ProgrammeView[]; valu
 }
 
 /* ───────── Organizer ───────── */
-export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Outcomes', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['benefits', 'Benefits', 'refresh'], ['rewards', 'Tasks', 'gift']] as const;
+export const ORG_NAV = [['overview', 'Overview', 'store'], ['outcomes', 'Results', 'shield'], ['customers', 'Customers', 'people'], ['experts', 'Experts', 'live'], ['product', 'Product', 'bolt'], ['benefits', 'Benefits', 'refresh'], ['rewards', 'Tasks', 'gift']] as const;
 export type OrgTab = (typeof ORG_NAV)[number][0];
 export const orgTab = (search: string): OrgTab => { const t = new URLSearchParams(search).get('tab'); return ORG_NAV.some(([k]) => k === t) ? t as OrgTab : 'overview'; };
 
@@ -96,7 +96,7 @@ function Headline({pid, published}: {pid: string; published: boolean}) {
   return <section className="metrics" aria-label="Campaign at a glance">
     <Metric tone="good" label={verified || !m ? 'Verified results' : 'Goals reached'} value={reached} na={!m} sub={m ? (verified ? 'confirmed by your product' : 'confirmed by you') : undefined} info="Customers who reached your goal. Only your product’s confirmation counts as verified." />
     <Metric label="Available budget" value={free != null ? money(String(free)) : v ? money(v.allocation) : '—'} na={!v} sub={v ? 'of ' + money(v.allocation) : undefined} info="Budget not yet promised to any customer. Safe to put into new invitations." />
-    <Metric label="Spent on help" value={m ? money(m.programme_spent_shannons) : v ? money(v.spent) : '—'} na={!m && !v} sub={v && BigInt(v.reserved) > 0n ? money(v.reserved) + ' reserved' : 'paid to experts'} />
+    <Metric label="Spent on help" value={m ? money(m.programme_spent_shannons) : v ? money(v.spent) : '—'} na={!m && !v} sub={v && BigInt(v.reserved) > 0n ? money(v.reserved) + ' held' : 'paid to experts'} />
     <Metric label="Customers" value={act ? customers : '—'} na={!act} sub={act ? (waiting ? waiting + (waiting === 1 ? ' invitation waiting' : ' invitations waiting') : customers ? 'with sponsored help' : 'none invited yet') : undefined} />
   </section>;
 }
@@ -184,7 +184,7 @@ function Access({view}: {view: ProgrammeView}) {
   return <div className="cockpit">
     <div className="panel"><h2>Who can use what</h2><p className="small muted" style={{marginBottom: 6}}>A limit is permission to use a service, not cash. Removing it stops new charges; payments already under way finish first.</p>
       {grants.loading ? <Skeletons rows={2} h={60} /> : !(grants.value ?? []).length ? <Empty spot="activity" title="No one yet"><p>Give a customer a limit for an approved service and it appears here.</p></Empty> :
-        <div className="list">{grants.value!.map(g => { const gone = g.revoked_at || new Date(g.expires_at).getTime() <= Date.now(); return <div className="item" key={g.id} style={{flexWrap: 'wrap'}}><span className="dot sun"><Icon name="shield" size={20} /></span><span className="grow"><b>{g.title} · {g.display_name}</b><small>{money(g.spending_limit)} limit · {money(g.reserved)} reserved · {money(g.spent)} spent · {g.revoked_at ? 'Revoked' : gone ? 'Expired' : 'Expires ' + new Date(g.expires_at).toLocaleString()}</small></span>
+        <div className="list">{grants.value!.map(g => { const gone = g.revoked_at || new Date(g.expires_at).getTime() <= Date.now(); return <div className="item" key={g.id} style={{flexWrap: 'wrap'}}><span className="dot sun"><Icon name="shield" size={20} /></span><span className="grow"><b>{g.title} · {g.display_name}</b><small>{money(g.spending_limit)} limit · {money(g.reserved)} held · {money(g.spent)} spent · {g.revoked_at ? 'Revoked' : gone ? 'Expired' : 'Expires ' + new Date(g.expires_at).toLocaleString()}</small></span>
           {!g.revoked_at && <Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/commerce/sponsorships/' + g.id + '/revoke', 'POST', {}); await grants.reload(); await refresh(); })}>Revoke</Button>}</div>; })}</div>}</div>
     <form className="panel form" onSubmit={e => { const v = form(e); void act(async () => { await api('/commerce/offers/' + v.offer + '/sponsorships', 'POST', {memberId: v.member, limit: parseUnits(v.limit, money.asset!), expiresAt: new Date(Date.now() + 86400000).toISOString()}); await grants.reload(); toast('Access granted for 24 hours.'); }); }}>
       <h2>Give access</h2>
@@ -237,7 +237,7 @@ function OrgOffers({view}: {view: ProgrammeView}) {
       <td>{pending ? <b>{o.title}</b> : <a className="rowlink" href={'/app/communities/' + view.community.id + '/programmes/' + view.programme.id + '/services/' + o.id}>{o.title}</a>}<small>{kindInfo[o.kind].label}</small>
         <details className="sp-terms"><summary>Terms</summary><p>{priceTerms(o, money)} {releaseRule(o)}</p></details></td>
       <td data-l="Expert">{o.host}</td>
-      <td data-l="Price" className="num">{money(o.rateUnits ?? o.rate_shannons)}{o.kind === 'session' ? ' / ' + o.unit_seconds + ' s' : ''}</td>
+      <td data-l="Price" className="num">{money(o.rateUnits ?? o.rate_shannons)}{o.kind === 'session' ? ' ' + sessionRate(o.unit_seconds) : ''}</td>
       <td data-l="Status">{pending ? <Button tone="primary" small busy={busy} onClick={() => void act(async () => { await api('/commerce/offers/' + o.id + '/publish', 'POST', {}); await refresh(); })}>Approve and publish</Button>
         : <Status tone={o.available === false ? 'bad' : 'good'}>{o.available === false ? 'Unavailable' : 'Live'}</Status>}</td></tr>)}
   </Table>;
@@ -266,7 +266,7 @@ function Rewards({view}: {view: ProgrammeView}) {
         <div className="row wrap between"><div><Status tone={t.state === 'published' ? 'good' : t.state === 'draft' ? 'wait' : 'off'}>{t.state === 'published' ? 'Open' : t.state === 'draft' ? 'Draft' : 'Closed'}</Status> <span className="small faint">{t.approved_awards}/{t.max_awards} awards · {t.submission_count} submissions</span><h3 style={{marginTop: 6}}>{t.title}</h3></div><span className="num" style={{fontSize: '1.2rem'}}>{money(t.reward_each)}</span></div>
         <p className="muted small" style={{margin: '6px 0 12px'}}>{t.description}</p>
         <div className="row wrap">
-          {t.state === 'draft' && <Button tone="primary" small disabled={!ready} busy={busy} onClick={() => void act(async () => { await api('/tasks/' + t.id + '/publish', 'POST', {}); await refresh(); })}>{ready ? 'Publish and reserve budget' : 'Publish the campaign first'}</Button>}
+          {t.state === 'draft' && <Button tone="primary" small disabled={!ready} busy={busy} onClick={() => void act(async () => { await api('/tasks/' + t.id + '/publish', 'POST', {}); await refresh(); })}>{ready ? 'Publish and set aside funds' : 'Publish the campaign first'}</Button>}
           {t.state === 'published' && <><Button tone="soft" small onClick={() => setReviewing(t.id)}>Review submissions</Button><Button tone="line" small busy={busy} onClick={() => void act(async () => { await api('/tasks/' + t.id + '/close', 'POST', {}); await refresh(); })}>Close task</Button></>}
         </div></div>)}
     </div>
@@ -326,7 +326,7 @@ const approved = (p: {assets?: ProfileAssets}) => p.assets ?? [{settlementAssetI
 function Readiness({profiles}: {profiles: {id: string; name: string; assets?: ProfileAssets}[]}) {
   const {list} = useAssets();
   if (list.length < 2 || !profiles.length) return null;
-  return <ul className="olist" aria-label="Receiving by asset" style={{marginTop: 8}}>{profiles.flatMap(p => list.map(a => {
+  return <ul className="olist" aria-label="Receiving by currency" style={{marginTop: 8}}>{profiles.flatMap(p => list.map(a => {
     const entry = approved(p).find(x => x.settlementAssetId === a.id);
     const [label, tone] = !entry ? ['Not enabled', 'wait'] : entry.state === 'reachable' ? ['Ready to receive', 'on'] : ['Approved, not reachable now', 'wait'];
     return <li key={p.id + a.id}><span className="grow"><b>{a.symbol}</b><small className="muted" style={{display: 'block'}}>{profiles.length > 1 ? p.name + ' · ' : ''}{a.testnet && a.kind !== 'native' ? 'Test currency, no real-world value' : a.name}{!entry ? '. Ask the Twillby team to set up receiving it for this wallet.' : entry.state === 'unavailable' ? '. Twillby cannot reach the payment route for it right now; services in it show as unavailable until it can.' : ''}</small></span><span className={'status ' + tone}>{label}</span></li>;

@@ -137,7 +137,7 @@ function Journey({onClose}: {onClose: () => void}) {
             {!asset && <AssetNote asset={undefined} />}
             {per > budget && budget > 0n && <p className="notice bad" role="alert">The amount per customer is more than the whole budget.</p>}
             {per > 0n && budget >= per && <p className="fits"><b>{fits}</b> {fits === 1 ? 'customer' : 'customers'} can be fully covered.</p>}
-            {tre.length > 1 && <label className="field">Paid from<select value={treasuryId} onChange={e => setTreasuryId(e.target.value)}>{tre.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description} · {get(treasuryAsset(x))?.symbol ?? 'unknown asset'}</option>)}</select></label>}
+            {tre.length > 1 && <label className="field">Paid from<select value={treasuryId} onChange={e => setTreasuryId(e.target.value)}>{tre.map(x => <option key={x.treasury_id} value={x.treasury_id}>{x.custody_description} · {get(treasuryAsset(x))?.symbol ?? 'unknown currency'}</option>)}</select></label>}
           </>}
         </section>}
 
