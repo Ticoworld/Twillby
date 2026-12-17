@@ -192,7 +192,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
         <Reveal className="lp-proof-l"><h2 id="lp-proof">A finished session isn&apos;t a fixed customer.</h2><Layers /></Reveal>
         <Reveal d={1} className="lp-proof-r">
           <figure className="oc" aria-label="Sample case record">
-            <figcaption><span>One customer helped</span><em>Sample</em></figcaption>
+            <figcaption><span>One customer helped</span><em>Sample</em></figcaption><span className="oc-stamp" aria-hidden="true">Verified</span>
             <div className="oc-big"><b>0.03</b><span>CKB spent</span></div>
             <dl className="oc-case">
               <div><dt>Problem</dt><dd>Stock sync overwrites newer inventory</dd></div>

@@ -20,7 +20,10 @@ const S = '/sponsored';
 
 type Allowance = {offers?: {offer_id: string; spending_limit: string; spent: string; reserved: string}[]; id: string; remaining: string; expires_at: string; spending_limit: string; spent: string; reserved: string; revoked_at: string | null};
 type Case = {activeAgreement?: {id: string} | null; settlementAssetId?: string; caseId: string; programmeId: string; sponsorName: string; programmeName: string; returnUrl: string | null; expiresAt: string; blocker: Blocker; allowance: Allowance; offers: Offer[]; verifiedAt: string | null; maxFeeShannons?: string; maxFeeUnits?: string; incentive?: {name: string; activity: string; label?: string; progress: number; threshold: number; redeemBy: string} | null};
-type Gate = 'loading' | 'ready' | 'ended' | 'link' | 'unavailable';
+type Gate = 'loading' | 'ready' | 'ended' | 'none' | 'link' | 'unavailable';
+/** A visitor who never opened sponsored help in this browser has no session to end; tell them where help starts instead. */
+const SEEN = 'twillby:sponsored:seen';
+const hadSession = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return true; } };
 
 /** A benefit case is a sponsored case opened after a customer completed the sponsor's qualifying activity. The server names it in `incentive`; until it does, the fixed wording of the issue identifies it. */
 const REWARD_ISSUE = 'Redeem the sponsored benefit earned for ';
@@ -38,7 +41,7 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
   const [c, setC] = useState<Case | null>(null);
   const [notice, setNotice] = useState('');
   const [stale, setStale] = useState(false);
-  const acceptCase = useCallback((next: Case) => { try { sessionStorage.setItem('twillby:sponsored:benefit', rewardOf(next) ? (next.sponsorName || '1') : ''); } catch { /* private mode */ } setC(next); setStale(false); return next; }, []);
+  const acceptCase = useCallback((next: Case) => { try { localStorage.setItem(SEEN, '1'); } catch { /* private mode */ } try { sessionStorage.setItem('twillby:sponsored:benefit', rewardOf(next) ? (next.sponsorName || '1') : ''); } catch { /* private mode */ } setC(next); setStale(false); return next; }, []);
   const load = useCallback(async () => {
     try { return acceptCase(await api<Case>(S + '/case')); }
     catch (error) {
@@ -56,7 +59,7 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
       next => history.replaceState({...history.state, sponsoredLinkAttempt: next}, ''));
     if (code && (result.gate === 'ready' || result.gate === 'link')) history.replaceState(null, '', location.pathname + location.search);
     if (result.gate === 'ready') acceptCase(result.value);
-    setGate(result.gate);
+    setGate(result.gate === 'ended' && !code && !hadSession() ? 'none' : result.gate);
   }, [acceptCase]);
   useEffect(() => { void open(); }, [open]);
   const run = useCallback(async (fn: () => Promise<unknown>) => { setNotice(''); try { await fn(); } catch (e) { const s = (e as {status?: number}).status; if (s === 401) setGate('ended'); else setNotice(explain((e as Error).message, 'We couldn’t confirm what happened. Check this page before trying again.')); } }, []);
@@ -70,6 +73,7 @@ export default function Sponsored({fixture, tour}: {fixture?: string; tour?: boo
       {gate === 'loading' && <div className="sp-card" role="status" aria-busy="true"><h1>Opening your help</h1><div className="skel" style={{height: 120}} /></div>}
       {gate === 'unavailable' && <div className="sp-card" role="alert"><h1>We couldn’t open your help</h1><p>Try again. If it still won’t open, return to the product you came from and ask for a fresh link.</p><Button tone="primary" onClick={() => void open()}>Retry</Button></div>}
       {gate === 'ready' && stale && <div className="notice warn" role="status"><span>We couldn’t refresh your help. The details below may be out of date.</span><Button tone="soft" onClick={() => void load().catch(() => {})}>Retry</Button></div>}
+      {gate === 'none' && <Ended title="Start from the business that sponsors you" body="Sponsored help opens from a business’s own product, for example the Relay demo. Open help there first, then come back here. Nothing was charged." />}
       {gate === 'link' && <Ended title="This link has been used or has expired" body="Each link works once. Go back to the product you came from and ask for help again." />}
       {gate === 'ended' && benefitSponsor() ? <Ended title="This benefit has ended" body={'The time to use it is over, so nothing more can be started. Anything you already used stays with you. Go back to ' + (benefitSponsor() === '1' ? 'the product you came from' : benefitSponsor()) + ' to see what is available now.'} /> : gate === 'ended' && <Ended title="Your help session has ended" body="Sessions last at most eight hours. Go back to the product you came from and open help again. Your task and anything already delivered will be waiting." />}
       {gate === 'ready' && c && !assetsLoaded && <div className="sp-card" role="status" aria-label="Opening your help"><div className="skel" style={{height: 120}} /></div>}

@@ -450,3 +450,21 @@
 @media (max-width:900px){.lp-flow .lp-step .lp-ui{height:auto}}
 @media (max-width:900px){.lp-steps.lp-flow{grid-template-columns:1fr;gap:28px}.lp-flow .lp-step p{max-width:none}.lp-hero.lp-hero-photo{gap:170px}}
 @media (max-width:900px){.lp-hero-photo>.lp-hero-bg{top:auto;height:66%;object-position:40% 25%}.lp-hero-photo::after{background:linear-gradient(180deg,#0d0d14 0%,#0d0d14 34%,rgba(13,13,20,.35) 52%,rgba(13,13,20,0) 66%,rgba(13,13,20,.55))}}
+
+/* Big outlined numbers tucked behind each step card */
+.lp-flow{counter-reset:flow}
+.lp-flow .lp-step{counter-increment:flow;position:relative;padding-top:clamp(64px,7vw,96px)}
+.lp-flow .lp-step::before{content:counter(flow);position:absolute;top:0;left:-4px;z-index:0;font:800 clamp(130px,14vw,190px)/.8 var(--display);letter-spacing:-.06em;color:transparent;-webkit-text-stroke:1.5px color-mix(in srgb,var(--violet) 45%,var(--line-2));background:linear-gradient(180deg,color-mix(in srgb,var(--violet) 22%,transparent),transparent 62%);-webkit-background-clip:text;background-clip:text;pointer-events:none}
+.lp-flow .lp-step:nth-child(3)::before{-webkit-text-stroke-color:color-mix(in srgb,#1f9d6b 55%,var(--line-2));background-image:linear-gradient(180deg,color-mix(in srgb,#1f9d6b 24%,transparent),transparent 62%)}
+.lp-flow .lp-step .lp-ui{position:relative;z-index:1}
+.lp-flow .lp-sn{display:none}
+.lp-flow .lp-step h3{margin-top:18px}
+/* The finished-session record as a torn receipt with a stamp */
+.lp-proof .oc{position:relative;transform:rotate(-1.4deg);border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:calc(clamp(22px,2.6vw,34px) + 10px);-webkit-mask:radial-gradient(9px at 50% 100%,#0000 98%,#000) 50% 100%/18px 100% repeat-x;mask:radial-gradient(9px at 50% 100%,#0000 98%,#000) 50% 100%/18px 100% repeat-x}
+.oc-stamp{position:absolute;right:clamp(18px,3vw,40px);top:44%;transform:rotate(-12deg);padding:6px 16px;border:2.5px solid #1f9d6b;border-radius:10px;color:#1f9d6b;font:800 1.35rem var(--display);letter-spacing:.02em;opacity:.85;mix-blend-mode:multiply}
+:root[data-theme=dark] .oc-stamp,.dark .oc-stamp{mix-blend-mode:normal;color:#3ccf92;border-color:#3ccf92}
+@media (prefers-color-scheme:dark){.oc-stamp{mix-blend-mode:normal}}
+.lp-proof .lay li:not(.key){opacity:.62}
+.lp-proof .lay li:not(.key) .lay-s{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent)}
+@media (max-width:900px){.lp-proof .oc{transform:none}.oc-stamp{top:38%}}
+.oc-stamp{top:26%}
