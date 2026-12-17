@@ -35,3 +35,18 @@ test('the tour and evidence entry points are served paths on a deployment that a
   for (const p of paths) assert.match(new URL(p, 'https://x.test').pathname, consumerPath, p + ' must be served by the app');
   assert.match('/', /^\/$/);
 });
+
+test('every cited document section exists, so a judge can find it', () => {
+  const cited: {doc: string; section: string}[] = [];
+  (function walk(v: unknown) {
+    if (!v || typeof v !== 'object') return;
+    const o = v as Record<string, unknown>;
+    if (typeof o.doc === 'string' && typeof o.section === 'string') cited.push({doc: o.doc, section: o.section});
+    Object.values(o).forEach(walk);
+  })([PAYMENTS, RECONCILIATIONS, OUTCOMES, MULTIHOP, HUMAN, OPEN_ITEMS]);
+  assert.ok(cited.length > 0);
+  for (const {doc, section} of cited) {
+    const headings = readFileSync(new URL('../../../' + doc, import.meta.url), 'utf8').split('\n').filter(line => line.startsWith('#'));
+    assert.ok(headings.some(line => line.includes(section)), doc + ' has no section ' + section);
+  }
+});

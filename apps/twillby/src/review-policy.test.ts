@@ -6,4 +6,8 @@ test('public RC2 invoice minimum does not extend the human review window',()=>{
  assert.throws(()=>reviewDeadline(now,now+policy.finalTlcMilliseconds,86400));
  assert.throws(()=>commercialInvoicePolicy('mainnet'));
  assert.equal(commercialInvoicePolicy('Fibd').finalTlcMilliseconds,600_000);
+ const long=commercialInvoicePolicy('Fibt',1800);
+ assert.equal(reviewDeadline(now+60_000,now+long.invoiceSeconds*1000,1800).getTime(),now+1_860_000,'thirty minutes survives a slow funding step');
+ assert.ok(long.invoiceSeconds*1000<long.finalTlcMilliseconds,'invoice expires before the hold it protects');
+ assert.throws(()=>reviewDeadline(now,now+long.invoiceSeconds*1000,1801));
 });

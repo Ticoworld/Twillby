@@ -87,9 +87,9 @@ const flows = {
     await p.getByRole('button', {name: 'Create expert link'}).click();
     if (!(await p.getByLabel('Expert invitation link').inputValue()).includes('as=expert')) throw Error('no expert link'); await s('link');
     await p.goto(`${origin}/app/join/${'a'.repeat(43)}?fixture=invite&as=expert`);
-    await p.getByRole('heading', {name: /invited to help customers succeed/}).waitFor(); await s('arrive');
+    await p.getByRole('heading', {name: /Get paid to help their customers/}).waitFor(); await s('arrive');
     await p.getByRole('button', {name: 'Accept invitation'}).click();
-    await p.getByRole('link', {name: 'Set up my expert profile'}).waitFor(); await s('joined');
+    await p.getByRole('link', {name: 'Start step 1'}).waitFor(); await s('joined');
   },
   async 'top-up'(p, s) {
     await p.goto(`${origin}/app/organizer?fixture=organizer`);

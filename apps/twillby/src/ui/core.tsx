@@ -99,6 +99,25 @@ export function AppProvider({member, onSignOut, children}: {member: Member; onSi
     const t = setInterval(() => { if (!document.hidden) void consumerData().then(setData).catch(() => {}); }, 4000);
     return () => clearInterval(t);
   }, [inflight, outcomesOnly]);
+  // An expert's desk has to notice new requests by itself, including while its tab is in the background.
+  const hosting = data?.programmes.some(v => v.offers.some(o => o.host_id === member.id)) ?? false;
+  useEffect(() => {
+    if (!hosting || outcomesOnly) return;
+    const t = setInterval(() => void consumerData().then(setData).catch(() => {}), 5000);
+    return () => clearInterval(t);
+  }, [hosting, outcomesOnly]);
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const waiting = data.programmes.flatMap(v => v.activity.filter(a => a.host_id === member.id && a.state === 'authorized'));
+    const fresh = seen.current ? waiting.filter(a => !seen.current!.has(a.id)) : [];
+    seen.current = new Set([...(seen.current ?? []), ...waiting.map(a => a.id)]);
+    document.title = waiting.length ? '(' + waiting.length + ') Customer waiting · Twillby' : 'Twillby: get your stuck customers moving';
+    for (const a of fresh) {
+      toast('A customer is waiting: ' + a.title);
+      try { if (Notification.permission === 'granted') new Notification('A customer is waiting', {body: a.title, tag: a.id}); } catch { /* this browser only shows the in-page alert */ }
+    }
+  }, [data, member.id, toast]);
   useEffect(() => { const f = () => { if (!document.hidden) void refresh(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [refresh]);
 
   const value: Ctx = {member, data, error, loading, path, search, go, refresh, run, toast, signOut, views, mine, live};

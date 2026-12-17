@@ -149,10 +149,10 @@ export function TaskHero() {
   if (!mine) {
     if (loading) return null;
     const sponsor = data.programmes.find(v => Object.keys(data.activation).includes(v.programme.id) && data.activation[v.programme.id].allowances.length > 0)?.community.name;
-    return <section className="task" aria-label="Start a task"><span className="eyebrow">{sponsor ? 'Covered by ' + sponsor : 'Get started'}</span>
+    return <section className="task" aria-label="Start a task">
       <h2 className="task-title">What do you need to get done?</h2>
-      <p className="task-goal">Describe it in a sentence or two. Then pick the help that fits. {sponsor ? sponsor + ' covers it, so you pay nothing.' : ''}</p>
-      <div className="task-next"><p>Takes under a minute. You can stop at any step.</p><Button tone="primary" onClick={() => { saveDraft(null); setHelp(true); }}>Describe your task</Button></div>
+      {sponsor && <p className="task-goal">{sponsor} covers it. You pay nothing.</p>}
+      <div className="task-next"><Button tone="primary" onClick={() => { saveDraft(null); setHelp(true); }}>Describe your task</Button></div>
       {help && <HelpSheet open onClose={() => setHelp(false)} />}</section>;
   }
   const {blocker: b, programmeId} = mine;
@@ -166,16 +166,15 @@ export function TaskHero() {
     : t.phase === 'working' ? {label: t.active!.kind === 'session' ? 'Rejoin your session' : 'See progress', go: () => go(receiptPath(view, t.active!.id)), line: t.active!.title + (t.active!.state === 'authorized' ? ' is ready to start.' : ' is in progress.')}
     : t.phase === 'check' ? {label: 'Did this solve it?', go: () => setAnswer(mine), line: (t.delivered!.has_delivery ? 'Your result is ready.' : 'Help finished.') + ' Tell your sponsor whether it worked.'}
     : t.phase === 'done' ? null
-    : {label: failed ? 'Try other help' : 'Get help with this', go: () => { saveDraft({issue: b.issue, ticket: b.ticket_reference ?? '', blockerId: b.id, programmeId}); setHelp(true); }, line: failed ? 'The last attempt did not complete. You were not charged for it.' : 'Pick the help that fits. You can stop at any step.'};
+    : {label: failed ? 'Try other help' : 'Get help with this', go: () => { saveDraft({issue: b.issue, ticket: b.ticket_reference ?? '', blockerId: b.id, programmeId}); setHelp(true); }, line: failed ? 'The last attempt did not complete. You were not charged for it.' : 'Pick the help that fits.'};
   const doneAssists = b.assistance.filter(a => (!ENDED.includes(a.state) || spentOn({assistance: [a]}) > 0n) && !(t.phase === 'done' && a.state === 'authorized'));
   return <section className="task" aria-label="Your task">
-    <div className="task-top"><span className="eyebrow">Your task · supported by {view.community.name}</span>{t.phase === 'done' && <span className="tag mint">Resolved</span>}</div>
+    <div className="task-top"><span className="small muted">{view.community.name} is paying</span>{t.phase === 'done' && <span className="tag mint">Resolved</span>}</div>
     <h2 className="task-title">{issueTitle(b.issue)}</h2>
-    {b.milestone_definition && <p className="task-goal"><b>Goal</b> {b.milestone_definition}</p>}
     <ol className="taskprog" aria-label="Progress">{STEPS.map(([k, label], i) => <li key={k} className={i < at || t.phase === 'done' ? 'done' : i === at ? 'now' : ''} aria-current={i === at && t.phase !== 'done' ? 'step' : undefined}><span className="n">{i < at || t.phase === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>{label}</li>)}</ol>
     {next && <div className="task-next"><p>{next.line}</p><Button tone="primary" onClick={next.go}>{next.label}</Button></div>}
     {t.phase === 'done' && <p className="task-line">Nice work. {resolution(b).sponsor === 'resolved' ? view.community.name + ' confirmed it is resolved.' : 'You reported it resolved · awaiting sponsor confirmation.'} <button className="link" onClick={() => setAnswer(mine)}>See the outcome</button></p>}
-    {doneAssists.length > 0 && <div className="task-help"><span className="eyebrow">Help on this task</span>{doneAssists.map(a => <a key={a.id} href={receiptPath(view, a.id)}><Icon name={kindInfo[a.kind].icon} size={16} /><span className="grow">{a.title}</span><small>{statusText(a.state, a.kind)}{a.has_delivery ? ' · delivered' : ''}</small></a>)}{spent > 0n && <small className="muted">{view.community.name} has paid {fmt(view.programme.settlementAssetId)(String(spent))} so far. You pay nothing.</small>}</div>}
+    {doneAssists.length > 0 && <div className="task-help">{doneAssists.map(a => <a key={a.id} href={receiptPath(view, a.id)}><Icon name={kindInfo[a.kind].icon} size={16} /><span className="grow">{a.title}</span><small>{statusText(a.state, a.kind)}{a.has_delivery ? ' · delivered' : ''}</small></a>)}{spent > 0n && <small className="muted">{view.community.name} has paid {fmt(view.programme.settlementAssetId)(String(spent))} so far. You pay nothing.</small>}</div>}
     {help && <HelpSheet open onClose={() => setHelp(false)} initial="expert" />}
     <ProblemSheet item={answer} answer onClose={() => setAnswer(null)} />
   </section>;

@@ -36,7 +36,7 @@ export function BlockerForm({value, onChange}: {value: Draft; onChange: (b: Draf
 /** The problem as the expert and the customer both read it. */
 export function BlockerCard({issue, ticket, who}: {issue: string; ticket?: string | null; who?: string}) {
   const benefit = benefitIssue(issue, !!who);
-  return <div className="panel brief"><div className="row between wrap"><span className="eyebrow">{benefit?.label ?? who ?? 'Your problem'}</span>{ticket && <span className="tag">{ticket}</span>}</div>
+  return <div className="panel brief">{(benefit?.label || ticket) && <div className="row between wrap"><b>{benefit?.label}</b>{ticket && <span className="tag">{ticket}</span>}</div>}
     <p style={{whiteSpace: 'pre-line', margin: 0}}>{benefit?.text ?? issue}</p></div>;
 }
 

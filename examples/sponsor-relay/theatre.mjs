@@ -153,7 +153,7 @@ export const theatreCss = `
 .th-dot{padding:0;width:30px;height:30px;border-radius:50%;border:0;font-weight:800;font-size:12.5px;cursor:pointer;background:#2b3547;color:#c4ccd9;transition:transform .2s,box-shadow .2s}
 .th-dot.ok{background:#17614a;color:#d8fff0}.th-dot.bad{background:#b52f3c;color:#fff}
 .th-dot.cur{transform:scale(1.18);box-shadow:0 0 0 3px #10151d,0 0 0 5px #e8edf4}
-.th-all{margin-top:10px;color:#9aa6b7}.th-all summary{cursor:pointer;font-weight:600;font-size:14px}
+summary{list-style:none;width:fit-content;text-decoration:underline;text-underline-offset:3px}summary::-webkit-details-marker{display:none}.th-all{margin-top:10px;color:#9aa6b7}.th-all summary{cursor:pointer;font-weight:600;font-size:14px}
 .th-all ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
 .th-all li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.6fr);gap:10px;padding:9px 12px;border-radius:10px;background:#171e29;font-size:13.5px}
 .th-all li.bad em{color:#ff9aa2}.th-all li.ok em{color:#6fe3b6}.th-all em{font-style:normal}
