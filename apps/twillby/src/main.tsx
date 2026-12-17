@@ -1,5 +1,6 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
+import {prefetch} from './api.js';
 import {Mark} from './ui/art.js';
 import './ui/ui.css';
 import './ui/tailwind.css';
@@ -44,6 +45,7 @@ async function start() {
     }
   }
   const scoped = location.pathname.replace(/\/$/, '') === '/app/sponsored';
+  if (!fixture && !scoped && location.pathname.startsWith('/app')) prefetch(['/me', '/consumer-overview', '/operator/access']);
   const {default: Screen} = await (scoped ? loadSponsoredHelp() : loadWorkspace());
   root.render(<ErrorBoundary><Screen fixture={fixture} tour={tour} /></ErrorBoundary>);
 }
