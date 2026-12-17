@@ -13,6 +13,7 @@
     "test:provider": "node --test test/provider.integration.mjs",
     "test:auth:migration": "node --test test/auth-migration.integration.mjs",
     "test:tasks": "node --test test/tasks.integration.mjs",
+    "test:journeys": "node test/browser-journeys.mjs",
     "test:visual": "node test/ui-screenshots.mjs",
     "migrate:test": "tsx src/migrate-test-database.ts",
     "migrate:provider:test": "tsx src/migrate-provider-test-database.ts",
@@ -42,6 +43,7 @@
     "remark-gfm": "4.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",

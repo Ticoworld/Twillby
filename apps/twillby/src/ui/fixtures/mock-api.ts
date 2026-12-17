@@ -26,7 +26,7 @@ export function installFixtures(requested: string) {
   };
   const doc = '# Inventory webhook recovery guide\n\nFix stale and duplicate deliveries in four steps.\n\n1. **Deduplicate** by delivery event ID\n2. **Order** updates by increasing revision per SKU\n3. **Filter** to stock updates only\n4. **Replay** the deliveries and check the totals\n\n| Check | Expected |\n|---|---|\n| Inventory A | 9 |\n| Inventory B | 3 |\n';
   const base = {state: 'published', requirements: [] as string[]};
-  const offers: Json = {
+  const offers: Record<string, Json[]> = {
     [uuid(20)]: [
       {...base, id: uuid(30), title: 'Live debugging session', brief: 'A live working session: share your screen and fix the failing integration together.', host: 'Maya Okafor', host_id: uuid(2), kind: 'session', rate_shannons: '100000', unit_seconds: 30, max_units: 12, review_seconds: 0, outcome_authority: 'requester'},
       {...base, id: uuid(31), title: 'Review of your replay fix', brief: 'Send your handler policy and get a structured review with the likely cause and concrete next steps.', host: 'Maya Okafor', host_id: uuid(2), kind: 'review', rate_shannons: '200000', unit_seconds: 0, max_units: 1, review_seconds: 300, outcome_authority: 'requester', requirements: ['Name the setting that causes the overwrite', 'List the one check to re-run after the fix']},
@@ -301,6 +301,13 @@ export function installFixtures(requested: string) {
     if (p === '/commerce/provider-enrollments' && method === 'POST') { if (body.transportId !== undefined || !body.accountId) return reply({error: 'Verified provider membership required'}, 400); enrolledProvider = true; return reply({id: 'pf9', name: body.name}, 201); }
     if ((m = p.match(/^\/tasks\/([^/]+)\/submissions$/))) return method === 'POST' ? reply({ok: true}) : reply([{id: 'sub1', display_name: 'Chidi', contribution: 'Found 3 keyboard traps in the agenda editor and drafted fixes.', state: 'submitted', reward_state: null}]);
     if ((m = p.match(/^\/commerce\/agreements\/([^/]+)\/planner-return$/))) return failPay || !agreements[m[1]] ? reply({error: 'Return is not available'}, 409) : reply({url: location.origin + '/app?fixture=' + scenario + '&returned=1'});
+    if ((m = p.match(/^\/commerce\/offers\/([^/]+)\/publish$/)) && method === 'POST') {
+      const forCampaign = Object.entries(offers).find(([, entries]) => entries.some(offer => offer.id === m![1]));
+      if (!forCampaign || !organizes(forCampaign[0])) return reply({error: 'Service unavailable'}, 404);
+      const offer = forCampaign[1].find(offer => offer.id === m![1])!;
+      offer.state = 'published';
+      return reply(offer);
+    }
     if (p === '/commerce/agreements' && method === 'POST') {
       const offer = Object.values(offers).flat().find((o: any) => o.id === body.offerId) as Json;
       const prog = Object.keys(offers).find(k => (offers[k] as Json[]).some(o => o.id === offer.id))!;
