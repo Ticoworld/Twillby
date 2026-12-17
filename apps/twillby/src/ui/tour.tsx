@@ -34,7 +34,20 @@ export function TourBar() {
   const [path, setPath] = useState(location.pathname);
   useEffect(() => { const f = () => setPath(location.pathname); window.addEventListener('popstate', f); const t = setInterval(f, 800); return () => { window.removeEventListener('popstate', f); clearInterval(t); }; }, []);
   const scene = (() => { try { return sessionStorage.getItem('twillby:tour'); } catch { return null; } })();
-  useEffect(() => { if (!scene) return; const u = new URL(location.href); if (u.searchParams.get('tour') !== scene) { u.searchParams.set('tour', scene); history.replaceState(history.state, '', u); } }, [path, scene]);
+  useEffect(() => {
+    if (!scene) return;
+    const url = new URL(location.href);
+    const chapter = CHAPTERS[current(url.pathname)];
+    const expectedScene = chapter ? new URL(chapter.path, url.origin).searchParams.get('tour') : scene;
+    if (!expectedScene) return;
+    if (expectedScene !== scene) {
+      url.searchParams.set('tour', expectedScene);
+      location.replace(url.href);
+    } else if (url.searchParams.get('tour') !== scene) {
+      url.searchParams.set('tour', scene);
+      history.replaceState(history.state, '', url);
+    }
+  }, [path, scene]);
   const i = current(path), c = CHAPTERS[i], prev = CHAPTERS[i - 1], next = CHAPTERS[i + 1];
   return <>
     <div className="fixture-bar tour-bar" role="note">Sample tour · made-up data, no real funds · <a href="/?evidence">What is real? See the evidence</a> · <a href="/?exit-tour=1">Exit the tour</a></div>
