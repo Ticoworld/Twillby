@@ -14,6 +14,7 @@ import {issueTitle, useMyBlockers} from './activation.js';
 import {MyProblems, TaskHero} from './problems.js';
 import {ExternalCheckout} from './external-checkout.js';
 import {MyPasses, usePasses} from './passes.js';
+import {StopOffering} from './stop-offering.js';
 
 /* ───────── shared: join / create ───────── */
 export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -200,7 +201,13 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const own = offer.host_id === member.id;
   const external = /^[A-Za-z0-9_-]{43}$/.test(new URLSearchParams(location.search).get('planner') ?? '');
   const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
-  if (own) return <div className="page narrow"><h1>{offer.title}</h1><p>This is your service.</p><a className="btn primary" href="/app/provider">Go to Expert desk</a></div>;
+  if (own) return <div className="page narrow">
+    <h1>{offer.title}</h1><p>This is your service.</p>
+    <div className="row wrap" style={{marginTop: 12}}>
+      <a className="btn primary" href="/app/provider">Go to Expert desk</a>
+      {offer.state === 'published' && <StopOffering offer={offer} onStopped={() => go('/app/provider')} />}
+    </div>
+  </div>;
   if (external && !existing) return <ExternalCheckout {...{view, offer, member, rememberPlanner}} />;
   return <div className="page">
     <Crumbs items={[['Find help', '/app/explore'], [offer.title]]} />
