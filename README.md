@@ -49,6 +49,26 @@ For the simulated checkout, apply the application migrations to its disposable d
 
 See the [acceptance results](docs/operations/TW-WO-026-AUDIT.md) for isolated PostgreSQL commands, historical native receipts and remaining qualification work.
 
+## Architecture
+
+React presents the customer, expert and business journeys. The Express API uses Better Auth for member sessions and separate scoped credentials for connections from sponsor products such as Relay. PostgreSQL stores campaigns, cases, payment authorizations and their history. LiveKit carries live media and supplies attendance evidence for session metering.
+
+For sponsor-paid services, the commerce engine checks the service, sponsor and customer limits before reserving funds. The pg-boss worker prepares the expert’s invoice, checks that it matches the authorization and sends through the admitted Fiber treasury. It reconciles the treasury’s status against the expert’s invoice and delivery. If the send result is uncertain, the worker observes the original payment hash and retains the reservation while unresolved. It never dispatches a replacement for that uncertain payment.
+
+A dropped session can rejoin within the 90-second grace period after its consent lease expires. Disconnected time does not qualify for payment. Stopping or exhausting the cap prevents new commitments. After committed amounts reach a final state, the remaining reservation returns to the available sponsor budget. In a product-verified review, the sponsor’s verifier can authorize release of the original hold after delivery and a passing check within the review window. [Review contract](docs/architecture/PRODUCT_VERIFIED_REVIEW.md)
+
+### Test map
+
+| Suite | What it checks |
+| --- | --- |
+| `npm run build` and `npm test` | Production bundle and TypeScript, plus unit tests for payment and authorization helpers, UI decisions and reports |
+| [Commerce](apps/twillby/test/commerce.integration.mjs) | Spending caps, 90-second rejoin, failed or cancelled reviews, reservation release and reconciliation without a second send |
+| [Customer activation](apps/twillby/test/customer-activation.integration.mjs) | Single-use invitations, scoped sponsor handoffs, role boundaries, expiry and exactly-once reconciliation |
+| [Sponsored sessions](apps/twillby/test/sponsored-session.integration.mjs) and [external journey](apps/twillby/test/sponsored-journey.integration.mjs) | Scoped customer sessions, concurrent reservations and the external Inspector checkout across origins |
+| [Simulated checkout](apps/twillby/test/e2e-simulated.integration.mjs) | Delivery and accounting across separate disposable app and provider databases using a simulated payment transport |
+| [Relay HTTP tests](examples/sponsor-relay/server.test.mjs) | Relay’s replay checks, sponsor handoff and repair status without a live payment |
+| [Hosted qualification evidence](https://twillby.getmatterkeep.com/?evidence) | Dated Pudge observations and receipts, including the scope of each run |
+
 ## Repository map
 
 | Path | Responsibility |
