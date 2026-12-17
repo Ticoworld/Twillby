@@ -41,10 +41,28 @@ const screens = [
   ['business', 'customers', '/app/organizer?fixture=organizer&tab=customers', 'Relay'],
   ['business', 'results', '/app/organizer?fixture=organizer&tab=outcomes', 'Relay'],
   ['expert', 'desk', '/app/provider?fixture=provider', 'Expert desk'],
+  ['expert', 'default-workspace', '/app?fixture=provider', 'Expert desk', async page => {
+    await page.waitForURL('**/app/provider');
+  }],
+  ['business', 'invite-expert', '/app/organizer?fixture=organizer&tab=experts', 'Relay', async page => {
+    await page.getByRole('button', {name: 'Create expert link'}).click();
+    const link = await page.getByRole('textbox', {name: 'Expert invitation link'}).inputValue();
+    assert.match(new URL(link).pathname, /^\/app\/join\/[A-Za-z0-9_-]+$/);
+    assert.equal(new URL(link).searchParams.get('as'), 'expert');
+  }],
   ['customer', 'choose-help', sponsored(), 'Stock sync overwrites newer inventory'],
   ['customer', 'guide', service(32) + '?fixture=member', 'Inventory webhook recovery guide'],
   ['customer', 'review', service(31) + '?fixture=member', 'Review of your replay fix'],
   ['customer', 'session', service(30) + '?fixture=member', 'Live debugging session'],
+  ['customer', 'session-setup', service(30) + '?fixture=member', 'Live debugging session', async page => {
+    await page.getByRole('button', {name: 'Join session', exact: true}).filter({visible: true}).first().click();
+    await page.getByRole('dialog').getByText('Same problem as before?').waitFor();
+    const choice = page.getByRole('dialog').getByRole('radiogroup', {name: 'Problem'});
+    assert.notEqual(await choice.getByRole('radio', {checked:true}).getAttribute('aria-label'), 'Something new');
+    assert.equal(await choice.getByRole('radio', {name: 'Something new'}).isChecked(), false);
+    await page.getByRole('dialog').getByRole('button', {name:'Continue',exact:true}).click();
+    assert.equal(await page.getByRole('dialog').getByRole('button', {name:'Lengthen session'}).isDisabled(), true);
+  }],
   ['customer', 'expired-link', sponsored('&state=link#handoff=fixture'), 'This link has been used or has expired'],
   ['customer', 'budget-too-low', sponsored('&state=funds'), 'Stock sync overwrites newer inventory'],
   ['benefits', 'passes', '/app/benefits?fixture=member', 'Your passes'],
