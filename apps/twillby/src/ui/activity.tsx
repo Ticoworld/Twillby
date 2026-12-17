@@ -24,6 +24,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   const {run, refresh, data} = useApp();
   const role = view.community.role, programmeId = view.programme.id, memberId = member.id;
   const money = useAssetMoney(view.programme.settlementAssetId);
+  const [dropped, setDropped] = useState(false);
   const [agreement, setAgreement] = useState<any>(null), [media, setMedia] = useState<any>(null), [notes, setNotes] = useState(''), [loadError, setLoadError] = useState(false);
   const [plannerError, setPlannerError] = useState(false), [roomError, setRoomError] = useState(false);
   const [busy, act] = useAction(run);
@@ -103,7 +104,7 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
   const paid = (agreement.units ?? []).filter((u: any) => u.state === 'settled').length;
 
   const join = async () => {
-    stopped.current = false;
+    stopped.current = false; setDropped(false);
     if (isMember) { await api('/commerce/agreements/' + id + '/start', 'POST', await ownerServiceConsent(agreement)); consenting.current = true; sessionStorage.setItem('twillby:commerce-consent:' + id, 'yes'); }
     setRoomError(false);
     try { const token = await api('/commerce/agreements/' + id + '/media-token', 'POST', {}); if (!stopped.current) setMedia(token); }
@@ -161,10 +162,11 @@ export function ActivityPage({view, id, member, stopOnLeave}: {view: ProgrammeVi
             {agreement.state === 'stopping' ? <span className="checking" role="status"><i />Confirming payments. Nothing new is charged.</span> : <Button tone="primary" busy={busy} onClick={() => void act(join)}>{media ? 'Reconnect audio' : host ? 'Open host room' : agreement.state === 'active' ? 'Rejoin session' : 'Join session'}</Button>}
             {(host || isMember) && agreement.state !== 'stopping' && <Button tone="danger" onClick={() => { stopped.current = true; consenting.current = false; setMedia(null); void run(stop); }}><Icon name="stop" size={18} fill={false} />Stop</Button>}
           </div>
+          {dropped && !media && agreement.state === 'active' && <p className="notice warn" role="status"><Icon name="alert" size={20} /><span><b>You left the call.</b> Press Rejoin session within 90 seconds to continue. Nothing is charged while you are away.</span></p>}
           {roomError && <p className="notice warn" role="alert"><Icon name="alert" size={20} /><span><b>We could not open the video room.</b> Nothing is charged until you and the {host ? 'customer' : 'expert'} are both connected. Try again, or stop the session.</span></p>}
           <p className="small" style={{color: '#cfc6ff'}}>{host ? 'You are paid only for time when you and the customer are both connected.' : 'You are charged only while you and the expert are both connected.'}</p>
         </div>}
-        {media?.url && <div className="lk"><Suspense fallback={<Skeletons rows={1} h={300} />}><Room host={host} url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (isMember && consenting.current && !stopped.current) void run(stop); }} /></Suspense></div>}
+        {media?.url && <div className="lk"><Suspense fallback={<Skeletons rows={1} h={300} />}><Room host={host} url={media.url} token={media.token} onDisconnected={() => { setMedia(null); if (isMember && consenting.current && !stopped.current) setDropped(true); }} /></Suspense></div>}
         {host && kind === 'session' && !terminal && <form className="panel form" onSubmit={e => { e.preventDefault(); void act(async () => { await api('/commerce/agreements/' + id + '/notes', 'POST', {notes}); }); }}>
           <label className="field">Shared notes and next steps<textarea rows={5} value={notes} onChange={e => setNotes(e.target.value)} required /></label><Button tone="soft" busy={busy}>Share notes</Button></form>}
 
