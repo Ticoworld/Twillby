@@ -1,6 +1,6 @@
 # Testing Twillby
 
-The main Twillby site ran build `cb680ea` when this guide was checked on 17 December 2026. The main Relay trial uses CKB on Pudge testnet. Test funds have no monetary value. The older founder walkthrough is a separate environment.
+These steps were checked on the main site on 17 December 2026. The main Relay trial uses CKB on Pudge testnet. Test funds have no monetary value. The older founder walkthrough is a separate environment.
 
 ## Public Relay trial and verified review
 

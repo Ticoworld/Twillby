@@ -7,7 +7,7 @@ Fiber settles the expert's payment on CKB Pudge. For outcome-conditioned reviews
 ## Try the hosted product
 
 - [Twillby and the public sample tour](https://twillby.getmatterkeep.com/)
-- [Public Relay review](https://twillby-relay.getmatterkeep.com/) and [founder Relay](https://twillby-founder-relay.getmatterkeep.com/) with [judge instructions](docs/TESTING_GUIDE.md)
+- [Public Relay review](https://twillby-relay.getmatterkeep.com/) and [founder Relay](https://twillby-founder-relay.getmatterkeep.com/) with the [judge starting path](docs/JUDGE_PATH.md)
 - [Receive-ready browser wallet staging](https://twillby-receive-staging.getmatterkeep.com/)
 - [Pudge qualification evidence](https://twillby.getmatterkeep.com/?evidence) and [downloadable receipts](https://twillby.getmatterkeep.com/assets/qualification-evidence.json)
 
@@ -44,6 +44,8 @@ From the repository root:
 ```powershell
 node --test examples/sponsor-relay/server.test.mjs examples/receive-ready/web.test.mjs examples/receive-ready/verifier.test.mjs
 ```
+
+For the simulated checkout, apply the application migrations to its disposable database and `apps/twillby/sql/provider_001.sql` to the separate disposable provider database. Set `PROVIDER_PGDATABASE` before running `npm run test:e2e`.
 
 See the [acceptance results](docs/operations/TW-WO-026-AUDIT.md) for isolated PostgreSQL commands, historical native receipts and remaining qualification work.
 
