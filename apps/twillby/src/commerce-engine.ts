@@ -183,7 +183,8 @@ export async function consentCommerce(pool:Pool,user:string,id:string,mode:'star
   const scopedSession=await retainSponsoredSession(client,agreement);
   if(scopedSession&&mode==='heartbeat'&&
      (agreement.state!=='active'||+agreement.lease_until<=Date.now()))throw Error('Session needs fresh consent');
-  if(scopedSession&&agreement.state==='active'&&
+  // Anyone who entered a live session can rejoin within the reconnect window after a dropped connection.
+  if((scopedSession||agreement.session_entered_at)&&agreement.state==='active'&&
      Date.now()>=+agreement.lease_until+sponsoredReconnectMs)throw Error('Session authorization has stopped');
   const result=await client.query(`UPDATE commerce_agreements a SET state='active',
    lease_until=clock_timestamp()+interval '5 seconds',
@@ -221,7 +222,8 @@ export async function expireSessionConsent(pool:Pool,id:string){
  return transaction(pool,async client=>{
   const agreement=(await client.query("SELECT * FROM commerce_agreements WHERE id=$1 AND state='active' AND lease_until<=clock_timestamp() FOR UPDATE",[id])).rows[0];
   if(!agreement)return;
-  if(Date.now()<+agreement.lease_until+sponsoredReconnectMs&&await retainSponsoredSession(client,agreement))return;
+  // A dropped connection is not a Stop. Nothing is charged while the lease is lapsed, because a charge needs a live lease and both people connected.
+  if(Date.now()<+agreement.lease_until+sponsoredReconnectMs&&(agreement.session_entered_at||await retainSponsoredSession(client,agreement)))return;
   return stopLocked(client,agreement,'Session disconnected');
  });
 }
