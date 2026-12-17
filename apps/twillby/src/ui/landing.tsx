@@ -5,7 +5,7 @@ import {useAssets} from './assets.js';
 import {Button, Sheet, kindInfo, money, type Member} from './core.js';
 import {CHAPTERS, RELAY} from './tour.js';
 import {invitePreview, type InvitePreview} from './activation.js';
-import {HeroScene, Layers, Reveal, StepArt} from './landing-visuals.js';
+import {Layers, Reveal} from './landing-visuals.js';
 import {ForgotPassword} from './reset.js';
 import roadPhoto from './img/road.webp';
 import businessPhoto from './img/business.webp';
@@ -133,23 +133,26 @@ function Showcase() {
 }
 
 function SiteHero({founder, start}: {founder: boolean; start: (signIn: boolean) => void}) {
-  return <section className="hero lp-hero" aria-labelledby="lp-h1">
-    <P k="weave" c="hero" />
+  return <section className="hero lp-hero lp-hero-photo" aria-labelledby="lp-h1">
+    <img className="lp-hero-bg" src={deskPhoto} alt="" fetchPriority="high" />
     <div className="lp-copy">
       <h1 id="lp-h1">Don&apos;t lose the customer who got <em>stuck.</em></h1>
-      <p className="lede" style={{['--d' as string]: 1}}>Pay an independent expert to get them through. You set the limit, and your product tells you whether they made it.</p>
+      <p className="lede" style={{['--d' as string]: 1}}>Pay an expert to get them unstuck. You set the budget, and your product confirms they made it.</p>
       <div className="row wrap lp-cta" style={{['--d' as string]: 2}}>
         <Button tone="primary" onClick={() => start(false)}>{founder ? 'Create an account to start' : 'Fund customer help'}</Button>
         <a className="btn line" href={RELAY} rel="noreferrer">Try it live</a>
       </div>
-      <p className="small muted" style={{['--d' as string]: 3}}>A real test-network payment, no sign-up. Or take the <a className="link" href={CHAPTERS[0].path}>sample tour</a> of every role.</p>
+      <p className="small muted" style={{['--d' as string]: 3}}>Try it live with a real test payment, no sign-up. Or take the <a className="link" href={CHAPTERS[0].path}>sample tour</a>.</p>
     </div>
-    <HeroScene />
+    <div className="lp-hero-proof" aria-label="Example from the Relay demo">
+      <div className="hp"><span className="hp-ic r">R</span><div><b>Relay sponsors this</b><span>The customer pays 0 CKB</span></div></div>
+      <div className="hp ok"><span className="hp-ic"><Icon name="check" size={18} /></span><div><b>Verified by Relay</b><span>Solved in 14 min · expert paid</span></div></div>
+    </div>
   </section>;
 }
 
 const FAQ: [string, string][] = [
-  ['How much can I lose?', 'Only what you set. Every payment is checked against your total limit, the limit per customer and, if you set one, a limit per expert.'],
+  ['What’s the most I can spend?', 'Only what you set. Every payment is checked against your total limit, the limit per customer and, if you set one, a limit per expert.'],
   ['When is an expert paid?', 'A guide is paid when it is delivered. A live session is paid by the half-minute while both people are connected. A written review holds the payment until the agreed result; a cancelled review pays nothing.'],
   ['Does my customer need a wallet?', 'Not for help you sponsor. A customer who opens your help link needs no account or wallet, and your budget covers the cost.'],
   ['What does it take to connect?', 'One key and one server call. The integration guide has copy-paste examples.'],
@@ -164,10 +167,21 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
   return <div className="lp">
     <section id="how" className="lp-sec lp-how" aria-labelledby="lp-how">
       <Reveal className="lp-head"><h2 id="lp-how">From stuck to sorted.</h2></Reveal>
-      <ol className="lp-steps lp-steps-3">
-        {([['They hit a wall', 'Help appears inside your product, or in a link you send.', 'plus'], ['An expert steps in', 'A live session, a written review or a guide, from people you approve.', 'hatch'], ['You see who got there', 'The expert is paid for delivered work. Your product confirms the goal.', 'rings']] as const).map(([h, t], i) => (
-          <Reveal as="li" key={h} d={i} className="lp-step"><span className="lp-art"><StepArt n={(i + 2) as 2} /></span><span className="lp-sn">0{i + 1}</span><h3>{h}</h3><p>{t}</p></Reveal>
-        ))}
+      <ol className="lp-steps lp-steps-3 lp-flow">
+        <Reveal as="li" d={0} className="lp-step"><div className="lp-art lp-ui" aria-hidden="true">
+          <span className="ui-bar"><i /><i /><i /><em>relay.app/inventory</em></span>
+          <p className="ui-msg">Stock sync broke after the warehouse cutover.</p>
+          <span className="ui-btn">Get help</span>
+          <span className="ui-cap">Paid by Relay · you pay 0 CKB</span>
+        </div><span className="lp-sn">01</span><h3>They hit a wall</h3><p>Help appears inside your product, or in a link you send.</p></Reveal>
+        <Reveal as="li" d={1} className="lp-step"><div className="lp-art lp-ui" aria-hidden="true">
+          <span className="ui-who"><span className="ui-av">MO</span><span><b>Maya Okafor</b><small>Integration expert</small></span><span className="ui-chip">Review sent</span></span>
+          <p className="ui-reply">Ignore stale webhooks and add an idempotency key. Then replay the last hour.</p>
+        </div><span className="lp-sn">02</span><h3>An expert steps in</h3><p>A live session, a written review or a guide, from people you approve.</p></Reveal>
+        <Reveal as="li" d={2} className="lp-step"><div className="lp-art lp-ui" aria-hidden="true">
+          <span className="ui-goal"><Icon name="check" size={16} />Goal reached</span>
+          <dl className="ui-rows"><div><dt>Expert paid</dt><dd>0.0021 CKB</dd></div><div><dt>Customer paid</dt><dd>0 CKB</dd></div><div><dt>Confirmed by</dt><dd>Your product</dd></div></dl>
+        </div><span className="lp-sn">03</span><h3>You see who got there</h3><p>The expert is paid for delivered work. Your product confirms the goal.</p></Reveal>
       </ol>
       <p className="lp-evline">Payments go straight to the expert over <b>Fiber</b>, CKB&apos;s payment network: small enough to pay by the half-minute, or held until the work is accepted.</p>
     </section>
@@ -178,7 +192,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
         <Reveal className="lp-proof-l"><h2 id="lp-proof">A finished session isn&apos;t a fixed customer.</h2><Layers /></Reveal>
         <Reveal d={1} className="lp-proof-r">
           <figure className="oc" aria-label="Sample case record">
-            <figcaption><span>One rescue</span><em>Sample</em></figcaption>
+            <figcaption><span>One customer helped</span><em>Sample</em></figcaption>
             <div className="oc-big"><b>0.03</b><span>CKB spent</span></div>
             <dl className="oc-case">
               <div><dt>Problem</dt><dd>Stock sync overwrites newer inventory</dd></div>
@@ -192,7 +206,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     </section>
 
     <section id="roles" className="lp-sec" aria-labelledby="lp-roles">
-      <Reveal className="lp-head"><h2 id="lp-roles">Good for everyone in the room.</h2></Reveal>
+      <Reveal className="lp-head"><h2 id="lp-roles">Who it helps.</h2></Reveal>
       <div className="lp-roles">
         <Reveal as="article" className="lp-role t1"><img className="lp-photo" src={businessPhoto} alt="" loading="lazy" /><h3>Businesses</h3><p>Keep customers you would have lost, at a cost you cap.</p><Button tone="primary" onClick={() => start(false)}>Fund customer help</Button></Reveal>
         <Reveal as="article" d={1} className="lp-role t2"><img className="lp-photo" src={customerPhoto} alt="" loading="lazy" /><h3>Customers</h3><p>Real help with your problem, paid for by the business.</p><a className="btn line" href={RELAY} rel="noreferrer">Try it as a customer</a></Reveal>
@@ -201,7 +215,7 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
     </section>
 
     <section id="faq" className="lp-sec lp-faq" aria-labelledby="lp-faq">
-      <Reveal className="lp-head"><h2 id="lp-faq">Before you start.</h2></Reveal>
+      <Reveal className="lp-head"><h2 id="lp-faq">Common questions.</h2></Reveal>
       <Reveal className="lp-faq-l" d={1}>{FAQ.map(([q, a]) => <details key={q}><summary>{q}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></summary><p>{a}</p></details>)}</Reveal>
     </section>
 
