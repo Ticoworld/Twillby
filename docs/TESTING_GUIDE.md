@@ -1,68 +1,39 @@
-# Testing guide
+# Testing Twillby
 
-Twillby is a business-funded customer-success product on Fiber. A business pays only when a verified outcome happens. Three people take part: a **customer** who is stuck, an **expert** who helps, and the **business** that funds the help.
+The main Twillby site ran build `cb680ea` when this guide was checked on 17 December 2026. The main Relay trial uses CKB on Pudge testnet. Test funds have no monetary value. The older founder walkthrough is a separate environment.
 
-Hosted candidate (build e50eed8, the Relay redesign):
-- Twillby: https://twillby-founder.getmatterkeep.com/
-- Relay, the demo product the customer is stuck in: https://twillby-founder-relay.getmatterkeep.com/ (the funded cutover case opens its repair page)
+## Public Relay trial and verified review
 
-All payments use Pudge test CKB, which has no monetary value.
+Allow about 5–10 minutes of active testing. Review turnaround depends on expert availability. Have the expert ready first if you want to see the whole review cycle.
 
-## Who needs what
+1. Open [Relay](https://twillby-relay.getmatterkeep.com/) and run the inventory replay. The storefront stock should disagree with the warehouse stock.
+2. Select **Start the free sponsored trial**. The public trial needs no invitation code, Twillby account, or wallet. Places are limited.
+3. Follow the link to Twillby and request the sponsored review. The screen shows the review window. Use that time when coordinating with the expert.
+4. Once the review arrives, follow its instructions, return to Relay, and run the verification. Twillby shows the verified result and reports the payment separately.
+5. Check that Relay paid for the review and the customer paid zero. If the review is unavailable or the trial is full, use the sample tour or coordinate a slot with the team.
 
-| Role | Account | Wallet |
-|---|---|---|
-| Customer | None. No sign-up and no email address. | None |
-| Expert | Provisioned separately for each tester. Sign in at Twillby. | Provided with the account |
-| Business | Provisioned separately for each tester. Sign in at Twillby. | Provided with the account |
+## Expert
 
-Use separate browser profiles (or a private window) for each role so the identities stay separate. There is no role switcher.
+Use the expert account from the access pack the team provides. Open it in a separate browser profile.
 
-Invitation codes and expert and business logins are given out separately and are never written in this repository.
+1. Open [Twillby](https://twillby.getmatterkeep.com/) and go to **Expert desk**.
+2. Open the incoming review and read what the customer sent.
+3. Submit the review within the time shown, with the cause, the change to make and how to check it.
+4. After Relay confirms the fix, check the payment in your earnings.
 
-## Founder walkthrough (about 15 minutes, once on a laptop and once on a phone)
+## Business
 
-**1. Customer (no sign-in)**
-1. Open the Relay link. The top of the page is a replay: the warehouse's real stock on the left, what shoppers see on the right, and a timeline of the deliveries. It should play on its own and end with a wrong count, with the page saying what that costs.
-2. Under **1 Fix it yourself**, change a setting. The storefront in the replay should change straight away. Press **Replay deliveries**; **3 What Relay checks** should say "Not yet" with several failing checks.
-3. Under **2 Stuck? Get expert help, paid for by Relay**, start the free trial (enter the invitation code if asked) and open Twillby from Relay.
-4. Twillby should show "You pay 0 CKB", the problem and the services the business approved. Choose **Request** for the review, then wait for the expert.
+Use the business account from the access pack the team provides. Allow about five minutes with a funded campaign already set up.
 
-**2. Expert (provisioned account, second profile)**
-1. Sign in at Twillby and open the **Expert desk**. The expert should be available before the customer asks.
-2. Open the case, read the problem and write the cause and fix. Accept the terms and publish within the time shown on the request.
+1. Open **Business** and select the campaign named in the access pack.
+2. Check **Overview** for the goal and budget and **Experts** for the approved service.
+3. Open **Results** after the review. Compare the verified result and spend with what Relay and the expert saw.
 
-**3. Back to the customer**
-1. The delivery appears in Twillby without a reload.
-2. The funded warehouse-cutover case opens Relay's repair page (the same replay, with the full cutover problem). Choose the settings with the buttons, or paste the expert's configuration into the box, then press **Replay and verify**. The replay should end with every shelf in sync and every check should pass.
-3. Under **Or bring in an expert**, Relay's status moves to a settled payment on its own. Nothing is paid before Relay's check passes.
+## Sample tour and additional journeys
 
-**4. Business (provisioned account, third profile)**
-1. Sign in and open **Business**, then **Outcomes**.
-2. Check that the verified outcome, the spend and the cost per resolution match what you saw.
+1. Start a role tour from the [Twillby home page](https://twillby.getmatterkeep.com/). Use the Business, Expert or Customer path with sample data and test controls.
+2. For a coordinated live session, confirm that the named service is approved, then have the customer and expert join in their separate profiles. Check the time cap and stop the session.
+3. For a benefit or Workshop Planner checkout, use the campaign or checkout link in the access pack if the team has prepared one. Check who pays before approving, then follow the return path.
+4. If you want to exercise cancellation or expiry, coordinate a separate test case with the team. Record the displayed deadline, charge and whether the sponsor’s hold was released.
 
-**Also try**
-- A fix that still fails: nothing is paid.
-- **Cancel the review** after delivery: nothing is paid.
-- Close the tab midway and return: the case is where you left it.
-
-**The review window.** The expert has **30 minutes** from the moment the payment is held to deliver, and Relay's check must pass inside that window for the expert to be paid. The request screen says "Within 30 min" before you ask, and the waiting screen counts down. If the time runs out, the review ends unpaid. On 16 December 2026 a review delivered more than five minutes after the hold was verified and paid once, 6 minutes 35 seconds after the hold.
-
-## Independent tester instructions
-
-Please do not share the invitation code or login details. Trial places are limited, so do not repeat the journey more than you need to.
-
-1. Take the customer role first. You need no account.
-2. Use the expert or business login you were given for the other roles.
-3. Note how long each step takes and anywhere you were unsure what to do.
-4. Try one failure path.
-5. Report the page and device, what you expected, what happened, and a screenshot if possible.
-
-Out of scope: load testing, attempting to bypass payment, anything touching other people's accounts.
-
-## What counts as a defect
-
-- A control that does nothing, a page that needs a refresh to show new state, or text that contradicts what happened (for example claiming a payment before verification).
-- Text cut off or unreachable on a phone.
-
-Opinions on layout and ideas for new features are welcome, but keep them in a separate list.
+See [known limitations](KNOWN_LIMITATIONS.md) and [payment evidence](https://twillby.getmatterkeep.com/?evidence).
