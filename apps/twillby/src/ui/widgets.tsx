@@ -89,6 +89,8 @@ export function SponsorNote({data, offer}: {data: ConsumerData; offer: Parameter
 
 /** Expert discovery row: who, what they help with, the rate and who pays. Availability is not modelled by the API, so none is claimed. */
 export const presenceLabel = {online: 'Online now', busy: 'In a session', away: 'Away, may reply later'} as const;
+/** Online experts first; offers without presence (guides) keep their place after them. */
+export const presenceRank = (o: {host_presence?: keyof typeof presenceLabel}) => ({online: 0, busy: 1, away: 2})[o.host_presence ?? 'away'];
 
 export function ExpertRow({l, data, i = 0, as = 'a'}: {l: Listing; data: ConsumerData; i?: number; as?: 'a' | 'div'}) {
   const {offer, view} = l;

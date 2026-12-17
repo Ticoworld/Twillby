@@ -3,7 +3,7 @@ import {api} from '../api.js';
 import {CKB_ID} from '../asset.js';
 import {Icon} from './art.js';
 import {AssetNote, useAssets, useTreasuryAssetId} from './assets.js';
-import {Button, useFetch} from './core.js';
+import {Button, ErrorPanel, useFetch} from './core.js';
 
 type Treasury = {treasury_id: string; custody_description: string; settlementAssetId?: string};
 /** One funding reading. CKB treasuries report the legacy shannon fields; others report `available`/`reserved` in the treasury's asset.
@@ -30,12 +30,14 @@ export function FundingPanel({communityId, programmeId, assetId}: {communityId: 
     const list = await api<Treasury[]>(`/communities/${communityId}/treasuries`);
     return Promise.all(list.map(async t => ({t, r: await read(communityId, t)})));
   }, [communityId], 60000);
+  if (f.error && !f.value) return <ErrorPanel message="We couldn’t load campaign funding." retry={() => void f.reload()} />;
   if (f.loading && !f.value) return <div className="skel" style={{height: 110}} />;
   // A campaign draws on funding in its own asset only, so other treasuries of the community are not part of its picture.
   const rows = (f.value ?? []).filter(({t, r}) => !assetId || ((r.kind === 'dedicated' ? r.d.settlementAssetId ?? r.d.asset : undefined) ?? treasuryAsset(t)) === assetId);
   if (!rows.length) return null;
   return <div className="panel funding" aria-label="Funding source">
     <div className="row between wrap"><h2 style={{margin: 0}}>Funding</h2><Button tone="soft" small onClick={() => void f.reload()}><Icon name="refresh" size={16} fill={false} />Check again</Button></div>
+    {f.error && <p className="notice warn" role="status">Funding information may be out of date.</p>}
     {rows.map(({t, r}) => <Source key={t.treasury_id} t={t} r={r} />)}
     {programmeId && <Receiving programmeId={programmeId} />}
   </div>;
@@ -49,14 +51,15 @@ function Receiving({programmeId}: {programmeId: string}) {
   const q = useFetch(() => api<Receiving>(`/commerce/programmes/${programmeId}/receiving-providers`), [programmeId], 60000);
   const {get} = useAssets();
   const v = q.value;
-  if (!v) return null;
+  if (q.error) return <ErrorPanel message="We couldn’t check which experts can be paid." retry={() => void q.reload()} />;
+  if (!v) return <p className="muted small" role="status">Checking which experts can be paid…</p>;
   const asset = get(v.settlementAssetId);
   if (v.settlementAssetId === CKB_ID && v.providers.every(p => p.canReceive)) return null;
   const can = v.providers.filter(p => p.canReceive), cannot = v.providers.filter(p => !p.canReceive);
   return <div className="fund-src" aria-label="Who can be paid">
-    <b>Who can be paid in {asset?.symbol ?? 'this asset'}</b>
+    <b>Who can be paid in {asset?.symbol ?? 'this currency'}</b>
     {can.length ? <p className="small" style={{margin: 0}}>{names(can)} can receive it{can.some(p => !p.hasPublishedService) ? '. Invite an expert on the Experts tab to publish a service.' : '.'}</p>
-      : <p className="notice warn" role="status" style={{margin: 0}}><Icon name="alert" size={18} fill={false} /><span>No provider can receive {asset?.symbol ?? 'this asset'} yet, so no service can be offered in this campaign. Ask the Twillby team to enable it for an expert's payout account.</span></p>}
+      : <p className="notice warn" role="status" style={{margin: 0}}><Icon name="alert" size={18} fill={false} /><span>No expert can receive {asset?.symbol ?? 'this currency'} yet. Ask Twillby to help an expert set up payments.</span></p>}
     {cannot.length > 0 && <p className="small muted" style={{margin: 0}}>Not enabled yet: {names(cannot)}.</p>}
   </div>;
 }

@@ -8,12 +8,13 @@ import {durationText, maxSessionIntervals, sessionRate} from './terms.js';
 import {Amount, Button, Crumbs, Empty, Segmented, Sheet, Skeletons, allowanceFor, base, firstName, fixtureLike, greeting, kindInfo, listings, money, receiptPath, servicePath, sponsoredFor, sponsoredTotals, useApp, useAction, type Member} from './core.js';
 import {useEarnings} from './earnings.js';
 import {AssetNote, useAssetMoney, useAssets} from './assets.js';
-import {ActivityRow, ExpertRow, Ticket} from './widgets.js';
+import {ActivityRow, ExpertRow, Ticket, presenceRank} from './widgets.js';
 import {BlockerForm, Continue, HelpSheet, draftReady, emptyDraft, ensureBlocker, isOpen, loadDraft, saveDraft, type Draft} from './blocker.js';
 import {issueTitle, useMyBlockers} from './activation.js';
 import {MyProblems, TaskHero} from './problems.js';
 import {ExternalCheckout} from './external-checkout.js';
 import {MyPasses, usePasses} from './passes.js';
+import {StopOffering} from './stop-offering.js';
 
 /* ───────── shared: join / create ───────── */
 export function JoinSheet({open, onClose}: {open: boolean; onClose: () => void}) {
@@ -68,10 +69,11 @@ export function Home({member}: {member: Member}) {
   const myTasks = useMyBlockers(0).items.length > 0;
   const inflight = myTasks ? undefined : mine.find(({item}) => ['authorized', 'active', 'stopping'].includes(item.state));
   const unpaid = earn.summary ? BigInt(earn.summary.rewards.approved_unpaid_shannons) + BigInt(earn.summary.rewards.payout_pending_shannons) : 0n;
-  const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session');
+  const sessions = sponsoredFirst.filter(l => l.offer.kind === 'session').sort((x, y) => presenceRank(x.offer) - presenceRank(y.offer));
   const reviews = sponsoredFirst.filter(l => l.offer.kind === 'review');
   const tools = sponsoredFirst.filter(l => l.offer.kind === 'resource');
-  const helpNow = sessions.find(l => sponsoredFor(d, l.offer)) ?? sessions[0];
+  // The help sheet offers a guide when no expert is online, so it is worth opening whenever either exists.
+  const helpNow = sessions.length > 0 || tools.length > 0;
   const sponsors = [...new Set(d.programmes.filter(v => v.offers.some(o => o.host_id !== member.id && allowanceFor(d, o).left > 0n)).map(v => v.community.name))];
   return <div className="page">
     <div className="page-head"><div><h1>{greeting()}{name && ', ' + name}</h1></div></div>
@@ -199,7 +201,13 @@ export function ServicePage({view, offer, member}: {view: ProgrammeView; offer: 
   const own = offer.host_id === member.id;
   const external = /^[A-Za-z0-9_-]{43}$/.test(new URLSearchParams(location.search).get('planner') ?? '');
   const rememberPlanner = (id: string) => { const c = new URLSearchParams(location.search).get('planner'); if (c && /^[A-Za-z0-9_-]{43}$/.test(c)) sessionStorage.setItem('twillby:planner:' + id, c); };
-  if (own) return <div className="page narrow"><h1>{offer.title}</h1><p>This is your service.</p><a className="btn primary" href="/app/provider">Go to Expert desk</a></div>;
+  if (own) return <div className="page narrow">
+    <h1>{offer.title}</h1><p>This is your service.</p>
+    <div className="row wrap" style={{marginTop: 12}}>
+      <a className="btn primary" href="/app/provider">Go to Expert desk</a>
+      {offer.state === 'published' && <StopOffering offer={offer} onStopped={() => go('/app/provider')} />}
+    </div>
+  </div>;
   if (external && !existing) return <ExternalCheckout {...{view, offer, member, rememberPlanner}} />;
   return <div className="page">
     <Crumbs items={[['Find help', '/app/explore'], [offer.title]]} />
@@ -290,6 +298,8 @@ function Checkout({open, onClose, view, offer, member, rememberPlanner}: {open: 
     });
   };
   if (phase === 'brief') return <Sheet open={open} onClose={onClose} title="What are you stuck on?">
+    {mine.loading && !mine.value && <p role="status">Checking for your earlier problems…</p>}
+    {mine.error && <p className="notice warn" role="status">We couldn’t check your earlier problems. <button className="link" type="button" onClick={() => void mine.reload()}>Try again</button></p>}
     <Continue open={openHere} value={picked} onPick={id => setProblemChoice(id ?? '')} />
     {!picked && <BlockerForm value={brief} onChange={v => { setBrief(v); saveDraft(v); }} />}
     <Button tone="primary" block disabled={!briefed} onClick={() => setPhase('pay')}>Continue</Button></Sheet>;

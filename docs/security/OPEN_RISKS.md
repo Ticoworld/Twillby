@@ -1,6 +1,6 @@
 # Open risks
 
-Updated 2026-12-04 after the live tenant/channel snapshot.
+For the scope of the public demo, see [known limitations](../KNOWN_LIMITATIONS.md). The entries below track separate network, custody and recovery risks from the December qualification work.
 
 Current update (2026-12-05): the native consumer channel has entered uncooperative close and awaits settlement; see `docs/evidence/receipts/EC-PRE-02-incoming-final-reconciliation.json`. The failed incoming-payment TLC remains unresolved on consumer and sponsor channel state. No successful payment or withdrawal claim is supported.
 

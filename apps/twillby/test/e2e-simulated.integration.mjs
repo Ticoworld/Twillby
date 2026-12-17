@@ -8,6 +8,15 @@ import {ledgerIdentity} from '../build/treasury-admission.js';
 const appOrigin='http://127.0.0.1:18780',providerUrl='http://127.0.0.1:18781',fiberUrl='http://127.0.0.1:18782',providerKey='02'+'12'.repeat(32),treasuryKey='03'+randomBytes(32).toString('hex'),channel='0x'+'56'.repeat(32),channelOutpoint='0x'+'56'.repeat(32)+'00000000',pudge='0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606';
 const safeTestDatabase=process.env.TWILLBY_TEST_DATABASE==='1'&&/(^|[_-])test([_-]|$)/i.test(process.env.PGDATABASE||'');
 test('simulated end-to-end sponsored access retains accounting and delivers once',{skip:!safeTestDatabase},async()=>{
+ const providerDatabase=process.env.PROVIDER_PGDATABASE;
+ assert.ok(providerDatabase && /(^|[_-])test([_-]|$)/i.test(providerDatabase) && providerDatabase !== process.env.PGDATABASE,
+  'Set PROVIDER_PGDATABASE to a separate disposable test database.');
+ const providerSetup=new pg.Pool({database:providerDatabase});
+ try{
+  const {rows:[schema]}=await providerSetup.query("SELECT current_database() AS name,to_regclass('provider_orders') AS orders");
+  assert.equal(schema.name,providerDatabase);
+  assert.ok(schema.orders,'Apply sql/provider_001.sql to the disposable provider database before running test:e2e.');
+ }finally{await providerSetup.end();}
  const ownerEmail=`owner-${randomUUID()}@twillby.test.invalid`;
  const temp=mkdtempSync(join(tmpdir(),'twillby-e2e-'));const key='test-only-provider-key-12345678901234567890';writeFileSync(join(temp,'key'),key,{mode:0o600});writeFileSync(join(temp,'rpc'),'test-rpc-token',{mode:0o600});let stored,paid=false,sends=0,rewardSends=0;
  const memberKey='02'+randomBytes(32).toString('hex'),rewardChannel='0x'+'89'.repeat(32),rewardOutpoint=rewardChannel+'00000000',rewardHash='0x'+randomBytes(32).toString('hex');
