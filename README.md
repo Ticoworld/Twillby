@@ -11,7 +11,7 @@ Fiber settles the expert's payment on CKB Pudge. For outcome-conditioned reviews
 - [Receive-ready browser wallet staging](https://twillby-receive-staging.getmatterkeep.com/)
 - [Pudge qualification evidence](https://twillby.getmatterkeep.com/?evidence) and [downloadable receipts](https://twillby.getmatterkeep.com/assets/qualification-evidence.json)
 
-The main Relay offers a free public trial for a product-verified review, subject to available places and expert availability. The customer needs no invitation, account or wallet. The separate founder walkthrough uses the access pack the team provides. Receive-ready staging requires its own invitation and a Pudge-funded browser channel. The public sample tour uses fixtures. The demonstration video is distributed with the submission. See [known limitations](docs/KNOWN_LIMITATIONS.md).
+The main Relay offers a free public trial for a product-verified review, subject to places and expert availability. If no expert is online, the customer can choose the sponsored guide using the sponsor budget already issued for that case. The customer needs no invitation, account or wallet. The separate founder walkthrough uses the access pack the team provides. Receive-ready staging requires its own invitation and a Pudge-funded browser channel. The public sample tour uses sample data. The demonstration video is distributed with the submission. See [known limitations](docs/KNOWN_LIMITATIONS.md).
 
 ## Run locally
 
@@ -27,7 +27,7 @@ npm test
 npm run dev:fixtures
 ```
 
-Open the sample [customer](http://127.0.0.1:5199/app?fixture=member), [expert](http://127.0.0.1:5199/app/provider?fixture=provider) or [business](http://127.0.0.1:5199/app/organizer?fixture=organizer) screen. All data is sample data. Stop the server with Ctrl+C.
+Open the sample [customer](http://127.0.0.1:5199/app?fixture=member), [expert](http://127.0.0.1:5199/app/provider?fixture=provider) or [business](http://127.0.0.1:5199/app/organizer?fixture=organizer) screen. The sample banner identifies made-up data and no real funds. All data is sample data. Stop the server with Ctrl+C.
 
 ### Simulated payment sandbox
 
@@ -44,7 +44,7 @@ npm run try:portable
 
 Open the local origin printed by the launcher at [127.0.0.1:18966](http://127.0.0.1:18966). In separate browser profiles, use the printed sample customer and expert accounts. Open the sponsored case, request a review, deliver it from Expert Desk and accept the delivery from the customer tab. The sandbox seeds both a shared and a dedicated sponsor. It stores application data in the two local databases and simulates Fiber transport and media usage. Stop the launcher with Ctrl+C.
 
-For real Pudge operation, see the [operations index](docs/operations/CURRENT_STATE.md) and the [Receive-ready deployment record](docs/operations/TW-WO-022-STAGING.md). Pudge requires admitted funded routes and provider identities, scoped RPC credentials, PostgreSQL, private configuration and HTTPS/WSS for browser use. Paired sessions additionally require LiveKit. Mainnet and production custody are outside this release.
+For real Pudge operation, see the [operations index](docs/operations/CURRENT_STATE.md) and the [Receive-ready deployment record](docs/operations/TW-WO-022-STAGING.md). Pudge requires admitted funded routes and expert payout identities, scoped RPC credentials, PostgreSQL, private configuration and HTTPS/WSS for browser use. Paired sessions additionally require LiveKit. Mainnet and production custody are outside this release.
 
 ## Verify the checkout
 
