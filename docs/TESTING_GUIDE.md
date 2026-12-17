@@ -46,7 +46,7 @@ Invitation codes and expert and business logins are given out separately and are
 - **Cancel the review** after delivery: nothing is paid.
 - Close the tab midway and return: the case is where you left it.
 
-**The review window.** The expert has exactly **five minutes (300 seconds)** from the moment the review is requested to deliver, and Relay's check must pass inside that window for the expert to be paid. The request screen says "5 minutes" before you ask, and the waiting screen counts down. Have the expert ready before you press **Request**. If the time runs out, the review ends unpaid and the trial place is used. In the hosted qualification run the expert delivered in 13 seconds and Relay showed the settled payment 5.5 seconds after the passing replay, so the window is comfortable when the expert is ready; please tell us if it felt too short or too long.
+**The review window.** The expert has **30 minutes** from the moment the payment is held to deliver, and Relay's check must pass inside that window for the expert to be paid. The request screen says "Within 30 min" before you ask, and the waiting screen counts down. If the time runs out, the review ends unpaid. On 16 December 2026 a review delivered more than five minutes after the hold was verified and paid once, 6 minutes 35 seconds after the hold.
 
 ## Independent tester instructions
 

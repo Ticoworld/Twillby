@@ -22,7 +22,7 @@ The expert is paid only if Relay's own check passes. It needs an invitation code
 
 1. Open the [warehouse review Relay](https://twillby-founder-relay.getmatterkeep.com/), enter the invitation code and open Twillby from Relay.
 2. Second profile: sign in as the expert and open **Expert desk** before requesting.
-3. Customer: choose **Request** for the review. The expert then has five minutes to deliver and Relay's check must pass inside that window.
+3. Customer: press **Ask an expert, paid by Relay**, then **Request** the review. The expert then has 30 minutes to deliver, and Relay's check must pass inside that window.
 4. Expert: **Open and deliver**, accept the terms, publish the fix.
 5. Customer: paste the fix into Relay and press **Replay and verify**. The status changes to a settled payment.
 
