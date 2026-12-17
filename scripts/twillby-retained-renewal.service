@@ -1,8 +1,0 @@
-[Unit]
-Description=Renew scoped credentials for the retained Twillby nodes
-ConditionPathExists=/etc/twillby/live-enabled
-
-[Service]
-Type=oneshot
-ExecStart=/bin/bash /home/twillbyops/twillby/renew-retained-linux-rpc.sh
-UMask=0077

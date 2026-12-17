@@ -1,14 +1,15 @@
-# Judge and tester path
+# Judge path
 
-Twillby uses Pudge testnet. Test funds have no monetary value.
+Five minutes, no account and no wallet. Twillby runs on the Pudge test network, so test funds have no monetary value.
 
-1. Open the [public Relay trial](https://twillby-relay.getmatterkeep.com/) and replay the inventory deliveries. Start the sponsored trial and open Twillby from Relay. The customer needs no invitation code, account or wallet. If you reopen the trial on the same internet connection, Relay shows "You already have a trial" and a "Continue your trial" button. If every public place is used, it shows "All trial places are taken". Neither state charges the customer.
-2. Start sponsored help from Relay. If no expert is online, choose the sponsored guide in Twillby’s help chooser. It uses the sponsor budget already issued for the customer. If an expert is available, request the review and coordinate within the displayed window. When a review arrives, apply it in Relay and run verification. See the [testing guide](TESTING_GUIDE.md) for the customer, expert and business steps.
-3. If the public trial is full, open the [sample tour](https://twillby.getmatterkeep.com/app/sponsored?tour=sponsored). An unavailable expert does not require the tour when a sponsored guide is listed. The evidence page shows dated testnet observations and payment records.
+1. **Be the stuck customer (live).** Open the [Relay trial](https://twillby-relay.getmatterkeep.com/), run the inventory replay and select **Start the free sponsored trial**. Follow the link to Twillby and pick the help on offer. Relay pays over Fiber and you pay nothing. If no expert is online, the sponsored guide is always there. Then return to Relay and run the check: Twillby shows the verified result.
+2. **See the business and expert side.** Open the [sample tour](https://twillby.getmatterkeep.com/app/sponsored?tour=sponsored) and follow its four steps: the stuck customer, the expert and payment, what the business sees, and the customer coming back. The banner marks it as sample data.
+3. **Check the records.** The [evidence page](https://twillby.getmatterkeep.com/?evidence) lists every testnet payment we made, with dates and links to the source files.
 
-Experts should switch **Accepting requests** on before a coordinated review. The desk shows **Away** after five minutes without activity or when the switch is off.
+Good to know:
 
-The external site is called **Webhook Delivery Inspector**. Its **Open with Twillby sponsorship** button needs an open sponsored help session. Without one, Twillby says "Start from the business that sponsors you".
+- Each internet connection gets two trial places. After that, Relay shows **You already have a trial** and **Continue your trial**. A phone on mobile data counts as a new connection.
+- The business and expert sides are not open for live use without setup: an expert needs a Fiber payout node that we admit, and a business needs testnet funds in its budget. To try either live, contact us through the details in our submission.
+- The external site **Webhook Delivery Inspector** shows how another product hands a customer to Twillby. Its **Open with Twillby sponsorship** button needs an open sponsored help session, otherwise Twillby says "Start from the business that sponsors you".
 
-For role logins, independent browser profiles and coordinated live journeys, use the access pack supplied by the team. The invite-only Relay demo follows a separate path. See [known limitations](KNOWN_LIMITATIONS.md) and the [local setup](../README.md#run-locally).
-
+More: [testing guide](TESTING_GUIDE.md), [known limitations](KNOWN_LIMITATIONS.md), [run it locally](../README.md#run-locally).

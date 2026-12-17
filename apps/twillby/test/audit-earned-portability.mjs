@@ -25,6 +25,6 @@ try{
  }
  for(const signed of [grants[0].signed_grant,outcome.evidence.ownerReceipt]){const decoded=JSON.parse(Buffer.from(signed.payload,'base64url').toString());assert.equal(JSON.stringify(decoded),JSON.stringify(strip(decoded)),'Signed public evidence must not contain hidden secrets');}
  const out=strip({observedAt:new Date().toISOString(),journey:r,audit:{nativeDeltas,reward,attempt,claim,programmes,unit,signedOwnerOutcome:outcome,signedGrant:grants[0].signed_grant}});
- writeFileSync('../../docs/evidence/receipts/TW-WO-005B-earned-devnet-'+run+'.json',JSON.stringify(out,null,2)+'\n',{flag:'wx'});
+ writeFileSync('../../docs/evidence/receipts/public-testnet-earned-devnet-'+run+'.json',JSON.stringify(out,null,2)+'\n',{flag:'wx'});
  console.log(JSON.stringify({network:r.network,sourceCommit:r.sourceCommit,verifiedNativeReward:r.rewardHash,verifiedPersonalPayment:unit.payment_hash,feeShannons:attempt.fee_shannons,signedOwnerReceiptVerified:true}));
 }finally{await pool.end();}

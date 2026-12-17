@@ -78,7 +78,7 @@ try{
   if(role==='organizer')await page.getByRole('button',{name:'Overview',exact:true}).click();
   await page.getByText('Sponsored access is ready',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Live product must not overflow');
-  const screenshot='../../docs/evidence/screenshots/TW-WO-004-authority-'+role+'-live.png';await page.screenshot({path:screenshot,fullPage:true});record.screenshots.push(screenshot);
+  const screenshot='../../docs/evidence/screenshots/payout-safety-authority-'+role+'-live.png';await page.screenshot({path:screenshot,fullPage:true});record.screenshots.push(screenshot);
  }
  record.stage='completed-authority-commerce-checkpoint';record.finishedAt=new Date().toISOString();save();console.log(JSON.stringify({stage:record.stage,accounting:record.accounting,elapsedMilliseconds:record.elapsedMilliseconds}));
 }catch(error){record.stage='stopped-preserving-any-inflight-payment';record.errorName=error?.name??'Error';save();throw error;}

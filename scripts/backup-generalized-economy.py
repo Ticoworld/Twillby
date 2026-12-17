@@ -1,4 +1,4 @@
-"""Exclusive backups before TW-WO-005A additive deployment; no native mutation."""
+"""Exclusive backups before the earnings build deployment; no native mutation."""
 import json,os,pathlib,subprocess,sys,hashlib
 request=json.load(sys.stdin)
 environment=os.environ.copy();environment['PGPASSWORD']=request['password']

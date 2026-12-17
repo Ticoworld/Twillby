@@ -40,7 +40,7 @@ try{
    assert.equal(await page.getByText('Pass fully used',{exact:true}).count(),0,'used passes are summarized rather than repeated dead actions');
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  const screenshot='../../docs/evidence/screenshots/TW-WO-004-authority-'+role+'-final-live.png';await page.screenshot({path:screenshot,fullPage:true});record.screenshots.push(screenshot);
+  const screenshot='../../docs/evidence/screenshots/payout-safety-authority-'+role+'-final-live.png';await page.screenshot({path:screenshot,fullPage:true});record.screenshots.push(screenshot);
   if(role==='member'){
    await page.getByRole('button',{name:'Tasks & rewards',exact:true}).click();await page.getByRole('heading',{name:'Your account and rewards',exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

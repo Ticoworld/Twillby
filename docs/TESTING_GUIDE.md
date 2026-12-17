@@ -19,30 +19,20 @@ Allow about 5—10 minutes of active testing. Review turnaround depends on exper
 3. In **Operator → Password resets**, open the request and copy its one-time link. Send it to the person through your normal private channel.
 4. The person opens the link, chooses a new password and saves it. The link works once and expires after one hour. Other sessions are signed out.
 
-## Expert
+## Expert and business
 
-Use the expert account from the access pack the team provides. Open it in a separate browser profile.
+Use the [sample tour](https://twillby.getmatterkeep.com/app/sponsored?tour=sponsored) and open step 2, **Expert and payment**, or step 3, **What the business sees**. The banner marks made-up data and no real funds.
 
-1. Open [Twillby](https://twillby.getmatterkeep.com/) and go to **Expert desk**.
-2. Set **Accepting requests** on when you want new cases. The desk shows **Away** after five minutes without activity or when the switch is off.
-3. Open the incoming review and read what the customer sent.
-4. Submit the review within the time shown, with the cause, the change to make and how to check it.
-4. After Relay confirms the fix, check the payment in your earnings.
+- **Expert:** the desk shows incoming cases, the **Accepting requests** switch (the desk shows **Away** after five minutes without activity) and earnings for delivered work.
+- **Business:** **Overview** shows the goal and budget, **Experts** the approved services, and **Results** each verified outcome next to what it cost.
 
-## Business
+Going live needs setup: an expert needs a Fiber payout node that we admit, and a business needs testnet funds in its budget. To try either live, contact us through the details in our submission.
 
-Use the business account from the access pack the team provides. Allow about five minutes with a funded campaign already set up.
+## Other checks
 
-1. Open **Business** and select the campaign named in the access pack.
-2. Check **Overview** for the goal and budget and **Experts** for the approved service.
-3. Open **Results** after the review. Compare the verified result and spend with what Relay and the expert saw.
-
-## Sample tour and additional journeys
-
-1. Start the Business, Expert or Customer path from the [sample tour](https://twillby.getmatterkeep.com/app/sponsored?tour=sponsored). The banner identifies made-up data and no real funds.
-2. For a coordinated live session, confirm the service is approved, then have the customer and expert join in separate profiles. Billing runs only while both are connected and the expert’s mic or camera is on. To test a drop, close the customer tab and reopen it within 90 seconds, then press Rejoin. Nothing is charged while the customer is away. Check the time cap and end the session.
-3. For a benefit or Webhook Delivery Inspector checkout, use the campaign or checkout link in the access pack if the team has prepared one. The Inspector's **Open with Twillby sponsorship** button needs an open sponsored help session. Without one, Twillby says **Start from the business that sponsors you**. Check who pays before approving, then follow the return path.
-4. If you want to exercise cancellation or expiry, coordinate a separate test case with the team. Record the displayed deadline, charge and whether the sponsor’s hold was released.
+1. **Live session:** the customer and expert join in separate browsers. Billing runs only while both are connected and the expert’s mic or camera is on. Close the customer tab and reopen it within 90 seconds, then press **Rejoin**: nothing is charged while the customer is away.
+2. **Webhook Delivery Inspector:** its **Open with Twillby sponsorship** button needs an open sponsored help session. Without one, Twillby says **Start from the business that sponsors you**. Check who pays before approving.
+3. **Cancellation or expiry:** cancel a requested review before it is delivered, or let its window pass. The sponsor’s hold is released and nothing is paid.
 
 ## Observed on 17 December 2026
 

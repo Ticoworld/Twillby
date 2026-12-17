@@ -208,7 +208,7 @@ switch ($Action) {
     }
     'economy-audit' {
         Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
-        $env:TWILLBY_ECONOMY_RECEIPT=Join-Path $repo 'docs/evidence/receipts/TW-WO-004-economy-devnet-r1.json'
+        $env:TWILLBY_ECONOMY_RECEIPT=Join-Path $repo 'docs/evidence/receipts/payout-safety-economy-devnet-r1.json'
         $env:TWILLBY_ECONOMY_WALLET_TOKEN_FILE=Economy-SecretFile 'economyMemberWalletKey'
         Push-Location $appDirectory
         try { & node.exe 'test/audit-economy-qualification.mjs'; if ($LASTEXITCODE -ne 0) { throw 'Economy financial audit failed.' } }
@@ -217,7 +217,7 @@ switch ($Action) {
     'economy-qualify' {
         Set-DatabaseEnvironment 'twillby_economy_test' 'twillby_app' (Unprotect-ForCurrentUser $config.databaseApp)
         $env:TWILLBY_TREASURY_OWNER_EMAIL=$config.organizerEmail
-        $env:TWILLBY_ECONOMY_RECEIPT=Join-Path $repo 'docs/evidence/receipts/TW-WO-004-economy-devnet-r1.json'
+        $env:TWILLBY_ECONOMY_RECEIPT=Join-Path $repo 'docs/evidence/receipts/payout-safety-economy-devnet-r1.json'
         $env:TWILLBY_ECONOMY_CREDENTIALS=Join-Path $runtimeDirectory 'economy-r1.credentials.json'
         $env:TWILLBY_ECONOMY_BROWSER_PROFILE=Join-Path $repo '.runtime/state/wo004-economy-r1-profile'
         $env:TWILLBY_ECONOMY_WALLET_TOKEN_FILE=Economy-SecretFile 'economyMemberWalletKey'
