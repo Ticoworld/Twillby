@@ -1,6 +1,8 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import Twillby from './ui/app.js';
+import {Mark} from './ui/art.js';
+import './ui/ui.css';
+import './ui/tailwind.css';
 import {installChunkRecovery} from './chunk-recovery.js';
 import {ErrorBoundary} from './ui/resilience.js';
 
@@ -16,6 +18,9 @@ export function exitTarget(next: string | null) {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes(String.fromCharCode(92)) || /[?&]tour=/.test(next)) return '/';
   return next;
 }
+
+const loadWorkspace = () => import('./ui/app.js');
+const loadSponsoredHelp = () => import('./ui/sponsored.js');
 
 async function start() {
   let fixture: string | undefined, tour = false;
@@ -38,9 +43,12 @@ async function start() {
       (await import('./ui/fixtures/mock-api.js')).installFixtures(wanted);
     }
   }
-  root.render(<ErrorBoundary><Twillby fixture={fixture} tour={tour} /></ErrorBoundary>);
+  const scoped = location.pathname.replace(/\/$/, '') === '/app/sponsored';
+  const {default: Screen} = await (scoped ? loadSponsoredHelp() : loadWorkspace());
+  root.render(<ErrorBoundary><Screen fixture={fixture} tour={tour} /></ErrorBoundary>);
 }
 const root = createRoot(document.getElementById('root')!);
+root.render(<div className="boot" role="status" aria-label="Opening Twillby"><Mark size={54} animate /></div>);
 void start().catch(() => {
   root.render(<main className="page narrow" role="alert"><h1>We couldn’t open Twillby</h1><p>Reload the page to try again.</p><button className="btn primary" onClick={() => location.reload()}>Reload</button></main>);
 });
