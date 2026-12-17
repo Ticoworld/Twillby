@@ -54,17 +54,10 @@ export function Organizer() {
   const view = views.find(v => v.programme.id === sel) ?? views[0];
   const {run, refresh, go} = useApp();
   // Same root element type as the full page below, so the campaign wizard keeps its state when the first campaign is created.
-  if (!orgs.length) return <AssetScope assetId={undefined}><div className="page"><div className="duo">
-    <header><span className="tag sun">For businesses</span><h1>Get your stuck customers moving.</h1>
-      <p className="muted">You set a budget. Experts you approve help your customers. You see who reached their goal and what it cost.</p>
-      <p className="small muted">Twillby runs on a test network today: test funds have no monetary value.</p></header>
-    <section className="panel col" style={{gap: 18}} aria-label="How a campaign works"><ol className="duo-steps">
-      <li><b>Set a budget</b><span>Start with test funds, or connect your own. Nothing is spent above it.</span></li>
-      <li><b>Approve who helps</b><span>Invite an expert, or offer a service yourself.</span></li>
-      <li><b>Send help to customers</b><span>A private link, or a button inside your product.</span></li>
-    </ol>
-    <Button tone="primary" block onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create a campaign</Button></section>
-  </div>
+  if (!orgs.length) return <AssetScope assetId={undefined}><div className="page"><section className="start" aria-label="Start">
+    <h1>Create your first campaign</h1>
+    <p className="muted">Set a budget, choose who helps, and send help to your customers.</p>
+    <Button tone="primary" onClick={() => setCreate(true)}><Icon name="plus" size={18} fill={false} />Create campaign</Button></section>
     {/* Holds the place of the full page's middle block: React keeps the wizard's state by position when the first campaign appears. */}
     {null}
     <CampaignWizard open={create} onClose={() => setCreate(false)} /></div></AssetScope>;

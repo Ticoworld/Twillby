@@ -69,7 +69,7 @@ export function Landing({path, onAuth}: {path: string; onAuth: (m: Member) => vo
       {desk && <img className="lp-band" src={deskPhoto} alt="" />}
 
       {!site && !pass && preview && preview.offers.length > 0 && <section id="preview" style={{maxWidth: 1520, margin: '0 auto', padding: '26px clamp(16px,4vw,48px) 80px'}}>
-        <div className="eyebrow">A sample campaign</div><h2 style={{margin: '4px 0 14px'}}>{preview.name}</h2>
+        <h2 style={{margin: '4px 0 14px'}}>{preview.name}</h2>
         <div className="grid">{preview.offers.map(o => (
           <button key={o.kind + o.title} className="card" style={{textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', padding: 0}} onClick={() => start(false)}>
             <Art seed={o.title} kind={o.kind} /><span className="badge tag violet">{kindInfo[o.kind].label}</span>

@@ -126,8 +126,8 @@ function Case({c, reload, run, notice, back, showProgress, onLogout}: {c: Case; 
 
   return <>
     <section className="sp-head sp-plain" aria-label={c.incentive ? 'Your benefit' : 'Your task'}>
-      <p className="sp-who">{c.incentive ? 'Benefit unlocked' : c.sponsorName + ' is paying'} · you pay <b>0 {asset?.symbol ?? ''}</b></p>
       <h1>{c.incentive?.name ?? issueTitle(b.issue)}</h1>
+      <p className="sp-who">{c.incentive ? 'Benefit unlocked' : 'Paid by ' + c.sponsorName} · you pay <b>0 {asset?.symbol ?? ''}</b></p>
       {c.incentive && <p className="muted">{c.incentive.progress} of {c.incentive.threshold} activities verified. Use your benefit by {new Date(c.incentive.redeemBy).toLocaleString()}.</p>}
       {showProgress && !c.incentive && <><div className="sp-bar" aria-hidden="true">{STEPS.map(([k], i) => <i key={k} className={i < at || phase === 'done' ? 'done' : i === at ? 'now' : ''} />)}</div>
         <p className="sp-step">{phase === 'done' ? 'Resolved' : 'Step ' + (at + 1) + ' of ' + STEPS.length + ' · ' + STEPS[at]?.[1]}</p></>}
@@ -212,14 +212,14 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
     {(!!reward || more || retry || offers.length > 1) && <h2>{reward === 'more' ? 'Use more of your benefit' : reward ? 'Choose how to use your benefit' : more ? 'More help' : retry ? 'Try another way' : 'Choose your help'}</h2>}
     {retry && <p className="muted">The last attempt did not complete and you were not charged.</p>}
     {shared && left > 0n && <p className="sp-warn" role="status">{shared}</p>}
-    <div className="sp-offers">{offers.map(o => { const room = remainingFor(o), charge = intervalPrice(o), short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
+    <div className="sp-offers">{offers.map((o, oi) => { const room = remainingFor(o), charge = intervalPrice(o), short = room < charge || gone || o.available === false; const k = kindInfo[o.kind];
       const span = (sec: number) => sec >= 120 ? Math.round(sec / 60) + ' min' : sec + ' s';
       const time = o.kind === 'session' ? 'Up to ' + span(intervals(o) * o.unit_seconds) : o.kind === 'review' ? 'Within ' + span(o.review_seconds) : 'Instant';
       return <div className="sp-offer" key={o.id}>
         <span className="sp-ico"><Icon name={k.icon} size={22} fill={false} /></span>
         <div className="grow"><b>{o.title}</b><small>{o.host} · {time}{o.kind === 'session' ? ' · billed only while you are both connected' : ''}</small>
           {short && (o.available !== false && (left <= 0n || why(o) === shared) ? <small className="sp-first">Not available</small> : <small className="sp-warn">{why(o)}</small>)}</div>
-        <Button tone="primary" small busy={busy === o.id} disabled={short || !!busy} onClick={() => void start(o)}>{reward ? 'Use' : o.kind === 'session' ? 'Start' : o.kind === 'review' ? 'Request' : 'Get'}</Button>
+        <Button tone={oi === 0 ? 'primary' : 'soft'} small busy={busy === o.id} disabled={short || !!busy} onClick={() => void start(o)}>{reward ? 'Use' : o.kind === 'session' ? 'Start' : o.kind === 'review' ? 'Request' : 'Get'}</Button>
       </div>; })}</div>
   </section>;
 }

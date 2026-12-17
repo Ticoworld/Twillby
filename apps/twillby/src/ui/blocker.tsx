@@ -37,7 +37,7 @@ export function BlockerForm({value, onChange}: {value: Draft; onChange: (b: Draf
 export function BlockerCard({issue, ticket, who}: {issue: string; ticket?: string | null; who?: string}) {
   const benefit = benefitIssue(issue, !!who);
   return <div className="panel brief">{(benefit?.label || ticket) && <div className="row between wrap"><b>{benefit?.label}</b>{ticket && <span className="tag">{ticket}</span>}</div>}
-    <p style={{whiteSpace: 'pre-line', margin: 0}}>{benefit?.text ?? issue}</p></div>;
+    {benefit ? <p style={{whiteSpace: 'pre-line', margin: 0}}>{benefit.text}</p> : (() => { const [first, ...rest] = issue.split('\n'); return <><b>{first}</b>{rest.join('\n').trim() && <p className="muted" style={{whiteSpace: 'pre-line', margin: '4px 0 0'}}>{rest.join('\n').trim()}</p>}</>; })()}</div>;
 }
 
 /** Open = the customer has not reported it resolved and the sponsor has not confirmed it. */

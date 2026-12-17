@@ -39,9 +39,9 @@ export function Money() {
   return <div className="page">
     <div className="page-head"><div><h1>{payoutSetup ? "Payouts" : "Funds"}</h1></div><Button tone="soft" small onClick={() => setTools(true)}><Icon name="shield" size={16} fill={false} />Account</Button></div>
     <div className="hello" style={payoutSetup ? {gridTemplateColumns: 'minmax(0,1fr)', maxWidth: 680} : undefined}>
-      {!payoutSetup && <div className="panel col allow"><span className="eyebrow">Covered by your sponsors</span>{allowances.length ? allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>) : <b className="num allow-n">{money('0')}</b>}<p className="small muted" style={{margin: 0}}>for help. Sponsors pay experts directly.</p></div>}
+      {!payoutSetup && <div className="panel col allow"><b>Help budget</b>{allowances.length ? allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>) : <b className="num allow-n">{money('0')}</b>}<p className="small muted" style={{margin: 0}}>for help. Sponsors pay experts directly.</p></div>}
       <div className="panel col allow">
-        {earn.ready ? <><span className="eyebrow">Your own account</span><b className="num allow-n">{money(earn.ready.observedLocalShannons ?? '0')}</b><p className="small muted" style={{margin: 0}}>in your own account · {networkName(earn.ready.network)}</p></> :
+        {earn.ready ? <><b>Your own account</b><b className="num allow-n">{money(earn.ready.observedLocalShannons ?? '0')}</b><p className="small muted" style={{margin: 0}}>in your own account · {networkName(earn.ready.network)}</p></> :
           <><span className="display" style={{fontSize: '1.5rem'}}>{s?.accounts.some(a => a.state === 'provisioning') ? 'Setting up your account' : 'No personal account yet'}</span><p>{payoutSetup ? 'You need one to be paid.' : 'Optional. Sponsored help works without one.'}</p></>}
         <button className="link" style={{textAlign: 'left', marginTop: 4}} onClick={() => setTools(true)}>{earn.ready ? 'Manage account' : payoutSetup ? 'Add payout account' : 'Set up'}</button></div>
     </div>
@@ -50,8 +50,8 @@ export function Money() {
       <div className="col" style={{gap: 6, minWidth: 0}}>
     {!payoutSetup && (shared.length > 0 || grants.length > 0) && <section className="section"><header><h2>Sponsored access</h2></header><div className="grid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))'}}>
       {shared.map(({al, milestone, view}) => { const money = fmt(view!.programme.settlementAssetId), lim = BigInt(al.spending_limit), left = BigInt(al.remaining); const gone = al.revoked_at ? 'Withdrawn by your sponsor' : Date.parse(al.expires_at) <= Date.now() ? 'Expired' : '';
-        return <div className="panel" key={al.id}><span className="pay sponsored">{view!.community.name}</span><h3 style={{margin: '6px 0 4px'}}>{view!.programme.name}</h3>
-          <p className="small muted" style={{margin: '0 0 10px'}}>{gone || 'One shared allowance across ' + al.offers.filter(o => !o.revoked_at).length + ' experts · until ' + new Date(al.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</p>
+        return <div className="panel" key={al.id}><h3 style={{margin: '0 0 4px'}}>{view!.programme.name}</h3>
+          <p className="small muted" style={{margin: '0 0 10px'}}>{gone || view!.community.name + ' · ' + al.offers.filter(o => !o.revoked_at).length + ' experts · until ' + new Date(al.expires_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</p>
           <div className="bar"><i style={{width: (lim > 0n ? Number(left * 100n / lim) : 0) + '%', background: 'var(--sun)'}} /></div><div className="row between small muted" style={{marginTop: 8}}><span><b className="num" style={{color: 'var(--ink)'}}>{money(String(left))}</b> left</span><span>of {money(al.spending_limit)}</span></div>
           {BigInt(al.reserved) > 0n && <p className="tiny faint" style={{marginTop: 6}}>{money(al.reserved)} reserved for ongoing work</p>}
           {milestone && <p className="tiny faint" style={{marginTop: 6}}>Goal: {milestone.definition}</p>}</div>; })}
@@ -67,7 +67,7 @@ export function Money() {
     {(earn.loading || earn.error || earn.rewards.length > 0 || (s && (BigInt(s.rewards.settled_lifetime_shannons) > 0n || BigInt(s.rewards.approved_unpaid_shannons) > 0n))) && <section className="section"><header><h2>Earnings</h2>{s && <span className="small muted">Earned so far <b className="num">{money(s.rewards.settled_lifetime_shannons)}</b></span>}</header>
       {earn.loading ? <Skeletons rows={2} h={74} /> : earn.error && !s ? <ErrorPanel message="Earnings could not be loaded right now." retry={() => void reload()} /> : <>
         {s && (BigInt(s.rewards.approved_unpaid_shannons) > 0n || pendingN > 0n) && <div className="panel flat row wrap" style={{marginBottom: 12, outline: '2px dashed var(--sun)', outlineOffset: -2, background: 'transparent'}}>
-          <div className="grow"><span className="pay unpaid">Approved, not yet yours</span><div className="num" style={{fontSize: '1.4rem'}}>{money(s.rewards.approved_unpaid_shannons)}</div></div>
+          <div className="grow"><div className="num" style={{fontSize: '1.4rem'}}>{money(s.rewards.approved_unpaid_shannons)}</div><span className="small muted">Approved, on its way to you</span></div>
           {pendingN > 0n && <div><span className="pay sponsored">Being checked</span><div className="num" style={{fontSize: '1.4rem'}}>{money(String(pendingN))}</div></div>}
           <p className="small muted" style={{flexBasis: '100%'}}>Yours once the payment completes.</p></div>}
         {earn.rewards.length === 0 ? <Empty spot="earnings" title="No rewards yet"><p>Complete a funded contribution and approved rewards show up here, step by step.</p><a className="btn soft" href="/app/explore">Find ways to earn</a></Empty> :

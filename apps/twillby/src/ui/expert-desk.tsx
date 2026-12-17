@@ -63,7 +63,7 @@ function UpNext({cases}: {cases: Case[]}) {
   const waiting = cases.filter(c => c.item.state === 'authorized');
   if (!deliver && !live && !waiting.length) return cases.length ? <p className="upnext quiet" role="status"><Icon name="check" size={18} />Nothing needs you right now. New requests appear here.</p> : null;
   const c = deliver ?? live;
-  if (c) return <a className="upnext now" href={receiptPath(c.view, c.item.id)}><span className="grow"><small>{deliver ? 'Waiting for your review' : 'Customer is in the room'}</small><b>{c.item.title}</b><small>Paid by {c.view.community.name}</small></span><span className="btn primary small">{deliver ? 'Open and deliver' : 'Join the room'}</span></a>;
+  if (c) return <a className="upnext now" href={receiptPath(c.view, c.item.id)}><span className="grow"><b>{c.item.title}</b><small>{deliver ? 'Waiting for your review' : 'The customer is waiting in the room'} · paid by {c.view.community.name}</small></span><span className="btn primary small">{deliver ? 'Open and deliver' : 'Join the room'}</span></a>;
   return <p className="upnext quiet" role="status"><Icon name="clock" size={18} />{waiting.length === 1 ? '1 request is waiting for the customer to start.' : waiting.length + ' requests are waiting for customers to start.'} You will be told here when you are needed.</p>;
 }
 

@@ -84,25 +84,24 @@ export function Home({member}: {member: Member}) {
       </a>}
       <TaskHero />
       <MyPasses compact />
-      {d.communities.some(c => c.role === 'organizer') && <a className="resume run" href="/app/organizer"><span className="grow"><b>Your campaign workspace</b><small>Funding, customers, experts and verified results for {d.communities.filter(c => c.role === 'organizer').map(c => c.name).join(', ')}</small></span><Icon name="chevron" size={20} fill={false} /></a>}
       <div className="split">
         <div className="col" style={{gap: 6, minWidth: 0}}>
           <MyProblems />
-          {sessions.length + reviews.length + tools.length > 0 ? <section className="section" style={{marginTop: 0}}><header><h2>{mine.length > 0 ? 'Other help available' : 'Ways to get help'}</h2><a href="/app/explore">See all</a></header>
+          {sessions.length + reviews.length + tools.length > 0 ? <section className="section" style={{marginTop: 0}}><header><h2>{mine.length > 0 ? 'More help' : 'Get help'}</h2><a href="/app/explore">See all</a></header>
             <div className="experts">{[...sessions, ...reviews, ...tools].slice(0, 6).map((l, i) => <ExpertRow key={l.key} l={l} data={d} i={i} />)}</div></section>
             : <Empty spot="search" title="No help yet"><p>Open a sponsor invitation to see what is available to you.</p></Empty>}
           {tasks.length > 0 && <p className="small muted" style={{marginTop: 18}}>{tasks.length} {tasks.length === 1 ? 'way' : 'ways'} to earn rewards from your sponsors. <a className="link" href="/app/explore">See them</a></p>}
         </div>
         <aside className="side">
           <div className="panel col allow">
-            {allowances.length > 0 ? <><span className="eyebrow">{sponsors.length === 1 ? 'Covered by ' + sponsors[0] : 'Covered by your sponsors'}</span>{allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>)}<p className="small muted" style={{margin: 0}}>available for help. You pay nothing.</p>
+            {allowances.length > 0 ? <><b>Help budget</b>{allowances.map(t => <b className="num allow-n" key={t.assetId}>{fmt(t.assetId)(String(t.amount))}</b>)}<p className="small muted" style={{margin: 0}}>Paid by {sponsors.length === 1 ? sponsors[0] : 'your sponsors'}. You pay nothing.</p>
               {helpNow && <Button tone="primary" onClick={() => setHelp(true)}>Get help</Button>}</>
               : (() => {
                 const ended = Object.entries(d.activation).flatMap(([pid, a]) => a.allowances.map(al => ({al, name: d.programmes.find(v => v.programme.id === pid)?.community.name ?? 'Your sponsor'}))).find(x => x.al.revoked_at || Date.parse(x.al.expires_at) <= Date.now());
                 return ended ? <><b>{ended.al.revoked_at ? 'Your sponsor withdrew this help' : 'Sponsored help ended'}</b><p className="small muted" style={{margin: 0}}>{ended.al.revoked_at ? ended.name + ' withdrew it.' : 'It expired.'} Ask {ended.name} for a new one.</p></>
-                  : <><b>No sponsored help yet</b><p className="small muted" style={{margin: 0}}>Open a sponsor invitation to get started.</p></>; })()}
+                  : <><b>No sponsored help yet</b><p className="small muted" style={{margin: 0}}>Use an invitation from a business to start.</p></>; })()}
           </div>
-          {(earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n ? <div className="panel col"><span className="eyebrow">Rewards earned</span><b className="num allow-n">{money(earn.summary?.rewards.settled_lifetime_shannons ?? '0')}</b>{unpaid > 0n && <p className="small muted" style={{margin: 0}}>{money(String(unpaid))} on its way</p>}</div> : null}
+          {(earn.summary && earn.summary.rewards.settled_lifetime_shannons !== '0') || unpaid > 0n ? <div className="panel col"><b>Rewards earned</b><b className="num allow-n">{money(earn.summary?.rewards.settled_lifetime_shannons ?? '0')}</b>{unpaid > 0n && <p className="small muted" style={{margin: 0}}>{money(String(unpaid))} on its way</p>}</div> : null}
           {mine.length > 0 && <section><header className="side-h"><h2>Recent help</h2></header><div className="panel list" style={{padding: '4px 16px'}}>{mine.slice(0, 5).map(({view, item}) => <ActivityRow key={item.id} view={view} item={item} />)}</div></section>}
           <section><header className="side-h"><h2>Your sponsors</h2><a href="/app/communities">All</a></header>
             <div className="sponsor-list">{d.communities.map(c => <a key={c.id} href={'/app/communities/' + c.id}><span className="sw"><Art seed={c.id} kind="community" /></span><b>{c.name}</b><small>{c.role === 'organizer' ? 'You run this' : 'Sponsor'}</small></a>)}
