@@ -1116,9 +1116,13 @@ section.passes{margin-bottom:22px}
 .duo-steps span{color:var(--ink-2);font-size:.92rem}
 @media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr);min-height:0;gap:20px;align-items:start}.duo>header{gap:10px}.duo-fig{padding:10px 0}}
 
-/* The customer's case is one centred column: the task, then the single thing to do next, then the way back. */
-.sp-main{justify-content:safe center}
-.sp-actions{justify-content:center}.sp-actions>.btn{width:100%;justify-content:center}.sp-actions>small{flex-basis:100%;text-align:center}
+/* The customer's case on a wide screen: the problem and who pays stay in view; what to do next sits beside it. */
+@media (min-width:920px){
+  .sp-main:has(>.sp-head){max-width:1240px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:clamp(20px,3vw,44px);row-gap:0;align-content:start;align-items:start;padding-inline:clamp(16px,4vw,48px)}
+  .sp-main:has(>.sp-head)>*{grid-column:2;margin:0 0 16px}
+  .sp-main>.sp-head{grid-column:1;grid-row:1/span 30;position:sticky;top:20px;padding:32px}
+  .sp-main>.sp-head h1{font-size:clamp(1.9rem,1rem + 1.8vw,2.8rem);line-height:1.08}
+}
 
 /* The business reads the result first: it is the largest thing on the page. */
 
