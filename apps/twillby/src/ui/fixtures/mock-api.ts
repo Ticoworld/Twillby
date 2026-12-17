@@ -26,7 +26,7 @@ export function installFixtures(requested: string) {
   };
   const doc = '# Inventory webhook recovery guide\n\nFix stale and duplicate deliveries in four steps.\n\n1. **Deduplicate** by delivery event ID\n2. **Order** updates by increasing revision per SKU\n3. **Filter** to stock updates only\n4. **Replay** the deliveries and check the totals\n\n| Check | Expected |\n|---|---|\n| Inventory A | 9 |\n| Inventory B | 3 |\n';
   const base = {state: 'published', requirements: [] as string[]};
-  const offers: Json = {
+  const offers: Record<string, Json[]> = {
     [uuid(20)]: [
       {...base, id: uuid(30), title: 'Live debugging session', brief: 'A live working session: share your screen and fix the failing integration together.', host: 'Maya Okafor', host_id: uuid(2), kind: 'session', rate_shannons: '100000', unit_seconds: 30, max_units: 12, review_seconds: 0, outcome_authority: 'requester'},
       {...base, id: uuid(31), title: 'Review of your replay fix', brief: 'Send your handler policy and get a structured review with the likely cause and concrete next steps.', host: 'Maya Okafor', host_id: uuid(2), kind: 'review', rate_shannons: '200000', unit_seconds: 0, max_units: 1, review_seconds: 300, outcome_authority: 'requester', requirements: ['Name the setting that causes the overwrite', 'List the one check to re-run after the fix']},
