@@ -2,9 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {Icon} from './art.js';
 import {activationApi, ISSUE_MAX, TICKET_MAX, benefitIssue, resolution, issueTitle, type Blocker} from './activation.js';
 import {Button, Empty, Sheet, listings, sponsoredFor, servicePath, useApp} from './core.js';
-import {ExpertRow} from './widgets.js';
-
-const presenceRank = {online: 0, busy: 1, away: 2} as const;
+import {ExpertRow, presenceRank} from './widgets.js';
 
 /** What a customer tells an expert before asking for help. The server stores `issue` and an optional ticket reference as one blocker. */
 export type Draft = {issue: string; ticket: string; blockerId?: string; programmeId?: string};
@@ -64,7 +62,7 @@ export function HelpSheet({open, onClose, initial = 'brief'}: {open: boolean; on
   const all = useMemo(() => listings(views, d, member.id).filter(l => !l.fixture), [views, d, member.id]);
   // Online experts first, then whoever the business pays for.
   const sessions = useMemo(() => all.filter(l => l.offer.kind !== 'resource').sort((x, y) =>
-    presenceRank[x.offer.host_presence ?? 'away'] - presenceRank[y.offer.host_presence ?? 'away'] || Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))), [all, d]);
+    presenceRank(x.offer) - presenceRank(y.offer) || Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))), [all, d]);
   const guides = useMemo(() => all.filter(l => l.offer.kind === 'resource' && l.offer.available !== false).sort((x, y) => Number(sponsoredFor(d, y.offer)) - Number(sponsoredFor(d, x.offer))).slice(0, 3), [all, d]);
   const nobodyOnline = !sessions.some(l => l.offer.host_presence === 'online');
   return <Sheet open={open} onClose={onClose} title={step === 'brief' ? 'What are you stuck on?' : 'Who should help?'}>
