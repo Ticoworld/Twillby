@@ -49,15 +49,15 @@ export function Invite({token}: {token: string}) {
     <div className="row wrap" style={{justifyContent: 'center'}}>{valid && !/not valid|already have/.test(error) && <Button tone="primary" busy={busy} onClick={() => void accept()}>Try again</Button>}<a className="btn soft" href="/app">Go home</a></div></div></div>;
 
   if (joined && asExpert) return <div className="page narrow"><div className="invite-card"><Spot name="success" />
-    <span className="eyebrow">You're in</span><h1>{view?.community.name ?? 'This campaign'} invited you as an expert</h1>
-    <p className="muted">Set up your expert profile, then publish a service. {view?.community.name ?? 'The sponsor'} reviews it and, once approved, customers can use it and the sponsor pays you directly.</p>
-    <div className="row wrap" style={{justifyContent: 'center'}}><a className="btn primary" href="/app/provider">Set up my expert profile</a><a className="btn soft" href="/app">Not now</a></div></div></div>;
+    <h1>{view?.community.name ?? 'This campaign'} invited you as an expert</h1>
+    <ol className="duo-steps" style={{textAlign: 'left'}}><li><b>Connect your own Fiber account</b><span>Testnet. You need to run or control one.</span></li><li><b>Twillby approves it once</b><span>Send the team its last 8 characters, through whoever invited you.</span></li><li><b>Publish a service</b><span>The sponsor approves it, then you earn.</span></li></ol>
+    <div className="row wrap" style={{justifyContent: 'center'}}><a className="btn primary" href="/app/provider">Start step 1</a><a className="btn soft" href="/app">Not now</a></div></div></div>;
 
   if (joined) return <Arrival {...{joined, scoped, left, goal, shared, go}} view={view || undefined} />;
 
   if (asExpert) return <div className="page narrow"><div className="invite-card"><Spot name="community" />
-    <span className="eyebrow">Expert invitation</span><h1>You are invited to help customers succeed</h1>
-    <p className="muted">Accept to join the campaign. You then publish a service, the sponsor approves it, and you are paid directly for delivered work.</p>
+    <h1>Get paid to help their customers</h1>
+    <ol className="duo-steps" style={{textAlign: 'left'}}><li><b>Connect your own Fiber account</b><span>Testnet. You need to run or control one.</span></li><li><b>Twillby approves it once</b><span>Send the team its last 8 characters, through whoever invited you.</span></li><li><b>Publish a service</b><span>The sponsor approves it, then you earn.</span></li></ol>
     <Button tone="primary" busy={busy} onClick={() => void accept()}>{busy ? 'Opening…' : 'Accept invitation'}</Button></div></div>;
 
   return <div className="page"><div className="duo">
