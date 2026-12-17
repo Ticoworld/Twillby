@@ -160,7 +160,9 @@ export function repairPage({raw = JSON.stringify(initialPolicy, null, 2), result
   const checks = result ? result.checks.map(c => `<li class="${c.passed ? 'ok' : 'bad'}"><span class="ic" aria-hidden="true">${c.passed ? '✓' : '✕'}</span><span><strong>${c.passed ? 'Pass' : 'Fail'}</strong> · ${esc(PLAIN[c.name] ?? c.name)}</span></li>`).join('')
     : SCOPE.map(n => `<li><span class="ic" aria-hidden="true">○</span><span>${esc(PLAIN[n])}</span></li>`).join('');
   // 1 ask the expert, 2 apply their fix, 3 verified; only the current step gets a primary button.
-  const stage = outcome || review === 'settled' ? 3 : progress?.accepted || result ? 2 : 1;
+  // Step 2 opens only when the expert's answer exists (or the customer already replayed), never just because Twillby was opened.
+  const stage = outcome || review === 'settled' ? 3 : ['awaiting_verification', 'settling'].includes(review) || result ? 2 : 1;
+  const asked = review === 'awaiting_delivery';
   const track = ['Ask the expert', 'Apply their fix', 'Relay verifies and pays'].map((label, i) => {
     const state = stage === 3 ? 'done' : i + 1 < stage ? 'done' : i + 1 === stage ? 'now' : '';
     return `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}>${state === 'done' ? '✓' : i + 1 + '.'} ${label}</li>`;
@@ -182,8 +184,8 @@ cfg.addEventListener('input',function(){try{var p=JSON.parse(cfg.value);if(ok(p)
 ${historicalOnly ? '' : `<p class="rl-impact" data-live>${esc(impact(LOCS, steps[steps.length - 1].shelf, 'pairs of BOOT-41'))}</p>`}
 <div class="rl-flow">
 <section class="rl-card${stage === 1 ? ' now' : ''}"><h2><span class="rl-n">1</span>Ask the expert</h2>
-<p class="rl-sub">${stage === 1 ? 'Press the button, request the review in Twillby, then come back here.' : 'Your expert’s answer is waiting in Twillby. Copy the configuration they send.'}</p>
-<form action="/help" method="post"><button class="${stage === 1 ? 'hot' : 'quiet'}">${stage === 1 ? 'Ask an expert, paid by Relay' : 'Open my review in Twillby'}</button></form></section>
+<p class="rl-sub">${stage > 1 ? 'Your expert’s answer is waiting in Twillby. Copy the configuration they send.' : asked ? 'The expert is working on it. Their answer appears in Twillby, and this page updates.' : 'Press the button, request the review in Twillby, then come back here.'}</p>
+<form action="/help" method="post"><button class="${stage === 1 && !asked ? 'hot' : 'quiet'}">${stage === 1 && !asked ? 'Ask an expert, paid by Relay' : 'Open my review in Twillby'}</button></form></section>
 ${historicalOnly ? '' : `<form class="rl-card${stage === 2 ? ' now' : ''}" action="/repair" method="post"><h2><span class="rl-n">2</span>Apply their fix</h2>
 <p class="rl-sub">Replace the broken configuration below with your expert’s, then verify.</p>
 ${notice && !result ? `<p class="rl-err" role="status">${esc(notice)}</p>` : ''}

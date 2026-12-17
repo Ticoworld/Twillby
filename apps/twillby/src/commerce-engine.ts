@@ -73,6 +73,10 @@ export async function authorizeCommerce(pool:Pool,user:string,input:{verificatio
     WHERE b.id=$1 AND b.member_id=$2 AND b.programme_id=$3 AND i.revoked_at IS NULL FOR UPDATE OF c`,
     [input.blockerId,user,row.programme_id])).rows[0];
    if(!productCase)throw Error('Product verification requires a sponsored product case');
+   // A review that ended before anything was sent or paid does not use up the case.
+   await client.query(`DELETE FROM product_verified_reviews r USING commerce_agreements a
+    WHERE r.case_id=$1 AND a.id=r.agreement_id AND a.state IN ('finished','failed')
+      AND NOT EXISTS (SELECT 1 FROM commerce_units u WHERE u.agreement_id=a.id)`,[productCase.id]);
    const already=(await client.query(`SELECT 1 FROM product_verified_reviews WHERE case_id=$1
     UNION ALL SELECT 1 FROM sponsor_milestone_observations WHERE case_id=$1`,[productCase.id])).rowCount;
    if(already)throw Error('Product review or milestone already exists for this case');
