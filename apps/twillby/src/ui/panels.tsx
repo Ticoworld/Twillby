@@ -185,7 +185,7 @@ export function TreasuryPanel({communityId, run, refresh, compact}: {communityId
         <li><b>Prove the account is yours.</b> {routes.some(r => r.enrollmentCodeRequired === false) ? 'Your Pudge account is verified, so the routes below are claimed without a code.' : <> <a href="/app/wallet?for=payout" target="_blank" rel="noreferrer">Verify your Pudge account in Funds (opens a new tab)</a>, then return here to see your approved routes. If you were issued a route ID and code, enter them below.</>}</li>
         <li><b>Choose an approved route.</b> A route is a funding account the Twillby team has checked and admitted. It fixes the currency your campaign is paid in.</li>
         <li><b>Add funds, then wait.</b> A deposit only counts once the payment network shows spendable capacity. That can take a few minutes, and the Funding panel says when it is ready.</li>
-        <li><b>Make sure an expert can be paid.</b> Services in this currency need a provider who has enabled it. The Funding panel lists who can.</li>
+        <li><b>Make sure an expert can be paid.</b> Choose an expert who can receive this currency. The Funding panel shows who is ready.</li>
       </ol>
       {(() => {
         const chosenRoute = routes.find(r => r.id === routeId) ?? routes[0];
@@ -211,7 +211,7 @@ export function TreasuryPanel({communityId, run, refresh, compact}: {communityId
 }
 
 /* Provider enrollment. */
-export function ProviderEnroll({run, refresh, open, label = 'Enroll as a provider'}: {run: Run; refresh: () => Promise<void>; open?: boolean; label?: string}) {
+export function ProviderEnroll({run, refresh, open, label = 'Set up expert payments'}: {run: Run; refresh: () => Promise<void>; open?: boolean; label?: string}) {
   const f = useFetch(async () => { const [t, a] = await Promise.all([api<{id: string; destination: string; accountId: string}[]>('/commerce/provider-transports'), api<{id: string; fiber_public_key: string; network: string}[]>('/commerce/provider-accounts')]); return {t, a}; }, []);
   const [busy, act] = useAction(run);
   const [accountId, setAccountId] = useState('');
@@ -227,7 +227,7 @@ export function ProviderEnroll({run, refresh, open, label = 'Enroll as a provide
   return <details className="more" open={open}><summary>{label}</summary>
     {f.error ? <p className="notice warn" role="status">Payout readiness is unavailable. <button className="link" onClick={() => void f.reload().catch(() => {})}>Check again</button></p> : f.loading ? <p role="status">Checking your payout account and service connection…</p> : !a.length ? <p className="notice" style={{marginTop: 10}}>You need a verified receiving account first. <a href="/app/wallet?for=payout" target="_blank" rel="noreferrer">Verify one in Funds (opens a new tab)</a>, then return here.</p> :
       <form className="form" style={{marginTop: 10}} onSubmit={e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; void act(async () => { await api('/commerce/provider-enrollments', 'POST', {name: d.name, accountId: account!.id, ...(mine.length > 1 ? {transportId: d.transportId} : {})}); await refresh(); await f.reload(); }); }}>
-        <label className="field">Provider name<input name="name" maxLength={120} required /><small>Shown to sponsors and customers.</small></label>
+        <label className="field">Expert name<input name="name" maxLength={120} required /><small>Shown to sponsors and customers.</small></label>
         {a.length > 1 && <label className="field">Your verified receiving account<select value={account!.id} onChange={e => setAccountId(e.target.value)}>{a.map(x => <option key={x.id} value={x.id}>{x.network} · …{x.fiber_public_key.slice(-8)}</option>)}</select></label>}
         {mine.length === 0 ? <p className="notice warn" role="status"><Icon name="alert" size={20} /><span>Your verified account is not yet matched to an approved Twillby service connection. The Twillby team admits your account's service endpoint once, and then enrollment works here. Give the team your verified account ending {account!.fiber_public_key.slice(-8)} and its network ({account!.network}). Return here to check again after approval.</span></p>
           : mine.length === 1 ? <p className="small muted" style={{margin: 0}}><Icon name="check" size={16} fill={false} /> Your account matches an approved service connection. Twillby checks the service connection and the signer before enrolling it.</p>
