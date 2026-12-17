@@ -314,8 +314,10 @@ export function commerceRoutes(pool:Pool,config:Configuration & {planner?:Planne
   await ownerConsent(agreement,req.body.ownerConsent);
   await consentCommerce(pool,user,agreement.id);
   if(agreement.kind==='review'||agreement.kind==='resource'){
-   const input=agreement.kind==='resource'?{}:{title:text(req.body.title,200),kind:text(req.body.kind,30),body:text(req.body.body,12000),question:text(req.body.question,2000)};
-   if(agreement.kind==='review'&&(!['code','design','document','learning'].includes(input.kind!)||input.body!.length<40))throw Error('Invalid commercial input');
+   // The extra detail is optional when the sponsor's product already described the problem fully.
+   const extra=typeof req.body.body==='string'&&req.body.body.trim()?text(req.body.body,12000):'';
+   const input=agreement.kind==='resource'?{}:{title:text(req.body.title,200),kind:text(req.body.kind,30),body:extra,question:text(req.body.question,2000)};
+   if(agreement.kind==='review'&&(!['code','design','document','learning'].includes(input.kind!)||(input.body!.length<40&&input.question!.length<40)||(input.body!.length>0&&input.body!.length<40)))throw Error('Invalid commercial input');
    await commitCommerceUnit(pool,agreement.id,{id:'review:'+agreement.id,observedAt:new Date().toISOString(),activeMilliseconds:0,connected:true,evidence:{source:'Explicit funded review request'}},input,queue());
   }
   agreement=await getCommerceAgreement(pool,user,agreement.id);return res.json(agreement);

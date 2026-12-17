@@ -5,7 +5,7 @@ import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {isIP} from 'node:net';
 import {closeSync,fsyncSync,openSync,readFileSync,writeFileSync} from 'node:fs';
 import {isAbsolute,join} from 'node:path';
-import {repairEvidence,repairIssue,repairPage,repairStatusBody,verifyRepair} from './repair.mjs';
+import {repairEvidence,repairIssue,repairPage,repairStatusBody,startingConfiguration,verifyRepair} from './repair.mjs';
 
 const escape = value => String(value).replace(/[&<>"']/g, character =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
@@ -127,7 +127,7 @@ export function referenceApp(config, readiness) {
   const repairIssueFor=key=>{
     if(!repairIssues.has(key)){
       const last=repairReplay.get(key);
-      repairIssues.set(key,last?repairIssue+'\n\nMy current consumer configuration:\n'+last.input+'\n\nRelay replay result:\n'+last.lines:repairIssue);
+      repairIssues.set(key,last?repairIssue+'\n\nMy current consumer configuration:\n'+last.input+'\n\nRelay replay result:\n'+last.lines:repairIssue+'\n\nMy current consumer configuration:\n'+startingConfiguration());
     }
     return repairIssues.get(key);
   };

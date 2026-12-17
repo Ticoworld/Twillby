@@ -67,7 +67,7 @@ const flows = {
     await p.getByRole('link', {name: 'Product'}).click();
     await p.getByRole('heading', {name: 'Add help to your product'}).waitFor();
     await s('setup');
-    await p.getByLabel(/Per request/).fill('20');
+    await p.getByLabel(/Most per customer/).fill('20');
     await p.getByRole('button', {name: 'Create key'}).click();
     await p.getByText('Copy your key now. It is shown once.').waitFor();
     await p.getByRole('button', {name: 'I have stored it'}).click();

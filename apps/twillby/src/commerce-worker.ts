@@ -24,7 +24,9 @@ export async function tickCommerce(pool:Pool,id:string,dependencies:CommerceDepe
  const sponsoredTreasury=agreement.funding==='sponsored'&&dependencies.treasuryFor?await dependencies.treasuryFor(agreement.programme_id):dependencies.treasury;
  if(['finished','failed'].includes(agreement.state)){if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);return 'finished';}
  if(agreement.state==='authorized'){
-  if(Date.now()-new Date(agreement.created_at).getTime()>120000){await stopCommerce(pool,agreement.member_id,id,'Session was not started');if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);return 'finished';}
+  // A live room must start promptly; a review or guide waits while the customer writes up the problem. Only budget is held meanwhile.
+  const startWindow=agreement.kind==='session'?120000:900000;
+  if(Date.now()-new Date(agreement.created_at).getTime()>startWindow){await stopCommerce(pool,agreement.member_id,id,agreement.kind==='session'?'Session was not started':'Request was not sent in time');if(agreement.funding==='personal')await dependencies.personalStop?.(agreement);await provider.stop(id);return 'finished';}
   return 'waiting';
  }
  if(agreement.kind==='session'&&agreement.state==='active'&&new Date(agreement.lease_until).getTime()<=Date.now()){

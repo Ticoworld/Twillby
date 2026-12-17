@@ -34,8 +34,8 @@ for (const size of (process.env.SIZE?.split(',') ?? Object.keys(sizes))) {
     /* budget breakdown comes from the new budget fields */
     await sp.getByText('Available budget').first().waitFor({timeout: 15000}); await sp.shot('budget');
     await sp.getByRole('link', {name: 'Product'}).click();
-    await sp.getByLabel(/Per request/).fill('0.000002');
-    await sp.getByLabel(/Where should customers return/).fill('https://relay.example.test/resume');
+    await sp.getByLabel(/Most per customer/).fill('0.000002');
+    await sp.getByLabel(/Send customers back to/).fill('https://relay.example.test/resume');
     await sp.getByRole('button', {name: 'Create key'}).click();
     await sp.getByText('Copy your key now. It is shown once.').waitFor({timeout: 15000});
     const secret = (await sp.locator('.secret code').innerText()).trim();
