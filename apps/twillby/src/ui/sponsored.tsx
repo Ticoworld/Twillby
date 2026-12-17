@@ -146,9 +146,9 @@ function Case({c, reload, run, notice, back, showProgress, onLogout}: {c: Case; 
     {focus && <Agreement key={focus.id} id={focus.id} c={c} run={run} reload={reload} />}
 
     {phase === 'help' && !t.active && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} retry={b.assistance.some(emptyAttempt)} />}
+    {!c.incentive && (phase === 'check' || phase === 'done') && <Report c={c} run={run} reload={reload} />}
     {phase === 'check' && !verified && c.blocker.assistance.some(a => a.has_delivery) && <NextStep c={c} back={back} />}
     {(phase === 'check' || phase === 'done') && !c.incentive && <Receipt c={c} />}
-    {!c.incentive && (phase === 'check' || phase === 'done') && <Report c={c} run={run} reload={reload} />}
     {phase === 'check' && <Offers c={c} fee={fee} left={left} gone={gone} run={run} reload={reload} more />}
 
     <div className="sp-actions">
@@ -183,7 +183,8 @@ function External({c, fee, run, reload}: {c: Case; fee: bigint; run: Run; reload
 function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case; fee: bigint; left: bigint; gone: boolean; run: Run; reload: () => Promise<Case>; retry?: boolean; more?: boolean; reward?: 'first' | 'more'}) {
   const money = useAssetMoney(c.settlementAssetId), asset = money.asset;
   const [busy, setBusy] = useState('');
-  const offers = c.offers.filter(o => o.state === 'published');
+  const owned = (o: Offer) => o.kind === 'resource' && c.blocker.assistance.some(a => a.offer_id === o.id && a.has_delivery);
+  const offers = c.offers.filter(o => o.state === 'published' && !owned(o));
   if (gone && !reward) return <section className="sp-card"><h2>{c.sponsorName} is no longer covering new help</h2><p className="muted">Anything already delivered stays on this page. Go back to the product you came from to ask for more.</p></section>;
   const remainingFor = (offer: Offer) => {
     const grant = c.allowance.offers?.find(item => item.offer_id === offer.id);
@@ -221,7 +222,7 @@ function Offers({c, fee, left, gone, run, reload, retry, more, reward}: {c: Case
       const time = o.kind === 'session' ? 'Up to ' + span(intervals(o) * o.unit_seconds) : o.kind === 'review' ? 'Within ' + span(o.review_seconds) : 'Instant';
       return <div className="sp-offer" key={o.id}>
         <span className="sp-ico"><Icon name={k.icon} size={22} fill={false} /></span>
-        <div className="grow"><b>{o.title}</b><small>{o.host} · {time}{o.kind === 'session' ? ' · billed only while you are both connected' : ''}</small>
+        <div className="grow"><b>{o.title}</b><span className="sp-what">{o.kind === 'review' ? 'An expert looks at your setup and writes back what to change.' : o.kind === 'resource' ? 'Step-by-step fix you can follow right now.' : 'Talk it through live with an expert.'}</span><small>{o.host} · {time}{o.kind === 'session' ? ' · billed only while you are both connected' : ''}</small>
           {short && (o.available !== false && (left <= 0n || why(o) === shared) ? <small className="sp-first">Not available</small> : <small className="sp-warn">{why(o)}</small>)}</div>
         <Button tone={oi === 0 ? 'primary' : 'soft'} small busy={busy === o.id} disabled={short || !!busy} onClick={() => void start(o)}>{reward ? 'Use' : o.kind === 'session' ? 'Start' : o.kind === 'review' ? 'Request' : 'Get'}</Button>
       </div>; })}</div>
