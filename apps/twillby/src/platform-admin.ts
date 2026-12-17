@@ -68,6 +68,8 @@ export function platformAdmin(pool:Pool,options:{
     const allowlist:unknown=JSON.parse(await readFile(options.allowlistFile,'utf8'));
     if(!Array.isArray(allowlist)||!allowlist.every(id=>typeof id==='string'&&uuid.test(id)))
      return res.status(503).json({error:'Administrative access unavailable'});
+    // The app asks every signed-in person whether they are an operator; "no" is an answer, not an error.
+    if(section==='access'&&!allowlist.includes(actor))return res.json({operator:false});
     if(!allowlist.includes(actor))return res.status(403).json({error:options.console?'Operator access required':'Platform administrator required'});
     if(section==='access')return res.json({operator:true});
     const cursor=req.query.after??null;
