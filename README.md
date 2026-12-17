@@ -47,7 +47,7 @@ The browser journeys exercise desktop and 375px fixture screens. The integration
 | `apps/twillby/src` | Express API, React app, authentication, commerce and workers |
 | `apps/twillby/sql` | PostgreSQL migrations and constraints |
 | `apps/twillby/test` | Unit, database, integration and browser tests |
-| `examples/sponsor-relay` | Sponsor-side inventory replay and Twillby handoff |
+| `examples/sponsor-relay` | Sponsor-side inventory replay and Twillby link transfer |
 | `examples/webhook-inspector` | External product checkout and delivery check |
 | `examples/receive-ready` | Receive-ready integration fixture and verifier |
 | `packages/fiber-browser` | Browser wallet runtime assets used by staging |

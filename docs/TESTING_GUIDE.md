@@ -1,6 +1,6 @@
 # Testing Twillby
 
-These steps were checked on the main site on 17 December 2026. The main Relay trial uses CKB on Pudge testnet. Test funds have no monetary value. The older founder walkthrough is a separate environment.
+These steps were checked on the main site on 17 December 2026. The main Relay trial uses CKB on Pudge testnet. Test funds have no monetary value. The older invite-only Relay demo is a separate environment.
 
 ## Public Relay trial and verified review
 

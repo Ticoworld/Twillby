@@ -10,5 +10,5 @@ Experts should switch **Accepting requests** on before a coordinated review. The
 
 The external site is called **Webhook Delivery Inspector**. Its **Open with Twillby sponsorship** button needs an open sponsored help session. Without one, Twillby says "Start from the business that sponsors you".
 
-For role logins, independent browser profiles and coordinated live journeys, use the access pack supplied by the team. The founder environment follows a separate path. See [known limitations](KNOWN_LIMITATIONS.md) and the [local setup](../README.md#run-locally).
+For role logins, independent browser profiles and coordinated live journeys, use the access pack supplied by the team. The invite-only Relay demo follows a separate path. See [known limitations](KNOWN_LIMITATIONS.md) and the [local setup](../README.md#run-locally).
 
