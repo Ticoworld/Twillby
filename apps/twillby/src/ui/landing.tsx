@@ -221,9 +221,9 @@ function Marketing({start}: {start: (signIn: boolean) => void}) {
       <Reveal className="pf-stats" aria-label="Our own test-network runs">
         <div><b>72</b><span>payments settled over Fiber</span></div>
         <div><b>55</b><span>help cases paid by a sponsor</span></div>
-        <div><b>0.13 CKB</b><span>paid to experts in total</span></div>
+        <div><b>0.072 CKB</b><span>paid to experts, plus 0.06 test SUSD</span></div>
         <div><b>0</b><span>wallets the customer needed</span></div>
-        <p>Our own runs on the Pudge test network, 7 to 17 December 2026. Test funds, not outside customers. <a className="link" href="/?evidence">See the records</a></p>
+        <p>Our own runs on the Pudge test network, 7 to 17 December 2026, counted from Twillby&apos;s ledger. Test funds, not outside customers. <a className="link" href="/?evidence">See selected payments with their hashes</a></p>
       </Reveal>
     </section>
 
