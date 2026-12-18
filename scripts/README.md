@@ -4,7 +4,7 @@ Helpers for running Twillby against real services. None of them is needed for th
 
 **Local test environment**
 - `Provision-TwillbyTestPostgres.ps1`: a disposable PostgreSQL 16 cluster on loopback for the payment sandbox.
-- `Invoke-TwillbyTest.ps1`: runs the test suite against that cluster.
+- `Invoke-TwillbyTest.ps1`: runs the test suite against that cluster, and starts the Pudge services through `Twillby-PudgeActions.ps1`.
 - `Invoke-TwillbyNamedTunnel.ps1`: opens a named tunnel to a local service.
 - `Start-TwillbyPersistentWallet.ps1`: starts a browser wallet profile that survives restarts.
 - `pudge-rpc-relay.mjs`, `fiber-browser-qualification-server.py`: local relays to the Pudge and Fiber RPCs for browser tests.
@@ -19,6 +19,9 @@ Helpers for running Twillby against real services. None of them is needed for th
 - `verify-pudge-watchtower-rpc.ps1`: the watchtower RPC answers.
 - `verify-tenant-isolation.py`: one account cannot reach another's data.
 - `sign-browser-opening.py`: signs a channel opening from a browser-held key.
+
+**Channel funding**
+- `sponsor-funding-signer.rs`: signs a sponsor's channel-funding transaction. Built by `packages/fiber-funding-helper`.
 
 **Backups before database changes**
 - `backup-*.py`: a protected copy of the ledger before each migration. Credentials enter on stdin, never on the command line or in logs.

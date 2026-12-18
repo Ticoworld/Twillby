@@ -50,7 +50,10 @@ The browser journeys exercise desktop and 375px fixture screens. The integration
 | `examples/sponsor-relay` | Sponsor-side inventory replay and Twillby link transfer |
 | `examples/webhook-inspector` | External product checkout and delivery check |
 | `examples/receive-ready` | Receive-ready integration fixture and verifier |
+| `examples/workshop-planner` | A second example product, a workshop planner, that hands its users to Twillby |
 | `packages/fiber-browser` | Browser wallet runtime assets used by staging |
+| `packages/fiber-funding-helper` | Rust tools that sign a sponsor's channel-funding transaction and compute CKB transaction hashes |
+| `patches` | Changes we applied to Fiber and its LSP test agent: Pudge support, cancellation and chain timeouts |
 | `scripts` | Local setup, test, evidence and recovery helpers |
 | `docs/evidence` | Public evidence index, receipts and screenshots |
 
