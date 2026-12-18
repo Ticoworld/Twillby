@@ -4,13 +4,13 @@ These steps were checked on the main site on 17 December 2026. The main Relay tr
 
 ## Public Relay trial and verified review
 
-Allow about 5—10 minutes of active testing. Review turnaround depends on expert availability. A sponsored guide remains available when no expert is online.
+Allow about 5—10 minutes of active testing. The sponsored guide opens at once. The expert review depends on an expert replying.
 
 1. Open [Relay](https://twillby-relay.getmatterkeep.com/) and run the inventory replay. The storefront stock should disagree with the warehouse stock.
 2. Select **Start the free sponsored trial**. The public trial needs no invitation code, Twillby account, or wallet. Places are limited. Reopening it on the same internet connection shows **You already have a trial** and **Continue your trial**. When all places are used, it shows **All trial places are taken**. Neither state charges the customer.
-3. Follow the link to Twillby. If no expert is online, choose the sponsored guide. Otherwise request the review and use the displayed window when coordinating with the expert. The customer help page puts **Did this get you unstuck?** directly under delivered help, describes each option, and does not offer a guide the customer already has.
-4. Once the review arrives, follow its instructions, return to Relay, and run the verification. Twillby shows the verified result and reports the payment separately.
-5. Check that Relay paid for the review and the customer paid zero. If the trial is full, use the sample tour. An unavailable expert can still be bypassed with the sponsored guide.
+3. Follow the link to Twillby and choose the **Inventory Webhook Recovery Guide**. It opens at once. To try the expert review instead, request it and use the displayed window when coordinating with the expert. The customer help page puts **Did this get you unstuck?** directly under delivered help, describes each option, and does not offer a guide the customer already has.
+4. Follow the guide (or the review, once it arrives), return to Relay, and run the verification. Twillby shows the verified result and reports the payment separately.
+5. Check that Relay paid for the help and the customer paid zero. If the trial is full, use the sample tour. An unavailable expert can still be bypassed with the sponsored guide.
 
 ## Password reset
 
