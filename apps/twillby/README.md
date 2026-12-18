@@ -1,33 +1,58 @@
-# Twillby: sponsored customer activation
+# Twillby app
 
-This is a loopback-only testnet development product. It is not ready for production, custody, public access or real-money payments. Keep Fiber administration, signer material and provider credentials server-side. Never expose this service beyond its local development boundary.
+The Twillby web app and API. A software business funds expert help for its stuck customers, and experts are paid over Fiber. It runs publicly on the Pudge test network at https://twillby.getmatterkeep.com. Test funds have no monetary value. It is not ready for mainnet, production custody or real money.
 
-## Local application
+## What it does
 
-Use a fresh, isolated PostgreSQL database; do not point it at Fiber node state or the live product database. Apply product migrations with `TWILLBY_TEST_DATABASE=1 npm run migrate:test`. The runner accepts only a non-production database whose name has a delimited `test` segment, verifies the connected name, serializes concurrent runs, and records a SHA-256 hash for each migration. It refuses to rerun a migration whose contents changed. Apply provider schema with `TWILLBY_TEST_DATABASE=1 npm run migrate:provider:test` to the separate loopback provider test database; it has its own advisory lock and checksum ledger. Migration 006 adds Better Auth tables and fields while retaining existing credential/session tables. Migration 008 binds migrated email/password credential accounts to their preserved user UUIDs, as required by Better Auth sign-in. Migration 007 adds funded contribution tasks, unpaid reward liabilities, member payment account records and durable payout-attempt references.
+- **Businesses** create campaigns, fund them, approve experts and their services, set spending limits and see each result next to its cost.
+- **Customers** get sponsored help without a wallet: a guide, a written review or a live call. A business's own product can hand a customer to Twillby and report when they succeed, through two API calls: Start a case and Report a milestone. See [the integration guide](public/sponsor-integration.md).
+- **Experts** publish services, answer requests and see their earnings. To be paid, an expert needs a Fiber payout node that the operator has admitted.
 
-Configure PostgreSQL with `PG*` variables, set `TWILLBY_ORIGIN` and `BETTER_AUTH_URL` to the exact local origin, and supply a stable `BETTER_AUTH_SECRET` of at least 32 high-entropy bytes through the local secret store. Do not put that secret in Git or the browser. Better Auth rate limits are enabled and stored in PostgreSQL. The IP resolver ignores client-supplied forwarding headers; if a trusted proxy is introduced, configure its exact address and overwritten client-IP header before deployment.
+How each service is paid:
 
-`npm run build` builds the React frontend and TypeScript service. `npm test` runs unit tests. `npm run test:db`, `npm run test:api`, `npm run test:e2e`, `npm run test:provider`, `npm run test:tasks`, `npm run test:auth:migration`, and `node --test test/payment-engine.integration.mjs` require isolated PostgreSQL databases, `TWILLBY_TEST_DATABASE=1`, and a database name containing `test`; apply product/provider migrations to their separate databases first. The API test also requires an explicit loopback `TWILLBY_TEST_ORIGIN`. `npm run test:visual` starts a loopback Vite preview, intercepts the product API with sample responses, and writes organizer/member screenshots marked as simulated. The end-to-end and visual tests use no live Fiber payments. Never point database tests at the funded devnet product database.
+- **Guide:** paid once, on delivery.
+- **Written review:** paid with a hold invoice. The payment is held while the review is pending, then settled or cancelled. When the business's product reports the fix as verified, that report decides it. A review that expires or is cancelled releases the hold and pays nothing.
+- **Live call:** paid per time unit, only while both people are connected and the expert's microphone or camera is on, and never past the customer's limit. Media runs on LiveKit.
 
-The one-shot sponsored devnet test is `npm run qualify:sponsored:devnet -- --execute-isolated-devnet-sponsored-payment`. It requires `TWILLBY_TEST_DATABASE=1`, a named test `PGDATABASE`, a loopback application at `TWILLBY_TEST_ORIGIN`, a loopback provider URL, and a unique absolute `TWILLBY_TEST_CREDENTIAL_FILE`. The server exposes a read-only database fingerprint only when marked as a test server; the harness compares fingerprints before creating product records. Set `TWILLBY_QUALIFICATION_ID` for each run. The explicit flag authorizes one testnet payment only after channel, route, database and receipt checks; receipts and credential files are created exclusively and never overwritten.
+Payments settle in CKB or a UDT token (for example the test SUSD token) through the operator's Fiber nodes. Amounts are stored as integers in the asset's base units. pg-boss workers, restartable at any time, reconcile payment status. Campaigns, contribution tasks and member rewards are also supported.
 
-## Product and settlement boundaries
+## Run it
 
-The current app supports communities, programmes, invitations, memberships, approved offerings, restricted sponsored passes, treasury reservations, explicit testnet payment through the authorized treasury adapter, independent provider settlement checks and idempotent digital-guide delivery. A member does not need a Fiber account for sponsored access. Amounts use integer shannons. The organizer treasury retains control over unused allocation. Activity lets a member resume a reserved/invoice-bound request with its original idempotency key or cancel before dispatch; dispatching/ambiguous orders are status-reconciled. With explicitly configured live testnet payments, the app starts pg-boss 12.41.0 (MIT; Node.js 22.12+ and PostgreSQL 13+) in its separate `twillby_jobs` schema. The job is enqueued through the same database transaction as the `dispatching` state change. Its restart-safe worker may query payment and provider status and finalize or retain the reservation, but it cannot create invoices, send, or retry a payment. Checkout stays disabled until the queue starts successfully.
+Node.js 22.14 or newer.
 
-The installable PWA shell caches only the public application shell and static assets. Authenticated API responses, accounts, activity and payment state are never cached; offline use does not enable checkout, task publication or account actions.
+```sh
+npm ci
+npm run build
+npm test
+npm run dev:fixtures
+```
 
-Organizers can draft funded contribution tasks, publish only against verified treasury capacity, review one contribution per member, approve or reject rewards, and close a task after reviews. Publishing reserves the maximum award budget alongside sponsored-order reservations. Closing releases only the unawarded portion; approved `approved_unpaid` rewards remain reserved. Member payment account records and payout-attempt storage exist as groundwork, but account provisioning and reward payout are not implemented, tested or qualified. An approved task reward is not spendable or a settled member-owned Fiber balance.
+`dev:fixtures` serves the app with made-up sample data at `http://127.0.0.1:5199`, with no database and no Fiber. `npm run try:portable` runs the simulated payment sandbox against a disposable PostgreSQL 16 instance.
 
-The reference provider is a team-operated service with its own PostgreSQL database and Fiber node. It verifies its own invoice as `Paid` before returning service content. This is not an external partnership. `docs/evidence/receipts/first-payments-sponsored-devnet.json` records the earlier generic-dispatcher transaction; `docs/evidence/receipts/first-payments-sponsored-devnet-pinned-2026-12-06.json` records a later genuine settlement using the channel-pinned adapter and the disposable PostgreSQL-backed application flow. This qualifies one isolated devnet route and does not establish production custody, public-network readiness, or automated crash-recovery behavior.
+## Database and configuration
 
-The current login adapter uses Better Auth 1.7.29 with the existing PostgreSQL user IDs, durable sessions and database-backed rate limits. Legacy local scrypt hashes are accepted through a compatibility verifier. Email verification, password reset delivery, account recovery, public deployment, multiple-provider onboarding and production identity operations are not configured. This does not qualify authentication for public or production use.
+Use a fresh, isolated PostgreSQL 16 database. Never point it at Fiber node state or a live product database.
 
-Real checkout remains disabled unless the operator explicitly configures and verifies an isolated test network, exact chain genesis, distinct treasury and provider identities, a designated treasury owner, the selected direct provider channel and server-side credentials. There is no arbitrary-invoice payment endpoint. The adapter is development custody, not a production treasury system.
+- Apply migrations with `TWILLBY_TEST_DATABASE=1 npm run migrate:test`. The runner accepts only a database whose name contains a delimited `test` segment, serializes concurrent runs, records a SHA-256 hash for each migration and refuses to rerun a migration whose contents changed.
+- The simulated provider uses a separate database: `TWILLBY_TEST_DATABASE=1 npm run migrate:provider:test`.
+- Configure PostgreSQL with the `PG*` variables. Set `TWILLBY_ORIGIN` and `BETTER_AUTH_URL` to the exact origin, and supply `BETTER_AUTH_SECRET` (at least 32 random bytes) from a secret store, never from Git.
+- Sign-in uses Better Auth 1.7.29 with sessions and rate limits stored in PostgreSQL. The IP resolver ignores client forwarding headers unless a trusted proxy is configured.
+- Live payments stay off until the operator configures and verifies the test network, the exact chain genesis, separate treasury and provider identities, and server-side credentials. There is no endpoint that pays an arbitrary invoice.
 
-Payment readiness reports the selected route's available shannons and programme commitments with an observation timestamp. The UI calls these treasury-controlled route amounts and does not describe them as personal/member balances. Checkout and task publication recheck the live route; the displayed observation is informational and may become stale.
+## Tests
 
-## Browser signer test
+- `npm test`: unit tests, no database needed.
+- `npm run test:journeys`: desktop and 375 px browser journeys on sample data.
+- Database tests (`test:db`, `test:api`, `test:e2e`, `test:provider`, `test:tasks`, `test:auth:migration`, and `node --test test/payment-engine.integration.mjs`): need isolated PostgreSQL databases, `TWILLBY_TEST_DATABASE=1` and migrations applied first. `test:api` also needs a loopback `TWILLBY_TEST_ORIGIN`.
+- `npm run qualify:sponsored:devnet -- --execute-isolated-devnet-sponsored-payment`: one real payment on an isolated devnet. It runs only after channel, route, database and receipt checks, and never overwrites a receipt.
 
-`test/browser-qualification.mjs` is a disposable Pudge harness using an isolated browser context and the existing test server. It requires `TWILLBY_QUALIFICATION_OPERATOR_TOKEN_FILE`; it generates a temporary phrase and never prints it. Do not fund this disposable context or use the owner's signer state for automated tests. The browser receive with an expired invoice remains unresolved; preserve its profile and channel and never replay its payment hash.
+None of these use live Fiber payments unless that is stated.
+
+## Limits
+
+- Testnet only. Mainnet, production custody and a security review come later.
+- The operator admits expert payout nodes by hand.
+- Email verification is not configured. Password reset links are copied by an operator from **Operator → Password resets**; each works once and expires after one hour.
+- The installable app shell caches only static assets. Accounts, activity and payment state are never cached.
+
+See [known limitations](../../docs/KNOWN_LIMITATIONS.md) for what was observed and when.

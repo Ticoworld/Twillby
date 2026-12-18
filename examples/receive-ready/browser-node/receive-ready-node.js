@@ -1,3 +1,4 @@
+// Runs inside Fiber's Browser Node runtime (https://www.fiber.world/labs/browser-node), which provides ./fiber.js. Supply your own ./config.mjs.
 import {Fiber, randomSecretKey} from './fiber.js';
 
 import config from './config.mjs';
